@@ -821,7 +821,7 @@ export default function Todo() {
       {/* Sticky Header - collapses on scroll */}
       <PageHeader collapsibleOnScroll>
         {/* Header Row - Menu and Date Carousel on same line */}
-        <div className="flex items-center gap-2 mb-1">
+        <div className="flex items-center gap-2">
           <DateCarousel 
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
@@ -1020,8 +1020,8 @@ export default function Todo() {
           })()}
         </div>
 
-        {/* Task progress circle - below date carousel, between timeline */}
-        {(() => {
+        {/* Task progress — hide when there are no tasks (empty timeline shows its own message) */}
+        {totalCount > 0 && (() => {
           const hasAllDayTasks = todayTasks.filter(t => t.allDay || (!t.time && !t.allDay)).length > 0;
           return (
         <div className={`flex justify-center ${hasAllDayTasks ? 'py-2' : 'py-1 pb-0.5'}`}>

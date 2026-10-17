@@ -1,12 +1,32 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
+import { z } from "zod";
+import {
+  clearSessionCookie,
+  getSessionEmail,
+  isAuthConfigured,
+  isDemoAuthEnabled,
+  setSessionCookie,
+  validateDemoCredentials,
+} from "./auth";
+import { createRateLimiter } from "./security";
 
-// Request body types
-interface NewsletterSubscribeRequestBody {
-  email: string;
-}
+const newsletterRateLimit = createRateLimiter(10);
+const authRateLimit = createRateLimiter(20);
 
-// Response types
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email()
+  .max(254);
+
+const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1).max(128),
+  rememberMe: z.boolean().optional().default(false),
+});
+
 interface ApiResponse<T = unknown> {
   success?: boolean;
   message?: string;
@@ -18,59 +38,108 @@ interface NewsletterResponse extends ApiResponse {
   message: string;
 }
 
-export async function registerRoutes(app: Express): Promise<Server> {
+interface AuthUserResponse extends ApiResponse {
+  user: { email: string } | null;
+}
 
-  app.post('/api/newsletter/subscribe', async (req: Request<unknown, NewsletterResponse, NewsletterSubscribeRequestBody>, res: Response<NewsletterResponse>) => {
-    try {
-      const { email } = req.body;
-      
-      if (!email || typeof email !== 'string' || !email.includes('@')) {
-        return res.status(400).json({ success: false, message: "Invalid email address" } as NewsletterResponse);
+function genericErrorMessage(): string {
+  return process.env.NODE_ENV === "production"
+    ? "Something went wrong. Please try again later."
+    : "Request failed";
+}
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  app.post(
+    "/api/auth/login",
+    authRateLimit,
+    (req: Request, res: Response) => {
+      if (!isAuthConfigured()) {
+        return res.status(503).json({
+          success: false,
+          message: "Authentication is not configured on the server.",
+        });
       }
 
-      // TODO: Integrate with Mailchimp API
-      // For now, just log and return success
-      // You can add Mailchimp integration here:
-      // const MAILCHIMP_API_KEY = process.env.MAILCHIMP_API_KEY;
-      // const MAILCHIMP_LIST_ID = process.env.MAILCHIMP_LIST_ID;
-      // const MAILCHIMP_SERVER = process.env.MAILCHIMP_SERVER || 'us1';
-      // 
-      // const response = await fetch(
-      //   `https://${MAILCHIMP_SERVER}.api.mailchimp.com/3.0/lists/${MAILCHIMP_LIST_ID}/members`,
-      //   {
-      //     method: 'POST',
-      //     headers: {
-      //       'Authorization': `Bearer ${MAILCHIMP_API_KEY}`,
-      //       'Content-Type': 'application/json',
-      //     },
-      //     body: JSON.stringify({
-      //       email_address: email,
-      //       status: 'subscribed',
-      //     }),
-      //   }
-      // );
-      //
-      // if (!response.ok) {
-      //   const error = await response.json();
-      //   throw new Error(error.detail || 'Subscription failed');
-      // }
+      if (!isDemoAuthEnabled()) {
+        return res.status(503).json({
+          success: false,
+          message: "Sign-in is not available yet.",
+        });
+      }
 
-      console.log('Newsletter subscription:', email);
-      
-      const response: NewsletterResponse = { 
-        success: true, 
-        message: 'Successfully subscribed to newsletter' 
-      };
-      res.json(response);
-    } catch (error) {
-      console.error("Error subscribing to newsletter:", error);
-      const errorMessage = error instanceof Error ? error.message : "Failed to subscribe to newsletter";
-      res.status(500).json({ 
-        success: false,
-        message: errorMessage 
-      } as NewsletterResponse);
-    }
+      const parsed = loginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid email or password.",
+        });
+      }
+
+      const { email, password, rememberMe } = parsed.data;
+
+      if (!validateDemoCredentials(email, password)) {
+        return res.status(401).json({
+          success: false,
+          message: "Invalid email or password.",
+        });
+      }
+
+      if (!setSessionCookie(res, email, rememberMe)) {
+        return res.status(503).json({
+          success: false,
+          message: "Authentication is not configured on the server.",
+        });
+      }
+
+      return res.json({
+        success: true,
+        user: { email },
+      });
+    },
+  );
+
+  app.get("/api/auth/me", (req: Request, res: Response<AuthUserResponse>) => {
+    const email = getSessionEmail(req);
+    res.json({ user: email ? { email } : null });
   });
+
+  app.post("/api/auth/logout", (_req: Request, res: Response) => {
+    clearSessionCookie(res);
+    res.json({ success: true });
+  });
+
+  app.post(
+    "/api/newsletter/subscribe",
+    newsletterRateLimit,
+    async (req: Request, res: Response<NewsletterResponse>) => {
+      try {
+        const parsed = emailSchema.safeParse(req.body?.email);
+        if (!parsed.success) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid email address",
+          });
+        }
+
+        const email = parsed.data;
+
+        if (process.env.NODE_ENV !== "production") {
+          console.log("Newsletter subscription received");
+        }
+
+        res.json({
+          success: true,
+          message: "Successfully subscribed to newsletter",
+        });
+      } catch (error) {
+        console.error("Error subscribing to newsletter:", error);
+        res.status(500).json({
+          success: false,
+          message: genericErrorMessage(),
+        });
+      }
+    },
+  );
 
   const httpServer = createServer(app);
 

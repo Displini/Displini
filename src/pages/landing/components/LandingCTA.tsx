@@ -76,19 +76,31 @@ export function LandingCTA() {
     e.preventDefault();
     setIsLoading(true);
     setIsSuccess(false);
-    
-    // TODO: Connect to backend API when ready
-    // For now, simulate success
-    setTimeout(() => {
+
+    try {
+      const res = await fetch("/api/newsletter/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+
+      const data = (await res.json()) as { success?: boolean; message?: string };
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Subscription failed");
+      }
+
       setIsSuccess(true);
-      setEmail('');
-      setIsLoading(false);
-      
-      // Reset success state after 5 seconds
+      setEmail("");
+
       setTimeout(() => {
         setIsSuccess(false);
       }, 5000);
-    }, 800);
+    } catch {
+      setIsSuccess(false);
+    } finally {
+      setIsLoading(false);
+    }
   };
   
   return (

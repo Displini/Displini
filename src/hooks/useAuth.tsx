@@ -1,59 +1,113 @@
-import { useState, useEffect, useMemo } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  fetchCurrentUser,
+  loginWithCredentials,
+  logoutSession,
+  type AuthUser,
+} from "@/lib/authApi";
 
-type User = { email: string };
-
-const AUTH_KEY = 'displini_auth';
-const USER_KEY = 'displini_user';
-
-export function useAuth() {
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem(AUTH_KEY) === 'true';
-  });
-  const [user, setUser] = useState<User | null>(() => {
-    const savedUser = localStorage.getItem(USER_KEY);
-    return savedUser ? JSON.parse(savedUser) : null;
-  });
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    // Sync state with localStorage on mount
-    const authStatus = localStorage.getItem(AUTH_KEY) === 'true';
-    const savedUser = localStorage.getItem(USER_KEY);
-    setIsAuthenticated(authStatus);
-    setUser(savedUser ? JSON.parse(savedUser) : null);
-  }, []);
-
-  async function login(email: string, password: string) {
-    setIsLoading(true);
-    try {
-      // Store user and auth state
-      const userData: User = { email };
-      localStorage.setItem(AUTH_KEY, 'true');
-      localStorage.setItem(USER_KEY, JSON.stringify(userData));
-      setIsAuthenticated(true);
-      setUser(userData);
-      return userData;
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  async function logout() {
-    setIsLoading(true);
-    try {
-      localStorage.removeItem(AUTH_KEY);
-      localStorage.removeItem(USER_KEY);
-      setIsAuthenticated(false);
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  return { user, isAuthenticated, isLoading, login, logout };
+interface AuthContextValue {
+  user: AuthUser | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
+  logout: () => Promise<void>;
+  refreshSession: () => Promise<void>;
 }
 
-// Optional provider so existing code keeps working
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
+
+  const refreshSession = useCallback(async () => {
+    try {
+      const currentUser = await fetchCurrentUser();
+      setUser(currentUser);
+      setIsAuthenticated(currentUser !== null);
+    } catch {
+      setUser(null);
+      setIsAuthenticated(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const currentUser = await fetchCurrentUser();
+        if (!cancelled) {
+          setUser(currentUser);
+          setIsAuthenticated(currentUser !== null);
+        }
+      } catch {
+        if (!cancelled) {
+          setUser(null);
+          setIsAuthenticated(false);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsInitializing(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const login = useCallback(
+    async (email: string, password: string, rememberMe = false) => {
+      const userData = await loginWithCredentials(email, password, rememberMe);
+      setUser(userData);
+      setIsAuthenticated(true);
+      return userData;
+    },
+    [],
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await logoutSession();
+    } finally {
+      setUser(null);
+      setIsAuthenticated(false);
+    }
+  }, []);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      isAuthenticated,
+      isLoading: isInitializing,
+      login,
+      logout,
+      refreshSession,
+    }),
+    [user, isAuthenticated, isInitializing, login, logout, refreshSession],
+  );
+
+  return (
+    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
 }

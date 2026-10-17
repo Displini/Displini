@@ -18,11 +18,13 @@ export function useLandingScroll() {
         const section = document.querySelector(`[data-section="${targetSection}"]`);
         if (section) {
           // Find the scroll container
-          const scrollContainer = document.querySelector('[style*="overflowY: scroll"]') as HTMLElement;
+          const scrollContainer = document.querySelector("[data-scroll-container]") as HTMLElement;
           if (scrollContainer) {
-            const sectionTop = (section as HTMLElement).offsetTop;
+            const containerRect = scrollContainer.getBoundingClientRect();
+            const sectionRect = (section as HTMLElement).getBoundingClientRect();
+            const top = scrollContainer.scrollTop + (sectionRect.top - containerRect.top);
             scrollContainer.scrollTo({
-              top: sectionTop,
+              top,
               behavior: 'smooth'
             });
           } else {

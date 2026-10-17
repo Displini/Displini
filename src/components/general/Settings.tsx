@@ -74,7 +74,7 @@ export default function Settings({ open, onOpenChange }: SettingsProps) {
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [language, setLanguage] = useState("en");
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { toast } = useToast();
   
   const handleEditProfile = () => {
@@ -268,8 +268,8 @@ export default function Settings({ open, onOpenChange }: SettingsProps) {
 
   const handleResetApp = () => {
     if (confirm("Are you sure you want to reset all app data? This cannot be undone.")) {
-      // Clear all localStorage except authentication
-      const keysToKeep = ['auth_token', 'user'];
+      // Clear app data; session cookie is managed by the server
+      const keysToKeep: string[] = [];
       const allKeys = Object.keys(localStorage);
       allKeys.forEach(key => {
         if (!keysToKeep.includes(key)) {
@@ -866,12 +866,15 @@ export default function Settings({ open, onOpenChange }: SettingsProps) {
         <p className="text-sm text-muted-foreground mb-3">
           Password and authentication are managed through your account provider.
         </p>
-        <Button 
-          variant="destructive" 
-          asChild 
+        <Button
+          variant="destructive"
           className="w-full"
+          onClick={async () => {
+            await logout();
+            window.location.href = "/auth/login";
+          }}
         >
-          <a href="/api/logout">Sign Out</a>
+          Sign Out
         </Button>
       </div>
     </div>

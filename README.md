@@ -2,12 +2,13 @@
 
 A comprehensive health, fitness, and productivity tracking application built with React, TypeScript, and modern web technologies.
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
-![License](https://img.shields.io/badge/license-MIT-green.svg)
+Version
+License
 
 ## ✨ Features
 
 ### 🏥 Health Tracking
+
 - **Blood Glucose Monitoring** - Track glucose levels with meal context and target ranges
 - **Sleep Schedule** - Daily or weekly sleep tracking with quality logs and winddown/startup routines
 - **Menstrual Cycle Tracker** - Period tracking with AI-powered predictions and symptom logging
@@ -19,6 +20,7 @@ A comprehensive health, fitness, and productivity tracking application built wit
 - **Weight & BMI Calculator** - Track body composition with goal setting
 
 ### 🍽️ Nutrition Tracking
+
 - **Meal Logging** - Barcode scanning, quick add, and detailed macro tracking
 - **Water Intake** - Hydration tracking with smart reminders synced to sleep schedule
 - **Macro Calculator** - Personalized nutrition goals based on activity level
@@ -26,11 +28,13 @@ A comprehensive health, fitness, and productivity tracking application built wit
 - **Weight Goal Tracker** - Progress monitoring with body fat percentage and history
 
 ### 💪 Fitness & Sport
+
 - **Workout Schedule** - Recurring workout planning with multiple frequency options
 - **Step Counter** - Daily step tracking with goals and reminders
 - **Recent Workouts** - Workout history with completion tracking and statistics
 
 ### ✅ Productivity
+
 - **Liquid Timeline** - Visual daily schedule with drag-and-drop (15-min intervals)
 - **Task Management** - Tasks with subtasks, reminders, emoji support, and priorities
 - **Winddown & Startup Routines** - Morning and evening routine management with subtasks
@@ -38,12 +42,14 @@ A comprehensive health, fitness, and productivity tracking application built wit
 - **Journal & Reflection** - Daily journaling with prompts and mood tracking
 
 ### 📅 Calendar
+
 - **Event Management** - Schedule events with color coding
 - **Period Predictions** - Menstrual cycle forecasting on calendar view
 - **Meal Schedule** - Planned meals integrated into calendar
 - **Workout Planning** - Scheduled workouts with automatic task creation
 
 ### 🤖 AI Features
+
 - **AI Chat Assistant** - Context-aware suggestions for meals, workouts, and tasks
 - **Smart Predictions** - Menstrual cycle prediction refinement over time
 - **Personalized Recommendations** - Based on your tracking data
@@ -51,6 +57,7 @@ A comprehensive health, fitness, and productivity tracking application built wit
 ## 🚀 Tech Stack
 
 ### Frontend
+
 - **React 18.3** - Modern UI library with hooks
 - **TypeScript 5.6** - Static typing and enhanced DX
 - **Tailwind CSS 3.4** - Utility-first styling
@@ -62,6 +69,7 @@ A comprehensive health, fitness, and productivity tracking application built wit
 - **DND Kit** - Drag and drop functionality
 
 ### Backend
+
 - **Express 4.21** - Web framework
 - **PostgreSQL** - Primary database
 - **Drizzle ORM** - Type-safe database queries
@@ -69,6 +77,7 @@ A comprehensive health, fitness, and productivity tracking application built wit
 - **Express Session** - Session management
 
 ### Build Tools
+
 - **Vite 5.4** - Lightning-fast build tool
 - **ESBuild** - Fast bundler
 - **TSX** - TypeScript execution
@@ -77,6 +86,7 @@ A comprehensive health, fitness, and productivity tracking application built wit
 ## 📦 Installation
 
 ### Prerequisites
+
 - Node.js 18+ and npm
 - PostgreSQL database (or Neon serverless account)
 - OpenAI API key (optional, for AI features)
@@ -84,50 +94,36 @@ A comprehensive health, fitness, and productivity tracking application built wit
 ### Quick Start
 
 1. **Clone the repository**
-   ```bash
+  ```bash
    git clone <your-repo-url>
    cd Displini
-   ```
-
+  ```
 2. **Install dependencies**
-   ```bash
+  ```bash
    npm install
-   ```
-
+  ```
 3. **Environment Configuration**
-   
-   Create `.env` in root directory:
-   ```env
-   DATABASE_URL=postgresql://user:password@host/database?sslmode=require
-   OPENAI_API_KEY=sk-your-key-here
-   SESSION_SECRET=your-random-secret-key
-   NODE_ENV=development
-   ```
-
+  Create `.env` in root directory:
    Create `server/.env`:
-   ```env
-   DATABASE_URL=postgresql://user:password@host/database?sslmode=require
-   ```
-
 4. **Database Setup**
-   ```bash
+  ```bash
    npm run db:push
-   ```
-
+  ```
 5. **Start Development Server**
-   ```bash
+  ```bash
    npm run dev
-   ```
-
-   🎉 App available at **http://localhost:4000**
+  ```
+   🎉 App available at **[http://localhost:4000](http://localhost:4000)**
 
 ## 🌐 Routing Structure
 
 **Public Routes (Not Authenticated):**
+
 - `/` → Landing page with product showcase
-- `/app/*` → Redirects to landing (requires auth)
+- `/app/`* → Redirects to landing (requires auth)
 
 **Authenticated Routes:**
+
 - `/` → Landing page (still accessible)
 - `/app` → Redirects to `/app/todo`
 - `/app/todo` → Task management
@@ -137,7 +133,8 @@ A comprehensive health, fitness, and productivity tracking application built wit
 - `/app/profile` → User profile
 
 **Backend API:**
-- `/api/*` → All API endpoints
+
+- `/api/`* → All API endpoints
 - All other routes → SPA fallback (React Router handles)
 
 ## 🏗️ Project Structure
@@ -238,11 +235,11 @@ Displini/
 
 ### 📁 Folder Organization
 
-- **`/landing/`** - All landing page code and assets in one place
-- **`/displini-style-guide/`** - Design system resources and developer cheatsheet
-- **`/app/`** - Reference copy of main application code structure
-- **`/ai/`** - Documentation for AI assistants and developers
-- **`/client/src/app/`** - Working application code (maintains import paths)
+- `**/landing/**` - All landing page code and assets in one place
+- `**/displini-style-guide/**` - Design system resources and developer cheatsheet
+- `**/app/**` - Reference copy of main application code structure
+- `**/ai/**` - Documentation for AI assistants and developers
+- `**/client/src/app/**` - Working application code (maintains import paths)
 
 ## 🎨 Architecture & Design
 
@@ -251,7 +248,9 @@ Displini/
 We follow a **zero-duplication** architecture with universal patterns:
 
 #### **UniversalDialog** 🎯
+
 All dialogs use the same component for consistency:
+
 ```tsx
 <UniversalDialog
   open={isOpen}
@@ -265,6 +264,7 @@ All dialogs use the same component for consistency:
 ```
 
 **Benefits:**
+
 - Consistent `max-w-md` width (matches meal log)
 - Rounded corners (`rounded-3xl`)
 - Scrollable content
@@ -272,7 +272,9 @@ All dialogs use the same component for consistency:
 - ~340 lines of code eliminated
 
 #### **MinimizableCard** 📦
+
 All sections use the same container:
+
 ```tsx
 <MinimizableCard
   title="🩸 Blood Glucose"
@@ -284,7 +286,9 @@ All sections use the same container:
 ```
 
 #### **Storage Utilities** 💾
+
 Centralized localStorage operations:
+
 ```tsx
 import { getStorageItem, setStorageItem, getCurrentWeight } from '@/lib/storageUtils';
 
@@ -293,7 +297,9 @@ const weight = getCurrentWeight();
 ```
 
 ### **Design Tokens**
+
 Centralized design values in `lib/designTokens.ts`:
+
 - Colors and themes
 - Typography scales
 - Spacing system
@@ -307,6 +313,7 @@ User Input → Component State → localStorage → Event Dispatch → Cross-Com
 ```
 
 **Key Events:**
+
 - `todosUpdated` - Task list changes
 - `menstrualDataUpdated` - Cycle data changes
 - `openJournal` - Navigate to journal
@@ -353,6 +360,7 @@ npm run build
 ## 📱 Mobile Support
 
 Fully responsive with mobile-first design:
+
 - Touch gestures for navigation
 - Swipe between tabs
 - Optimized bottom navigation
@@ -362,6 +370,7 @@ Fully responsive with mobile-first design:
 ## 🎨 Theming
 
 Built-in dark/light mode support:
+
 - System preference detection
 - Manual toggle in header
 - Persistent theme selection
@@ -369,12 +378,14 @@ Built-in dark/light mode support:
 
 ## 🔐 Environment Variables
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `DATABASE_URL` | PostgreSQL connection string | ✅ Yes |
-| `OPENAI_API_KEY` | OpenAI API key for AI features | ❌ Optional |
-| `SESSION_SECRET` | Secret for session encryption | ✅ Yes |
-| `NODE_ENV` | Environment (development/production) | ✅ Yes |
+
+| Variable         | Description                          | Required   |
+| ---------------- | ------------------------------------ | ---------- |
+| `DATABASE_URL`   | PostgreSQL connection string         | ✅ Yes      |
+| `OPENAI_API_KEY` | OpenAI API key for AI features       | ❌ Optional |
+| `SESSION_SECRET` | Secret for session encryption        | ✅ Yes      |
+| `NODE_ENV`       | Environment (development/production) | ✅ Yes      |
+
 
 ## 📊 Performance
 
@@ -387,15 +398,18 @@ Built-in dark/light mode support:
 ## 🚢 Deployment
 
 ### **Build for Production**
+
 ```bash
 npm run build
 ```
 
 This builds:
+
 - React app → `dist/public/`
 - Server code → `dist/index.js`
 
 ### **Start Production Server**
+
 ```bash
 npm start
 ```
@@ -403,6 +417,7 @@ npm start
 Serves on port 4000 by default.
 
 ### **Deployment Platforms**
+
 - ✅ **Render/Railway/Fly.io** - Best for Express apps
 - ✅ **Traditional VPS** - Full control (AWS, DigitalOcean, etc.)
 - ✅ **Vercel** - Serverless functions (with Express adapter)
@@ -411,9 +426,11 @@ Serves on port 4000 by default.
 📚 **See [ai/DEPLOYMENT_GUIDE.md](./ai/DEPLOYMENT_GUIDE.md) for detailed instructions!**
 
 ### **Domain Structure**
+
 Both landing page and app are served from the same domain:
+
 - `https://yourdomain.com/` → Landing page
-- `https://yourdomain.com/app/*` → Web application
+- `https://yourdomain.com/app/`* → Web application
 
 No subdomain or separate hosting needed! ✨
 
@@ -427,17 +444,18 @@ No subdomain or separate hosting needed! ✨
 
 ## 📈 Roadmap
 
-- [ ] Mobile apps (React Native)
-- [ ] Data export/import
-- [ ] Cloud sync
-- [ ] Social features
-- [ ] Advanced analytics
-- [ ] Integration with fitness devices
-- [ ] Meal planning with AI
+- Mobile apps (React Native)
+- Data export/import
+- Cloud sync
+- Social features
+- Advanced analytics
+- Integration with fitness devices
+- Meal planning with AI
 
 ## 🤝 Support
 
 For issues, questions, or contributions:
+
 - Open an issue on GitHub
 - Check documentation files
 - Review code comments
@@ -445,6 +463,7 @@ For issues, questions, or contributions:
 ## 📝 Changelog
 
 ### v1.0.0 (Current)
+
 - ✅ Complete health tracking suite
 - ✅ Nutrition and macro tracking
 - ✅ Fitness and workout planning
@@ -464,4 +483,3 @@ For issues, questions, or contributions:
 **Built with ❤️ for comprehensive health and productivity tracking**
 
 *Making daily wellness tracking effortless and beautiful*
-

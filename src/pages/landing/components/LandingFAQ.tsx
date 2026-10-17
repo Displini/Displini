@@ -1,169 +1,95 @@
-import { useState, useEffect, useRef } from "react";
-import { Card } from "@/components/ui/card";
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { colors } from "@/lib/designSystem";
 import styles from "../landing.module.css";
+import { LandingGlassCard } from "./LandingGlassCard";
 
-/**
- * FAQ section with expandable questions and sticky arrow
- * - Accordion-style FAQ items
- * - Sticky arrow (acts like fixed but contained in section)
- * - No lag into other sections!
- */
-interface LandingFAQProps {
-  showHelpText?: boolean;
-}
-
-export function LandingFAQ({ showHelpText = true }: LandingFAQProps) {
+export function LandingFAQ() {
   const [openIndices, setOpenIndices] = useState<number[]>([]);
-  const [showArrow, setShowArrow] = useState(false);
-  const [animationKey, setAnimationKey] = useState(0);
-  const arrowRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setShowArrow(true);
-            setAnimationKey(prev => prev + 1);
-          } else {
-            setShowArrow(false);
-          }
-        });
-      },
-      { threshold: 0.3 }
-    );
-
-    const currentRef = arrowRef.current;
-
-    if (currentRef) {
-      observer.observe(currentRef);
-    }
-
-    return () => {
-      if (currentRef) {
-        observer.unobserve(currentRef);
-      }
-    };
-  }, []);
 
   const faqs = [
     {
       question: "What is Displini and how does it help me?",
-      answer: "Displini is a comprehensive productivity and health tracking application that helps you build better routines, stay organized, and maintain your wellness. It combines task management, health monitoring, food tracking, fitness logging, and calendar integration in one unified platform."
+      answer:
+        "Displini is a comprehensive productivity and health tracking application that helps you build better routines, stay organized, and maintain your wellness. It combines task management, health monitoring, food tracking, fitness logging, and calendar integration in one unified platform.",
     },
     {
       question: "Can I sync Displini with my calendar?",
-      answer: "Yes! Displini offers seamless calendar integration, allowing you to sync with popular calendar applications and keep all your scheduling in one place. You can import existing events and create new ones directly from the app."
+      answer:
+        "Yes! Displini offers seamless calendar integration, allowing you to sync with popular calendar applications and keep all your scheduling in one place. You can import existing events and create new ones directly from the app.",
     },
     {
       question: "Is my health and schedule data private and editable?",
-      answer: "Absolutely. Your privacy is our priority. All your data is encrypted and stored securely. You have full control over your information and can edit, export, or delete it at any time. We never share your personal data with third parties."
+      answer:
+        "Absolutely. Your privacy is our priority. All your data is encrypted and stored securely. You have full control over your information and can edit, export, or delete it at any time. We never share your personal data with third parties.",
     },
     {
       question: "How do I get support or request features?",
-      answer: "We offer multiple ways to get support and share feedback. You can reach us through our contact form, join our Discord community, or follow us on social media. We actively listen to user feedback and regularly add new features based on community requests."
-    }
+      answer:
+        "We offer multiple ways to get support and share feedback. You can reach us through our contact form, join our Discord community, or follow us on social media. We actively listen to user feedback and regularly add new features based on community requests.",
+    },
   ];
 
   return (
-    <section id="faq" data-section="faq" className={`flex flex-col items-center justify-center relative bg-gray-50 dark:bg-gray-900 transition-colors duration-300 px-6 section-viewport ${styles.scrollSnapStart}`} style={{ zIndex: 10, minHeight: 'calc(100vh - 80px)' }}>
-      <div className="container mx-auto px-6 w-full flex flex-col items-center justify-center relative z-30" style={{ minHeight: '100%' }}>
-        <h2 className="text-2xl md:text-3xl font-bold text-center mb-8 md:mb-16 text-gray-900 dark:text-white">
+    <section
+      id="faq"
+      data-section="faq"
+      className={`flex flex-col items-center justify-center relative bg-gray-50 dark:bg-gray-900 transition-colors duration-300 px-4 sm:px-6 py-12 pt-24 md:pt-12 ${styles.sectionViewport}`}
+      style={{ zIndex: 10 }}
+    >
+      <div className="w-full max-w-3xl mx-auto flex flex-col items-center relative z-30">
+        <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-center mb-6 sm:mb-10 md:mb-16 text-gray-900 dark:text-white px-2">
           Frequently Asked Questions
         </h2>
-        <div className="max-w-3xl mx-auto w-full relative z-30">
-          <Card className="bg-white/60 backdrop-blur-xl border-white/80 overflow-hidden shadow-2xl relative z-30">
-            <div className="divide-y divide-gray-200">
-              {faqs.map((faq, index) => (
-                <div key={index}>
-                  <button
-                    className="w-full px-4 md:px-6 py-4 flex items-center gap-3 md:gap-4 hover:bg-white/50 transition-colors justify-center md:justify-start"
-                    onClick={() => {
-                      setOpenIndices(prev => 
-                        prev.includes(index) 
-                          ? prev.filter(i => i !== index)
-                          : [...prev, index]
-                      );
-                    }}
+        <LandingGlassCard
+          size="lg"
+          float={false}
+          className="relative z-30 w-full !p-0 sm:!p-1 md:!p-2"
+        >
+          <div className="divide-y divide-gray-200 dark:divide-gray-700">
+            {faqs.map((faq, index) => (
+              <div key={index}>
+                <button
+                  type="button"
+                  className="w-full px-4 sm:px-5 md:px-6 py-4 sm:py-5 flex items-start gap-3 sm:gap-4 hover:bg-black/5 dark:hover:bg-white/5 transition-colors text-left"
+                  onClick={() => {
+                    setOpenIndices((prev) =>
+                      prev.includes(index)
+                        ? prev.filter((i) => i !== index)
+                        : [...prev, index],
+                    );
+                  }}
+                >
+                  <span
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center transition-transform duration-300 ${openIndices.includes(index) ? "rotate-45" : ""}`}
+                    style={{ color: colors.brand.primary }}
                   >
-                    <span 
-                      className={`transition-all duration-300 flex-shrink-0 ${openIndices.includes(index) ? 'rotate-45' : ''}`}
-                      style={{ color: colors.brand.primary }}
-                    >
-                      <Plus className="w-5 h-5 md:w-6 md:h-6" />
-                    </span>
-                    <span className="text-sm md:text-lg font-medium text-gray-900 text-center md:text-left flex-1">{faq.question}</span>
-                  </button>
-                  <div 
-                    className={`overflow-hidden transition-all duration-300 ${
-                      openIndices.includes(index) ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
-                    }`}
-                  >
-                    <div className="px-6 pb-4 pl-16">
-                      <p className="text-gray-600">{faq.answer}</p>
+                    <Plus className="w-5 h-5 sm:w-6 sm:h-6" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm sm:text-base md:text-lg font-medium text-gray-900 dark:text-white leading-snug">
+                    {faq.question}
+                  </span>
+                </button>
+                <div
+                  className={`grid transition-all duration-300 ${
+                    openIndices.includes(index)
+                      ? "grid-rows-[1fr] opacity-100"
+                      : "grid-rows-[0fr] opacity-0"
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="px-4 sm:px-5 md:px-6 pb-4 sm:pb-5 pl-[2.75rem] sm:pl-[3.25rem] md:pl-16">
+                      <p className="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed">
+                        {faq.answer}
+                      </p>
                     </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-        
-        {/* Arrow & Text - ABSOLUTE AT BOTTOM OF SECTION - Hidden on mobile and when showHelpText is false */}
-        {showHelpText && (
-        <div ref={arrowRef} className="hidden md:block absolute" style={{ zIndex: 40, bottom: '-200px', left: '40px', transform: 'translateY(0)' }}>
-            {showArrow && (
-            <div 
-                className="relative z-40"
-                style={{
-                  marginLeft: '0px',
-                width: 'fit-content',
-                opacity: 1
-              }}
-              >
-                {/* Text */}
-              <p 
-                className="text-gray-900 dark:text-white font-medium text-sm whitespace-nowrap mb-4"
-                style={{ 
-                  marginTop: '20px',
-                  color: '#111827',
-                  zIndex: 50,
-                  opacity: 1
-                  }}
-                >
-                  we can help you
-              </p>
-                
-                {/* Arrow below text */}
-              <div
-                  style={{ 
-                    marginLeft: '-20px',
-                  marginTop: '12px',
-                  zIndex: 50,
-                  opacity: 1
-                  }}
-                >
-                  <img 
-                    src="/images/arrow.svg" 
-                    alt="Arrow pointing to chat"
-                  className="dark:invert dark:brightness-100"
-                    style={{ 
-                      width: '100px',
-                      height: 'auto',
-                    display: 'block',
-                    filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))',
-                    opacity: 1
-                    }}
-                  />
               </div>
-            </div>
-            )}
-        </div>
-        )}
+            ))}
+          </div>
+        </LandingGlassCard>
       </div>
     </section>
   );
 }
-

@@ -958,13 +958,12 @@ export default function SleepScheduleFeature({ isOpen, onClose }: SleepScheduleF
                   </p>
                 </div>
               </div>
-              <Button 
-                onClick={() => setShowAddSchedule(true)} 
-                variant="outline"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {schedules.length > 0 ? 'Add New Sleep Schedule' : 'Add Sleep Schedule'}
-              </Button>
+              {schedules.length > 0 && (
+                <Button onClick={() => setShowAddSchedule(true)} variant="outline">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add New Sleep Schedule
+                </Button>
+              )}
             </div>
           </div>
 
@@ -1427,11 +1426,11 @@ export default function SleepScheduleFeature({ isOpen, onClose }: SleepScheduleF
 
       {/* Add Schedule Dialog */}
         <Dialog open={showAddSchedule} onOpenChange={setShowAddSchedule}>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
+          <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+            <DialogHeader className="shrink-0 px-6 pt-6 pb-2">
               <DialogTitle>New Sleep Schedule</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 pb-4">
               {/* Overlap Warning */}
               {(() => {
                 const overlapCheck = checkOverlappingSchedules();
@@ -1689,35 +1688,39 @@ export default function SleepScheduleFeature({ isOpen, onClose }: SleepScheduleF
                 )}
               </div>
 
-              <div className="flex justify-end space-x-2">
-                <Button variant="outline" onClick={() => setShowAddSchedule(false)}>
-                  Cancel
-                </Button>
-                {(() => {
-                  const isValid = newSchedule.name.trim() && newSchedule.bedtime && newSchedule.wakeTime && newSchedule.days.length > 0;
-                  
-                  return (
-                    <Button 
-                      onClick={handleAddSchedule}
-                      disabled={!isValid}
-                      className="disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                  Create Schedule
-                </Button>
-                  );
-                })()}
-              </div>
+            </div>
+            <div className="flex shrink-0 justify-end gap-2 border-t border-border px-6 py-4">
+              <Button variant="outline" onClick={() => setShowAddSchedule(false)}>
+                Cancel
+              </Button>
+              {(() => {
+                const isValid =
+                  newSchedule.name.trim() &&
+                  newSchedule.bedtime &&
+                  newSchedule.wakeTime &&
+                  newSchedule.days.length > 0;
+
+                return (
+                  <Button
+                    onClick={handleAddSchedule}
+                    disabled={!isValid}
+                    className="disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Create Schedule
+                  </Button>
+                );
+              })()}
             </div>
           </DialogContent>
         </Dialog>
 
         {/* Edit Schedule Dialog */}
         <Dialog open={showEditSchedule} onOpenChange={setShowEditSchedule}>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
+          <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+            <DialogHeader className="shrink-0 px-6 pt-6 pb-2">
               <DialogTitle>Edit Sleep Schedule</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 pb-4">
               <div>
                 <Label htmlFor="edit-schedule-name">Schedule Name</Label>
                 <Input
@@ -1772,24 +1775,28 @@ export default function SleepScheduleFeature({ isOpen, onClose }: SleepScheduleF
                   ))}
                 </div>
               </div>
-              <div className="flex justify-end space-x-2">
-                <Button variant="outline" onClick={() => setShowEditSchedule(false)}>
-                  Cancel
-                </Button>
-                {(() => {
-                  const isValid = newSchedule.name.trim() && newSchedule.bedtime && newSchedule.wakeTime && newSchedule.days.length > 0;
-                  
-                  return (
-                    <Button 
-                      onClick={handleUpdateSchedule}
-                      disabled={!isValid}
-                      className="disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                  Update Schedule
-                </Button>
-                  );
-                })()}
-              </div>
+            </div>
+            <div className="flex shrink-0 justify-end gap-2 border-t border-border px-6 py-4">
+              <Button variant="outline" onClick={() => setShowEditSchedule(false)}>
+                Cancel
+              </Button>
+              {(() => {
+                const isValid =
+                  newSchedule.name.trim() &&
+                  newSchedule.bedtime &&
+                  newSchedule.wakeTime &&
+                  newSchedule.days.length > 0;
+
+                return (
+                  <Button
+                    onClick={handleUpdateSchedule}
+                    disabled={!isValid}
+                    className="disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Update Schedule
+                  </Button>
+                );
+              })()}
             </div>
           </DialogContent>
         </Dialog>

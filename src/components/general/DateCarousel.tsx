@@ -136,7 +136,7 @@ export function DateCarousel({ selectedDate, onDateChange, onDateChangeStart, on
 
   return (
     <div 
-      className={`w-full mb-2 transition-shadow duration-200 overflow-visible ${isSticky ? 'sticky top-16 z-30 bg-background/95 backdrop-blur-sm py-3 -mx-4 px-4 border-b border-border shadow-sm' : ''}`}
+      className={`w-full transition-shadow duration-200 overflow-visible ${headerCollapsed ? "mb-0" : "mb-2"} ${isSticky ? 'sticky top-16 z-30 bg-background/95 backdrop-blur-sm py-3 -mx-4 px-4 border-b border-border shadow-sm' : ''}`}
       onTouchStart={(e) => handlePointerStart(e.touches[0].clientX)}
       onTouchEnd={(e) => handlePointerEnd(e.changedTouches[0].clientX)}
       onMouseDown={handleMouseDown}
@@ -191,7 +191,14 @@ export function DateCarousel({ selectedDate, onDateChange, onDateChangeStart, on
                     </span>
                   </div>
                   {isToday && (
-                    <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-muted-foreground" aria-hidden />
+                    <span
+                      className={`absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full ${
+                        isSelected
+                          ? "w-1.5 h-1.5 bg-primary"
+                          : "w-1 h-1 bg-muted-foreground"
+                      }`}
+                      aria-hidden
+                    />
                   )}
                 </div>
               </div>
@@ -201,12 +208,9 @@ export function DateCarousel({ selectedDate, onDateChange, onDateChangeStart, on
         {rightSlot}
       </div>
 
-      {/* Full date with arrows - January 31, 2026 [Prev] [Next] - collapses on scroll */}
-      <div
-        className={`flex items-center justify-center gap-1 sm:gap-2 overflow-hidden transition-[max-height,margin,opacity] duration-300 ease-in-out ${
-          headerCollapsed ? 'max-h-0 mt-0 pb-0 opacity-0' : 'max-h-16 mt-8 pb-1 opacity-100'
-        }`}
-      >
+      {/* Full date with arrows - removed from layout when scrolled (no empty white gap) */}
+      {!headerCollapsed && (
+        <div className="mt-2 flex items-center justify-center gap-1 sm:gap-2">
         <Button
           variant="ghost"
           size="sm"
@@ -299,7 +303,8 @@ export function DateCarousel({ selectedDate, onDateChange, onDateChangeStart, on
         >
           <ChevronRight className="w-4 h-4" />
         </Button>
-      </div>
+        </div>
+      )}
 
       {/* Jump to today - show when 3+ days from today */}
       {showJumpToToday && (

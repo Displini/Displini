@@ -413,7 +413,7 @@ function LandingFeatures() {
       ref={sectionRef}
       data-section="interactive-showcase"
       id="features"
-      className={`px-6 bg-gray-50 dark:bg-gray-900 transition-colors duration-300 overflow-x-hidden section-viewport ${styles.featuresSection}`}
+      className={`px-6 py-8 md:py-12 bg-gray-50 dark:bg-gray-900 transition-colors duration-300 overflow-x-hidden ${styles.sectionViewport} ${styles.featuresSection}`}
       initial={{ opacity: 0 }}
       whileInView={{ opacity: 1 }}
       transition={{ duration: 0.6 }}
@@ -421,15 +421,12 @@ function LandingFeatures() {
     >
       <div className="container mx-auto max-w-7xl w-full">
         {/* Glassmorphic Container */}
-        <div className="relative bg-white/40 backdrop-blur-2xl rounded-3xl p-8 md:p-12 border border-white/60 shadow-2xl overflow-visible">
-          {/* Gradient glow effect */}
-          <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-transparent to-white/10 pointer-events-none"></div>
-          
+        <div className={`relative rounded-3xl p-8 md:p-12 overflow-visible ${styles.glassPanel}`}>
           <div className="relative z-10 flex flex-col lg:grid lg:grid-cols-[300px_1fr_300px] lg:gap-4 lg:items-center">
             {/* Description Text - Bottom on mobile (order-3), Left on desktop */}
             <div className="order-3 mt-6 lg:mt-0 lg:order-1" role="tabpanel" id={`feature-panel-${activeFeature}`} aria-live="polite">
               <div className="transition-all duration-300 ease-in-out text-justify min-h-[100px]">
-                <p className="text-gray-600 text-sm md:text-base lg:text-lg leading-relaxed whitespace-pre-line max-w-xs mx-auto lg:mx-0 lg:max-w-none">
+                <p className="text-gray-600 dark:text-gray-300 text-sm md:text-base lg:text-lg leading-relaxed whitespace-pre-line max-w-xs mx-auto lg:mx-0 lg:max-w-none">
                   {displayedText || (FEATURES[activeFeature]?.description || '')}
                   {isTyping && <span className="animate-pulse" aria-hidden="true">|</span>}
                 </p>

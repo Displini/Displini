@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,11 @@ import { SEO } from '@/components/general/SEO';
 import { animations } from '@/lib/designSystem';
 import { handleApiError, handleSuccess } from '@/lib/errorHandling';
 import { useAuth } from '@/hooks/useAuth';
+import {
+  getRememberedEmail,
+  getRememberMePreference,
+  saveRememberMePreference,
+} from '@/lib/authPreferences';
 
 /**
  * Login Page Component
@@ -23,13 +28,23 @@ import { useAuth } from '@/hooks/useAuth';
  */
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => getRememberedEmail());
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(() => getRememberMePreference());
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [hasAttempted, setHasAttempted] = useState(false);
+
+  const redirectTo =
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    'from' in location.state &&
+    typeof (location.state as { from?: string }).from === 'string'
+      ? (location.state as { from: string }).from
+      : '/app/todo';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,30 +52,31 @@ export default function Login() {
     setError('');
     setHasAttempted(true);
 
-    // Hardcoded login validation
-    const validEmail = 'soulaimanmeskini@gmail.com';
-    const validPassword = 'appeltaart';
-
-    if (email.trim() !== validEmail || password !== validPassword) {
-      setError('Invalid email or password. Please check your credentials and try again.');
-      setIsLoading(false);
-      return;
-    }
-
     try {
-      await login(email, password);
+      const trimmedEmail = email.trim();
+      await login(trimmedEmail, password, rememberMe);
+      saveRememberMePreference(rememberMe, trimmedEmail);
       handleSuccess('Login successful!');
-      // Force a page reload to ensure auth state is properly recognized by Router
-      window.location.href = '/app/todo';
+      navigate(redirectTo, { replace: true });
     } catch (error) {
-      handleApiError(error, { title: 'Login Failed' });
-      setError('Login failed. Please try again.');
       setIsLoading(false);
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Invalid email or password. Please check your credentials and try again.';
+      if (message.includes('401') || message.toLowerCase().includes('invalid')) {
+        setError('Invalid email or password. Please check your credentials and try again.');
+      } else if (message.includes('503') || message.toLowerCase().includes('not available')) {
+        setError('Sign-in is not available yet. Please try again later.');
+      } else {
+        handleApiError(error, { title: 'Login Failed', showToast: false });
+        setError('Login failed. Please try again.');
+      }
     }
   };
 
   return (
-    <div className="min-h-screen flex bg-gray-50">
+    <motion.div className="min-h-screen flex bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
       <SEO
         title="Login"
         description="Sign in to Displini to access your personalized health and productivity dashboard."
@@ -80,12 +96,12 @@ export default function Login() {
             className="mb-8 text-center"
           >
             <button onClick={() => navigate('/')} className="cursor-pointer">
-            <Logo variant="black" size="lg" className="mx-auto mb-4" />
+            <Logo variant="black" size="lg" className="mx-auto mb-4 dark:brightness-0 dark:invert" />
             </button>
-            <h2 className="text-3xl font-bold text-gray-900">
+            <h2 className="text-3xl font-bold text-gray-900 dark:text-white">
               Sign in to <GradientText>Displini</GradientText>
             </h2>
-            <p className="mt-2 text-gray-600">
+            <p className="mt-2 text-gray-600 dark:text-gray-400">
               Enter your credentials to access your account
             </p>
           </motion.div>
@@ -95,9 +111,9 @@ export default function Login() {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg"
+              className="mb-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg"
             >
-              <p className="text-sm text-red-600">{error}</p>
+              <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
             </motion.div>
           )}
 
@@ -113,13 +129,13 @@ export default function Login() {
             <div>
               <label 
                 htmlFor="email" 
-                className="block text-sm font-medium text-gray-700 mb-2"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
               >
                 Email Address
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-gray-400" />
+                  <Mail className="h-5 w-5 text-gray-400 dark:text-gray-500" />
                 </div>
                 <Input
                   id="email"
@@ -132,8 +148,8 @@ export default function Login() {
                     setEmail(e.target.value);
                     if (hasAttempted) setError('');
                   }}
-                  className={`pl-12 h-12 rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500 ${
-                    hasAttempted && error ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : ''
+                  className={`pl-12 h-12 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 border-gray-300 dark:border-gray-600 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-blue-500 dark:focus:ring-blue-400 ${
+                    hasAttempted && error ? 'border-red-300 dark:border-red-500 focus:border-red-500 focus:ring-red-500' : ''
                   }`}
                   placeholder="you@example.com"
                 />
@@ -144,13 +160,13 @@ export default function Login() {
             <div>
               <label 
                 htmlFor="password" 
-                className="block text-sm font-medium text-gray-700 mb-2"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
               >
                 Password
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
+                  <Lock className="h-5 w-5 text-gray-400 dark:text-gray-500" />
                 </div>
                 <Input
                   id="password"
@@ -163,15 +179,15 @@ export default function Login() {
                     setPassword(e.target.value);
                     if (hasAttempted) setError('');
                   }}
-                  className={`pl-12 pr-12 h-12 rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500 ${
-                    hasAttempted && error ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : ''
+                  className={`pl-12 pr-12 h-12 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 border-gray-300 dark:border-gray-600 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-blue-500 dark:focus:ring-blue-400 ${
+                    hasAttempted && error ? 'border-red-300 dark:border-red-500 focus:border-red-500 focus:ring-red-500' : ''
                   }`}
                   placeholder="Enter your password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
+                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
                 >
                   {showPassword ? (
                     <EyeOff className="h-5 w-5" />
@@ -189,11 +205,13 @@ export default function Login() {
                   id="remember-me"
                   name="remember-me"
                   type="checkbox"
-                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-blue-600 focus:ring-blue-500 dark:focus:ring-blue-400"
                 />
                 <label 
                   htmlFor="remember-me" 
-                  className="ml-2 block text-sm text-gray-700"
+                  className="ml-2 block text-sm text-gray-700 dark:text-gray-300"
                 >
                   Remember me
                 </label>
@@ -201,7 +219,7 @@ export default function Login() {
 
               <a 
                 href="#" 
-                className="text-sm font-medium text-blue-600 hover:text-blue-500 transition-colors"
+                className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 transition-colors"
               >
                 Forgot password?
               </a>
@@ -230,10 +248,10 @@ export default function Login() {
             {/* Divider */}
             <div className="relative my-6">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-300" />
+                <div className="w-full border-t border-gray-300 dark:border-gray-700" />
               </div>
               <div className="relative flex justify-center text-sm">
-                <span className="px-4 bg-gray-50 text-gray-500">
+                <span className="px-4 bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400">
                   Or continue with
                 </span>
               </div>
@@ -243,7 +261,7 @@ export default function Login() {
             <div className="grid grid-cols-2 gap-4">
               <button
                 type="button"
-                className="flex items-center justify-center px-4 py-3 border border-gray-300 rounded-xl shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                className="flex items-center justify-center px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl shadow-sm bg-white dark:bg-gray-800 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
               >
                 <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
                   <path
@@ -268,7 +286,7 @@ export default function Login() {
 
               <button
                 type="button"
-                className="flex items-center justify-center px-4 py-3 border border-gray-300 rounded-xl shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                className="flex items-center justify-center px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl shadow-sm bg-white dark:bg-gray-800 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
               >
                 <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
@@ -283,19 +301,19 @@ export default function Login() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.4 }}
-            className="mt-8 text-center text-sm text-gray-600"
+            className="mt-8 text-center text-sm text-gray-600 dark:text-gray-400"
           >
             Don't have an account?{' '}
             <button
               onClick={() => navigate('/auth/signup')}
-              className="font-medium text-blue-600 hover:text-blue-500 transition-colors"
+              className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 transition-colors"
             >
               Sign up
             </button>
           </motion.p>
         </div>
       </motion.div>
-    </div>
+    </motion.div>
   );
 }
 

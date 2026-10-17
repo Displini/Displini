@@ -136,7 +136,7 @@ export default function Pricing() {
 
           {/* FAQ Section - Same as Landing Page, but without help text */}
           <div className="mt-12 md:mt-16 lg:mt-20">
-            <LandingFAQ showHelpText={false} />
+            <LandingFAQ />
           </div>
         </div>
       </div>

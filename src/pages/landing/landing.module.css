@@ -1,41 +1,46 @@
 /* Landing Page Styles */
 
+:global(:root) {
+  --landing-header-h: 5rem;
+}
+
 /* Scroll Container */
 .scrollContainer {
-  scroll-snap-type: y mandatory;
+  scroll-snap-type: y proximity;
+  scroll-padding-top: var(--landing-header-h);
   height: 100vh;
-  height: 100dvh; /* Dynamic viewport height for mobile */
+  height: 100dvh;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-top: 0;
-  overscroll-behavior: none;
+  overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 }
 
-/* Landscape mode adjustments */
-@media (orientation: landscape) and (max-height: 600px) {
-  .scrollContainer {
-    height: 100vh;
-    height: 100dvh;
-  }
-  
-  .heroSection {
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
-  
-  .section-viewport {
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
+/* Full-height sections (account for fixed header) */
+.sectionViewport {
+  min-height: calc(100dvh - var(--landing-header-h));
+  scroll-snap-align: start;
+  scroll-snap-stop: normal;
+  scroll-margin-top: var(--landing-header-h);
+}
+
+/* @deprecated — use landing-glass-panel from glass.ts */
+.glassPanel {
+  background: var(--landing-glass-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--landing-glass-border);
+  box-shadow: var(--landing-glass-shadow);
 }
 
 /* Hero Section */
 .heroSection {
   scroll-snap-align: start;
-  scroll-snap-stop: always;
+  scroll-snap-stop: normal;
+  scroll-margin-top: 0;
   border: none;
-  height: 100vh;
+  min-height: 100dvh;
+  height: auto;
 }
 
 .videoContainer {
@@ -60,7 +65,22 @@
   z-index: 10;
 }
 
-/* Animation Delays */
+.scrollHintPulse {
+  animation: scrollHintPulse 2.8s ease-in-out infinite;
+}
+
+@keyframes scrollHintPulse {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateY(5px);
+    opacity: 1;
+  }
+}
+
 .animationDelay200 {
   animation-delay: 0.2s;
 }
@@ -69,16 +89,15 @@
   animation-delay: 0.4s;
 }
 
-/* Features Section */
+/* Features — snap to start so page scroll isn’t fighting center alignment */
 .featuresSection {
   display: flex;
   align-items: center;
   justify-content: center;
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
+  scroll-snap-align: start;
+  scroll-snap-stop: normal;
 }
 
-/* Mobile Feature Icons Positioning */
 .mobileIconLeft {
   transform: translate(-100%, -50%);
   margin-left: -12px;
@@ -89,12 +108,10 @@
   margin-right: -12px;
 }
 
-/* Image Display */
 .blockDisplay {
   display: block;
 }
 
-/* Phone Mockup */
 .phoneMockup {
   position: relative;
 }
@@ -103,23 +120,38 @@
   position: relative;
 }
 
-/* Scroll Snap Utilities */
 .scrollSnapStart {
   scroll-snap-align: start;
-  scroll-snap-stop: always;
+  scroll-snap-stop: normal;
 }
 
 .scrollSnapCenter {
   scroll-snap-align: center;
-  scroll-snap-stop: always;
+  scroll-snap-stop: normal;
 }
 
 .scrollSnapEnd {
   scroll-snap-align: end;
+  scroll-snap-stop: normal;
+}
+
+/* Horizontal carousel track */
+.carouselTrack {
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  overflow-y: visible;
+}
+
+.carouselViewport {
+  overflow: visible;
+}
+
+.carouselCard {
+  scroll-snap-align: center;
   scroll-snap-stop: always;
 }
 
-/* Utility Classes */
 .noBorder {
   border: none;
 }
@@ -128,3 +160,17 @@
   outline: none;
 }
 
+@media (orientation: landscape) and (max-height: 600px) {
+  .scrollContainer {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .heroSection {
+    min-height: 100dvh;
+  }
+
+  .sectionViewport {
+    min-height: calc(100dvh - var(--landing-header-h));
+  }
+}

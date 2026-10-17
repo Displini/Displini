@@ -14,6 +14,7 @@ import { groupTasks, TaskGroup } from "./utils/taskGrouping";
 import { FREE_GAP_MINUTES } from "./utils/timelineConfig";
 import { timeToMinutes, minutesToTime } from "./utils/timeHelpers";
 import { heightForDurationMinutes } from "./utils/taskSizing";
+import { findCoincidentTimeSlots } from "./utils/timelineTimeOverlap";
 
 interface AddTaskPayload {
   time?: string;
@@ -236,17 +237,33 @@ export default function LiquidTimeline({
   const startPxTime = useMemo(() => (taskStartPercent / 100) * finalHeight, [taskStartPercent, finalHeight]);
   const endPxTime = useMemo(() => (taskEndPercent / 100) * finalHeight, [taskEndPercent, finalHeight]);
 
+  const sleepWakePx = useMemo(() => {
+    if (!sleepMarkers.wakeTimes.length || finalHeight === 0) return null;
+    const pos = calculatePosition(sleepMarkers.wakeTimes[0], bounds);
+    return (pos / 100) * finalHeight;
+  }, [sleepMarkers.wakeTimes, bounds, finalHeight]);
+
+  const sleepBedPx = useMemo(() => {
+    if (!sleepMarkers.bedTimes.length || finalHeight === 0) return null;
+    const lastBed = sleepMarkers.bedTimes[sleepMarkers.bedTimes.length - 1];
+    const pos = calculatePosition(lastBed, bounds);
+    return (pos / 100) * finalHeight;
+  }, [sleepMarkers.bedTimes, bounds, finalHeight]);
+
   // Current position in px (mapped linearly by bounds), then clamped to task range
   const { visualStartPx, visualEndPx } = useMemo(() => {
-    if (!positionedGroups.length) {
-      return { visualStartPx: startPxTime, visualEndPx: endPxTime };
+    let start = startPxTime;
+    let end = endPxTime;
+    if (positionedGroups.length > 0) {
+      const first = positionedGroups[0];
+      const last = positionedGroups[positionedGroups.length - 1];
+      start = Math.min(start, first.topPx);
+      end = Math.max(end, last.topPx + last.heightPx);
     }
-    const first = positionedGroups[0];
-    const last = positionedGroups[positionedGroups.length - 1];
-    const start = Math.min(startPxTime, first.topPx);
-    const end = Math.max(endPxTime, last.topPx + last.heightPx);
+    if (sleepWakePx != null) start = Math.min(start, sleepWakePx);
+    if (sleepBedPx != null) end = Math.max(end, sleepBedPx);
     return { visualStartPx: start, visualEndPx: end };
-  }, [positionedGroups, startPxTime, endPxTime]);
+  }, [positionedGroups, startPxTime, endPxTime, sleepWakePx, sleepBedPx]);
 
   // Position current time using the same overlap-adjusted layout as task groups so the dot is past earlier tasks (e.g. 22:07 past 22:00)
   const currentPosPx = useMemo(() => {
@@ -298,71 +315,99 @@ export default function LiquidTimeline({
     [currentPosPx, visualEndPx, finalHeight, currentTimeStr]
   );
 
-  const dotNodes = useMemo(() => {
-    if (!positionedGroups.length || finalHeight === 0) return null;
-    const hasSleep = sleepMarkers.wakeTimes.length > 0 || sleepMarkers.bedTimes.length > 0;
-    // Use first task's topPx for start dot when no sleep - aligns dot with line/candy cone
+  const timelineLabelEntries = useMemo(() => {
+    const entries: Array<{ time: string; topPx: number }> = [];
+    if (!positionedGroups.length || finalHeight === 0) return entries;
     const firstTopPx = positionedGroups[0]?.topPx ?? visualStartPx;
-    const startPos = hasSleep ? (visualStartPx / finalHeight) * 100 : (firstTopPx / finalHeight) * 100;
+    entries.push({ time: minutesToTime(taskStartMinutes), topPx: firstTopPx });
+    positionedGroups.forEach(({ group, topPx, heightPx }) => {
+      if (group.startTime) entries.push({ time: group.startTime, topPx });
+      if (group.endTime && group.endTime !== group.startTime) {
+        entries.push({ time: group.endTime, topPx: topPx + heightPx });
+      }
+    });
+    return entries;
+  }, [positionedGroups, finalHeight, visualStartPx, taskStartMinutes]);
+
+  const coincidentSlots = useMemo(
+    () =>
+      isToday && finalHeight > 0
+        ? findCoincidentTimeSlots(timelineLabelEntries, currentTimeStr, currentPosPx)
+        : [],
+    [isToday, finalHeight, timelineLabelEntries, currentTimeStr, currentPosPx],
+  );
+
+  const suppressClockDisplay = coincidentSlots.length > 0;
+
+  const isCoincidentAt = (time: string, topPx: number) =>
+    coincidentSlots.some((s) => s.time === time && Math.abs(s.topPx - topPx) <= 16);
+
+  const dotNodes = useMemo(() => {
+    if (finalHeight === 0) return null;
+    const hasWake = sleepMarkers.wakeTimes.length > 0;
+    const hasBed = sleepMarkers.bedTimes.length > 0;
+    if (!positionedGroups.length && !hasWake && !hasBed) return null;
+
+    const firstTopPx = positionedGroups[0]?.topPx ?? visualStartPx;
+    const startPos = (visualStartPx / finalHeight) * 100;
     const endPos = (visualEndPx / finalHeight) * 100;
-    const dotSize = hasSleep ? 28 : 24;
-    return (
-      <>
+    const dotSize = hasWake || hasBed ? 28 : 24;
+    const nodes: React.ReactNode[] = [];
+
+    if (!hasWake && positionedGroups.length > 0) {
+      const startTimeLabel = minutesToTime(taskStartMinutes);
+      nodes.push(
         <TimelineDot
           key="start-dot"
-          time={minutesToTime(taskStartMinutes)}
-          position={startPos}
+          time={startTimeLabel}
+          position={(firstTopPx / finalHeight) * 100}
           type="start"
           hasPassed={isToday && taskStartMinutes <= timeToMinutes(currentTimeStr)}
           showLabel={true}
           labelPlacement="left"
           sizePx={dotSize}
-        />
-        {hasSleep && sleepMarkers.wakeTimes.length > 0 && (
-          <div
-            className="absolute text-[12px] font-medium text-foreground whitespace-nowrap z-50"
-            style={{
-              left: '0.5rem',
-              top: `${startPos - 8}%`,
-              transform: 'translate(-50%, -100%)',
-              pointerEvents: 'none',
-            }}
-          >
-            Wake up
-          </div>
-        )}
+          isCurrentTimeSlot={isCoincidentAt(startTimeLabel, firstTopPx)}
+        />,
+      );
+    }
+
+    if (!hasBed && positionedGroups.length > 0) {
+      const endTimeLabel = minutesToTime(taskEndMinutes);
+      nodes.push(
         <TimelineDot
           key="end-dot"
-          time={minutesToTime(taskEndMinutes)}
+          time={endTimeLabel}
           position={endPos}
           type="end"
           hasPassed={isToday && taskEndMinutes <= timeToMinutes(currentTimeStr)}
           showLabel={true}
           labelPlacement="left"
           sizePx={dotSize}
-        />
-        {hasSleep && sleepMarkers.bedTimes.length > 0 && (
-          <div
-            className="absolute text-[12px] font-medium text-foreground whitespace-nowrap z-50"
-            style={{
-              left: '0.5rem',
-              top: `${endPos + 6}%`,
-              transform: 'translate(-50%, 0%)',
-              pointerEvents: 'none',
-            }}
-          >
-            Sleeping time
-          </div>
-        )}
-      </>
-    );
-  }, [positionedGroups, finalHeight, visualStartPx, visualEndPx, taskStartMinutes, taskEndMinutes, isToday, currentTimeStr, sleepMarkers]);
+          isCurrentTimeSlot={isCoincidentAt(endTimeLabel, (endPos / 100) * finalHeight)}
+        />,
+      );
+    }
+
+    return nodes.length ? <>{nodes}</> : null;
+  }, [
+    positionedGroups,
+    finalHeight,
+    visualStartPx,
+    visualEndPx,
+    taskStartMinutes,
+    taskEndMinutes,
+    isToday,
+    currentTimeStr,
+    sleepMarkers,
+    coincidentSlots,
+  ]);
 
   const sleepDots = useMemo(() => {
     if (finalHeight === 0) return null;
     const nodes: React.ReactNode[] = [];
     sleepMarkers.wakeTimes.forEach((time, idx) => {
       const position = calculatePosition(time, bounds);
+      const topPx = (position / 100) * finalHeight;
       nodes.push(
         <TimelineDot
           key={`wake-${time}-${idx}`}
@@ -374,11 +419,14 @@ export default function LiquidTimeline({
           labelPlacement="left"
           emoji="☀️"
           sizePx={28}
+          caption="Wake up"
+          isCurrentTimeSlot={isCoincidentAt(time, topPx)}
         />
       );
     });
     medicationTimes.forEach((time, idx) => {
       const position = calculatePosition(time, bounds);
+      const topPx = (position / 100) * finalHeight;
       nodes.push(
         <TimelineDot
           key={`med-${time}-${idx}`}
@@ -390,11 +438,13 @@ export default function LiquidTimeline({
           labelPlacement="left"
           emoji="💊"
           sizePx={28}
+          isCurrentTimeSlot={isCoincidentAt(time, topPx)}
         />
       );
     });
     sleepMarkers.bedTimes.forEach((time, idx) => {
       const position = calculatePosition(time, bounds);
+      const topPx = (position / 100) * finalHeight;
       nodes.push(
         <TimelineDot
           key={`bed-${time}-${idx}`}
@@ -406,51 +456,94 @@ export default function LiquidTimeline({
           labelPlacement="left"
           emoji="🌙"
           sizePx={28}
+          caption="Sleeping time"
+          isCurrentTimeSlot={isCoincidentAt(time, topPx)}
         />
       );
     });
     return nodes.length ? nodes : null;
-  }, [sleepMarkers, bounds, isToday, currentTimeStr, finalHeight]);
+  }, [sleepMarkers, bounds, isToday, currentTimeStr, finalHeight, coincidentSlots]);
 
   const gutterLabels = useMemo(() => {
     const seen = new Set<string>();
     const nodes: React.ReactNode[] = [];
     const firstStartTime = minutesToTime(taskStartMinutes);
     const lastEndTime = minutesToTime(taskEndMinutes);
+    const skipGutterTimes = new Set([
+      ...sleepMarkers.wakeTimes,
+      ...sleepMarkers.bedTimes,
+    ]);
     positionedGroups.forEach(({ group, topPx, heightPx }, idx) => {
       const start = group.startTime;
       const end = group.endTime && group.endTime !== group.startTime ? group.endTime : null;
 
-      // Skip first start time in gutter to avoid double label with the start dot
-      if (start && !seen.has(start) && start !== firstStartTime) {
-        nodes.push(
-          <div
-            key={`gutter-start-${idx}`}
-            className="absolute flex flex-col items-end gap-[2px]"
-            style={{ top: `${topPx}px` }}
-          >
-            <div className="font-medium">{start}</div>
-          </div>
-        );
-        seen.add(start);
+      if (start && !seen.has(start) && !skipGutterTimes.has(start)) {
+        const coincident = isCoincidentAt(start, topPx);
+        if (coincident && start !== firstStartTime) {
+          nodes.push(
+            <div
+              key={`gutter-start-now-${idx}`}
+              className="absolute flex items-center justify-end gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold text-primary bg-background"
+              style={{ top: `${topPx}px`, transform: 'translateY(-50%)' }}
+            >
+              <Clock className="w-3 h-3 shrink-0" />
+              <span>{start}</span>
+            </div>,
+          );
+          seen.add(start);
+        } else if (!coincident && start !== firstStartTime) {
+          nodes.push(
+            <div
+              key={`gutter-start-${idx}`}
+              className="absolute flex flex-col items-end gap-[2px]"
+              style={{ top: `${topPx}px` }}
+            >
+              <div className="font-medium">{start}</div>
+            </div>,
+          );
+          seen.add(start);
+        }
       }
 
-      // Skip final end time so it's only shown beside the end dot
-      if (end && !seen.has(end) && end !== lastEndTime) {
-        nodes.push(
-          <div
-            key={`gutter-end-${idx}`}
-            className="absolute flex flex-col items-end gap-[2px]"
-            style={{ top: `${topPx + heightPx - 2}px` }}
-          >
-            <div className="font-medium">{end}</div>
-          </div>
-        );
-        seen.add(end);
+      if (end && !seen.has(end) && !skipGutterTimes.has(end)) {
+        const endTopPx = topPx + heightPx - 2;
+        const coincident = isCoincidentAt(end, endTopPx);
+        if (coincident && end !== lastEndTime) {
+          nodes.push(
+            <div
+              key={`gutter-end-now-${idx}`}
+              className="absolute flex items-center justify-end gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold text-primary bg-background"
+              style={{ top: `${endTopPx}px`, transform: 'translateY(-50%)' }}
+            >
+              <Clock className="w-3 h-3 shrink-0" />
+              <span>{end}</span>
+            </div>,
+          );
+          seen.add(end);
+        } else if (!coincident && end !== lastEndTime) {
+          nodes.push(
+            <div
+              key={`gutter-end-${idx}`}
+              className="absolute flex flex-col items-end gap-[2px]"
+              style={{ top: `${endTopPx}px` }}
+            >
+              <div className="font-medium">{end}</div>
+            </div>,
+          );
+          seen.add(end);
+        }
       }
     });
     return nodes;
-  }, [positionedGroups, taskStartMinutes, taskEndMinutes]);
+  }, [
+    positionedGroups,
+    taskStartMinutes,
+    taskEndMinutes,
+    coincidentSlots,
+    currentTimeStr,
+    currentPosPx,
+    sleepMarkers,
+  ]);
 
   if (isEmpty) {
     return (
@@ -556,9 +649,14 @@ export default function LiquidTimeline({
           <TimelineBar
             bounds={bounds}
             timelineHeight={finalHeight}
-            startPx={positionedGroups.length && !sleepMarkers.wakeTimes.length && !sleepMarkers.bedTimes.length
-              ? positionedGroups[0].topPx
-              : visualStartPx}
+            startPx={
+              sleepMarkers.wakeTimes.length > 0
+                ? sleepWakePx ?? visualStartPx
+                : positionedGroups.length
+                  ? positionedGroups[0].topPx
+                  : visualStartPx
+            }
+            endPx={sleepMarkers.bedTimes.length > 0 ? (sleepBedPx ?? visualEndPx) : visualEndPx}
             endPx={visualEndPx}
           />
           
@@ -572,11 +670,12 @@ export default function LiquidTimeline({
             timelineHeight={finalHeight}
             currentTime={currentTimeStr}
             isPastDate={false}
-            startOffsetPercent={startPx > 0 && finalHeight > 0 ? (startPx / finalHeight) * 100 : 0}
+            startOffsetPercent={startOffsetPercent}
             visualStartPx={visualStartPx}
             visualEndPx={visualEndPx}
             currentPosPx={currentPosPx}
             pxPerMinute={pxPerMinute}
+            suppressClockDisplay={suppressClockDisplay}
           />
 
           {dotNodes}

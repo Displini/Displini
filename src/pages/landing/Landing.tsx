@@ -136,7 +136,7 @@ function Landing() {
       </Suspense>
 
       </main>
-      <ChatButton />
+      <ChatButton helpHint />
     </div>
   );
 }

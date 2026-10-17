@@ -443,10 +443,10 @@ export default function WorkFeature({ isOpen, onClose }: WorkFeatureProps) {
     setTimeout(() => {
       const todos = JSON.parse(localStorage.getItem('todos') || '[]');
       const filteredTodos = todos.filter((t: any) => t.source !== 'salary' && t.source !== 'work' && !t.source?.startsWith('work-'));
+      const today = new Date();
       
       // Sync salary
       if (newSettings.salaryDateEnabled) {
-        const today = new Date();
         const existingSalaryDates = new Set<string>();
         
         if (newSettings.salaryFrequency === 'monthly') {

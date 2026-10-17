@@ -11,7 +11,16 @@ import styles from "../landing.module.css";
  */
 export function LandingHero() {
   const scrollToFeatures = () => {
-    document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
+    const container = document.querySelector("[data-scroll-container]") as HTMLElement | null;
+    const features = document.getElementById("features");
+    if (container && features) {
+      const containerRect = container.getBoundingClientRect();
+      const featuresRect = features.getBoundingClientRect();
+      const top = container.scrollTop + (featuresRect.top - containerRect.top);
+      container.scrollTo({ top, behavior: "smooth" });
+      return;
+    }
+    features?.scrollIntoView({ behavior: "smooth" });
   };
 
   return (
@@ -79,8 +88,8 @@ export function LandingHero() {
       </div>
 
       {/* Text Section Below Curved Video */}
-      <div className={`relative pt-16 pb-8 flex flex-col bg-gray-50 dark:bg-gray-900 transition-colors duration-300 flex-1 ${styles.heroTextSection}`}>
-        <div className="text-center px-6 flex-1 flex flex-col justify-center">
+      <div className={`relative pt-16 pb-4 flex flex-col bg-gray-50 dark:bg-gray-900 transition-colors duration-300 flex-1 min-h-0 ${styles.heroTextSection}`}>
+        <div className="text-center px-6 flex-1 flex flex-col justify-center min-h-0">
           <div className="flex justify-center mb-6 animate-fade-in">
             <img 
               src="/logos/Displini_text_black.svg" 
@@ -95,16 +104,20 @@ export function LandingHero() {
           <p className={`text-base md:text-lg mb-4 max-w-3xl mx-auto animate-fade-in text-gray-900 dark:text-gray-100 font-medium ${styles.animationDelay200}`}>
             Displini is an application that helps you build structure, improve your health and routines.
           </p>
-          <p className={`text-xl md:text-2xl italic text-gray-900 dark:text-displini-400 mb-8 animate-fade-in font-semibold ${styles.animationDelay400}`}>
+          <p className={`text-xl md:text-2xl italic text-gray-900 dark:text-displini-400 mb-0 animate-fade-in font-semibold ${styles.animationDelay400}`}>
             Stay focused. Stay Displini.
           </p>
         </div>
-      </div>
-      
-      {/* Scroll Down Indicator - At Very Bottom of Section */}
-      <div className={`absolute bottom-4 left-0 right-0 flex flex-col items-center gap-2 cursor-pointer animate-bounce ${styles.scrollIndicator}`} onClick={scrollToFeatures}>
-        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Scroll</span>
-        <ChevronDown className="w-6 h-6 text-gray-700 dark:text-gray-300" />
+
+        <button
+          type="button"
+          onClick={scrollToFeatures}
+          className={`mt-auto shrink-0 pt-8 pb-6 w-full flex flex-col items-center gap-2 cursor-pointer ${styles.scrollIndicator} ${styles.scrollHintPulse}`}
+          aria-label="Scroll to features"
+        >
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Scroll</span>
+          <ChevronDown className="w-6 h-6 text-gray-700 dark:text-gray-300" />
+        </button>
       </div>
     </section>
   );

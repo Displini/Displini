@@ -2,6 +2,67 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  /* Shared frosted surface — colors follow :root / .dark variables */
+  .landing-glass-panel {
+    background: var(--landing-glass-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--landing-glass-border);
+    box-shadow: var(--landing-glass-shadow);
+    transition: box-shadow 0.3s ease;
+  }
+
+  .landing-glass-panel[data-lift-hover="true"][data-hovered="true"] {
+    box-shadow: var(--landing-glass-shadow-hover);
+  }
+
+  .landing-glass-chip,
+  .landing-glass-pill {
+    background: var(--landing-glass-chip-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--landing-glass-border);
+    box-shadow: var(--landing-glass-chip-shadow);
+    transition: box-shadow 0.2s ease, background-color 0.2s ease;
+  }
+
+  .landing-glass-chip:hover,
+  .landing-glass-pill:hover {
+    box-shadow: var(--landing-glass-chip-shadow-hover);
+  }
+
+  .landing-glass-chip {
+    border-radius: 0.5rem;
+  }
+
+  .landing-glass-pill {
+    border-radius: 9999px;
+  }
+
+  /* Carousel — contained shadow, no backdrop bleed between adjacent cards */
+  .landing-glass-panel.landing-glass-panel--carousel {
+    isolation: isolate;
+    overflow: visible;
+    box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.12);
+  }
+
+  .dark .landing-glass-panel.landing-glass-panel--carousel {
+    box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Our Story — lighter frosted surface (matches original About section) */
+  .landing-glass-panel.landing-glass-panel--about {
+    background: rgba(255, 255, 255, 0.4);
+    border-color: rgba(255, 255, 255, 0.5);
+  }
+
+  .dark .landing-glass-panel.landing-glass-panel--about {
+    background: rgba(31, 41, 55, 0.4);
+    border-color: rgba(55, 65, 81, 0.5);
+  }
+}
+
 /* Manrope Variable Font */
 @font-face {
   font-family: 'Manrope';
@@ -148,6 +209,15 @@
   --tracking-normal: 0em;
   --spacing: 0.25rem;
 
+  /* Landing page glass — light */
+  --landing-glass-bg: rgba(255, 255, 255, 0.72);
+  --landing-glass-border: rgba(255, 255, 255, 0.85);
+  --landing-glass-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  --landing-glass-shadow-hover: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  --landing-glass-chip-bg: rgba(255, 255, 255, 0.7);
+  --landing-glass-chip-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --landing-glass-chip-shadow-hover: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+
   /* Automatically computed borders - intensity can be controlled by the user by the --opaque-button-border-intensity setting */
 
   /* Fallback for older browsers */
@@ -196,6 +266,15 @@
   /* Backgrounds applied on top of other backgrounds when hovered/active */
   --elevate-1: rgba(255,255,255, .04);
   --elevate-2: rgba(255,255,255, .09);
+
+  /* Landing page glass — dark */
+  --landing-glass-bg: rgba(17, 24, 39, 0.75);
+  --landing-glass-border: rgba(75, 85, 99, 0.45);
+  --landing-glass-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+  --landing-glass-shadow-hover: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+  --landing-glass-chip-bg: rgba(17, 24, 39, 0.55);
+  --landing-glass-chip-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.2);
+  --landing-glass-chip-shadow-hover: 0 4px 6px -1px rgba(0, 0, 0, 0.35);
 
   --background: 0 7% 5%; /* #0F0D0D */
 
@@ -512,9 +591,13 @@
   }
 }
 
-/* Liquid fill bar - smooth transition as current time advances */
+/* Liquid fill bar - smooth transition as current time advances (disabled during task completion) */
 .liquid-fill-bar {
   transition: height 1s linear;
+}
+
+.liquid-fill-bar--instant {
+  transition: none !important;
 }
 
 /* Liquid fill animation for timeline - fills from 0 to current time */
@@ -581,31 +664,23 @@
   will-change: height;
 }
 
-/* Task completion bar: fill from top to bottom (covers candy cone). Uses scaleY for reliable playback. */
-@keyframes taskCompleteFill {
-  0% {
+/* Task completion bar: top-to-bottom fill on the timeline */
+@keyframes taskCompleteFillReveal {
+  from {
     transform: scaleY(0);
   }
-  100% {
+  to {
     transform: scaleY(1);
   }
 }
 
-/* Initial state only – no animation; applied on first paint so the animation can run from 0 on next frame */
-.task-complete-fill-bar-initial {
+.task-complete-fill-bar-animate {
   transform-origin: top center;
   transform: scaleY(0);
+  animation: taskCompleteFillReveal 0.55s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   will-change: transform;
 }
 
-.task-complete-fill-bar {
-  transform-origin: top center;
-  transform: scaleY(0);
-  animation: taskCompleteFill 0.6s cubic-bezier(0.33, 1, 0.68, 1) 0.05s forwards;
-  will-change: transform;
-}
-
-/* Static fill - no animation (for tasks completed >650ms ago, e.g. when switching dates) */
 .task-complete-fill-bar-static {
   transform-origin: top center;
   transform: scaleY(1);
@@ -639,7 +714,7 @@
 .task-complete-fill-bar-reverse {
   transform-origin: top center;
   transform: scaleY(1);
-  animation: taskCompleteFillReverse 0.6s cubic-bezier(0.33, 1, 0.68, 1) 0.05s forwards;
+  animation: taskCompleteFillReverse 0.55s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   will-change: transform;
 }
 

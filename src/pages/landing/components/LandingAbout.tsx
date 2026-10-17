@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, memo, useCallback } from "react";
 import { colors } from "@/lib/designSystem";
 import { useWindowSize } from "../hooks";
 import styles from "../landing.module.css";
+import { LandingGlassCard } from "./LandingGlassCard";
 
 /**
  * About Us / Our Story section
@@ -104,7 +105,7 @@ function LandingAbout() {
       <section 
         ref={sectionRef}
         data-section="about"
-        className={`hidden lg:flex relative px-6 bg-gray-50 dark:bg-gray-900 transition-colors duration-300 items-center justify-center section-viewport ${styles.scrollSnapStart}`}
+        className={`hidden lg:flex relative px-6 bg-gray-50 dark:bg-gray-900 transition-colors duration-300 items-center justify-center ${styles.sectionViewport}`}
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHoveredCard(null)}
       >
@@ -121,21 +122,12 @@ function LandingAbout() {
             onMouseEnter={() => setHoveredCard('story')}
             onMouseLeave={() => setHoveredCard(null)}
           >
-            <motion.div
+            <LandingGlassCard
               ref={storyCardRef}
-              className="relative bg-white/40 dark:bg-gray-800/40 backdrop-blur-xl border border-white/50 dark:border-gray-700/50 rounded-3xl p-8 md:p-12 shadow-2xl overflow-hidden h-full flex items-center justify-center"
-              animate={{
-                y: [0, -10, 0],
-                scale: hoveredCard === 'story' ? 1.02 : 1,
-                boxShadow: hoveredCard === 'story' 
-                  ? '0 25px 50px -12px rgba(0, 0, 0, 0.25)' 
-                  : '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
-              }}
-              transition={{ 
-                y: { duration: 4, repeat: Infinity, ease: "easeInOut" },
-                scale: { duration: 0.3 },
-                boxShadow: { duration: 0.3 }
-              }}
+              size="lg"
+              hoverLift
+              isHovered={hoveredCard === 'story'}
+              className="landing-glass-panel--about h-full flex items-center justify-center"
               onMouseMove={handleStoryCardMouseMove}
             >
               {/* Cursor Glow Effect */}
@@ -175,7 +167,7 @@ function LandingAbout() {
                   Displini was born from the idea that structure brings freedom. We built a space where focus, balance, and wellbeing work together — helping you stay consistent without losing calm.
                 </p>
               </div>
-            </motion.div>
+            </LandingGlassCard>
           </motion.div>
 
           {/* Right Side - Three Small Cards Stacked */}
@@ -219,21 +211,12 @@ function LandingAbout() {
                   onMouseEnter={() => setHoveredCard(cardId)}
                   onMouseLeave={() => setHoveredCard(null)}
                 >
-                  <motion.div
+                  <LandingGlassCard
                     ref={getCardRef()}
-                    className="relative bg-white/40 dark:bg-gray-800/40 backdrop-blur-xl border border-white/50 dark:border-gray-700/50 rounded-2xl p-6 md:p-8 shadow-xl overflow-hidden"
-                    animate={{
-                      y: [0, -8, 0],
-                      scale: hoveredCard === cardId ? 1.02 : 1,
-                      boxShadow: hoveredCard === cardId 
-                        ? '0 20px 40px -10px rgba(0, 0, 0, 0.25)' 
-                        : '0 10px 20px -5px rgba(0, 0, 0, 0.1)'
-                    }}
-                    transition={{ 
-                      y: { duration: 3.5, repeat: Infinity, ease: "easeInOut", delay: index * 0.3 },
-                      scale: { duration: 0.3 },
-                      boxShadow: { duration: 0.3 }
-                    }}
+                    size="md"
+                    hoverLift
+                    isHovered={hoveredCard === cardId}
+                    className="landing-glass-panel--about"
                     onMouseMove={handleCardMouseMove}
                   >
                     {/* Cursor Glow Effect - Uses card-relative mouse position */}
@@ -273,7 +256,7 @@ function LandingAbout() {
                         {card.text}
                       </p>
                     </div>
-                  </motion.div>
+                  </LandingGlassCard>
                 </motion.div>
               );
             })}
@@ -288,33 +271,24 @@ function LandingAbout() {
       <section
         ref={sectionRef}
         data-section="about-story"
-        className={`lg:hidden relative px-6 bg-gray-50 dark:bg-gray-900 transition-colors duration-300 flex items-center justify-center section-viewport ${styles.scrollSnapStart}`}
+        className={`lg:hidden relative px-4 sm:px-6 pt-24 pb-8 bg-gray-50 dark:bg-gray-900 transition-colors duration-300 flex items-center justify-center ${styles.sectionViewport}`}
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHoveredCard(null)}
       >
-        <div className="container mx-auto max-w-md w-full flex items-center justify-center px-4">
+        <div className="container mx-auto max-w-md w-full px-2">
           <motion.div
-            className="relative"
+            className="relative w-full"
             initial={{ opacity: 0, scale: 0.9 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 0.6 }}
             onMouseEnter={() => setHoveredCard('story-mobile')}
           >
-            <motion.div
-              className="relative bg-white/40 dark:bg-gray-800/40 backdrop-blur-xl border border-white/50 dark:border-gray-700/50 rounded-3xl p-8 shadow-2xl overflow-hidden"
-              animate={{
-                y: [0, -10, 0],
-                scale: hoveredCard === 'story-mobile' ? 1.02 : 1,
-                boxShadow: hoveredCard === 'story-mobile' 
-                  ? '0 25px 50px -12px rgba(0, 0, 0, 0.25)' 
-                  : '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
-              }}
-              transition={{ 
-                y: { duration: 4, repeat: Infinity, ease: "easeInOut" },
-                scale: { duration: 0.3 },
-                boxShadow: { duration: 0.3 }
-              }}
+            <LandingGlassCard
+              size="lg"
+              hoverLift
+              isHovered={hoveredCard === 'story-mobile'}
+              className="landing-glass-panel--about w-full !p-6 sm:!p-8"
             >
               {/* Cursor Glow Effect */}
               {hoveredCard === 'story-mobile' && (
@@ -353,7 +327,7 @@ function LandingAbout() {
                   Displini was born from the idea that structure brings freedom. We built a space where focus, balance, and wellbeing work together — helping you stay consistent without losing calm.
                 </p>
               </div>
-            </motion.div>
+            </LandingGlassCard>
           </motion.div>
         </div>
       </section>
@@ -362,12 +336,12 @@ function LandingAbout() {
       <section
         ref={sectionRef}
         data-section="about-values"
-        className={`lg:hidden relative px-6 bg-gray-50 dark:bg-gray-900 transition-colors duration-300 flex items-center justify-center section-viewport ${styles.scrollSnapStart}`}
+        className={`lg:hidden relative px-4 sm:px-6 pt-8 pb-12 bg-gray-50 dark:bg-gray-900 transition-colors duration-300 ${styles.sectionViewport}`}
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHoveredCard(null)}
       >
-        <div className="container mx-auto max-w-md w-full flex items-center justify-center px-4">
-          <div className="flex flex-col gap-4 md:gap-8 items-center justify-center w-full max-w-sm">
+        <div className="container mx-auto max-w-md w-full px-2">
+          <div className="flex flex-col gap-4 items-stretch w-full">
             {smallCards.map((card, index) => {
               const Icon = card.icon;
               const cardId = `${card.title.toLowerCase()}-mobile`;
@@ -382,20 +356,11 @@ function LandingAbout() {
                   transition={{ duration: 0.6, delay: index * 0.1 }}
                   onMouseEnter={() => setHoveredCard(cardId)}
                 >
-                  <motion.div
-                    className="relative bg-white/40 dark:bg-gray-800/40 backdrop-blur-xl border border-white/50 dark:border-gray-700/50 rounded-2xl p-3 md:p-6 shadow-xl overflow-hidden w-full"
-                    animate={{
-                      y: [0, -8, 0],
-                      scale: hoveredCard === cardId ? 1.02 : 1,
-                      boxShadow: hoveredCard === cardId 
-                        ? '0 20px 40px -10px rgba(0, 0, 0, 0.25)' 
-                        : '0 10px 20px -5px rgba(0, 0, 0, 0.1)'
-                    }}
-                    transition={{ 
-                      y: { duration: 3.5, repeat: Infinity, ease: "easeInOut", delay: index * 0.3 },
-                      scale: { duration: 0.3 },
-                      boxShadow: { duration: 0.3 }
-                    }}
+                  <LandingGlassCard
+                    size="sm"
+                    hoverLift
+                    isHovered={hoveredCard === cardId}
+                    className="landing-glass-panel--about w-full"
                   >
                     {/* Cursor Glow Effect - Uses global mouse position */}
                     {hoveredCard === cardId && (
@@ -430,11 +395,11 @@ function LandingAbout() {
                       </h3>
 
                       {/* Text */}
-                      <p className={`${isMobile ? 'text-xs' : 'text-sm'} text-gray-700 dark:text-gray-300 leading-relaxed`}>
+                      <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
                         {card.text}
                       </p>
                     </div>
-                  </motion.div>
+                  </LandingGlassCard>
                 </motion.div>
               );
             })}

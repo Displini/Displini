@@ -3,6 +3,13 @@ import type { Config } from "tailwindcss";
 export default {
   darkMode: ["class"],
   content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
+  safelist: [
+    "dark:bg-[rgba(17,24,39,0.75)]",
+    "dark:border-[rgba(75,85,99,0.45)]",
+    "dark:shadow-[0_20px_25px_-5px_rgba(0,0,0,0.25)]",
+    "bg-[rgba(255,255,255,0.72)]",
+    "border-[rgba(255,255,255,0.85)]",
+  ],
   theme: {
     extend: {
       borderRadius: {

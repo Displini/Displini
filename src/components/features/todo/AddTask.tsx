@@ -566,9 +566,24 @@ export default function AddTask({ onAddTask, prefill, externalOpen, onOpenChange
             </div>
           )}
 
-          {/* 5. Icon row: Alert, Photo, Location, Note, Checklist (hidden for all-day), Repeat */}
+          {/* 5. Icon row: Alert, Quick Add, Photo, Location, Note, Checklist, Repeat */}
           <div className="flex items-center justify-center gap-1.5 py-2 flex-wrap">
             <button type="button" onClick={() => setActiveIconSection(activeIconSection === 'alert' ? null : 'alert')} className={`flex flex-col items-center gap-0.5 p-2 rounded-lg border transition-colors min-w-[48px] ${activeIconSection === 'alert' ? 'bg-primary/10 border-primary' : 'bg-muted/30 border-transparent hover:bg-muted/50'}`} title="Alerts"><Bell className="w-4 h-4" /><span className="text-[9px]">Alert</span></button>
+            {scheduleType === "once" && (
+              <button
+                type="button"
+                onClick={() => setSaveToQuickAdd((v) => !v)}
+                className={`flex flex-col items-center gap-0.5 p-2 rounded-lg border transition-colors min-w-[48px] ${
+                  saveToQuickAdd
+                    ? "bg-amber-500/15 border-amber-500"
+                    : "bg-muted/30 border-transparent hover:bg-muted/50"
+                }`}
+                title={saveToQuickAdd ? "Will save to Quick Add" : "Add to Quick Add"}
+              >
+                <Zap className={`w-4 h-4 ${saveToQuickAdd ? "text-amber-500" : ""}`} />
+                <span className="text-[9px]">Quick</span>
+              </button>
+            )}
             {!isAllDayMode && (
               <>
                 <button type="button" onClick={() => setActiveIconSection(activeIconSection === 'photo' ? null : 'photo')} className={`flex flex-col items-center gap-0.5 p-2 rounded-lg border transition-colors min-w-[48px] ${activeIconSection === 'photo' ? 'bg-primary/10 border-primary' : 'bg-muted/30 border-transparent hover:bg-muted/50'}`} title="Photos"><ImageIcon className="w-4 h-4" /><span className="text-[9px]">Photo</span></button>
@@ -666,17 +681,6 @@ export default function AddTask({ onAddTask, prefill, externalOpen, onOpenChange
                   {selectedDays.length === 0 && <p className="text-xs text-amber-600 mt-1">Select at least one day</p>}
                 </div>
               )}
-            </div>
-          )}
-
-          {/* 6. Quick Add slider - like all day task style */}
-          {scheduleType === "once" && (
-            <div className="flex items-center justify-between py-3 px-4 rounded-full border bg-muted/30">
-              <span className="text-sm font-medium flex items-center gap-2">
-                <Zap className="w-4 h-4 text-amber-500" />
-                Save to Quick Add
-              </span>
-              <Switch checked={saveToQuickAdd} onCheckedChange={setSaveToQuickAdd} />
             </div>
           )}
 

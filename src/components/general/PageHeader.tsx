@@ -49,16 +49,40 @@ export function PageHeader({ children, className = "", collapsibleOnScroll = fal
   }, [collapsibleOnScroll]);
 
   const positionClass = fixed ? "fixed top-0 left-0 right-0" : "sticky top-0";
-  const content = (
-    <div className={`${positionClass} z-50 backdrop-blur-2xl bg-white/40 dark:bg-gray-900/40 border-b border-white/30 dark:border-gray-700/30`}>
-      <div className={`px-4 py-3 ${className}`}>
-        {children}
-      </div>
-    </div>
-  );
 
   if (collapsibleOnScroll) {
-    return <HeaderCollapseProvider collapsed={collapsed}>{content}</HeaderCollapseProvider>;
+    return (
+      <HeaderCollapseProvider collapsed={collapsed}>
+        <PageHeaderShell positionClass={positionClass} className={className} collapsed={collapsed}>
+          {children}
+        </PageHeaderShell>
+      </HeaderCollapseProvider>
+    );
   }
-  return content;
+
+  return (
+    <PageHeaderShell positionClass={positionClass} className={className} collapsed={false}>
+      {children}
+    </PageHeaderShell>
+  );
+}
+
+function PageHeaderShell({
+  children,
+  className,
+  positionClass,
+  collapsed,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  positionClass: string;
+  collapsed: boolean;
+}) {
+  return (
+    <div
+      className={`${positionClass} z-50 border-b border-border bg-background/95 backdrop-blur-xl supports-[backdrop-filter]:bg-background/80`}
+    >
+      <div className={`px-4 ${collapsed ? "py-2" : "py-3"} ${className ?? ""}`}>{children}</div>
+    </div>
+  );
 }
