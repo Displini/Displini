@@ -51,6 +51,12 @@ public struct DayKey: Hashable, Comparable, Sendable {
         return (0..<7).map { adding(days: $0 - offset, calendar: calendar) }
     }
 
+    /// The seven days that contain this day, in weeks counted from `center`, which is the middle day of its own week.
+    public func week(centeredOn center: DayKey) -> [DayKey] {
+        let offset = ((ordinal - center.ordinal + 3) % 7 + 7) % 7
+        return (0..<7).map { adding(days: $0 - offset) }
+    }
+
     /// Every day shown on a month page, in whole weeks.
     public func monthGrid(calendar: Calendar = .current) -> [DayKey] {
         let first = DayKey(year: year, month: month, day: 1)

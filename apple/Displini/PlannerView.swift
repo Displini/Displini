@@ -44,8 +44,9 @@ struct PlannerView: View {
             .featuresMenu()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Today") { withAnimation { selection.day = selection.today } }
-                        .disabled(selection.day == selection.today)
+                    if selection.day != selection.today {
+                        Button("Today") { withAnimation { selection.day = selection.today } }
+                    }
                 }
             }
         }
@@ -69,10 +70,6 @@ struct PlannerView: View {
     }
 
     private var title: String {
-        let day = selection.day, today = selection.today
-        if day == today { return String(localized: "Today") }
-        if day == today.adding(days: 1) { return String(localized: "Tomorrow") }
-        if day == today.adding(days: -1) { return String(localized: "Yesterday") }
-        return day.date().formatted(.dateTime.weekday(.wide).day().month(.wide))
+        selection.day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.wide))
     }
 }
