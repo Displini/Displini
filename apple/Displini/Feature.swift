@@ -167,14 +167,21 @@ private struct FeaturesMenu: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    Button("Features", systemImage: "line.3.horizontal") {
-                        Haptics.play(.tap)
-                        isPresented = true
-                    }
-                        .accessibilityIdentifier("featuresButton")
-                }
+                ToolbarItem(placement: .navigation) { FeaturesButton(isPresented: $isPresented) }
             }
             .sheet(isPresented: $isPresented) { FeaturesView() }
+    }
+}
+
+/// Opens the features menu. The view around it shows the menu, because a toolbar can't.
+struct FeaturesButton: View {
+    @Binding var isPresented: Bool
+
+    var body: some View {
+        Button("Features", systemImage: "line.3.horizontal") {
+            Haptics.play(.tap)
+            isPresented = true
+        }
+        .accessibilityIdentifier("featuresButton")
     }
 }

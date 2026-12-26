@@ -41,7 +41,13 @@ struct WeekStrip: View {
             Text(day.day, format: .number)
                 .font(isSelected ? .title3.bold() : .headline)
                 .foregroundStyle(isSelected ? Color("AccentText") : Color.primary)
-            Circle().fill(day == today ? Color.accentColor : .clear).frame(width: 5, height: 5)
+            if day.month == today.month {
+                Circle().fill(day == today ? Color.accentColor : .clear).frame(width: 5, height: 5)
+            } else {
+                Text(day.date().formatted(.dateTime.month(.abbreviated)))
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+            }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
