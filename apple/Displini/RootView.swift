@@ -79,10 +79,11 @@ struct RootView: View {
                 isTyping = false
             }
         #endif
+            // Needs the calendar, so it stays above the environment.
+            .modifier(WelcomeSheet())
             .environment(selection)
             .environment(calendar)
             .sheet(item: $editor) { TaskEditor(request: $0) }
-            .modifier(WelcomeSheet())
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))
             .preferredColorScheme(appearance.colorScheme)
             .onChange(of: scenePhase, initial: true) {
