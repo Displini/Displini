@@ -33,7 +33,7 @@ struct WaterView: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(.primary)
-                HStack {
+                HStack(spacing: 8) {
                     AmountField("Other amount", value: $customAmount, unit: unit.rawValue)
                     Button("Add") {
                         log(customAmount)

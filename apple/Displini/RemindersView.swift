@@ -91,6 +91,7 @@ struct RemindersView: View {
             }
             TaskRow(task: task, day: day, editor: $editor) { moveToToday(task) }
         }
+        .keepsSwipesFromTabs()
         .swipeActions(edge: .leading) {
             if task.completedAt == nil {
                 Button("Today", systemImage: "calendar.badge.plus") { moveToToday(task) }

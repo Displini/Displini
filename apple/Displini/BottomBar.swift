@@ -80,7 +80,7 @@ struct BottomBar: View {
 }
 
 extension EnvironmentValues {
-    /// The room the floating bar takes, or 0 while it is hidden.
+    /// The room the floating bar takes, or the keyboard while someone is typing.
     @Entry var bottomBarHeight = 0.0
 }
 

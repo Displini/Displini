@@ -82,7 +82,7 @@ struct TimelineRowView<Content: View>: View {
                     label(currentMinute)
                 }
                 .fontWeight(.bold)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color("AccentText"))
                 .offset(y: nowTop)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Now \(TimeText.clock(currentMinute))")
