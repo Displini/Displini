@@ -71,6 +71,7 @@ struct RootView: View {
         #endif
             .environment(selection)
             .environment(calendar)
+            .checksMail()
             .sheet(item: $editor) { TaskEditor(request: $0) }
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))
             .preferredColorScheme(appearance.colorScheme)

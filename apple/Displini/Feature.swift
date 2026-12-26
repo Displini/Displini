@@ -84,6 +84,7 @@ struct FeaturesView: View {
                     }
                 }
                 Section {
+                    NavigationLink { MailView() } label: { Label("Events from Email", systemImage: "envelope") }
                     NavigationLink { StatisticsView() } label: { Label("Statistics", systemImage: "chart.bar") }
                     NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
                 }

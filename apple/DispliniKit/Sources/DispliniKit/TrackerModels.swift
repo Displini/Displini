@@ -250,6 +250,7 @@ public enum DispliniSchema {
         [
             PlannerTask.self, Medication.self, WeeklyBlock.self, SleepSchedule.self,
             JournalEntry.self, CycleDay.self, Meal.self, WaterDrink.self,
+            MailAccount.self, EventSuggestion.self,
         ]
     }
 }

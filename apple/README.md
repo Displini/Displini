@@ -22,6 +22,8 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - The assistant never sees medication or cycle entries.
 - On iPhone and iPad the four tabs are pages, so all of them stay alive next to each other. Anything that must happen on one tab only can't rely on `onAppear`.
 - Give feedback through `Haptics.play`, which follows the setting.
+- Email is read over IMAP, straight from the device to the mail server, with an app password from the keychain. The inbox is opened read-only. Nothing from an email reaches a day until the person taps Add, and a date found by the language model counts only if the email itself contains it (`DateMentions`).
+- `-sampleMail` is a launch argument that replaces every mail server with a sample one. Sign in as `sample@example.com` with the password `sample`. It exists only in debug builds.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan
@@ -31,11 +33,12 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 3. **Calendar**: a month with tasks and Apple Calendar events. Built.
 4. **AI**: plans reminders into free time on every device, and chats through Apple's on-device model where Apple Intelligence is available. Built.
 5. **Trackers**: work, school, cycle, medication, water, food, sport, sleep and journal, with statistics and settings. Built.
-6. **Onboarding and widgets**.
-7. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
-8. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
-9. **TestFlight and the App Store.** Needs the same paid account.
-10. **Web**.
+6. **Events from email**: suggests appointments, reservations and tickets from iCloud, Gmail and other IMAP inboxes. Built. Outlook needs an app registration at Microsoft first.
+7. **Onboarding and widgets**.
+8. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
+9. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
+10. **TestFlight and the App Store.** Needs the same paid account.
+11. **Web**.
 
 ## What carries over from the web app
 

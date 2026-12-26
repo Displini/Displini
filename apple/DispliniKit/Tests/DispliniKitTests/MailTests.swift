@@ -1,0 +1,266 @@
+import Foundation
+import Testing
+@testable import DispliniKit
+
+private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
+private let day = DayKey(year: 2027, month: 1, day: 5)
+
+private func message(_ raw: String) -> MailMessage { MailMessage(raw: Data(raw.utf8)) }
+
+private func invitation(_ lines: String, header: String = "") -> [MailEvent] {
+    Invitation.events(
+        in: "BEGIN:VCALENDAR\r\n\(header)BEGIN:VEVENT\r\n\(lines)\r\nEND:VEVENT\r\nEND:VCALENDAR", timeZone: amsterdam
+    )
+}
+
+struct MailMessageTests {
+    @Test func decodesHeaders() {
+        let mail = message("""
+        From: =?UTF-8?Q?Caf=C3=A9_Zo?= <cafe@example.com>
+        Subject: =?utf-8?B?QWZzcHJhYWs=?= =?utf-8?Q?_bij_ons?=
+         morgen
+
+        Hoi
+        """)
+        #expect(mail.sender == "Café Zo")
+        #expect(mail.subject == "Afspraak bij ons morgen")
+        #expect(mail.text == "Hoi")
+    }
+
+    @Test func usesTheAddressWhenThereIsNoName() {
+        #expect(message("From: <a@example.com>\n\nHi").sender == "a@example.com")
+        #expect(message("From: a@example.com\n\nHi").sender == "a@example.com")
+    }
+
+    @Test func readsNestedPartsAndSkipsAttachments() {
+        let mail = message("""
+        Content-Type: multipart/mixed; boundary=outer
+
+        --outer
+        Content-Type: multipart/alternative; boundary="inner"
+
+        --inner
+        Content-Type: text/plain; charset=iso-8859-1
+        Content-Transfer-Encoding: quoted-printable
+
+        Uw afspraak is om 14:20 bij caf=E9 =
+        Zo
+        --inner
+        Content-Type: text/html
+
+        <p>Uw afspraak</p>
+        --inner--
+        --outer
+        Content-Type: text/plain
+        Content-Disposition: attachment; filename="log.txt"
+
+        secret
+        --outer
+        Content-Type: application/octet-stream; name="Invite.ICS"
+        Content-Transfer-Encoding: base64
+
+        QkVHSU46VkNBTEVOREFS
+        --outer--
+        """)
+        #expect(mail.text.contains("bij café Zo"))
+        #expect(!mail.text.contains("secret"))
+        #expect(mail.invitations == ["BEGIN:VCALENDAR"])
+    }
+
+    @Test func survivesMessagesThatWereCutOff() {
+        let whole = SampleMailServer.inbox(on: day)[0]
+        for length in stride(from: 0, to: whole.utf8.count, by: 7) {
+            _ = MailMessage(raw: Data(whole.utf8.prefix(length))).statedEvents()
+        }
+        #expect(message("Content-Type: multipart/mixed; boundary=a\n\n--a\nContent-Type: text/plain\n\nHal").text == "Hal")
+    }
+
+    @Test func turnsMarkupIntoLines() {
+        let html = "<head><style>p{}</style></head><!-- <p>no</p> --><P>Tom &amp; Jan</P><td>14:20</td><td>uur</td>"
+            + "<script>bad()</script><br/>&#8364;5 &unknown; 3 < 4"
+        #expect(HTMLText.plain(html) == "Tom & Jan\n14:20 uur\n€5 &unknown; 3")
+        #expect(HTMLText.plain("<p>a\n b") == "a b")
+    }
+}
+
+struct InvitationTests {
+    @Test func convertsToTheDevicesClock() {
+        let utc = invitation("UID:1\r\nSUMMARY:Call\r\nDTSTART:20270105T090000Z\r\nDTEND:20270105T094500Z")
+        #expect(utc.first?.startMinute == 600)
+        #expect(utc.first?.durationMinutes == 45)
+        let outlook = invitation("SUMMARY:Call\r\nDTSTART;TZID=\"GMT Standard Time\":20270105T233000\r\nDURATION:PT1H30M")
+        #expect(outlook.first?.day == day.adding(days: 1))
+        #expect(outlook.first?.startMinute == 30)
+        #expect(outlook.first?.durationMinutes == 90)
+    }
+
+    @Test func readsAllDayAndFoldedText() {
+        let event = invitation("SUMMARY:Long \r\n name\\, yes\r\nDTSTART;VALUE=DATE:20270105").first
+        #expect(event == MailEvent(title: "Long name, yes", emoji: "📅", day: day, startMinute: nil))
+    }
+
+    @Test func ignoresCancellationsAnswersAndAlarms() {
+        let start = "SUMMARY:Call\r\nDTSTART:20270105T090000"
+        #expect(invitation(start, header: "METHOD:CANCEL\r\n").isEmpty)
+        #expect(invitation(start, header: "METHOD:REPLY\r\n").isEmpty)
+        #expect(invitation(start + "\r\nSTATUS:CANCELLED").isEmpty)
+        #expect(invitation("DTSTART:20271305T090000\r\nSUMMARY:x").isEmpty)
+        let alarm = invitation(start + "\r\nBEGIN:VALARM\r\nDURATION:PT5M\r\nEND:VALARM")
+        #expect(alarm.first?.durationMinutes == 60)
+    }
+}
+
+struct BookingTests {
+    @Test func readsAFlightInLocalTimes() {
+        let events = Booking.events(in: """
+        [{"@type":"FlightReservation","reservationFor":{"flightNumber":"1001","airline":{"iataCode":"KL"},
+        "departureAirport":{"iataCode":"AMS","name":"Schiphol"},"arrivalAirport":{"iataCode":"LHR"},
+        "departureTime":"2027-01-05T09:30:00+01:00","arrivalTime":"2027-01-05T09:50:00+00:00"}}]
+        """, timeZone: TimeZone(identifier: "America/New_York")!)
+        #expect(events.first?.title == "KL1001 AMS → LHR")
+        #expect(events.first?.startMinute == 9 * 60 + 30)
+        #expect(events.first?.durationMinutes == 80)
+        #expect(events.first?.location == "Schiphol")
+    }
+
+    @Test func readsAHotelAndSkipsCancelledOnes() {
+        func hotel(_ status: String) -> [MailEvent] {
+            Booking.events(in: """
+            {"@graph":[{"@type":"http://schema.org/LodgingReservation","reservationStatus":"\(status)",
+            "checkinDate":"2027-01-05","checkoutDate":"2027-01-08","reservationFor":{"name":"Hotel &amp; Spa"}}]}
+            """, timeZone: amsterdam)
+        }
+        #expect(hotel("Confirmed").first?.title == "Hotel & Spa")
+        #expect(hotel("Confirmed").first?.startMinute == nil)
+        #expect(hotel("http://schema.org/ReservationCancelled").isEmpty)
+        #expect(Booking.events(in: "not json", timeZone: amsterdam).isEmpty)
+        #expect(Booking.events(in: #"{"@type":"Event","name":"Ad","startDate":"2027-01-05"}"#, timeZone: amsterdam).isEmpty)
+    }
+}
+
+struct DateMentionsTests {
+    private func mentions(_ text: String) -> DateMentions {
+        DateMentions(text: text, sent: DayKey(year: 2026, month: 12, day: 31), locale: Locale(identifier: "nl_NL"))
+    }
+
+    @Test(arguments: [
+        "op dinsdag 5 januari 2027", "on January 5th", "op 05-01-2027", "on 1/5/2027", "the 5th of January",
+        "2027-01-05", "komende dinsdag om 14:20", "Jan. 5", "5 jan",
+    ])
+    func findsTheDay(text: String) {
+        #expect(mentions(text).mentions(day))
+        #expect(mentions(text).mayHoldEvent)
+    }
+
+    @Test(arguments: ["op 15 januari", "op 5 februari", "order 5", "05-02-2027", "op woensdag om 14:20", "January 50"])
+    func rejectsAnotherDay(text: String) {
+        #expect(!mentions(text).mentions(day))
+    }
+
+    @Test func readsRelativeDays() {
+        #expect(mentions("Tot morgen om 9:00!").mentions(DayKey(year: 2027, month: 1, day: 1)))
+        #expect(!mentions("Tot morgen om 9:00!").mentions(day))
+    }
+
+    @Test func skipsTextWithoutAPlannedMoment() {
+        #expect(!mentions("Korting van 20% op alles, vanaf 9.99").mayHoldEvent)
+        #expect(!mentions("Goedemorgen! Fijn weekend").mayHoldEvent)
+    }
+
+    @Test func findsTheTime() {
+        #expect(mentions("om 14:20 uur").mentions(minute: 860))
+        #expect(mentions("om 14.20").mentions(minute: 860))
+        #expect(mentions("at 2:20 PM").mentions(minute: 860))
+        #expect(mentions("at 2pm").mentions(minute: 840))
+        #expect(mentions("om 9 uur").mentions(minute: 540))
+        #expect(!mentions("om 14:20").mentions(minute: 840))
+        #expect(!mentions("at 2:20 pm").mentions(minute: 140))
+    }
+
+    @Test func correctsWhatAModelRead() {
+        let text = mentions("Uw afspraak: dinsdag 5 januari om 14:20 uur")
+        // The model often assumes the year of the email.
+        #expect(text.confirmed(year: 2026, month: 1, day: 5, minute: 860)?.day == day)
+        #expect(text.confirmed(year: 2027, month: 1, day: 5, minute: 860)?.minute == 860)
+        #expect(text.confirmed(year: 2027, month: 1, day: 5, minute: 900)?.minute == nil)
+        #expect(text.confirmed(year: 2027, month: 1, day: 6, minute: 860) == nil)
+        #expect(text.confirmed(year: 2027, month: 13, day: 5, minute: nil) == nil)
+        #expect(mentions("5 januari 2026").confirmed(year: 2026, month: 1, day: 5, minute: nil) == nil)
+    }
+}
+
+struct MailServerTests {
+    @Test func findsTheServer() {
+        #expect(MailServer(address: "me@icloud.com")?.userNames == ["me", "me@icloud.com"])
+        #expect(MailServer(address: " Me@Gmail.com ")?.host == "imap.gmail.com")
+        #expect(MailServer(address: "me@hotmail.nl")?.provider == .microsoft)
+        #expect(MailServer(address: "me@example.nl")?.host == "imap.example.nl")
+        for wrong in ["me", "me@", "@a.nl", "me@a", "a b@c.nl", "a@b@c.nl", "me@a."] {
+            #expect(MailServer(address: wrong) == nil)
+        }
+        #expect(MailServer(address: "me@gmail.com")?.cleaned(password: "ab cd") == "abcd")
+        #expect(MailServer(address: "me@example.nl")?.cleaned(password: "ab cd") == "ab cd")
+    }
+}
+
+struct IMAPClientTests {
+    @Test(arguments: [1, 7, 100_000])
+    func readsTheInbox(pieceSize: Int) async throws {
+        let server = SampleMailServer(messages: SampleMailServer.inbox(on: day), pieceSize: pieceSize)
+        let client = IMAPClient(transport: server)
+        try await client.signIn(names: ["sample"], password: SampleMailServer.password)
+        #expect(try await client.openInbox().validity == 7)
+        let ids = try await client.messageIDs(after: 0, since: day)
+        #expect(ids == [1, 2, 3, 4])
+
+        var events: [MailEvent] = []
+        for id in ids {
+            let mail = try #require(try await client.message(id))
+            #expect(abs(mail.received.timeIntervalSinceNow) < 2 * 86_400)
+            events += mail.content.statedEvents(timeZone: amsterdam)
+        }
+        #expect(events.map(\.title) == ["Project kickoff", "Bistro Example"])
+        #expect(events.map(\.startMinute) == [600, 1170])
+        #expect(events.first?.location == "Main street 1, Utrecht")
+        #expect(try await client.message(99) == nil)
+        #expect(try await client.messageIDs(after: 4, since: day).isEmpty)
+        await client.signOut()
+    }
+
+    @Test func triesEveryNameAndReportsARefusal() async {
+        let server = SampleMailServer(messages: [])
+        await #expect(throws: MailError.signInRefused) {
+            try await IMAPClient(transport: server).signIn(names: ["me", "me@icloud.com"], password: "wrong \"one\"")
+        }
+        let commands = await server.commands
+        #expect(commands == [#"A1 LOGIN "me" "wrong \"one\"""#, #"A2 LOGIN "me@icloud.com" "wrong \"one\"""#])
+    }
+
+    @Test func neverSendsAPasswordThatHoldsACommand() async {
+        let server = SampleMailServer(messages: [])
+        await #expect(throws: MailError.signInRefused) {
+            try await IMAPClient(transport: server).signIn(names: ["me"], password: "x\"\r\nA2 DELETE INBOX")
+        }
+        #expect(await server.commands.isEmpty)
+    }
+
+    @Test func reportsAClosedConnection() async {
+        struct Closed: MailTransport {
+            func send(_ data: Data) {}
+            func receive() -> Data { Data() }
+            func close() {}
+        }
+        await #expect(throws: MailError.unreachable) {
+            try await IMAPClient(transport: Closed()).signIn(names: ["me"], password: "x")
+        }
+    }
+
+    @Test func dentistLetterPassesTheChecks() {
+        let letter = message(SampleMailServer.inbox(on: day)[2])
+        let mentions = DateMentions(text: letter.text, sent: day.adding(days: -7))
+        #expect(letter.statedEvents().isEmpty)
+        #expect(mentions.mayHoldEvent && mentions.mentions(day) && mentions.mentions(minute: 860))
+        let news = message(SampleMailServer.inbox(on: day)[3])
+        #expect(!DateMentions(text: news.text, sent: day).mayHoldEvent)
+    }
+}
