@@ -13,6 +13,8 @@ struct TaskEditor: View {
     private let occurrence: DayKey?
     @State private var draft: Draft
     @State private var alertsAreOff = false
+    /// Whether the icons and colors are open.
+    @State private var picksLook = false
     @State private var confirmsDelete = false
 
     /// What is being edited. The task itself changes only on Save.
@@ -33,7 +35,10 @@ struct TaskEditor: View {
         var checked: Set<UUID> = []
     }
 
-    private static let emojis = ["📝", "💪", "🍽️", "💧", "📚", "💼", "🧘", "🛒", "🧹", "📞", "🚗", "😴"]
+    private static let emojis = [
+        "📝", "💪", "🍽️", "💧", "📚", "💼", "🧘", "🛒", "🧹", "📞", "🚗", "😴",
+        "🏃", "☕️", "🎂", "🎮", "🎵", "✈️", "🐶", "🌱", "💊", "💡", "💰", "❤️"
+    ]
     static let durations = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240]
 
     init(request: EditorRequest) {
@@ -75,17 +80,18 @@ struct TaskEditor: View {
         NavigationStack {
             CardForm {
                 Section {
-                    TextField("What do you need to do?", text: $draft.title)
-                        .focused($titleFocused)
-                        .accessibilityIdentifier("taskTitle")
-                    EmojiPicker(choices: Self.emojis, selection: $draft.emoji)
-                    PalettePicker("Color", selection: $draft.colorHex)
-                    Toggle("Important", isOn: $draft.isImportant)
+                    titleRow
+                    if picksLook {
+                        EmojiGrid(choices: Self.emojis, selection: $draft.emoji)
+                        PalettePicker("Color", selection: $draft.colorHex)
+                    }
                 }
                 scheduleSection
                 checklistSection
                 Section("Notes") {
-                    TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(3...8).labelsHidden()
+                    TextField("Notes", text: $draft.notes, prompt: Text("Add notes"), axis: .vertical)
+                        .lineLimit(1...8)
+                        .labelsHidden()
                 }
                 if let existing {
                     Button("Delete Task", role: .destructive) {
@@ -124,24 +130,87 @@ struct TaskEditor: View {
         return draft.hasDay ? "New Task" : "New Reminder"
     }
 
+    private var titleRow: some View {
+        HStack(spacing: 12) {
+            Button {
+                Haptics.play(.selection)
+                // The icons need the room that the keyboard takes.
+                if !picksLook { titleFocused = false }
+                withAnimation(.snappy) { picksLook.toggle() }
+            } label: {
+                EmojiBadge(emoji: draft.emoji, color: Color(hex: draft.colorHex))
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: picksLook ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 18, height: 18)
+                            .background(Color("Card"), in: .circle)
+                            .overlay { Circle().strokeBorder(Color("Track")) }
+                            .offset(x: 4, y: 4)
+                    }
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Icon and color")
+            .accessibilityValue(draft.emoji)
+            .accessibilityIdentifier("iconAndColor")
+
+            TextField("Title", text: $draft.title, prompt: Text("What do you need to do?"))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .font(.title3.weight(.semibold))
+                .focused($titleFocused)
+                .submitLabel(.done)
+                .accessibilityIdentifier("taskTitle")
+
+            Button {
+                Haptics.play(.selection)
+                draft.isImportant.toggle()
+            } label: {
+                Image(systemName: draft.isImportant ? "flag.fill" : "flag")
+                    .font(.title3)
+                    .foregroundStyle(draft.isImportant ? .red : Color.muted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, -12)
+            .accessibilityLabel("Important")
+            .accessibilityAddTraits(draft.isImportant ? .isSelected : [])
+        }
+        .padding(.vertical, 4)
+    }
+
     private var scheduleSection: some View {
         Section {
-            Toggle("Schedule", isOn: $draft.hasDay.animation())
+            Toggle(isOn: $draft.hasDay.animation()) { FieldLabel("Schedule", symbol: "calendar") }
             if draft.hasDay {
-                DatePicker(draft.repeatRule == nil ? "Date" : "Starts", selection: $draft.date, displayedComponents: .date)
-                Toggle("All day", isOn: $draft.isAllDay.animation())
-                if !draft.isAllDay {
-                    DatePicker("Time", selection: $draft.start, displayedComponents: .hourAndMinute)
-                    Picker("Length", selection: $draft.duration) {
-                        ForEach(durationChoices, id: \.self) { Text(TimeText.duration($0)).tag($0) }
-                    }
-                    AlertPicker(selection: $draft.alert)
+                DatePicker(selection: $draft.date, displayedComponents: .date) {
+                    FieldLabel(draft.repeatRule == nil ? "Date" : "Starts", symbol: "calendar.day.timeline.left")
                 }
-                Picker("Repeat", selection: $draft.repeatRule) {
+                Toggle(isOn: $draft.isAllDay.animation()) { FieldLabel("All day", symbol: "sun.max") }
+                if !draft.isAllDay {
+                    DatePicker(selection: $draft.start, displayedComponents: .hourAndMinute) {
+                        FieldLabel("Time", symbol: "clock")
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            FieldLabel("Length", symbol: "hourglass")
+                            Spacer()
+                            Text("Ends \(endTime)").foregroundStyle(Color.muted)
+                        }
+                        DurationPicker(choices: durationChoices, selection: $draft.duration)
+                    }
+                    .padding(.vertical, 4)
+                    AlertPicker(selection: $draft.alert, symbol: "bell")
+                }
+                Picker(selection: $draft.repeatRule) {
                     Text("Never").tag(RepeatRule?.none)
                     ForEach(RepeatRule.allCases, id: \.self) { rule in
                         Text(repeatLabel(rule)).tag(RepeatRule?.some(rule))
                     }
+                } label: {
+                    FieldLabel("Repeat", symbol: "repeat")
                 }
             }
         } footer: {
@@ -181,6 +250,10 @@ struct TaskEditor: View {
             }
             Button("Add Item", systemImage: "plus", action: addItem).tint(.primary)
         }
+    }
+
+    private var endTime: String {
+        TimeText.clock((TimeText.minute(of: draft.start) + draft.duration) % Timeline.minutesPerDay)
     }
 
     /// Keeps a value that is not in the standard list, so opening a task never changes it.

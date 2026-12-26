@@ -49,6 +49,30 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
     }
 
+    func testNewTaskKeepsItsIconFlagAndLength() {
+        let app = launchEmpty()
+        addTask("Birthday", in: app) {
+            self.tapWhenStill(app.buttons["iconAndColor"].firstMatch)
+            self.tapWhenStill(app.buttons["🎂"].firstMatch)
+            self.capture("28-new-task-icons")
+            app.buttons["iconAndColor"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["🎂"].firstMatch.waitForNonExistence(timeout: 5))
+            app.buttons["Important"].firstMatch.tap()
+            let length = app.buttons["45m"].firstMatch
+            self.scroll(to: length, in: app)
+            self.tapWhenStill(length)
+            self.capture("29-new-task")
+        }
+        app.buttons["Edit Birthday"].firstMatch.tap()
+        let look = app.buttons["iconAndColor"].firstMatch
+        XCTAssertTrue(look.waitForExistence(timeout: 5))
+        XCTAssertEqual(look.value as? String, "🎂")
+        XCTAssertTrue(app.buttons["Important"].firstMatch.isSelected)
+        let length = app.buttons["45m"].firstMatch
+        scroll(to: length, in: app)
+        XCTAssertTrue(length.isSelected)
+    }
+
     func testAssistantPlansReminders() {
         let app = launchEmpty()
         openTab("Reminders", in: app)

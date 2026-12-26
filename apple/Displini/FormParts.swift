@@ -16,6 +16,108 @@ struct EmojiPicker: View {
     }
 }
 
+/// All icons at once, for a form that opens them on request.
+struct EmojiGrid: View {
+    let choices: [String]
+    @Binding var selection: String
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
+            // Keeps an icon that is not in the list, so opening an editor never changes it.
+            ForEach(choices.contains(selection) ? choices : [selection] + choices, id: \.self) { emoji in
+                Button {
+                    Haptics.play(.selection)
+                    selection = emoji
+                } label: {
+                    Text(emoji)
+                        .font(.title2)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(emoji == selection ? Color("Track") : .clear, in: .rect(cornerRadius: 8))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(emoji == selection ? .isSelected : [])
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}
+
+/// The name of a field, with its symbol in a column of its own so that all names line up.
+struct FieldLabel: View {
+    private let title: LocalizedStringKey
+    private let symbol: String
+
+    init(_ title: LocalizedStringKey, symbol: String) {
+        self.title = title
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(Color.muted)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            Text(title)
+        }
+    }
+}
+
+/// The usual lengths as buttons, and the others in a menu.
+struct DurationPicker: View {
+    private static let usual = [15, 30, 45, 60]
+
+    let choices: [Int]
+    @Binding var selection: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Self.usual, id: \.self) { minutes in
+                Button {
+                    Haptics.play(.selection)
+                    selection = minutes
+                } label: {
+                    chip(Text(TimeText.duration(minutes)), isOn: selection == minutes)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == minutes ? .isSelected : [])
+            }
+            Menu {
+                Picker("Length", selection: $selection) {
+                    ForEach(choices, id: \.self) { Text(TimeText.duration($0)).tag($0) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                chip(
+                    Self.usual.contains(selection) ? Text("More") : Text(TimeText.duration(selection)),
+                    isOn: !Self.usual.contains(selection)
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Other length")
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private func chip(_ text: Text, isOn: Bool) -> some View {
+        text
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(isOn ? Color.black : Color.primary)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isOn ? Color.brand : .clear)
+                    .strokeBorder(isOn ? .clear : Color("Track"))
+            }
+            .padding(.vertical, 4)
+            .contentShape(.rect)
+    }
+}
+
 struct PalettePicker: View {
     private let title: LocalizedStringKey
     @Binding private var selection: String
@@ -52,11 +154,14 @@ struct PalettePicker: View {
 /// Picks how long before the start an alert comes.
 struct AlertPicker: View {
     @Binding var selection: Int?
+    var symbol: String?
 
     var body: some View {
-        Picker("Alert", selection: $selection) {
+        Picker(selection: $selection) {
             Text("None").tag(Int?.none)
             ForEach(Reminder.leadTimes, id: \.self) { Text(label($0)).tag(Int?.some($0)) }
+        } label: {
+            if let symbol { FieldLabel("Alert", symbol: symbol) } else { Text("Alert") }
         }
     }
 
