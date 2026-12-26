@@ -1,5 +1,7 @@
 # 🌸 Displini
 
+> The native iPhone, iPad and Mac app is in [`apple/`](apple/README.md). The rest of this README describes the web app, whose code is on the `frontend-todo` branch.
+
 A comprehensive health, fitness, and productivity tracking application built with React, TypeScript, and modern web technologies.
 
 ![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
