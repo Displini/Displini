@@ -37,7 +37,7 @@ struct AssistantView: View {
             .scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .bottom, spacing: 0) { controls }
             .clearsBottomBar()
-            .background(Color("Page"))
+            .pageLook()
             .navigationTitle("AI Assistant")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -127,7 +127,10 @@ struct AssistantView: View {
                 .foregroundStyle(message.isFromPerson ? Color.black : Color.primary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(message.isFromPerson ? Color.brand : Color("Card"), in: .rect(cornerRadius: 18))
+                .background(
+                    message.isFromPerson ? AnyShapeStyle(Color.brandGradient) : AnyShapeStyle(Color("Card")),
+                    in: .rect(cornerRadius: 20, style: .continuous)
+                )
                 .textSelection(.enabled)
             ForEach(message.suggestions) { suggestionCard($0) }
         }

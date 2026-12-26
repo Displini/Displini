@@ -19,7 +19,7 @@ struct TimelineRowView<Content: View>: View {
     let onEditSleep: () -> Void
 
     private let timeWidth = 54.0
-    private let barWidth = 8.0
+    private let barWidth = 6.0
 
     private var progress: Double { moment.progress(of: row) }
 
@@ -38,11 +38,11 @@ struct TimelineRowView<Content: View>: View {
             content
                 .overlay {
                     if currentMinute != nil, !row.isGap {
-                        RoundedRectangle(cornerRadius: 12).strokeBorder(Color.brand, lineWidth: 2)
+                        CurrentCardBorder()
                     }
                 }
                 // Keeps cards that follow each other directly apart.
-                .padding(.vertical, row.isGap ? 0 : 3)
+                .padding(.vertical, row.isGap ? 0 : 5)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: minHeight)
@@ -61,7 +61,7 @@ struct TimelineRowView<Content: View>: View {
         }
     }
 
-    private let nowDotSize = 16.0
+    private let nowDotSize = 18.0
 
     /// Marks the current time on the bar.
     private var nowDot: some View {
@@ -69,13 +69,14 @@ struct TimelineRowView<Content: View>: View {
             .fill(Color.brand)
             .strokeBorder(Color("Page"), lineWidth: 3)
             .frame(width: nowDotSize, height: nowDotSize)
+            .background { Circle().fill(Color.brand.opacity(0.25)).padding(-5) }
             .accessibilityHidden(true)
     }
 
     private func bar(height: Double) -> some View {
         ZStack(alignment: .top) {
             Color("Track")
-            color?.opacity(0.4)
+            color?.opacity(0.45)
             if isMissed {
                 Stripes().fill(Color.brand)
             } else {
@@ -84,8 +85,8 @@ struct TimelineRowView<Content: View>: View {
         }
         .frame(width: barWidth, height: height)
         .clipShape(UnevenRoundedRectangle(
-            topLeadingRadius: isFirst ? 4 : 0, bottomLeadingRadius: isLast ? 4 : 0,
-            bottomTrailingRadius: isLast ? 4 : 0, topTrailingRadius: isFirst ? 4 : 0
+            topLeadingRadius: isFirst ? 3 : 0, bottomLeadingRadius: isLast ? 3 : 0,
+            bottomTrailingRadius: isLast ? 3 : 0, topTrailingRadius: isFirst ? 3 : 0
         ))
         .accessibilityHidden(true)
     }
@@ -99,10 +100,10 @@ struct TimelineRowView<Content: View>: View {
             if !row.isGap {
                 // The current time takes the place of a label it would cover.
                 if showsStart, nowTop.map({ $0 >= 18 }) ?? true {
-                    label(row.start)
+                    label(row.start).foregroundStyle(.secondary)
                 }
                 if showsEnd, row.end > row.start, nowTop.map({ $0 <= height - 36 }) ?? true {
-                    label(row.end).offset(y: height - 18)
+                    label(row.end).foregroundStyle(.secondary).offset(y: height - 18)
                 }
             }
             if let currentMinute, let nowTop {
@@ -124,7 +125,7 @@ struct TimelineRowView<Content: View>: View {
     }
 
     private func label(_ minute: Int) -> some View {
-        Text(TimeText.clock(minute)).font(.footnote).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+        Text(TimeText.clock(minute)).font(.footnote.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
     }
 
     private func marker(_ title: LocalizedStringKey, emoji: String) -> some View {

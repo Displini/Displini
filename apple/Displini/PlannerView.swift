@@ -42,7 +42,7 @@ struct PlannerView: View {
                 }
             }
             .clearsBottomBar()
-            .background(Color("Page"))
+            .pageLook()
             .navigationTitle("To Do")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

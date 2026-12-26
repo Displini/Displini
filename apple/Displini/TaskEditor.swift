@@ -95,6 +95,7 @@ struct TaskEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .pageLook()
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

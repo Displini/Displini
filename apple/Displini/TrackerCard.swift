@@ -10,10 +10,12 @@ struct TrackerCard: View {
 
     var body: some View {
         TrackerRow(item: item, day: day, overlapsEarlier: overlapsEarlier)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .cardBackground()
+            .cardBackground(
+                tint: Color(hex: item.colorHex), isFaded: item.isCheckable && item.isDone(on: day)
+            )
     }
 }
 
@@ -37,9 +39,7 @@ struct TrackerRow: View {
                         details
                         Spacer(minLength: 0)
                         if item.isCheckable {
-                            Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                                .font(.title3)
-                                .foregroundStyle(isDone ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
+                            CheckMark(isDone: isDone)
                         }
                     }
                     .contentShape(Rectangle())

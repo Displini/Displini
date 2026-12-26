@@ -39,7 +39,7 @@ struct CalendarView: View {
                 case .list: list
                 }
             }
-            .background(Color("Page"))
+            .pageLook()
             .navigationTitle("Calendar")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -156,7 +156,7 @@ struct CalendarView: View {
                 .opacity(day.month == selection.day.month ? 1 : 0.35)
                 .frame(width: 34, height: 34)
                 .background {
-                    Circle().fill(isSelected ? Color.brand : .clear)
+                    Circle().fill(isSelected ? AnyShapeStyle(Color.brandGradient) : AnyShapeStyle(.clear))
                     Circle().strokeBorder(day == selection.today ? Color.brand : .clear, lineWidth: 2)
                 }
             HStack(spacing: 2) {

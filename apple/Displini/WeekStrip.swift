@@ -2,7 +2,7 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// Seven days with today in the middle, each with a ring that fills as its tasks are done.
+/// Seven days with today in the middle, each with a line that fills as its tasks are done.
 struct WeekStrip: View {
     @Query(filter: #Predicate<PlannerTask> { $0.dayString != "" }) private var tasks: [PlannerTask]
     @Trackers() private var trackers
@@ -34,30 +34,41 @@ struct WeekStrip: View {
         let total = dayTasks.count + items.count
         let progress = total == 0 ? 0 : Double(done) / Double(total)
 
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         return VStack(spacing: 1) {
             Text(day.date().formatted(.dateTime.weekday(.abbreviated)))
-                .font(.caption2)
-                .foregroundStyle(isSelected ? AnyShapeStyle(Color.brandText) : AnyShapeStyle(.secondary))
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(isSelected ? AnyShapeStyle(.black.opacity(0.7)) : AnyShapeStyle(.secondary))
             Text(day.day, format: .number)
-                .font(isSelected ? .title3.bold() : .headline)
-                .foregroundStyle(isSelected ? Color.brandText : Color.primary)
+                .font(.title3.weight(.heavy))
+                .foregroundStyle(isSelected ? .black : day == today ? Color.brandText : .primary)
             if day.month == today.month {
-                Circle().fill(day == today ? Color.brand : .clear).frame(width: 5, height: 5)
+                Capsule()
+                    .fill(isSelected ? AnyShapeStyle(.black.opacity(0.2)) : AnyShapeStyle(Color("Track")))
+                    .frame(width: 20, height: 4)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(isSelected ? .black : Color.brand).frame(width: 20 * progress, height: 4)
+                    }
+                    .padding(.vertical, 3)
             } else {
                 Text(day.date().formatted(.dateTime.month(.abbreviated)))
-                    .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.black.opacity(0.7)) : AnyShapeStyle(.secondary))
             }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .frame(maxWidth: .infinity, minHeight: 58)
-        .overlay {
-            Capsule().inset(by: 2).stroke(Color.brand.opacity(0.25), lineWidth: isSelected ? 3.5 : 2.5)
-            Capsule().inset(by: 2).trim(from: 0, to: progress)
-                .stroke(Color.brand, style: StrokeStyle(lineWidth: isSelected ? 3.5 : 2.5, lineCap: .round))
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .background {
+            if isSelected {
+                shape.fill(Color.brandGradient).shadow(color: .brand.opacity(0.4), radius: 8, y: 4)
+            } else {
+                shape.fill(Color("Card").opacity(0.7))
+                shape.strokeBorder(day == today ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.primary.opacity(0.06)))
+            }
         }
-        .contentShape(Capsule())
+        .animation(.snappy, value: isSelected)
+        .contentShape(shape)
     }
 
     private func arrow(_ title: LocalizedStringKey, image: String, days: Int) -> some View {
@@ -67,7 +78,7 @@ struct WeekStrip: View {
             Label(title, systemImage: image)
                 .labelStyle(.iconOnly)
                 .font(.footnote)
-                .frame(width: 22, height: 58)
+                .frame(width: 18, height: 64)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

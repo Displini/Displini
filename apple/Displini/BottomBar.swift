@@ -26,6 +26,7 @@ enum AppSection: Hashable, CaseIterable {
 struct BottomBar: View {
     @Binding var section: AppSection
     let onAdd: () -> Void
+    @Namespace private var selectedTab
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var heightClass
     #endif
@@ -45,11 +46,11 @@ struct BottomBar: View {
             tab(.toDo)
             Button(action: onAdd) {
                 Image(systemName: "plus")
-                    .font(.title2.weight(.semibold))
+                    .font(.title2.weight(.bold))
                     .foregroundStyle(.black)
                     .frame(width: isLow ? 40 : 52, height: isLow ? 40 : 52)
-                    .background(Color.brand, in: .circle)
-                    .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
+                    .background(Color.brandGradient, in: .circle)
+                    .shadow(color: .brand.opacity(0.45), radius: 9, y: 5)
             }
             .buttonStyle(.plain)
             .keyboardShortcut("n")
@@ -75,7 +76,7 @@ struct BottomBar: View {
                     .symbolVariant(isSelected ? .fill : .none)
                     .contentTransition(.symbolEffect(.replace))
                     .font(.title3)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(isSelected ? AnyShapeStyle(Color.brandText) : AnyShapeStyle(.secondary))
                     .frame(height: 24)
                 if !isLow {
                     Text(item.title)
@@ -86,6 +87,14 @@ struct BottomBar: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: isLow ? 44 : 48)
+            .background {
+                // Slides to the next tab.
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(Color.brand.opacity(0.18))
+                        .matchedGeometryEffect(id: "selected", in: selectedTab)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

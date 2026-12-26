@@ -42,6 +42,7 @@ struct StatisticsView: View {
                 row("Journal entries", entries.filter { $0.dayString.hasPrefix(prefix) }.count)
             }
         }
+        .pageLook()
         .navigationTitle("Statistics")
     }
 

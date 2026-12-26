@@ -231,7 +231,7 @@ struct GoalBar: View {
                 Text("\(value) of \(goal) \(unit)").foregroundStyle(.secondary).monospacedDigit()
             }
             .font(.subheadline)
-            ProgressView(value: goal > 0 ? min(1, Double(value) / Double(goal)) : 0).tint(color)
+            ProgressLine(value: value, goal: goal, color: color)
         }
         .animation(.snappy, value: value)
         .accessibilityElement(children: .combine)
@@ -286,6 +286,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
                 }
             }
             .formStyle(.grouped)
+            .pageLook()
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

@@ -24,9 +24,7 @@ struct TaskCard: View {
                         EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
                         details
                         Spacer(minLength: 0)
-                        Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                            .font(.title3)
-                            .foregroundStyle(isDone ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
+                        CheckMark(isDone: isDone)
                     }
                     .contentShape(Rectangle())
                 }
@@ -51,9 +49,9 @@ struct TaskCard: View {
             }
             if !task.checklist.isEmpty { checklist }
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .cardBackground()
+        .cardBackground(tint: Color(hex: task.colorHex), isFaded: isDone)
         .movesInTime(task)
         #if os(macOS)
         .contextMenu { menu }
@@ -84,8 +82,11 @@ struct TaskCard: View {
             }
             if let minutesLeft, !isDone {
                 Text("\(TimeText.duration(minutesLeft)) left")
-                    .font(.caption.weight(.semibold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(Color.brandText)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.brand.opacity(0.18), in: .capsule)
             }
             if !task.notes.isEmpty {
                 Text(task.notes).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
@@ -145,16 +146,9 @@ struct EventCard: View {
 
     var body: some View {
         EventRow(event: event)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .cardBackground()
-    }
-}
-
-extension View {
-    func cardBackground() -> some View {
-        background(Color("Card"), in: .rect(cornerRadius: 12))
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.08)) }
-            .shadow(color: .black.opacity(0.04), radius: 3, y: 1)
+            .cardBackground(tint: event.color)
     }
 }

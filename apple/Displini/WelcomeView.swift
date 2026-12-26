@@ -57,7 +57,7 @@ private struct WelcomeView: View {
             .frame(maxWidth: 420)
             .padding(24)
         }
-        .background(Color("Page"))
+        .pageLook()
         #if os(macOS)
         .frame(width: 480, height: 560)
         #endif

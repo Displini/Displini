@@ -66,6 +66,7 @@ struct RemindersView: View {
                     }
                 }
             }
+            .pageLook()
             .scrollDismissesKeyboard(.immediately)
             .clearsBottomBar()
             // Otherwise the keyboard returns when the editor closes, and hides the bottom bar.

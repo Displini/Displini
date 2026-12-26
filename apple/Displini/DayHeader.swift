@@ -53,7 +53,7 @@ struct DayHeader: View {
         text
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .cardBackground()
+            .cardBackground(tint: Color.brand)
     }
 
     private var water: some View {
@@ -73,24 +73,24 @@ struct DayHeader: View {
             .accessibilityLabel("Add \(waterUnit.quickAmounts[0]) \(waterUnit.rawValue) of water")
         }
         .padding(.leading, 12)
-        .cardBackground()
+        .cardBackground(tint: Feature.water.color)
     }
 
     private var food: some View {
         goal(.food, value: meals.reduce(0) { $0 + $1.calories }, of: calorieGoal, unit: "kcal")
             .padding(.horizontal, 12)
-            .cardBackground()
+            .cardBackground(tint: Feature.food.color)
     }
 
     private var steps: some View {
         goal(.steps, value: stepDays.map(\.total).max() ?? 0, of: stepGoal, unit: String(localized: "steps"))
             .padding(.horizontal, 12)
-            .cardBackground()
+            .cardBackground(tint: Feature.steps.color)
     }
 
     private func goal(_ feature: Feature, value: Int, of goal: Int, unit: String) -> some View {
         Button { opened = feature } label: {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 8) {
                 Label {
                     Text("\(value) / \(goal) \(unit)").monospacedDigit().contentTransition(.numericText())
                 } icon: {
@@ -99,9 +99,9 @@ struct DayHeader: View {
                 .font(.caption.weight(.medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                ProgressView(value: goal > 0 ? min(1, Double(value) / Double(goal)) : 0).tint(feature.color)
+                ProgressLine(value: value, goal: goal, color: feature.color)
             }
-            .frame(maxWidth: .infinity, minHeight: 56)
+            .frame(maxWidth: .infinity, minHeight: 62)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

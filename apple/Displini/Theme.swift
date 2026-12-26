@@ -23,6 +23,20 @@ enum Accent: String, CaseIterable {
     /// Dark enough for small text on a light page, and for white text on top of it.
     var dark: Color { Color(hex: hexes.dark) }
 
+    /// A neighbouring colour for the end of a gradient. Black text stays readable on it too.
+    var end: Color {
+        switch self {
+        case .blue: Color(hex: "5B8CFF")
+        case .teal: Color(hex: "30C4FF")
+        case .green: Color(hex: "2DD4BF")
+        case .yellow: Color(hex: "FFAA2B")
+        case .orange: Color(hex: "FF6B6B")
+        case .red: Color(hex: "FF7AC6")
+        case .pink: Color(hex: "B08CFF")
+        case .purple: Color(hex: "7C8CFF")
+        }
+    }
+
     private var hexes: (color: String, dark: String) {
         switch self {
         case .blue: ("30C4FF", "006AA3")
@@ -65,6 +79,11 @@ extension Color {
         let accent = Theme.shared.accent
         return Color(light: accent.dark, dark: accent.color)
     }
+    /// The accent colour for filled things, such as buttons and the selected day.
+    static var brandGradient: LinearGradient {
+        let accent = Theme.shared.accent
+        return LinearGradient(colors: [accent.color, accent.end], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
     /// The accent colour behind white text.
     static var brandDark: Color { Theme.shared.accent.dark }
 }
@@ -87,11 +106,15 @@ private extension Color {
 struct BrandButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .fontWeight(.semibold)
             .foregroundStyle(.black)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(Color.brand, in: .capsule)
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .background(Color.brandGradient, in: .capsule)
+            .shadow(color: .brand.opacity(0.35), radius: 8, y: 4)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
             .contentShape(.capsule)
     }
 }

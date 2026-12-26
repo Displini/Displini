@@ -169,11 +169,17 @@ struct DayView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 if !isOver(row) {
-                    Button("Add task") { editor = .newTask(day: day, startMinute: freeStart(in: row)) }
-                        .font(.footnote)
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(.primary)
+                    Button { editor = .newTask(day: day, startMinute: freeStart(in: row)) } label: {
+                        Label("Add task", systemImage: "plus")
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 28)
+                            .overlay {
+                                Capsule().strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                            }
+                            .contentShape(.capsule)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         case .shortBreak, .wake, .sleep:
@@ -280,30 +286,30 @@ struct DayProgress: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            number(total - done, "remaining")
+            number(total - done, "remaining", font: .title3)
             ZStack(alignment: .bottom) {
-                arc(to: 1).stroke(Color.brand.opacity(0.25), style: Self.line)
-                arc(to: total == 0 ? 0 : Double(done) / Double(total)).stroke(Color.brand, style: Self.line)
-                number(done, "completed")
+                arc(to: 1).stroke(Color("Track"), style: Self.line)
+                arc(to: total == 0 ? 0 : Double(done) / Double(total)).stroke(Color.brandGradient, style: Self.line)
+                number(done, "completed", font: .title)
             }
-            .frame(width: 116, height: 62)
-            number(total, "planned")
+            .frame(width: 124, height: 74)
+            number(total, "planned", font: .title3)
         }
         .animation(.snappy, value: done)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(done) of \(total) tasks completed")
     }
 
-    private static let line = StrokeStyle(lineWidth: 6, lineCap: .round)
+    private static let line = StrokeStyle(lineWidth: 9, lineCap: .round)
 
     private func arc(to fraction: Double) -> some Shape {
         HalfCircle().trim(from: 0, to: fraction)
     }
 
-    private func number(_ value: Int, _ label: LocalizedStringKey) -> some View {
+    private func number(_ value: Int, _ label: LocalizedStringKey, font: Font) -> some View {
         VStack(spacing: 0) {
-            Text(value, format: .number).font(.headline).contentTransition(.numericText())
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value, format: .number).font(font.weight(.heavy)).contentTransition(.numericText())
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
         }
         .frame(minWidth: 72)
     }
@@ -313,7 +319,7 @@ private struct HalfCircle: Shape {
     func path(in rect: CGRect) -> Path {
         Path {
             $0.addArc(
-                center: CGPoint(x: rect.midX, y: rect.maxY - 4),
+                center: CGPoint(x: rect.midX, y: rect.maxY - 5),
                 radius: min(rect.width / 2, rect.height) - 5,
                 startAngle: .degrees(180),
                 endAngle: .degrees(360),

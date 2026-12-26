@@ -92,6 +92,7 @@ struct FeaturesView: View {
                 }
                 .tint(.primary)
             }
+            .pageLook()
             .navigationTitle("Features")
             .navigationDestination(for: Feature.self) { FeatureScreen(feature: $0) }
             .toolbar {
@@ -107,12 +108,15 @@ struct FeaturesView: View {
 struct FeatureIcon: View {
     let feature: Feature
 
+    /// Whether the colour needs a white symbol.
+    private var isDark: Bool { [.sleep, .cycle, .steps].contains(feature) }
+
     var body: some View {
         Image(systemName: feature.symbol)
             .font(.footnote)
-            .foregroundStyle(feature.color)
-            .frame(width: 30, height: 30)
-            .background(feature.color.opacity(0.15), in: .circle)
+            .foregroundStyle(isDark ? .white : .black.opacity(0.75))
+            .frame(width: 32, height: 32)
+            .background(feature.color.gradient, in: .rect(cornerRadius: 10, style: .continuous))
     }
 }
 
@@ -135,6 +139,7 @@ struct FeatureScreen: View {
             }
         }
         .formStyle(.grouped)
+        .pageLook()
         .navigationTitle(feature.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

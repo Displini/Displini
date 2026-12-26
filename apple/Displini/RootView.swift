@@ -58,7 +58,7 @@ struct RootView: View {
     var body: some View {
         pages
             .environment(\.bottomBarHeight, isTyping ? keyboardHeight : barHeight)
-            .background(Color("Page"))
+            .background { PageBackground() }
             .overlay(alignment: .bottom) {
                 // Makes room for the keyboard.
                 if !isTyping {
@@ -87,6 +87,7 @@ struct RootView: View {
             .environment(steps)
             .sheet(item: $editor) { TaskEditor(request: $0) }
             .tint(Color.brand)
+            .fontDesign(.rounded)
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))
             .preferredColorScheme(appearance.colorScheme)
             .onChange(of: scenePhase, initial: true) {

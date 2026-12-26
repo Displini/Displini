@@ -29,9 +29,7 @@ struct TaskRow: View {
             .accessibilityHint("Opens the task")
 
             Button { toggle() } label: {
-                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(isDone ? AnyShapeStyle(color) : AnyShapeStyle(.secondary))
+                CheckMark(isDone: isDone)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -101,8 +99,8 @@ struct EventRow: View {
         HStack(spacing: 12) {
             Image(systemName: "calendar")
                 .foregroundStyle(event.color)
-                .frame(width: 44, height: 44)
-                .background(event.color.opacity(0.15), in: .circle)
+                .frame(width: 46, height: 46)
+                .background(event.color.opacity(0.18), in: .rect(cornerRadius: 15, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 if !event.isAllDay {
@@ -128,8 +126,13 @@ struct EmojiBadge: View {
     var body: some View {
         Text(emoji)
             .font(.title2)
-            .frame(width: 44, height: 44)
-            .background(color, in: .circle)
+            .frame(width: 46, height: 46)
+            .background(
+                LinearGradient(
+                    colors: [color.opacity(0.6), color.opacity(0.28)], startPoint: .topLeading, endPoint: .bottomTrailing
+                ),
+                in: .rect(cornerRadius: 15, style: .continuous)
+            )
             .opacity(isDone ? 0.6 : 1)
             .accessibilityHidden(true)
     }

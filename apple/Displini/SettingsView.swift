@@ -131,6 +131,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .pageLook()
         .navigationTitle("Settings")
         // Also after coming back from the system's settings.
         .task(id: scenePhase) { alertsAreOff = await Notifications.areRefused() }

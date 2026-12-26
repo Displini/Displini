@@ -94,7 +94,7 @@ struct WeekGrid: View {
                     .foregroundStyle(day == selected ? Color.black : Color.primary)
                     .frame(width: 30, height: 30)
                     .background {
-                        Circle().fill(day == selected ? Color.brand : .clear)
+                        Circle().fill(day == selected ? AnyShapeStyle(Color.brandGradient) : AnyShapeStyle(.clear))
                         Circle().strokeBorder(day == today ? Color.brand : .clear, lineWidth: 2)
                     }
                 HStack(spacing: 2) {
@@ -189,8 +189,8 @@ struct WeekGrid: View {
                 .multilineTextAlignment(.leading)
                 .padding(2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(item.color.opacity(isBehind ? 0.15 : 0.4), in: .rect(cornerRadius: 4))
-                .background(isBehind ? Color.clear : Color("Page"), in: .rect(cornerRadius: 4))
+                .background(item.color.opacity(isBehind ? 0.15 : 0.4), in: .rect(cornerRadius: 6))
+                .background(isBehind ? Color.clear : Color("Card"), in: .rect(cornerRadius: 6))
                 .clipped()
                 .contentShape(Rectangle())
         }
