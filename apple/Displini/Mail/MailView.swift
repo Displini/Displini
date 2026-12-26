@@ -313,6 +313,8 @@ private struct ConnectMailView: View {
                     context: context
                 )
                 Haptics.play(.success)
+                // Otherwise iOS offers to save it, on top of the suggestions. An app password is only for this app.
+                self.password = ""
                 dismiss()
             } catch {
                 problem = error as? MailError ?? .unreachable

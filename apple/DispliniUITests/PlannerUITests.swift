@@ -162,11 +162,9 @@ final class PlannerUITests: XCTestCase {
         // A secure field starts over when it is edited again. Deleting covers the case where it does not.
         password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "sample")
         app.buttons["Connect"].firstMatch.tap()
-        // iOS can offer to save the password, on top of the app.
-        for owner in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
-            let notNow = owner.buttons["Not Now"].firstMatch
-            if notNow.waitForExistence(timeout: 3) { notNow.tap() }
-        }
+        // iOS can still offer to save the password, on top of the app.
+        let notNow = app.buttons["Not Now"].firstMatch
+        if notNow.waitForExistence(timeout: 10) { notNow.tap() }
 
         let add = app.buttons["Add Project kickoff"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 15))
