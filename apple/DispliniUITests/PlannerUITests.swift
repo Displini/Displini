@@ -62,8 +62,9 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         capture("8-assistant")
         add.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5), "The suggestion was not added")
         openTab("To Do", in: app)
-        XCTAssertTrue(app.buttons["Mark Call the bank as done"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Call the bank as done"].waitForExistence(timeout: 5), "The added task is not on the day")
     }
 
     func testRepeatingTaskIsDoneOneDayAtATime() {

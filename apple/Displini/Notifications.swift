@@ -8,7 +8,16 @@ import UserNotifications
 enum Notifications {
     /// Asks the first time, then returns the earlier answer.
     static func requestPermission() async -> Bool {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+        #if DEBUG
+        // The system's question would cover the screen at a random moment in a UI test.
+        if ProcessInfo.processInfo.arguments.contains("-resetData") { return false }
+        #endif
+        return (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+    }
+
+    /// True once the person has said no. Never asks.
+    static func areRefused() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
     /// Replaces all waiting alerts with the soonest ones, since the device holds a limited number.

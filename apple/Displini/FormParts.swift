@@ -251,12 +251,21 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
     private let title: LocalizedStringKey
     private let record: Record
     private let canSave: Bool
+    private let wantsAlerts: Bool
     private let fields: Fields
 
-    init(_ title: LocalizedStringKey, record: Record, canSave: Bool = true, @ViewBuilder fields: () -> Fields) {
+    /// `wantsAlerts` asks for permission when the person saves something that has alerts from the start.
+    init(
+        _ title: LocalizedStringKey,
+        record: Record,
+        canSave: Bool = true,
+        wantsAlerts: Bool = false,
+        @ViewBuilder fields: () -> Fields
+    ) {
         self.title = title
         self.record = record
         self.canSave = canSave
+        self.wantsAlerts = wantsAlerts
         self.fields = fields()
         _isNew = State(initialValue: record.modelContext == nil)
     }
@@ -292,6 +301,11 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
                             context.insert(record)
                         }
                         context.saveNow()
+                        if isNew && wantsAlerts {
+                            Task {
+                                if await Notifications.requestPermission() { Notifications.reschedule(from: context) }
+                            }
+                        }
                         dismiss()
                     }
                     .disabled(!canSave)
