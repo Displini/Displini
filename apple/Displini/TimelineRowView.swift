@@ -18,6 +18,7 @@ struct TimelineRowView<Content: View>: View {
 
     private let timeWidth = 54.0
     private let barWidth = 5.0
+    @ScaledMetric(relativeTo: .headline) private var titleLine = CardLayout.titleLine
 
     private var progress: Double { moment.progress(of: row) }
 
@@ -90,20 +91,22 @@ struct TimelineRowView<Content: View>: View {
     private func times(height: Double) -> some View {
         // Stays inside this row, so it never covers a time in the next one.
         let nowTop = currentMinute.map { _ in min(max(height * progress - 9, 0), height - 18) }
+        let startTop = CardLayout.titleTop + titleLine / 2 - 9
         ZStack(alignment: .topTrailing) {
             Color.clear
             if !row.isGap {
                 // The current time takes the place of a label it would cover.
-                if showsStart, nowTop.map({ $0 >= 27 }) ?? true {
-                    label(row.start).foregroundStyle(.secondary).offset(y: 9)
+                if showsStart, nowTop.map({ $0 >= startTop + 18 }) ?? true {
+                    label(row.start).foregroundStyle(.secondary).frame(height: 18).offset(y: startTop)
                 }
                 if showsEnd, row.end > row.start, nowTop.map({ $0 <= height - 36 }) ?? true {
-                    label(row.end).foregroundStyle(.secondary).offset(y: height - 18)
+                    label(row.end).foregroundStyle(.secondary).frame(height: 18).offset(y: height - 18)
                 }
             }
             if let currentMinute, let nowTop {
                 label(currentMinute)
                     .fontWeight(.semibold)
+                    .frame(height: 18)
                     .offset(y: nowTop)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Now \(TimeText.clock(currentMinute))")
@@ -130,7 +133,7 @@ struct TimelineRowView<Content: View>: View {
                     .frame(width: timeWidth, alignment: .trailing)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 bar(height: 40).padding(.leading, 8)
-                Text(title).font(.subheadline).padding(.leading, 23)
+                Text(title).font(.subheadline).padding(.leading, 20)
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())

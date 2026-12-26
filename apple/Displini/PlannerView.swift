@@ -28,7 +28,8 @@ struct PlannerView: View {
                         sidebar
                         Divider()
                         VStack(spacing: 0) {
-                            DaySummary(day: selection.day)
+                            DaySummary(day: selection.day).padding(.bottom, 12)
+                            Divider()
                             DayView(day: selection.day, editor: $editor)
                         }
                     }

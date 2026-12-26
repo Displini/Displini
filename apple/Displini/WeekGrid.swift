@@ -67,11 +67,12 @@ struct WeekGrid: View {
                         ForEach(days, id: \.self) { column($0) }
                     }
                     .background(alignment: .top) { lines }
-                    .padding(.vertical, 8)
+                    .padding(.bottom, 8)
                 }
+                // Keeps the first hour just below the edge, which would cut its label in half.
+                .contentMargins(.top, 10, for: .scrollContent)
                 .clearsBottomBar()
-                // Just below the edge, which would cut the first hour's label in half.
-                .onAppear { scroll.scrollTo(firstHour, anchor: UnitPoint(x: 0, y: 0.03)) }
+                .onAppear { scroll.scrollTo(firstHour, anchor: .top) }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -95,7 +96,7 @@ struct WeekGrid: View {
                     .frame(width: 30, height: 30)
                     .background {
                         Circle().fill(day == selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear))
-                        Circle().strokeBorder(day == today ? Color.brand : .clear, lineWidth: 2)
+                        Circle().strokeBorder(day == today && day != selected ? Color.brand : .clear, lineWidth: 2)
                     }
                 HStack(spacing: 2) {
                     ForEach(allDay.prefix(3)) { Circle().fill($0.color).frame(width: 5, height: 5) }

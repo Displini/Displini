@@ -38,6 +38,20 @@ struct CheckMark: View {
     }
 }
 
+/// Where the first line of a title on the timeline is, so its time can stand level with it.
+enum CardLayout {
+    static let badge = 42.0
+    /// From the badge's edge to the title.
+    static let titleLeading = badge + 12
+    /// Above the title: the space around the card and the space in it.
+    static let titleTop = 13.0
+    #if os(macOS)
+    static let titleLine = 16.0
+    #else
+    static let titleLine = 22.0
+    #endif
+}
+
 /// How far a goal is.
 struct ProgressLine: View {
     let value: Int
@@ -46,7 +60,8 @@ struct ProgressLine: View {
 
     var body: some View {
         Capsule()
-            .fill(Color("Track"))
+            // Not "Track", which is as dark as the cards of a list at night.
+            .fill(.primary.opacity(0.1))
             .overlay(alignment: .leading) {
                 GeometryReader { space in
                     Capsule()

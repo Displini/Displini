@@ -63,7 +63,9 @@ struct BottomBar: View {
         .frame(maxWidth: 480)
         .frame(maxWidth: .infinity)
         .background(Color("Page"), ignoresSafeAreaEdges: [.bottom, .horizontal])
-        .overlay(alignment: .top) { Rectangle().fill(Color("Track")).frame(height: 1) }
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color("Track")).frame(height: 1).ignoresSafeArea(edges: .horizontal)
+        }
     }
 
     private func tab(_ item: AppSection) -> some View {

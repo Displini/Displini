@@ -26,13 +26,15 @@ struct WaterView: View {
                 )
                 HStack {
                     ForEach(unit.quickAmounts, id: \.self) { amount in
-                        Button("+\(amount)") { log(amount) }
-                            .frame(maxWidth: .infinity)
-                            .accessibilityLabel("Add \(amount) \(unit.rawValue)")
+                        Button { log(amount) } label: {
+                            Text("+\(amount)").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                        }
+                        .accessibilityLabel("Add \(amount) \(unit.rawValue)")
                     }
                 }
                 .buttonStyle(.bordered)
                 .tint(.primary)
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 HStack(spacing: 8) {
                     AmountField("Other amount", value: $customAmount, unit: unit.rawValue)
                     Button("Add") {

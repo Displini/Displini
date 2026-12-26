@@ -67,7 +67,7 @@ struct TaskRow: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
-            HStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if task.isImportant {
                     Image(systemName: "flag.fill").font(.caption).foregroundStyle(.red)
                         .accessibilityLabel("Important")
@@ -125,7 +125,7 @@ struct EmojiBadge: View {
     var body: some View {
         Text(emoji)
             .font(.title2)
-            .frame(width: 42, height: 42)
+            .frame(width: CardLayout.badge, height: CardLayout.badge)
             .background(color, in: .circle)
             .opacity(isDone ? 0.45 : 1)
             .accessibilityHidden(true)

@@ -6,6 +6,7 @@ import SwiftUI
 struct TaskCard: View {
     @Environment(\.modelContext) private var context
     @Environment(TaskDrag.self) private var drag
+    @Environment(\.dynamicTypeSize) private var size
     let task: PlannerTask
     let day: DayKey
     let overlapsEarlier: Bool
@@ -18,13 +19,16 @@ struct TaskCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
+            HStack(alignment: .top, spacing: 4) {
                 Button(action: toggle) {
-                    HStack(spacing: 12) {
-                        EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                    HStack(alignment: .top, spacing: 12) {
+                        // Without it, a title in large text has room for its words.
+                        if !size.isAccessibilitySize {
+                            EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                        }
                         details
                         Spacer(minLength: 0)
-                        CheckMark(isDone: isDone)
+                        CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
                     }
                     .contentShape(Rectangle())
                 }
@@ -41,6 +45,7 @@ struct TaskCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .frame(height: CardLayout.badge)
                 .accessibilityLabel("Edit \(task.title)")
                 #if os(iOS)
                 // Not on the whole card: holding that picks it up, and a menu would get in the way of the finger.
@@ -73,11 +78,12 @@ struct TaskCard: View {
                 .font(.headline)
                 .strikethrough(isDone)
                 .foregroundStyle(isDone ? .secondary : .primary)
+                .fixedSize(horizontal: false, vertical: true)
             if let time = task.timelineItem {
                 Text(timeText(time))
                     .font(.footnote)
                     .monospacedDigit()
-                    .lineLimit(1)
+                    .lineLimit(size.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.7)
                     .foregroundStyle(.secondary)
             }
@@ -119,7 +125,7 @@ struct TaskCard: View {
                 context.saveNow()
             }
         )
-        .padding(.leading, 56)
+        .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
     }
 
     private var time: String {

@@ -22,21 +22,24 @@ struct TrackerRow: View {
     let day: DayKey
     var overlapsEarlier = false
     @State private var opensFeature = false
+    @Environment(\.dynamicTypeSize) private var size
 
     private var isDone: Bool { item.isDone(on: day) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
+            HStack(alignment: .top, spacing: 4) {
                 Button {
                     if item.isCheckable { toggle() } else { opensFeature = true }
                 } label: {
-                    HStack(spacing: 12) {
-                        EmojiBadge(emoji: item.emoji, color: Color(hex: item.colorHex), isDone: isDone)
+                    HStack(alignment: .top, spacing: 12) {
+                        if !size.isAccessibilitySize {
+                            EmojiBadge(emoji: item.emoji, color: Color(hex: item.colorHex), isDone: isDone)
+                        }
                         details
                         Spacer(minLength: 0)
                         if item.isCheckable {
-                            CheckMark(isDone: isDone)
+                            CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
                         }
                     }
                     .contentShape(Rectangle())
@@ -52,6 +55,7 @@ struct TrackerRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .frame(height: CardLayout.badge)
                 .accessibilityLabel(Text("Open \(Text(item.feature.title))"))
             }
             if let owner = item.checklistOwner, !item.checklist.isEmpty {
@@ -63,7 +67,7 @@ struct TrackerRow: View {
                         context.saveNow()
                     }
                 )
-                .padding(.leading, 56)
+                .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
             }
         }
         .padding(.vertical, 4)
@@ -81,6 +85,7 @@ struct TrackerRow: View {
                 .font(.headline)
                 .strikethrough(isDone)
                 .foregroundStyle(isDone ? .secondary : .primary)
+                .fixedSize(horizontal: false, vertical: true)
             if !item.detail.isEmpty {
                 Text(item.detail).font(.footnote).foregroundStyle(.secondary)
             }

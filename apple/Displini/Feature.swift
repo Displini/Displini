@@ -176,7 +176,7 @@ private struct FeaturesMenu: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar {
-                ToolbarItem(placement: .navigation) { FeaturesButton(isPresented: $isPresented) }
+                ToolbarItem(placement: .navigation) { FeaturesButton(isPresented: $isPresented).tint(.primary) }
             }
             .sheet(isPresented: $isPresented) { FeaturesView() }
     }
