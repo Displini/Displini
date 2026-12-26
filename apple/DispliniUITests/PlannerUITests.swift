@@ -63,7 +63,7 @@ final class PlannerUITests: XCTestCase {
             self.tapWhenStill(length)
             self.capture("29-new-task")
         }
-        app.buttons["Edit Birthday"].firstMatch.tap()
+        openEditor(of: "Birthday", in: app)
         let look = app.buttons["iconAndColor"].firstMatch
         XCTAssertTrue(look.waitForExistence(timeout: 5))
         XCTAssertEqual(look.value as? String, "🎂")
@@ -71,6 +71,57 @@ final class PlannerUITests: XCTestCase {
         let length = app.buttons["45m"].firstMatch
         scroll(to: length, in: app)
         XCTAssertTrue(length.isSelected)
+    }
+
+    func testSavedTaskCanBeUsedAgain() {
+        let app = launchEmpty()
+        addTask("Water plants", in: app) {
+            let keep = app.switches["Save for later use"].firstMatch
+            self.scroll(to: keep, in: app)
+            self.turnOn(keep)
+        }
+        app.buttons["addButton"].firstMatch.tap()
+        tapWhenStill(app.buttons["Use Water plants"].firstMatch)
+        capture("30-saved-tasks")
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        let cards = app.buttons.matching(identifier: "Mark Water plants as done")
+        let two = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: cards)
+        wait(for: [two], timeout: 10)
+    }
+
+    func testSleepRoutinesShowOnTheDay() {
+        let app = launchEmpty()
+        openFeature("sleep", in: app)
+        capture("31-sleep")
+        for routine in ["Start up", "Wind down"] {
+            let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", routine)).firstMatch
+            scroll(to: picker, in: app)
+            tapWhenStill(picker)
+            tapWhenStill(app.buttons["30m"].firstMatch)
+        }
+        capture("32-sleep-routines")
+        // A second schedule can be saved without a name.
+        let add = app.buttons["Add Schedule for Other Days"].firstMatch
+        scroll(to: add, in: app)
+        tapWhenStill(add)
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        capture("33-sleep-schedules")
+        closeFeature(in: app)
+        // The new schedule is for the weekend, so only a weekday surely has the routines.
+        let day = nextWeekday()
+        openTab("Calendar", in: app)
+        let cell = app.buttons[day.formatted(date: .complete, time: .omitted)].firstMatch
+        if !cell.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        tapWhenStill(cell)
+        openTab("To Do", in: app)
+        XCTAssertTrue(app.buttons["Mark Start up as done"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Wind down as done"].firstMatch.exists)
+    }
+
+    private func nextWeekday() -> Date {
+        (0..<7).lazy.map { Calendar.current.date(byAdding: .day, value: $0, to: Date())! }
+            .first { !Calendar.current.isDateInWeekend($0) }!
     }
 
     func testAssistantPlansReminders() {
@@ -133,12 +184,19 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 20))
         XCTAssertEqual(card.value as? String, after)
 
-        // Holding the card and letting go changes nothing, and holding the pencil opens the menu.
+        // Holding the card and letting go changes nothing, and swiping it either way shows its buttons.
         card.press(forDuration: 1.2)
         XCTAssertEqual(card.value as? String, after)
-        app.buttons["Edit Write plan"].firstMatch.press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
-        capture("18-menu")
+        XCTAssertFalse(app.buttons["Edit Write plan"].exists)
+        card.swipeRight()
+        XCTAssertTrue(app.buttons["Edit Write plan"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected, "The swipe opened another tab")
+        capture("18-swiped")
+        card.swipeLeft()
+        XCTAssertTrue(app.buttons["Edit Write plan"].waitForNonExistence(timeout: 5))
+        card.swipeLeft()
+        tapWhenStill(app.buttons["Delete Write plan"].firstMatch)
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5))
     }
 
     func testRepeatingTaskAsksWhichDaysToMove() {
@@ -399,6 +457,13 @@ final class PlannerUITests: XCTestCase {
     private func turnOn(_ toggle: XCUIElement) {
         let control = toggle.switches.firstMatch
         (control.exists ? control : toggle).tap()
+    }
+
+    private func openEditor(of title: String, in app: XCUIApplication) {
+        #if os(iOS)
+        app.buttons["Mark \(title) as done"].firstMatch.swipeLeft()
+        #endif
+        tapWhenStill(app.buttons["Edit \(title)"].firstMatch)
     }
 
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {

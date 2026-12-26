@@ -362,6 +362,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
     private let record: Record
     private let canSave: Bool
     private let wantsAlerts: Bool
+    private let onSave: () -> Void
     private let fields: Fields
 
     /// `wantsAlerts` asks for permission when the person saves something that has alerts from the start.
@@ -370,12 +371,14 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
         record: Record,
         canSave: Bool = true,
         wantsAlerts: Bool = false,
+        onSave: @escaping () -> Void = {},
         @ViewBuilder fields: () -> Fields
     ) {
         self.title = title
         self.record = record
         self.canSave = canSave
         self.wantsAlerts = wantsAlerts
+        self.onSave = onSave
         self.fields = fields()
         _isNew = State(initialValue: record.modelContext == nil)
     }
@@ -411,6 +414,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
                             Haptics.play(.success)
                             context.insert(record)
                         }
+                        onSave()
                         context.saveNow()
                         if isNew && wantsAlerts {
                             Task {

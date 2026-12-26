@@ -25,6 +25,8 @@ final class TaskDrag {
     /// Where the task goes, until that is saved.
     var move: Move?
     private(set) var task: PlannerTask?
+    /// The card that is swiped open. Only one is at a time.
+    var openCard: UUID?
     @ObservationIgnored private var anchor: Double?
     @ObservationIgnored private var firstY = 0.0
     @ObservationIgnored private var y = 0.0
@@ -33,6 +35,7 @@ final class TaskDrag {
     /// The task that was picked up. Nothing shows until it is over the day.
     func lift(_ task: PlannerTask) {
         cancel()
+        openCard = nil
         self.task = task
         start = task.startMinute ?? 0
     }
@@ -192,7 +195,10 @@ private struct TaskDropArea: ViewModifier {
             #if os(iOS)
             .onDrop(of: [.data], delegate: TaskDropDelegate(drag: drag))
             #endif
-            .onChange(of: day) { drag.cancel() }
+            .onChange(of: day) {
+                drag.cancel()
+                drag.openCard = nil
+            }
             .onChange(of: scenePhase) { if scenePhase == .background { drag.cancel() } }
             .onChange(of: drag.move) { _, move in
                 guard let move else { return }

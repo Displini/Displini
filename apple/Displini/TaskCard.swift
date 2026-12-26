@@ -2,7 +2,7 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// A task on the timeline. Tapping it marks it as done, and the pencil opens it.
+/// A task on the timeline. Tapping it marks it as done, and swiping it shows the button to edit it.
 struct TaskCard: View {
     @Environment(\.modelContext) private var context
     @Environment(TaskDrag.self) private var drag
@@ -37,8 +37,11 @@ struct TaskCard: View {
                 .accessibilityValue(time)
                 .accessibilityAction(named: "Move earlier") { step(later: false) }
                 .accessibilityAction(named: "Move later") { step(later: true) }
+                .accessibilityAction(named: "Edit") { edit() }
+                .accessibilityAction(named: "Delete") { delete() }
 
-                Button { editor = .edit(task, day: day) } label: {
+                #if os(macOS)
+                Button { edit() } label: {
                     Image(systemName: "pencil")
                         .foregroundStyle(Color.muted)
                         .frame(width: 36, height: 44)
@@ -47,9 +50,6 @@ struct TaskCard: View {
                 .buttonStyle(.plain)
                 .frame(height: CardLayout.badge)
                 .accessibilityLabel("Edit \(task.title)")
-                #if os(iOS)
-                // Not on the whole card: holding that picks it up, and a menu would get in the way of the finger.
-                .contextMenu { menu }
                 #endif
             }
             if !task.checklist.isEmpty { checklist }
@@ -59,17 +59,19 @@ struct TaskCard: View {
         .contentShape(.rect)
         .movesInTime(task)
         #if os(macOS)
-        .contextMenu { menu }
+        .contextMenu {
+            Button("Edit", systemImage: "pencil", action: edit)
+            Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+        }
         #endif
+        .swipesToEdit(task, onEdit: edit, onDelete: delete)
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
     }
 
-    @ViewBuilder
-    private var menu: some View {
-        Button("Edit", systemImage: "pencil") { editor = .edit(task, day: day) }
-        Button("Delete", systemImage: "trash", role: .destructive) {
-            if task.repeatRule == nil { context.remove(task) } else { confirmsDelete = true }
-        }
+    private func edit() { editor = .edit(task, day: day) }
+
+    private func delete() {
+        if task.repeatRule == nil { withAnimation(.snappy) { context.remove(task) } } else { confirmsDelete = true }
     }
 
     private var details: some View {

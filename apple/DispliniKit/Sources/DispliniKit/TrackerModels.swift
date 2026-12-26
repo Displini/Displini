@@ -260,11 +260,30 @@ public final class StepDay {
     public var total: Int { counted + added }
 }
 
+/// A task to use again, without a day or time.
+@Model
+public final class SavedTask {
+    public var id: UUID = UUID()
+    public var title: String = ""
+    public var emoji: String = "📝"
+    public var colorHex: String = "30C4FF"
+    public var notes: String = ""
+    public var isImportant: Bool = false
+    public var durationMinutes: Int = 30
+    /// Minutes before the start, or nil for no alert.
+    public var alertMinutesBefore: Int?
+    public var checklist: [ChecklistItem] = []
+    public var createdAt: Date = Date()
+
+    public init(title: String) { self.title = title }
+}
+
 public enum DispliniSchema {
     public static var models: [any PersistentModel.Type] {
         [
             PlannerTask.self, Medication.self, WeeklyBlock.self, SleepSchedule.self,
             JournalEntry.self, CycleDay.self, Meal.self, WaterDrink.self, StepDay.self,
+            SavedTask.self,
         ]
     }
 }

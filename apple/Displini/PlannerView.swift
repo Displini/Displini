@@ -28,7 +28,7 @@ struct PlannerView: View {
                         sidebar
                         Divider()
                         VStack(spacing: 0) {
-                            DaySummary(day: selection.day).padding(.bottom, 12)
+                            DayTitle(day: selection.day).padding(.vertical, 8)
                             Divider()
                             DayView(day: selection.day, editor: $editor)
                         }
@@ -76,9 +76,11 @@ struct PlannerView: View {
         .frame(width: 320)
     }
 
-    /// The menu, the day's progress and the way back to today in one row.
+    /// The menu, the day and the way back to today in one row.
     private var topRow: some View {
-        DaySummary(day: selection.day)
+        DayTitle(day: selection.day)
+            // Clear of the buttons on both sides.
+            .padding(.horizontal, 60)
             .overlay(alignment: .topLeading) {
                 FeaturesButton(isPresented: $showsFeatures)
                     .labelStyle(.iconOnly)

@@ -8,6 +8,7 @@ struct TaskEditor: View {
     @FocusState private var titleFocused: Bool
     @FocusState private var focusedItem: UUID?
 
+    @Query(sort: \SavedTask.createdAt, order: .reverse) private var savedTasks: [SavedTask]
     private let existing: PlannerTask?
     /// The day a repeating task was opened from. Its checklist is ticked for this day.
     private let occurrence: DayKey?
@@ -15,6 +16,8 @@ struct TaskEditor: View {
     @State private var alertsAreOff = false
     /// Whether the icons and colors are open.
     @State private var picksLook = false
+    /// Whether Save also keeps the task to use again.
+    @State private var keepsForLater = false
     @State private var confirmsDelete = false
 
     /// What is being edited. The task itself changes only on Save.
@@ -86,12 +89,18 @@ struct TaskEditor: View {
                         PalettePicker("Color", selection: $draft.colorHex)
                     }
                 }
+                if existing == nil { savedSection }
                 scheduleSection
                 checklistSection
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, prompt: Text("Add notes"), axis: .vertical)
                         .lineLimit(1...8)
                         .labelsHidden()
+                }
+                Section {
+                    Toggle(isOn: $keepsForLater) { FieldLabel("Save for later use", symbol: "bookmark") }
+                } footer: {
+                    Text("Keeps a copy under Saved tasks, at the top of New Task.")
                 }
                 if let existing {
                     Button("Delete Task", role: .destructive) {
@@ -179,6 +188,40 @@ struct TaskEditor: View {
             .accessibilityAddTraits(draft.isImportant ? .isSelected : [])
         }
         .padding(.vertical, 4)
+    }
+
+    private var savedSection: some View {
+        Section {
+            if savedTasks.isEmpty {
+                Text("Turn on \u{201C}Save for later use\u{201D} below, and the task shows up here.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.muted)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(savedTasks) { saved in
+                            Button { use(saved) } label: { Text("\(saved.emoji) \(saved.title)") }
+                                .buttonStyle(.quiet)
+                                .accessibilityLabel("Use \(saved.title)")
+                                .contextMenu {
+                                    Button("Remove from Saved Tasks", systemImage: "trash", role: .destructive) {
+                                        Haptics.play(.warning)
+                                        withAnimation { context.delete(saved) }
+                                        context.saveNow()
+                                    }
+                                }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+            }
+        } header: {
+            Text("Saved tasks")
+        } footer: {
+            if !savedTasks.isEmpty { Text("Hold one to remove it.") }
+        }
     }
 
     private var scheduleSection: some View {
@@ -284,6 +327,39 @@ struct TaskEditor: View {
         focusedItem = item.id
     }
 
+    /// Fills the form, but keeps the day and time that were already picked.
+    private func use(_ saved: SavedTask) {
+        Haptics.play(.selection)
+        titleFocused = false
+        withAnimation(.snappy) {
+            draft.title = saved.title
+            draft.emoji = saved.emoji
+            draft.colorHex = saved.colorHex
+            draft.notes = saved.notes
+            draft.isImportant = saved.isImportant
+            draft.duration = saved.durationMinutes
+            draft.alert = saved.alertMinutesBefore
+            draft.checklist = saved.checklist.map { ChecklistItem(text: $0.text) }
+            draft.checked = []
+        }
+    }
+
+    /// Saving a task with the same title again replaces the old copy.
+    private func keepForLater(_ items: [ChecklistItem]) {
+        let saved = savedTasks.first { $0.title.localizedCaseInsensitiveCompare(trimmedTitle) == .orderedSame }
+            ?? SavedTask(title: trimmedTitle)
+        saved.title = trimmedTitle
+        saved.emoji = draft.emoji
+        saved.colorHex = draft.colorHex
+        saved.notes = draft.notes
+        saved.isImportant = draft.isImportant
+        saved.durationMinutes = draft.duration
+        saved.alertMinutesBefore = draft.alert
+        saved.checklist = items
+        saved.createdAt = Date()
+        if saved.modelContext == nil { context.insert(saved) }
+    }
+
     private func save() {
         let task = existing ?? PlannerTask(title: trimmedTitle)
         task.title = trimmedTitle
@@ -309,6 +385,7 @@ struct TaskEditor: View {
         }
         task.checklist = items
 
+        if keepsForLater { keepForLater(items) }
         if existing == nil { context.insert(task) }
         Haptics.play(.success)
         context.saveNow()

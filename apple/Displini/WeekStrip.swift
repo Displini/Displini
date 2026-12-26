@@ -14,9 +14,11 @@ struct WeekStrip: View {
         HStack(spacing: 4) {
             arrow("Previous week", image: "chevron.left", days: -7)
             ForEach(selection.week(centeredOn: today), id: \.self) { day in
-                Button { selection = day } label: { label(for: day, trackers: trackers) }
+                let progress = progress(on: day, trackers: trackers)
+                Button { selection = day } label: { label(for: day, progress: progress) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
+                    .accessibilityValue(progress.total == 0 ? "" : "\(progress.done) of \(progress.total) tasks completed")
                     .accessibilityAddTraits(day == selection ? .isSelected : [])
             }
             arrow("Next week", image: "chevron.right", days: 7)
@@ -26,14 +28,16 @@ struct WeekStrip: View {
         .padding(.vertical, 12)
     }
 
-    private func label(for day: DayKey, trackers: TrackerData) -> some View {
-        let isSelected = day == selection
+    private func progress(on day: DayKey, trackers: TrackerData) -> (done: Int, total: Int) {
         let dayTasks = tasks.filter { $0.occurs(on: day) }
         let items = trackers.items(on: day).filter(\.isCheckable)
         let done = dayTasks.filter { $0.isCompleted(on: day) }.count + items.filter { $0.isDone(on: day) }.count
-        let total = dayTasks.count + items.count
-        let progress = total == 0 ? 0 : Double(done) / Double(total)
+        return (done, dayTasks.count + items.count)
+    }
 
+    private func label(for day: DayKey, progress: (done: Int, total: Int)) -> some View {
+        let isSelected = day == selection
+        let fraction = progress.total == 0 ? 0 : Double(progress.done) / Double(progress.total)
         return VStack(spacing: 4) {
             Text(day.date().formatted(.dateTime.weekday(.abbreviated)))
                 .font(.caption2.weight(isSelected ? .semibold : .regular))
@@ -44,10 +48,10 @@ struct WeekStrip: View {
                 .frame(width: 40, height: 40)
                 .background {
                     if isSelected { Circle().fill(.primary).padding(4) }
-                    if total > 0 {
-                        Circle().inset(by: 1.5).stroke(Color("Track"), lineWidth: 2.5)
-                        Circle().inset(by: 1.5).trim(from: 0, to: progress)
-                            .stroke(Color.brand, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    if progress.total > 0 {
+                        Circle().inset(by: 1.5).stroke(Color("Track"), lineWidth: 3)
+                        Circle().inset(by: 1.5).trim(from: 0, to: fraction)
+                            .stroke(Color.brand, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                     }
                 }
@@ -60,7 +64,7 @@ struct WeekStrip: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity)
-        .animation(.snappy, value: progress)
+        .animation(.snappy, value: fraction)
         .contentShape(Rectangle())
     }
 

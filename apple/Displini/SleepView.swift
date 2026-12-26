@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 
 struct SleepView: View {
-    @Environment(DaySelection.self) private var selection
+    @Environment(\.modelContext) private var context
     @Trackers() private var trackers
     @AppStorage(SleepTimes.isOnKey) private var isOn = true
     @AppStorage(SleepTimes.wakeKey) private var wake = SleepTimes.defaultWake
@@ -11,42 +11,65 @@ struct SleepView: View {
     @State private var editing: SleepSchedule?
 
     var body: some View {
-        let tonight = trackers.sleepPlan(on: selection.today)
-        let tomorrow = trackers.sleepPlan(on: selection.today.adding(days: 1))
-        let asleep = SleepPlan(wake: tomorrow.wake, bedtime: tonight.bedtime % Timeline.minutesPerDay).minutesAsleep
+        let schedules = trackers.sleepSchedules
+        let coveredDays = Set(schedules.filter(\.isActive).flatMap(\.weekdays))
         CardForm {
-            Section("Tonight") {
-                LabeledContent("Bedtime", value: TimeText.clock(tonight.bedtime))
-                LabeledContent("Wake up", value: TimeText.clock(tomorrow.wake))
-                LabeledContent("Time in bed", value: TimeText.duration(asleep))
+            // Most people have one, which needs no list and no extra screen.
+            if schedules.count == 1, let schedule = schedules.first {
+                SleepScheduleFields(schedule: schedule, isOnlyOne: true)
             }
             Section {
-                ForEach(trackers.sleepSchedules) { schedule in
-                    Button { editing = schedule } label: { row(schedule) }.buttonStyle(.plain)
+                if schedules.count > 1 {
+                    ForEach(schedules) { schedule in
+                        Button { editing = schedule } label: { row(schedule) }.buttonStyle(.plain)
+                    }
                 }
-                Button("Add Schedule", systemImage: "plus") { editing = SleepSchedule() }.tint(.primary)
+                Button("Add Schedule for Other Days", systemImage: "plus") { addSchedule(coveredDays) }.tint(.primary)
             } header: {
-                Text("Schedules")
+                if schedules.count > 1 { Text("Schedules") }
             } footer: {
-                Text("Make one for work days and one for the weekend. If two share a day, the first one counts.")
+                Text("Such as other times for the weekend. Each day follows one schedule.")
+            }
+            if coveredDays.count < 7 {
+                Section("Days without a schedule") {
+                    MinutePicker("Wake up", minute: $wake)
+                    MinutePicker("Bedtime", minute: $bedtime)
+                }
             }
             Section {
-                MinutePicker("Wake up", minute: $wake)
-                MinutePicker("Sleep", minute: $bedtime)
                 Toggle("Show on the timeline", isOn: $isOn)
-            } header: {
-                Text("Usual times")
             } footer: {
-                Text("Used on days without a schedule.")
+                Text("Displini doesn't wake you. Set an alarm in the Clock app for that.")
             }
         }
+        .onAppear(perform: startWithOneSchedule)
+        .onDisappear { context.saveNow() }
         .sheet(item: $editing) { SleepScheduleEditor(schedule: $0) }
     }
 
+    /// Turns the times from the welcome screens into a schedule, so its days and routines can be set right here.
+    private func startWithOneSchedule() {
+        guard trackers.sleepSchedules.isEmpty else { return }
+        let schedule = SleepSchedule()
+        schedule.wake = wake
+        schedule.bedtime = bedtime
+        context.insert(schedule)
+        context.saveNow()
+    }
+
+    private func addSchedule(_ coveredDays: Set<Int>) {
+        let schedule = SleepSchedule()
+        let freeDays = (0..<7).filter { !coveredDays.contains($0) }
+        schedule.weekdays = freeDays.isEmpty ? [5, 6] : freeDays
+        editing = schedule
+    }
+
     private func row(_ schedule: SleepSchedule) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(schedule.name)
-            Text("\(TimeText.clock(schedule.bedtime)) – \(TimeText.clock(schedule.wake)) · \(schedule.isActive ? WeekdayPicker.text(schedule.weekdays) : String(localized: "Paused"))")
+        let days = schedule.weekdays.isEmpty ? String(localized: "No days") : WeekdayPicker.text(schedule.weekdays)
+        let status = schedule.isActive ? days : String(localized: "Paused")
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(schedule.name.isBlank ? days : schedule.name)
+            Text("\(TimeText.clock(schedule.bedtime)) – \(TimeText.clock(schedule.wake)) · \(status)")
                 .font(.caption)
                 .foregroundStyle(Color.muted)
         }
@@ -56,53 +79,87 @@ struct SleepView: View {
 }
 
 private struct SleepScheduleEditor: View {
+    @Environment(\.modelContext) private var context
+    let schedule: SleepSchedule
+
+    var body: some View {
+        RecordEditor("Sleep Schedule", record: schedule, onSave: { schedule.takeDays(in: context) }) {
+            SleepScheduleFields(schedule: schedule, isOnlyOne: false)
+        }
+    }
+}
+
+private extension SleepSchedule {
+    /// A day follows one schedule, so the days picked here leave the others.
+    @MainActor
+    func takeDays(in context: ModelContext) {
+        guard isActive else { return }
+        for other in (try? context.fetch(FetchDescriptor<SleepSchedule>())) ?? [] where other.id != id && other.isActive {
+            other.weekdays.removeAll { weekdays.contains($0) }
+        }
+    }
+}
+
+private struct SleepScheduleFields: View {
+    @Environment(\.modelContext) private var context
     @Bindable var schedule: SleepSchedule
+    let isOnlyOne: Bool
     @State private var alertsAreOff = false
 
     var body: some View {
-        RecordEditor(
-            "Sleep Schedule", record: schedule, canSave: !schedule.name.isBlank && !schedule.weekdays.isEmpty
-        ) {
-            Section {
-                TextField("Name, such as Work days", text: $schedule.name).accessibilityIdentifier("sleepName")
-                WeekdayPicker(selection: $schedule.weekdays)
-                MinutePicker("Wake up", minute: $schedule.wake)
-                MinutePicker("Bedtime", minute: $schedule.bedtime)
-                Toggle("Remind me to go to bed", isOn: $schedule.hasAlerts)
-                Toggle("Active", isOn: $schedule.isActive)
-            } footer: {
-                if alertsAreOff && schedule.hasAlerts {
-                    AlertsOffNote()
-                } else {
-                    Text("Displini doesn't wake you. Set an alarm in the Clock app for that.")
-                }
+        Section {
+            if !isOnlyOne {
+                TextField("Name (optional)", text: $schedule.name).accessibilityIdentifier("sleepName")
             }
-            routine("Start up routine", minutes: $schedule.startUp, color: $schedule.startUpColorHex,
-                    steps: $schedule.startUpSteps)
-            routine("Wind down routine", minutes: $schedule.windDown, color: $schedule.windDownColorHex,
-                    steps: $schedule.windDownSteps)
+            WeekdayPicker(selection: $schedule.weekdays)
+            MinutePicker("Wake up", minute: $schedule.wake)
+            MinutePicker("Bedtime", minute: $schedule.bedtime)
+            LabeledContent("Time in bed", value: TimeText.duration(schedule.plan.minutesAsleep))
+            Toggle("Remind me to go to bed", isOn: $schedule.hasAlerts)
+            if !isOnlyOne { Toggle("Active", isOn: $schedule.isActive) }
+        } footer: {
+            if alertsAreOff && schedule.hasAlerts {
+                AlertsOffNote()
+            } else if schedule.weekdays.isEmpty {
+                Text("Pick the days this is for.")
+            } else if !isOnlyOne {
+                Text("Days you pick here are taken from your other schedules.")
+            }
         }
         .onChange(of: schedule.hasAlerts) { _, new in
             guard new else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }
         }
+        // A new one takes its days when it is saved.
+        .onChange(of: schedule.weekdays) { if schedule.modelContext != nil { schedule.takeDays(in: context) } }
+        .onChange(of: schedule.isActive) { if schedule.modelContext != nil { schedule.takeDays(in: context) } }
+        routine("Start up", symbol: "sunrise", footer: "Right after you wake up.", minutes: $schedule.startUp,
+                color: $schedule.startUpColorHex, steps: $schedule.startUpSteps)
+        routine("Wind down", symbol: "moon", footer: "Right before you go to bed.", minutes: $schedule.windDown,
+                color: $schedule.windDownColorHex, steps: $schedule.windDownSteps)
     }
 
     private func routine(
         _ title: LocalizedStringKey,
+        symbol: String,
+        footer: LocalizedStringKey,
         minutes: Binding<Int>,
         color: Binding<String>,
         steps: Binding<[ChecklistItem]>
     ) -> some View {
-        Section(title) {
-            Picker("Length", selection: minutes) {
-                Text("None").tag(0)
+        Section {
+            Picker(selection: minutes) {
+                Text("Off").tag(0)
                 ForEach([10, 15, 20, 30, 45, 60, 90], id: \.self) { Text(TimeText.duration($0)).tag($0) }
+            } label: {
+                FieldLabel(title, symbol: symbol)
             }
             if minutes.wrappedValue > 0 {
                 PalettePicker("Color", selection: color)
                 StepsEditor(steps: steps)
             }
+        } footer: {
+            Text(footer)
         }
     }
 }

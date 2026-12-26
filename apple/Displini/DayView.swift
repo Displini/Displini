@@ -166,11 +166,10 @@ struct DayView: View {
             HStack(spacing: 8) {
                 Text("\(TimeText.duration(row.end - row.start)) free").foregroundStyle(Color.muted)
                 if !isOver(row) {
-                    Button("Add task") { editor = .newTask(day: day, startMinute: freeStart(in: row)) }
-                        .buttonStyle(.plain)
-                        .fontWeight(.semibold)
-                        .frame(minHeight: 36)
-                        .contentShape(.rect)
+                    Button("Add task", systemImage: "plus") {
+                        editor = .newTask(day: day, startMinute: freeStart(in: row))
+                    }
+                    .buttonStyle(.quiet)
                 }
             }
             .font(.footnote)
@@ -237,77 +236,24 @@ extension TimelineRow {
     var isGap: Bool { content == .freeTime || content == .shortBreak }
 }
 
-/// The progress of one day, for above the day strip.
-struct DaySummary: View {
-    @Query private var candidates: [PlannerTask]
-    @Trackers() private var trackers
-    private let day: DayKey
-
-    init(day: DayKey) {
-        self.day = day
-        let key = day.string
-        _candidates = Query(filter: #Predicate<PlannerTask> { $0.dayString == key || $0.repeatRaw != nil })
-    }
+/// The day on screen, for above the day strip. How far that day is shows as the ring around it in the strip.
+struct DayTitle: View {
+    let day: DayKey
 
     var body: some View {
-        let tasks = candidates.filter { $0.occurs(on: day) }
-        let items = trackers.items(on: day).filter(\.isCheckable)
-        DayProgress(
-            done: tasks.filter { $0.isCompleted(on: day) }.count + items.filter { $0.isDone(on: day) }.count,
-            total: tasks.count + items.count
-        )
-        .frame(maxWidth: .infinity)
-        .padding(.top, 8)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-    }
-}
-
-/// How many of the day's tasks are done.
-struct DayProgress: View {
-    let done: Int
-    let total: Int
-
-    var body: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            number(total - done, "remaining", font: .title3)
-            ZStack(alignment: .bottom) {
-                arc(to: 1).stroke(Color("Track"), style: Self.line)
-                arc(to: total == 0 ? 0 : Double(done) / Double(total)).stroke(Color.brand, style: Self.line)
-                number(done, "completed", font: .title)
-            }
-            .frame(width: 116, height: 70)
-            number(total, "planned", font: .title3)
-        }
-        .animation(.snappy, value: done)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(done) of \(total) tasks completed")
-    }
-
-    private static let line = StrokeStyle(lineWidth: 7, lineCap: .round)
-
-    private func arc(to fraction: Double) -> some Shape {
-        HalfCircle().trim(from: 0, to: fraction)
-    }
-
-    private func number(_ value: Int, _ label: LocalizedStringKey, font: Font) -> some View {
         VStack(spacing: 0) {
-            Text(value, format: .number).font(font.weight(.semibold)).contentTransition(.numericText())
-            Text(label).font(.caption).foregroundStyle(Color.muted)
+            Text(day.date().formatted(.dateTime.weekday(.wide))).font(.title3.weight(.semibold))
+            Text(day.date().formatted(.dateTime.day().month(.wide).year()))
+                .font(.footnote)
+                .foregroundStyle(Color.muted)
         }
-        .frame(minWidth: 72)
-    }
-}
-
-private struct HalfCircle: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path {
-            $0.addArc(
-                center: CGPoint(x: rect.midX, y: rect.maxY - 5),
-                radius: min(rect.width / 2, rect.height) - 5,
-                startAngle: .degrees(180),
-                endAngle: .degrees(360),
-                clockwise: false
-            )
-        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .contentTransition(.opacity)
+        .animation(.smooth(duration: 0.2), value: day)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

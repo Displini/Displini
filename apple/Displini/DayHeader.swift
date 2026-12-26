@@ -57,55 +57,63 @@ struct DayHeader: View {
     }
 
     private var water: some View {
-        HStack(spacing: 4) {
-            goal(.water, value: waterUnit.amount(fromMl: drinks.reduce(0) { $0 + $1.ml }),
-                 of: waterUnit.amount(fromMl: waterGoalMl), unit: waterUnit.rawValue)
-            Button {
-                withAnimation(.snappy) { context.logWater(ml: waterUnit.ml(from: waterUnit.quickAmounts[0]), on: day) }
-            } label: {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title2)
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.black, Color.brand)
-                    .frame(width: 40, height: 44)
-                    .contentShape(Rectangle())
+        goal(.water, value: waterUnit.amount(fromMl: drinks.reduce(0) { $0 + $1.ml }),
+             of: waterUnit.amount(fromMl: waterGoalMl), unit: waterUnit.rawValue)
+            // Beside the button that opens Water, not in it.
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    withAnimation(.snappy) { context.logWater(ml: waterUnit.ml(from: waterUnit.quickAmounts[0]), on: day) }
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 32, height: 32)
+                        .background(Color.brand, in: .circle)
+                        .frame(width: 48, height: 48)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 4)
+                .padding(.trailing, 4)
+                .accessibilityLabel("Add \(waterUnit.quickAmounts[0]) \(waterUnit.rawValue) of water")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Add \(waterUnit.quickAmounts[0]) \(waterUnit.rawValue) of water")
-        }
-        .padding(.leading, 12)
-        .cardBackground()
     }
 
     private var food: some View {
         goal(.food, value: meals.reduce(0) { $0 + $1.calories }, of: calorieGoal, unit: "kcal")
-            .padding(.horizontal, 12)
-            .cardBackground()
     }
 
     private var steps: some View {
         goal(.steps, value: stepDays.map(\.total).max() ?? 0, of: stepGoal, unit: String(localized: "steps"))
-            .padding(.horizontal, 12)
-            .cardBackground()
     }
 
     private func goal(_ feature: Feature, value: Int, of goal: Int, unit: String) -> some View {
         Button { opened = feature } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                Label {
-                    Text("\(value) / \(goal) \(unit)").monospacedDigit().contentTransition(.numericText())
-                } icon: {
-                    Image(systemName: feature.symbol).foregroundStyle(Color.muted)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: feature.symbol)
+                        .font(.body)
+                        .foregroundStyle(Color.brandText)
+                        .frame(width: 24)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(feature.title).font(.caption).foregroundStyle(Color.muted)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(value, format: .number).font(.headline).contentTransition(.numericText())
+                            Text("of \(goal) \(unit)").font(.caption).foregroundStyle(Color.muted)
+                        }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    Spacer(minLength: feature == .water ? 36 : 0)
                 }
-                .font(.caption.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
                 ProgressLine(value: value, goal: goal, color: .brand)
             }
-            .frame(maxWidth: .infinity, minHeight: 62)
+            .padding(12)
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .cardBackground()
         .accessibilityLabel(Text(feature.title))
         .accessibilityValue("\(value) of \(goal) \(unit)")
     }
