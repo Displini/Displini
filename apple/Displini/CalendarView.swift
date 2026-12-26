@@ -159,7 +159,6 @@ struct CalendarView: View {
     }
 }
 
-@MainActor
 private struct AgendaItem: Identifiable {
     enum Content {
         case event(CalendarEntry)
