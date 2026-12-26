@@ -80,6 +80,8 @@ final class PlannerUITests: XCTestCase {
         openTab("Calendar", in: app)
         XCTAssertTrue(app.buttons["Next month"].waitForExistence(timeout: 5))
         capture("6-calendar")
+        let firstOfMonth = Calendar.current.dateInterval(of: .month, for: Date())!.start
+        XCTAssertTrue(app.buttons[firstOfMonth.formatted(date: .complete, time: .omitted)].exists)
         app.buttons["Next month"].firstMatch.tap()
         let open = app.buttons["Mark Stretch as done"].firstMatch
         scroll(to: open, in: app)
@@ -158,16 +160,20 @@ final class PlannerUITests: XCTestCase {
     private func openFeature(_ name: String, in app: XCUIApplication) {
         app.buttons["featuresButton"].firstMatch.tap()
         let link = app.descendants(matching: .any)["feature-\(name)"].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        // Links below the edge of the menu don't exist until it scrolls.
+        _ = link.waitForExistence(timeout: 2)
         if name == "work" { capture("9-features") }
         scroll(to: link, in: app)
+        XCTAssertTrue(link.exists)
         link.tap()
         XCTAssertTrue(link.waitForNonExistence(timeout: 5))
     }
 
     /// Goes back to the menu, then closes it.
     private func closeFeature(in app: XCUIApplication) {
-        app.navigationBars.buttons["Features"].firstMatch.tap()
+        // On iPad, the main screen's own "Features" button is still there behind the menu.
+        app.navigationBars.buttons
+            .matching(NSPredicate(format: "label == 'Features' AND identifier != 'featuresButton'")).firstMatch.tap()
         let done = app.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()

@@ -31,6 +31,7 @@ struct CalendarView: View {
                 calendarAccess
                 agenda(events: events[selection.day] ?? [])
             }
+            .clearsBottomBar()
             .navigationTitle("Calendar")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -62,7 +63,8 @@ struct CalendarView: View {
     private func monthGrid(days: [DayKey], events: [DayKey: [CalendarEntry]]) -> some View {
         let tasks = tasks, trackers = trackers
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
-            ForEach(days.prefix(7), id: \.self) { day in
+            // Not identified by day, because the grid would then drop the first week as a duplicate.
+            ForEach(Array(days.prefix(7).enumerated()), id: \.offset) { _, day in
                 Text(day.date().formatted(.dateTime.weekday(.short)))
                     .font(.caption2)
                     .foregroundStyle(.secondary)

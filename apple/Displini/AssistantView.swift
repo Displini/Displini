@@ -9,6 +9,7 @@ struct AssistantView: View {
     @Environment(CalendarStore.self) private var calendar
     let assistant: Assistant
     @State private var question = ""
+    @FocusState private var isAsking: Bool
 
     private var isReady: Bool { assistant.availability == .ready }
 
@@ -33,7 +34,9 @@ struct AssistantView: View {
                     withAnimation { scroll.scrollTo(assistant.messages.last?.id, anchor: .bottom) }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .bottom, spacing: 0) { controls }
+            .clearsBottomBar()
             .background(Color("Page"))
             .navigationTitle("AI Assistant")
             #if os(iOS)
@@ -86,6 +89,7 @@ struct AssistantView: View {
                     TextField("Ask me anything", text: $question, axis: .vertical)
                         .lineLimit(1...4)
                         .textFieldStyle(.plain)
+                        .focused($isAsking)
                         .onSubmit(send)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
@@ -171,6 +175,7 @@ struct AssistantView: View {
         guard canSend else { return }
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         question = ""
+        isAsking = false
         ask(text)
     }
 

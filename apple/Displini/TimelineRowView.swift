@@ -63,26 +63,27 @@ struct TimelineRowView<Content: View>: View {
 
     @ViewBuilder
     private func times(height: Double) -> some View {
-        let nowOffset = currentMinute.map { _ in height * progress }
+        // Stays inside this row, so it never covers a time in the next one.
+        let nowTop = currentMinute.map { _ in min(max(height * progress - 9, 0), height - 18) }
         ZStack(alignment: .topTrailing) {
             Color.clear
             if !row.isGap {
                 // The current time takes the place of a label it would cover.
-                if nowOffset.map({ $0 > 20 }) ?? true {
+                if nowTop.map({ $0 >= 18 }) ?? true {
                     label(row.start)
                 }
-                if showsEnd, row.end > row.start, nowOffset.map({ height - $0 > 36 }) ?? true {
+                if showsEnd, row.end > row.start, nowTop.map({ $0 <= height - 36 }) ?? true {
                     label(row.end).offset(y: height - 18)
                 }
             }
-            if let currentMinute, let nowOffset {
+            if let currentMinute, let nowTop {
                 HStack(spacing: 3) {
                     Image(systemName: "clock").font(.caption2)
                     label(currentMinute)
                 }
                 .fontWeight(.bold)
                 .foregroundStyle(Color.accentColor)
-                .offset(y: nowOffset - 9)
+                .offset(y: nowTop)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Now \(TimeText.clock(currentMinute))")
             }
@@ -101,7 +102,7 @@ struct TimelineRowView<Content: View>: View {
     }
 
     private func marker(_ title: LocalizedStringKey, emoji: String) -> some View {
-        let isPassed = progress >= 1
+        let color = progress >= 1 ? Color.accentColor : Color("Track")
         return Button(action: onEditSleep) {
             HStack(spacing: 0) {
                 VStack(alignment: .trailing, spacing: 1) {
@@ -113,9 +114,18 @@ struct TimelineRowView<Content: View>: View {
                 Text(emoji)
                     .font(.footnote)
                     .frame(width: 28, height: 28)
-                    .background(isPassed ? Color.accentColor : Color("Track"), in: .circle)
+                    .background(color, in: .circle)
                     .padding(.leading, 4)
                 Spacer(minLength: 0)
+            }
+            .background(alignment: .leading) {
+                // Joins the bar to the rows above and below.
+                VStack(spacing: 0) {
+                    isFirst ? Color.clear : color
+                    isLast ? Color.clear : color
+                }
+                .frame(width: barWidth)
+                .offset(x: timeWidth + 8)
             }
             .contentShape(Rectangle())
         }

@@ -9,10 +9,11 @@ struct WorkView: View {
     @AppStorage(Setting.paydayIsOn) private var paydayIsOn = false
     @AppStorage(Setting.payFrequency) private var payFrequency = PayFrequency.monthly
     @AppStorage(Setting.firstPayday) private var firstPayday = ""
+    @State private var editing: WeeklyBlock?
 
     var body: some View {
         Form {
-            BlockList(kind: .work)
+            BlockList(kind: .work, editing: $editing)
             FocusTimer()
             Section {
                 Toggle("Show my payday", isOn: $paydayIsOn)
@@ -34,19 +35,24 @@ struct WorkView: View {
                 if paydayIsOn { Text("Pick any payday. The ones after it appear on your days and calendar.") }
             }
         }
+        .sheet(item: $editing) { BlockEditor(block: $0) }
         .onChange(of: paydayIsOn) { if firstPayday.isEmpty { firstPayday = DayKey(Date()).string } }
     }
 }
 
 struct SchoolView: View {
+    @State private var editing: WeeklyBlock?
+
     var body: some View {
-        Form { BlockList(kind: .school) }
+        Form { BlockList(kind: .school, editing: $editing) }
+            .sheet(item: $editing) { BlockEditor(block: $0) }
     }
 }
 
 struct SportView: View {
     @Environment(DaySelection.self) private var selection
     @Query(filter: #Predicate<WeeklyBlock> { $0.kindRaw == "workout" }) private var workouts: [WeeklyBlock]
+    @State private var editing: WeeklyBlock?
 
     var body: some View {
         let week = Set(selection.today.week(calendar: .planner).map(\.string))
@@ -59,17 +65,19 @@ struct SportView: View {
                             color: Feature.sport.color)
                 }
             }
-            BlockList(kind: .workout)
+            BlockList(kind: .workout, editing: $editing)
         }
+        .sheet(item: $editing) { BlockEditor(block: $0) }
     }
 }
 
+/// The screen shows the editor. A sheet on a section closes itself when the section is drawn again.
 private struct BlockList: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
     @Query(sort: \WeeklyBlock.createdAt) private var all: [WeeklyBlock]
-    @State private var editing: WeeklyBlock?
     let kind: WeeklyBlock.Kind
+    @Binding var editing: WeeklyBlock?
 
     var body: some View {
         let today = selection.today
@@ -95,7 +103,6 @@ private struct BlockList: View {
         } header: {
             Text(kind.listTitle)
         }
-        .sheet(item: $editing) { BlockEditor(block: $0) }
     }
 
     private func row(_ block: WeeklyBlock) -> some View {
@@ -251,30 +258,35 @@ private struct FocusTimer: View {
     @Environment(\.modelContext) private var context
     @AppStorage(Setting.focusEnd) private var end = 0.0
     @AppStorage(Setting.focusIsBreak) private var isBreak = false
+    @State private var now = Date()
 
     var body: some View {
-        // Redraws every second, so the buttons come back when the time is up.
-        TimelineView(.periodic(from: .now, by: 1)) { clock in
-            let endDate = Date(timeIntervalSince1970: end)
-            Section {
-                if endDate > clock.date {
-                    HStack {
-                        Text(isBreak ? "Break" : "Focus").font(.headline)
-                        Spacer()
-                        Text(timerInterval: clock.date...endDate, countsDown: true)
-                            .font(.title2.monospacedDigit())
-                        Button("Stop", role: .cancel) { start(minutes: 0, isBreak: false) }.tint(.primary)
-                    }
-                } else {
-                    Button("Focus for 25 minutes", systemImage: "timer") { start(minutes: 25, isBreak: false) }
-                    Button("Take a 5 minute break", systemImage: "cup.and.saucer") { start(minutes: 5, isBreak: true) }
+        let endDate = Date(timeIntervalSince1970: end)
+        Section {
+            if endDate > now {
+                HStack {
+                    Text(isBreak ? "Break" : "Focus").font(.headline)
+                    Spacer()
+                    Text(timerInterval: now...endDate, countsDown: true)
+                        .font(.title2.monospacedDigit())
+                    Button("Stop", role: .cancel) { start(minutes: 0, isBreak: false) }.tint(.primary)
                 }
-            } header: {
-                Text("Focus timer")
-            } footer: {
-                Text("Focus for 25 minutes, then take a short break. After four rounds, take a longer one.")
+            } else {
+                Button("Focus for 25 minutes", systemImage: "timer") { start(minutes: 25, isBreak: false) }
+                Button("Take a 5 minute break", systemImage: "cup.and.saucer") { start(minutes: 5, isBreak: true) }
             }
-            .tint(.primary)
+        } header: {
+            Text("Focus timer")
+        } footer: {
+            Text("Focus for 25 minutes, then take a short break. After four rounds, take a longer one.")
+        }
+        .tint(.primary)
+        // Brings the buttons back when the time is up.
+        .task(id: end) {
+            now = Date()
+            guard endDate > now else { return }
+            try? await Task.sleep(for: .seconds(endDate.timeIntervalSince(now)))
+            now = Date()
         }
     }
 
