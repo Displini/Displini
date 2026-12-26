@@ -1,0 +1,181 @@
+import DispliniKit
+import EventKit
+import SwiftData
+import SwiftUI
+
+/// What the task editor was opened for.
+enum EditorRequest: Identifiable {
+    case newTask(day: DayKey, startMinute: Int)
+    case newReminder
+    /// `day` is the day a repeating task was opened from.
+    case edit(PlannerTask, day: DayKey?)
+
+    var id: String {
+        switch self {
+        case .newTask: "task"
+        case .newReminder: "reminder"
+        case .edit(let task, _): task.id.uuidString
+        }
+    }
+}
+
+/// The day on screen, shared by the To Do and Calendar tabs.
+@MainActor
+@Observable
+final class DaySelection {
+    var day = DayKey(Date())
+    private(set) var today = DayKey(Date())
+
+    /// Moves along at midnight, but only for someone who was looking at today.
+    func refreshToday() {
+        let current = DayKey(Date())
+        guard current != today else { return }
+        if day == today { day = current }
+        today = current
+    }
+}
+
+struct RootView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var selection = DaySelection()
+    @State private var calendar = CalendarStore()
+    @State private var assistant = Assistant()
+    @State private var section = AppSection.toDo
+    @State private var editor: EditorRequest?
+    @State private var isTyping = false
+    @State private var barHeight = 0.0
+    @State private var keyboardHeight = 0.0
+    #if os(iOS)
+    @State private var pagePosition = ScrollPosition(id: AppSection.toDo)
+    @State private var isSwiping = false
+    #endif
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(Setting.appearance) private var appearance = Appearance.system
+    @AppStorage(Setting.firstWeekday) private var firstWeekday = 0
+
+    var body: some View {
+        pages
+            .environment(\.bottomBarHeight, isTyping ? keyboardHeight : barHeight)
+            .background(Color("Page"))
+            .overlay(alignment: .bottom) {
+                // Makes room for the keyboard.
+                if !isTyping {
+                    BottomBar(section: animatedSection, onAdd: add)
+                        .onGeometryChange(for: Double.self) { $0.size.height } action: { barHeight = $0 }
+                }
+            }
+            .onChange(of: section) {
+                hideKeyboard()
+                Haptics.play(.selection)
+            }
+            .onChange(of: selection.day) { Haptics.play(.selection) }
+        #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+                keyboardHeight = Self.coveredHeight(note)
+                isTyping = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                isTyping = false
+            }
+        #endif
+            .environment(selection)
+            .environment(calendar)
+            .sheet(item: $editor) { TaskEditor(request: $0) }
+            .environment(\.calendar, .planner(firstWeekday: firstWeekday))
+            .preferredColorScheme(appearance.colorScheme)
+            .onChange(of: scenePhase, initial: true) {
+                guard scenePhase == .active else { return }
+                selection.refreshToday()
+                calendar.refresh()
+                // Only the next alerts fit on the device, so opening the app tops them up.
+                Notifications.reschedule(from: context)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                selection.refreshToday()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in
+                calendar.refresh()
+            }
+    }
+
+    /// On iPhone and iPad the tabs lie next to each other, so a swipe moves between them.
+    @ViewBuilder
+    private var pages: some View {
+        #if os(iOS)
+        // Not a paged TabView: that crashes when an iPad rotates, because each page has its own navigation bar.
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(AppSection.allCases, id: \.self) { item in
+                    page(item)
+                        .containerRelativeFrame(.horizontal)
+                        .accessibilityHidden(item != section)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        // Otherwise the next page peeks out beside the notch when an iPhone lies on its side.
+        .ignoresSafeArea(.container, edges: .horizontal)
+        .scrollPosition($pagePosition)
+        .onScrollPhaseChange { _, phase in isSwiping = phase == .interacting || phase == .decelerating }
+        .onScrollGeometryChange(for: Int.self) { geometry in
+            Int((geometry.contentOffset.x / max(1, geometry.containerSize.width)).rounded())
+        } action: { _, index in
+            // Only a swipe picks the tab. A tap already did, and turning the device must not.
+            if isSwiping, AppSection.allCases.indices.contains(index) { section = AppSection.allCases[index] }
+        }
+        .onChange(of: section) {
+            guard !isSwiping else { return }
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { pagePosition.scrollTo(id: section) }
+        }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { _ in pagePosition.scrollTo(id: section) }
+        #else
+        page(section)
+            .id(section)
+            .transition(.opacity)
+        #endif
+    }
+
+    @ViewBuilder
+    private func page(_ section: AppSection) -> some View {
+        switch section {
+        case .reminders: RemindersView(editor: $editor)
+        case .toDo: PlannerView(editor: $editor)
+        case .calendar: CalendarView(editor: $editor) { animatedSection.wrappedValue = .toDo }
+        case .assistant: AssistantView(assistant: assistant)
+        }
+    }
+
+    private var animatedSection: Binding<AppSection> {
+        $section.animation(reduceMotion ? nil : .smooth(duration: 0.35))
+    }
+
+    private func hideKeyboard() {
+        #if os(iOS)
+        guard isTyping else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
+    }
+
+    #if os(iOS)
+    /// How much of the pages the keyboard covers. Pages in a scroll view don't make room for it by themselves.
+    private static func coveredHeight(_ note: Notification) -> Double {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              let window = windows.first else { return 0 }
+        let top = window.convert(frame, from: window.screen.coordinateSpace).minY
+        return max(0, window.bounds.maxY - top - window.safeAreaInsets.bottom)
+    }
+    #endif
+
+    private func add() {
+        Haptics.play(.tap)
+        if section == .reminders {
+            editor = .newReminder
+        } else {
+            editor = .newTask(day: selection.day, startMinute: context.suggestedStart(on: selection.day))
+        }
+    }
+}

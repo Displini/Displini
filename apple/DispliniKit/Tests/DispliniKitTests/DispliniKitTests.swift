@@ -43,7 +43,7 @@ struct DayKeyTests {
 
 struct TimelineTests {
     private func item(_ start: Int, _ duration: Int) -> TimelineItem {
-        TimelineItem(id: UUID(), start: start, duration: duration)
+        TimelineItem(id: UUID().uuidString, start: start, duration: duration)
     }
 
     @Test func putsFreeTimeOnlyInLongGaps() {
@@ -53,25 +53,26 @@ struct TimelineTests {
         #expect(rows.filter { $0.content == .freeTime }.count == 2)
 
         let close = Timeline.rows(for: [item(480, 60), item(599, 30)])
-        #expect(close.count == 2)
+        #expect(close.map(\.id).count == 3)
+        #expect(close[1].content == .shortBreak)
     }
 
     @Test func marksOverlapsAgainstTheLongestEarlierTask() {
         let long = item(480, 240), short = item(500, 10), later = item(600, 30), after = item(720, 30)
         let rows = Timeline.rows(for: [long, short, later, after])
-        #expect(rows.map(\.content) == [
-            .task(id: long.id, overlapsEarlier: false),
-            .task(id: short.id, overlapsEarlier: true),
-            .task(id: later.id, overlapsEarlier: true),
-            .task(id: after.id, overlapsEarlier: false),
+        #expect(rows.map(\.content).filter { $0 != .shortBreak } == [
+            .item(id: long.id, overlapsEarlier: false),
+            .item(id: short.id, overlapsEarlier: true),
+            .item(id: later.id, overlapsEarlier: true),
+            .item(id: after.id, overlapsEarlier: false),
         ])
     }
 
     @Test func keepsTasksAtTheSameTimeInTheOrderTheyWereAdded() {
         let items = (0..<8).map {
-            TimelineItem(id: UUID(), start: 600, duration: 60 - $0, createdAt: Date(timeIntervalSince1970: Double($0)))
+            TimelineItem(id: UUID().uuidString, start: 600, duration: 60 - $0, createdAt: Date(timeIntervalSince1970: Double($0)))
         }
-        let expected = items.map { $0.id.uuidString }
+        let expected = items.map { $0.id }
         #expect(Timeline.rows(for: items.shuffled()).map(\.id) == expected)
     }
 
@@ -90,6 +91,24 @@ struct TimelineTests {
         #expect(item(1410, 120).end == 1440)
     }
 
+    @Test func placesWakeAndSleep() {
+        let run = item(480, 60), late = item(1400, 20)
+        let rows = Timeline.rows(for: [late, run], wake: 420, sleep: 1380)
+        #expect(rows.map(\.content) == [
+            .wake, .freeTime, .item(id: run.id, overlapsEarlier: false), .freeTime,
+            .sleep, .shortBreak, .item(id: late.id, overlapsEarlier: false),
+        ])
+        // Every row starts where the one before it ended.
+        for (row, next) in zip(rows, rows.dropFirst()) { #expect(row.end == next.start) }
+        #expect(Timeline.rows(for: [], wake: 420, sleep: 1380).map(\.content) == [.wake, .freeTime, .sleep])
+    }
+
+    @Test func wakingDuringATaskAddsNoGap() {
+        let night = item(400, 60)
+        let rows = Timeline.rows(for: [night], wake: 420)
+        #expect(rows.map(\.content) == [.item(id: night.id, overlapsEarlier: false), .wake])
+    }
+
     @Test func reportsProgress() {
         let row = Timeline.rows(for: [item(600, 60)])[0]
         #expect(Timeline.progress(of: row, at: 590) == 0)
@@ -98,21 +117,177 @@ struct TimelineTests {
     }
 }
 
+struct DayMathTests {
+    @Test func knowsTheWeekday() {
+        #expect(DayKey(year: 2026, month: 12, day: 28).weekdayIndex == 0)
+        #expect(DayKey(year: 2026, month: 12, day: 27).weekdayIndex == 6)
+        #expect(DayKey(year: 2024, month: 2, day: 29).weekdayIndex == 3)
+        #expect(DayKey(year: 2027, month: 1, day: 1).ordinal - DayKey(year: 2026, month: 1, day: 1).ordinal == 365)
+    }
+
+    @Test func monthGridHasWholeWeeks() {
+        let grid = DayKey(year: 2026, month: 12, day: 26).monthGrid(calendar: calendar("Europe/Amsterdam"))
+        #expect(grid.first?.string == "2026-11-30")
+        #expect(grid.last?.string == "2027-01-03")
+        #expect(grid.count == 35)
+    }
+
+    @Test func movesByMonth() {
+        let end = DayKey(year: 2026, month: 12, day: 31)
+        #expect(end.adding(months: 2).string == "2027-02-28")
+        #expect(end.adding(months: -12).string == "2025-12-31")
+        #expect(DayKey(year: 2026, month: 1, day: 5).adding(months: -1).string == "2025-12-05")
+    }
+}
+
+struct ScheduleTests {
+    private func days(_ rule: RepeatRule?, from start: String, count: Int, in range: Int = 800) -> [String] {
+        let start = DayKey(start)!
+        let schedule = Schedule(start: start, rule: rule)
+        return (0..<range).map { start.adding(days: $0) }.filter(schedule.occurs).prefix(count).map(\.string)
+    }
+
+    @Test func repeats() {
+        #expect(days(nil, from: "2026-12-26", count: 3) == ["2026-12-26"])
+        #expect(days(.daily, from: "2026-12-31", count: 2) == ["2026-12-31", "2027-01-01"])
+        #expect(days(.weekdays, from: "2026-12-25", count: 3) == ["2026-12-25", "2026-12-28", "2026-12-29"])
+        #expect(days(.weekly, from: "2026-12-26", count: 3) == ["2026-12-26", "2027-01-02", "2027-01-09"])
+    }
+
+    @Test func shortMonthsUseTheirLastDay() {
+        #expect(days(.monthly, from: "2027-01-31", count: 4) == ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"])
+        #expect(days(.yearly, from: "2028-02-29", count: 2) == ["2028-02-29", "2029-02-28"])
+    }
+
+    @Test func respectsStartEndAndSkippedDays() {
+        let start = DayKey("2026-12-26")!
+        let schedule = Schedule(start: start, rule: .daily, end: DayKey("2026-12-29"), skipped: ["2026-12-27"])
+        let result = (-2..<6).map { start.adding(days: $0) }.filter(schedule.occurs).map(\.string)
+        #expect(result == ["2026-12-26", "2026-12-28", "2026-12-29"])
+    }
+}
+
 struct ReminderTests {
     private let day = DayKey(year: 2027, month: 1, day: 1)
 
     @Test func firesBeforeTheTask() {
         let time = Reminder.fireTime(day: day, startMinute: 9 * 60, minutesBefore: 15)
-        #expect((time.day, time.hour, time.minute) == (1, 8, 45))
-        #expect(time.timeZone == nil)
+        #expect(time == WallTime(day: day, minute: 8 * 60 + 45))
+        #expect((time.components.hour, time.components.minute) == (8, 45))
+        #expect(time.components.timeZone == nil)
     }
 
     @Test func crossesIntoThePreviousDay() {
-        let time = Reminder.fireTime(day: day, startMinute: 10, minutesBefore: 30)
-        #expect((time.year, time.month, time.day) == (2026, 12, 31))
-        #expect((time.hour, time.minute) == (23, 40))
+        let eve = DayKey(year: 2026, month: 12, day: 31)
+        #expect(Reminder.fireTime(day: day, startMinute: 10, minutesBefore: 30) == WallTime(day: eve, minute: 1420))
+        #expect(Reminder.fireTime(day: day, startMinute: 0, minutesBefore: 1440) == WallTime(day: eve, minute: 0))
+        #expect(Reminder.fireTime(day: eve, startMinute: 1470, minutesBefore: 0) == WallTime(day: day, minute: 30))
+    }
 
-        let dayBefore = Reminder.fireTime(day: day, startMinute: 0, minutesBefore: 1440)
-        #expect((dayBefore.day, dayBefore.hour, dayBefore.minute) == (31, 0, 0))
+    @Test func plansTheSoonestAlertsFirst() {
+        let daily = AlertSource(id: "daily", schedule: Schedule(start: day, rule: .daily), startMinute: 600,
+                                minutesBefore: 0, doneDays: ["2027-01-02"])
+        let once = AlertSource(id: "once", schedule: Schedule(start: DayKey("2027-01-03")!), startMinute: 540,
+                               minutesBefore: 1440, doneDays: [])
+        let past = AlertSource(id: "past", schedule: Schedule(start: day), startMinute: 500,
+                               minutesBefore: 0, doneDays: [])
+        let alerts = Reminder.nextAlerts(for: [daily, once, past], after: WallTime(day: day, minute: 550), limit: 4)
+        #expect(alerts.map(\.id) == ["daily@2027-01-01", "once@2027-01-03", "daily@2027-01-03", "daily@2027-01-04"])
+    }
+}
+
+struct CenteredWeekTests {
+    @Test func todayStaysInTheMiddle() {
+        let today = DayKey(year: 2026, month: 12, day: 26)
+        let week = today.week(centeredOn: today)
+        #expect(week.map(\.day) == [23, 24, 25, 26, 27, 28, 29])
+        #expect(week.allSatisfy { $0.week(centeredOn: today) == week })
+        #expect(today.adding(days: 4).week(centeredOn: today).first?.string == "2026-12-30")
+        #expect(today.adding(days: -4).week(centeredOn: today).last?.string == "2026-12-22")
+    }
+}
+
+struct TrackerTests {
+    private func day(_ string: String) -> DayKey { DayKey(string)! }
+
+    @Test func weekdaysLimitASchedule() {
+        let schedule = Schedule(start: day("2026-12-26"), rule: .daily, weekdays: [0, 2])
+        let result = (0..<10).map { day("2026-12-26").adding(days: $0) }.filter(schedule.occurs).map(\.string)
+        #expect(result == ["2026-12-28", "2026-12-30", "2027-01-04"])
+    }
+
+    @Test func tasksDuringWorkDoNotOverlapIt() {
+        let rows = Timeline.rows(for: [
+            TimelineItem(id: "work", start: 540, duration: 480, allowsOverlap: true),
+            TimelineItem(id: "call", start: 600, duration: 30),
+            TimelineItem(id: "email", start: 615, duration: 30),
+            TimelineItem(id: "run", start: 1080, duration: 30),
+        ])
+        #expect(rows.map(\.content) == [
+            .item(id: "work", overlapsEarlier: false),
+            .item(id: "call", overlapsEarlier: false),
+            .item(id: "email", overlapsEarlier: true),
+            .freeTime,
+            .item(id: "run", overlapsEarlier: false),
+        ])
+    }
+
+    @Test func bedtimeAfterMidnightEndsTheDay() {
+        let plan = SleepPlan(wake: 480, bedtime: 30, windDown: 45)
+        #expect(plan.bedtime == 1470)
+        #expect(plan.windDownStart == 1425)
+        #expect(plan.minutesAsleep == 450)
+        let rows = Timeline.rows(for: [], wake: plan.wake, sleep: plan.bedtime)
+        #expect(rows.map(\.content) == [.wake, .freeTime, .sleep])
+        #expect(SleepPlan(wake: 420, bedtime: 1380).minutesAsleep == 480)
+    }
+
+    @Test func nudgesSkipBreaks() {
+        let times = Nudges.times(from: 540, until: 1020, every: 60, breaks: [TimeSpan(start: 720, end: 780)])
+        #expect(times == [600, 660, 780, 840, 900, 960])
+        #expect(Nudges.times(from: 540, until: 1020, every: 0).isEmpty)
+        #expect(Nudges.times(from: 1380, until: 1500, every: 30) == [1410])
+    }
+
+    @Test func paydays() {
+        func paydays(_ frequency: PayFrequency, from first: String) -> [String] {
+            (0..<70).map { day(first).adding(days: $0) }
+                .filter { frequency.isPayday($0, first: day(first)) }.prefix(3).map(\.string)
+        }
+        #expect(paydays(.monthly, from: "2027-01-31") == ["2027-01-31", "2027-02-28", "2027-03-31"])
+        #expect(paydays(.weekly, from: "2027-01-01") == ["2027-01-01", "2027-01-08", "2027-01-15"])
+        #expect(paydays(.triweekly, from: "2027-01-01") == ["2027-01-01", "2027-01-22", "2027-02-12"])
+        #expect(!PayFrequency.weekly.isPayday(day("2026-12-25"), first: day("2027-01-01")))
+    }
+
+    @Test func forecastsTheNextPeriod() {
+        let logged = ["2026-10-01", "2026-10-02", "2026-10-04", "2026-10-31", "2026-11-01", "2026-11-02",
+                      "2026-11-03", "2026-11-30"].map(day)
+        let forecast = CycleForecast(periodDays: logged)
+        #expect(forecast.periods.map(\.start.string) == ["2026-10-01", "2026-10-31", "2026-11-30"])
+        #expect(forecast.periods.map(\.length) == [4, 4, 1])
+        #expect(forecast.cycleLength == 30)
+        #expect(forecast.periodLength == 4)
+        #expect(forecast.nextStart?.string == "2026-12-30")
+        #expect(forecast.nextOvulation?.string == "2026-12-16")
+        #expect(forecast.predictsPeriod(on: day("2027-01-02")))
+        #expect(!forecast.predictsPeriod(on: day("2027-01-03")))
+        #expect(forecast.predictsPeriod(on: day("2027-01-29")))
+        #expect(forecast.cycleDay(on: day("2026-12-26")) == 27)
+    }
+
+    @Test func forecastWithoutEntries() {
+        let empty = CycleForecast(periodDays: [])
+        #expect(empty.nextStart == nil)
+        #expect(!empty.predictsPeriod(on: day("2026-12-26")))
+        let one = CycleForecast(periodDays: [day("2026-12-01")])
+        #expect(one.nextStart?.string == "2026-12-29")
+        #expect(one.periodLength == 5)
+    }
+
+    @Test func waterUnits() {
+        #expect(WaterUnit.oz.ml(from: 8) == 237)
+        #expect(WaterUnit.oz.amount(fromMl: 237) == 8)
+        #expect(WaterUnit.ml.amount(fromMl: 250) == 250)
     }
 }

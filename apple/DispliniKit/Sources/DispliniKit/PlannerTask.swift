@@ -1,7 +1,17 @@
 import Foundation
 import SwiftData
 
-/// One thing to do on one day.
+public struct ChecklistItem: Codable, Hashable, Identifiable, Sendable {
+    public var id: UUID
+    public var text: String
+
+    public init(id: UUID = UUID(), text: String = "") {
+        self.id = id
+        self.text = text
+    }
+}
+
+/// Something to do, on one day, on repeating days, or without a day yet.
 ///
 /// Every property has a default and nothing is marked unique, because iCloud
 /// sync requires both.
@@ -14,34 +24,32 @@ public final class PlannerTask {
     public var emoji: String = "📝"
     public var colorHex: String = "30C4FF"
     public var notes: String = ""
-    /// See `DayKey.string`.
+    public var isImportant: Bool = false
+    /// The first day, see `DayKey.string`. Empty for a reminder that is not scheduled yet.
     public var dayString: String = ""
     /// Minutes after midnight, or nil for an all-day task.
     public var startMinute: Int?
     public var durationMinutes: Int = 30
     /// Minutes before the start, or nil for no alert.
     public var alertMinutesBefore: Int?
-    public var completedAt: Date?
     public var createdAt: Date = Date()
+    /// When it was done. Repeating tasks use `completedDays`.
+    public var completedAt: Date?
 
-    public init(
-        title: String,
-        emoji: String = "📝",
-        colorHex: String = "30C4FF",
-        notes: String = "",
-        day: DayKey,
-        startMinute: Int? = nil,
-        durationMinutes: Int = 30,
-        alertMinutesBefore: Int? = nil
-    ) {
+    /// A `RepeatRule`, or nil for a task that happens once.
+    public private(set) var repeatRaw: String?
+    /// The last day of a repeating task, or empty for no end.
+    public var repeatEndString: String = ""
+    public var completedDays: [String] = []
+    public var skippedDays: [String] = []
+
+    public var checklist: [ChecklistItem] = []
+    /// See `checkKey`.
+    public private(set) var checkedItems: [String] = []
+
+    public init(title: String, day: DayKey? = nil) {
         self.title = title
-        self.emoji = emoji
-        self.colorHex = colorHex
-        self.notes = notes
-        self.dayString = day.string
-        self.startMinute = startMinute
-        self.durationMinutes = durationMinutes
-        self.alertMinutesBefore = alertMinutesBefore
+        self.dayString = day?.string ?? ""
     }
 
     public var day: DayKey? {
@@ -49,9 +57,88 @@ public final class PlannerTask {
         set { dayString = newValue?.string ?? "" }
     }
 
-    public var isCompleted: Bool { completedAt != nil }
+    // MARK: Repeating
+
+    public var repeatRule: RepeatRule? {
+        get { repeatRaw.flatMap(RepeatRule.init) }
+        set {
+            guard newValue != repeatRule else { return }
+            let wasRepeating = repeatRaw != nil
+            repeatRaw = newValue?.rawValue
+            repeatEndString = ""
+            skippedDays = []
+            // Carries the first day's progress over, because the two kinds store it differently.
+            if !wasRepeating, newValue != nil {
+                completedDays = completedAt == nil ? [] : [dayString]
+                completedAt = nil
+                checkedItems = checkedItems.map { "\($0)@\(dayString)" }
+            } else if wasRepeating, newValue == nil {
+                completedAt = completedDays.contains(dayString) ? Date() : nil
+                completedDays = []
+                let suffix = "@\(dayString)"
+                checkedItems = checkedItems.filter { $0.hasSuffix(suffix) }.map { String($0.dropLast(suffix.count)) }
+            }
+        }
+    }
+
+    public var schedule: Schedule? {
+        day.map { Schedule(start: $0, rule: repeatRule, end: DayKey(repeatEndString), skipped: Set(skippedDays)) }
+    }
+
+    public func occurs(on day: DayKey) -> Bool {
+        schedule?.occurs(on: day) ?? false
+    }
+
+    // MARK: Progress
+
+    /// `day` matters only for repeating tasks, which are done one day at a time.
+    public func isCompleted(on day: DayKey?) -> Bool {
+        guard repeatRaw != nil, let day else { return completedAt != nil }
+        return completedDays.contains(day.string)
+    }
+
+    public func setCompleted(_ done: Bool, on day: DayKey?) {
+        guard repeatRaw != nil, let day else {
+            completedAt = done ? Date() : nil
+            return
+        }
+        completedDays.removeAll { $0 == day.string }
+        if done { completedDays.append(day.string) }
+    }
+
+    public func isChecked(_ item: ChecklistItem, on day: DayKey?) -> Bool {
+        checkedItems.contains(checkKey(item, on: day))
+    }
+
+    public func setChecked(_ checked: Bool, _ item: ChecklistItem, on day: DayKey?) {
+        let key = checkKey(item, on: day)
+        checkedItems.removeAll { $0 == key }
+        if checked { checkedItems.append(key) }
+    }
+
+    /// Names a checklist item, with the day added for repeating tasks.
+    private func checkKey(_ item: ChecklistItem, on day: DayKey?) -> String {
+        guard repeatRaw != nil, let day else { return item.id.uuidString }
+        return "\(item.id.uuidString)@\(day.string)"
+    }
+
+    // MARK: Planning
 
     public var timelineItem: TimelineItem? {
-        startMinute.map { TimelineItem(id: id, start: $0, duration: durationMinutes, createdAt: createdAt) }
+        startMinute.map {
+            TimelineItem(id: id.uuidString, start: $0, duration: durationMinutes, createdAt: createdAt)
+        }
+    }
+
+    public var alertSource: AlertSource? {
+        guard let schedule, let startMinute, let alertMinutesBefore else { return nil }
+        let doneDays = repeatRaw == nil ? (completedAt == nil ? [] : [dayString]) : completedDays
+        return AlertSource(
+            id: id.uuidString,
+            schedule: schedule,
+            startMinute: startMinute,
+            minutesBefore: alertMinutesBefore,
+            doneDays: Set(doneDays)
+        )
     }
 }

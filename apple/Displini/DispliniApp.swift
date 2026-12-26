@@ -8,6 +8,7 @@ struct DispliniApp: App {
     private let notifications = NotificationDelegate()
 
     init() {
+        Setting.registerDefaults()
         do {
             container = try Self.makeContainer()
         } catch {
@@ -18,7 +19,7 @@ struct DispliniApp: App {
 
     var body: some Scene {
         WindowGroup {
-            PlannerView()
+            RootView()
                 #if os(macOS)
                 .frame(minWidth: 480, minHeight: 560)
                 #endif
@@ -30,15 +31,13 @@ struct DispliniApp: App {
     }
 
     private static func makeContainer() throws -> ModelContainer {
+        let container = try ModelContainer(for: Schema(DispliniSchema.models))
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-resetData") {
-            let storage = ModelConfiguration()
-            let container = try ModelContainer(for: PlannerTask.self, configurations: storage)
-            try container.mainContext.delete(model: PlannerTask.self)
-            try container.mainContext.save()
-            return container
+            try container.mainContext.deleteEverything()
+            Setting.resetAll()
         }
         #endif
-        return try ModelContainer(for: PlannerTask.self)
+        return container
     }
 }

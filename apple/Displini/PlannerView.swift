@@ -2,29 +2,13 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// What the task editor was opened for.
-enum EditorRequest: Identifiable {
-    case new(day: DayKey, startMinute: Int)
-    case edit(PlannerTask)
-
-    var id: String {
-        switch self {
-        case .new: "new"
-        case .edit(let task): task.id.uuidString
-        }
-    }
-}
-
+/// The To Do tab: one day at a time.
 struct PlannerView: View {
-    @Environment(\.modelContext) private var context
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(DaySelection.self) private var selection
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
-
-    @State private var day = DayKey(Date())
-    @State private var today = DayKey(Date())
-    @State private var editor: EditorRequest?
+    @Binding var editor: EditorRequest?
 
     private var isWide: Bool {
         #if os(iOS)
@@ -35,43 +19,37 @@ struct PlannerView: View {
     }
 
     var body: some View {
+        @Bindable var selection = selection
         NavigationStack {
             Group {
                 if isWide {
                     HStack(spacing: 0) {
                         sidebar
                         Divider()
-                        DayView(day: day, editor: $editor)
+                        DayView(day: selection.day, editor: $editor)
                     }
                 } else {
                     VStack(spacing: 0) {
-                        WeekStrip(selection: $day, today: today)
+                        WeekStrip(selection: $selection.day, today: selection.today)
                         Divider()
-                        DayView(day: day, editor: $editor)
+                        DayView(day: selection.day, editor: $editor)
                     }
                 }
             }
+            .clearsBottomBar()
+            .background(Color("Page"))
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .featuresMenu()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Today") { withAnimation { day = today } }
-                        .disabled(day == today)
-                }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Add Task", systemImage: "plus") {
-                        editor = .new(day: day, startMinute: context.suggestedStart(on: day))
+                    if selection.day != selection.today {
+                        Button("Today") { withAnimation { selection.day = selection.today } }
                     }
-                    .keyboardShortcut("n")
                 }
             }
-        }
-        .sheet(item: $editor) { TaskEditor(request: $0) }
-        .onChange(of: scenePhase) { refreshToday() }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
-            refreshToday()
         }
     }
 
@@ -79,7 +57,7 @@ struct PlannerView: View {
         VStack {
             DatePicker(
                 "Day",
-                selection: Binding(get: { day.date() }, set: { day = DayKey($0) }),
+                selection: Binding(get: { selection.day.date() }, set: { selection.day = DayKey($0) }),
                 displayedComponents: .date
             )
             .datePickerStyle(.graphical)
@@ -93,17 +71,6 @@ struct PlannerView: View {
     }
 
     private var title: String {
-        if day == today { return String(localized: "Today") }
-        if day == today.adding(days: 1) { return String(localized: "Tomorrow") }
-        if day == today.adding(days: -1) { return String(localized: "Yesterday") }
-        return day.date().formatted(.dateTime.weekday(.wide).day().month(.wide))
-    }
-
-    /// Moves along at midnight, but only for someone who was looking at today.
-    private func refreshToday() {
-        let current = DayKey(Date())
-        guard current != today else { return }
-        if day == today { day = current }
-        today = current
+        selection.day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.wide))
     }
 }

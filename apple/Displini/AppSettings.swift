@@ -1,0 +1,143 @@
+import DispliniKit
+import Foundation
+import SwiftUI
+
+/// Names of the values kept in `UserDefaults`, with the value each one starts with.
+///
+/// Views read them with `@AppStorage`, and everything else through `UserDefaults.standard`,
+/// which knows the starting values once `registerDefaults` has run.
+enum Setting {
+    static let appearance = "appearance"
+    /// `Calendar.firstWeekday`, or 0 to follow the device.
+    static let firstWeekday = "firstWeekday"
+    static let confetti = "confetti"
+    static let haptics = "haptics"
+    static let scrollsToNow = "scrollsToNow"
+    static let showsQuote = "showsQuote"
+    static let showsAffirmation = "showsAffirmation"
+    static let showsTasksInCalendar = "showsTasksInCalendar"
+    static let showsTrackersInCalendar = "showsTrackersInCalendar"
+
+    static let showsWater = "showsWater"
+    static let waterGoalMl = "waterGoalMl"
+    static let waterUnit = "waterUnit"
+    /// `RemindersMode`
+    static let waterReminders = "waterReminders"
+    static let waterInterval = "waterIntervalHours"
+    static let waterTimes = "waterTimes"
+
+    static let showsFood = "showsFood"
+    static let calorieGoal = "calorieGoal"
+    static let proteinGoal = "proteinGoal"
+
+    static let journalReminds = "journalReminds"
+    static let journalTimes = "journalTimes"
+    static let journalDays = "journalDays"
+
+    static let paydayIsOn = "paydayIsOn"
+    static let payFrequency = "payFrequency"
+    static let firstPayday = "firstPayday"
+
+    /// Seconds since 1970, or 0 when the timer is off.
+    static let focusEnd = "focusEnd"
+    static let focusIsBreak = "focusIsBreak"
+
+    private static var startValues: [String: Any] {
+        [
+            appearance: Appearance.system.rawValue,
+            firstWeekday: 0,
+            confetti: true,
+            haptics: true,
+            scrollsToNow: false,
+            showsQuote: false,
+            showsAffirmation: false,
+            showsTasksInCalendar: true,
+            showsTrackersInCalendar: true,
+            showsWater: false,
+            waterGoalMl: 2000,
+            waterUnit: WaterUnit.ml.rawValue,
+            waterReminders: RemindersMode.off.rawValue,
+            waterInterval: 2,
+            waterTimes: "540,780,1020",
+            showsFood: false,
+            calorieGoal: 2000,
+            proteinGoal: 150,
+            journalReminds: false,
+            journalTimes: "1200",
+            journalDays: "0,1,2,3,4,5,6",
+            paydayIsOn: false,
+            payFrequency: PayFrequency.monthly.rawValue,
+            firstPayday: "",
+            focusEnd: 0.0,
+            focusIsBreak: false,
+            SleepTimes.isOnKey: true,
+            SleepTimes.wakeKey: SleepTimes.defaultWake,
+            SleepTimes.sleepKey: SleepTimes.defaultSleep,
+        ]
+    }
+
+    static func registerDefaults() {
+        UserDefaults.standard.register(defaults: startValues)
+    }
+
+    static func resetAll() {
+        for key in startValues.keys { UserDefaults.standard.removeObject(forKey: key) }
+    }
+}
+
+enum Appearance: String, CaseIterable {
+    case system, light, dark
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
+enum RemindersMode: String, CaseIterable {
+    case off, interval, custom
+}
+
+/// A short list of numbers, stored as text because `@AppStorage` can't hold arrays.
+enum NumberList {
+    static func read(_ text: String) -> [Int] {
+        text.split(separator: ",").compactMap { Int($0) }
+    }
+
+    static func write(_ numbers: [Int]) -> String {
+        numbers.map(String.init).joined(separator: ",")
+    }
+}
+
+extension Binding where Value == String {
+    var numbers: Binding<[Int]> {
+        Binding<[Int]>(get: { NumberList.read(wrappedValue) }, set: { wrappedValue = NumberList.write($0) })
+    }
+}
+
+extension Calendar {
+    /// The device's calendar, with the first day of the week from Settings.
+    ///
+    /// Views under `RootView` can also read it from the environment, which follows changes.
+    static var planner: Calendar {
+        planner(firstWeekday: UserDefaults.standard.integer(forKey: Setting.firstWeekday))
+    }
+
+    static func planner(firstWeekday: Int) -> Calendar {
+        var calendar = Calendar.current
+        if (1...7).contains(firstWeekday) { calendar.firstWeekday = firstWeekday }
+        return calendar
+    }
+}
+
+/// When the person's day starts and ends on days without a sleep schedule, in minutes after midnight.
+enum SleepTimes {
+    static let isOnKey = "showsSleepTimes"
+    static let wakeKey = "wakeMinute"
+    static let sleepKey = "sleepMinute"
+    static let defaultWake = 7 * 60
+    static let defaultSleep = 23 * 60
+}

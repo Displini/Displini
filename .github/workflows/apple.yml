@@ -54,6 +54,20 @@ jobs:
       - name: Collect the screenshots
         if: ${{ !cancelled() }}
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path screenshots
+      - name: Explain the failures
+        if: ${{ failure() }}
+        run: |
+          xcrun xcresulttool get test-results summary --path result.xcresult \
+            | jq -r '.testFailures[] | "\(.testName): \(.failureText)"'
+          # What was on screen when each test failed.
+          jq -r '.[] | .testIdentifier as $test | .attachments[]
+            | select(.suggestedHumanReadableName | startswith("App UI hierarchy"))
+            | "\(.exportedFileName) \($test)"' screenshots/manifest.json |
+          while read -r file test; do
+            echo "::group::Screen at the end of $test"
+            grep -E "Button|StaticText|TextField|Switch|Sheet|Alert|NavigationBar" "screenshots/$file" | cut -c1-220 | head -150
+            echo "::endgroup::"
+          done
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

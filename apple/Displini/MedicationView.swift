@@ -1,0 +1,177 @@
+import DispliniKit
+import SwiftData
+import SwiftUI
+
+struct MedicationView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(DaySelection.self) private var selection
+    @Query(sort: \Medication.createdAt) private var medications: [Medication]
+    @State private var editing: Medication?
+
+    var body: some View {
+        let today = selection.today
+        let planned = medications.filter { !$0.doses(on: today).isEmpty }
+        let asNeeded = medications.filter { $0.isAsNeeded && $0.isActive }
+        Form {
+            if !planned.isEmpty {
+                Section("Today") {
+                    ForEach(planned) { medication in
+                        ForEach(medication.doses(on: today), id: \.self) { dose(medication, $0, on: today) }
+                    }
+                }
+            }
+            if !asNeeded.isEmpty {
+                Section("When needed") {
+                    ForEach(asNeeded) { medication in
+                        let count = medication.takenCount(on: today)
+                        HStack {
+                            Text("\(medication.emoji) \(medication.name)")
+                            Spacer()
+                            if count > 0 {
+                                Text("\(count) today").foregroundStyle(.secondary)
+                                RemoveButton {
+                                    if let last = medication.taken.last(where: { $0.hasPrefix(today.string) }) {
+                                        medication.taken.set(last, false)
+                                    }
+                                    context.saveNow()
+                                }
+                            }
+                            Button("Take") {
+                                Haptics.play(.success)
+                                medication.setTaken(true, TimeText.minute(of: Date()), on: today)
+                                context.saveNow()
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(.primary)
+                            .accessibilityLabel("Take \(medication.name)")
+                        }
+                    }
+                }
+            }
+            Section {
+                ForEach(medications) { medication in
+                    Button { editing = medication } label: { row(medication) }.buttonStyle(.plain)
+                }
+                Button("Add Medication", systemImage: "plus") { editing = Medication(firstDay: today) }
+                    .tint(.primary)
+            } header: {
+                Text("Your medication")
+            } footer: {
+                Text("Displini helps you remember. Always follow the advice of your doctor or pharmacist.")
+            }
+        }
+        .sheet(item: $editing) { MedicationEditor(medication: $0) }
+    }
+
+    private func dose(_ medication: Medication, _ minute: Int?, on day: DayKey) -> some View {
+        Toggle(isOn: Binding(
+            get: { medication.isTaken(minute, on: day) },
+            set: {
+                Haptics.play($0 ? .success : .selection)
+                medication.setTaken($0, minute, on: day)
+                context.saveNow()
+            }
+        )) {
+            Text("\(medication.emoji) \(medication.name)")
+            Text([minute.map(TimeText.clock) ?? String(localized: "Any time"), medication.dosage]
+                .filter { !$0.isEmpty }.joined(separator: " · "))
+        }
+    }
+
+    private func row(_ medication: Medication) -> some View {
+        HStack(spacing: 12) {
+            EmojiBadge(emoji: medication.emoji, color: Color(hex: medication.colorHex), isDone: !medication.isActive)
+            VStack(alignment: .leading) {
+                Text(medication.name)
+                Text(summary(medication)).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func summary(_ medication: Medication) -> String {
+        let when = if !medication.isActive {
+            String(localized: "Paused")
+        } else if medication.isAsNeeded {
+            String(localized: "When needed")
+        } else if medication.times.isEmpty {
+            String(localized: "Any time of the day")
+        } else {
+            medication.times.sorted().map(TimeText.clock).joined(separator: ", ")
+        }
+        return [medication.dosage, when].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+private struct MedicationEditor: View {
+    private enum Frequency: Hashable {
+        case times(Int), anyTime, asNeeded
+    }
+
+    @Bindable var medication: Medication
+    @State private var alertsAreOff = false
+
+    var body: some View {
+        RecordEditor("Medication", record: medication, canSave: !medication.name.isBlank,
+                     wantsAlerts: medication.hasAlerts && !medication.times.isEmpty) {
+            Section {
+                TextField("Name, such as Vitamin D", text: $medication.name)
+                    .accessibilityIdentifier("medicationName")
+                TextField("Dosage, such as 1000 IU", text: $medication.dosage)
+                EmojiPicker(choices: ["💊", "💉", "🧴", "🫁", "🩹", "🍵"], selection: $medication.emoji)
+                PalettePicker("Color", selection: $medication.colorHex)
+            }
+            Section {
+                Picker("How often", selection: frequency) {
+                    Text("Once a day").tag(Frequency.times(1))
+                    Text("Twice a day").tag(Frequency.times(2))
+                    Text("3 times a day").tag(Frequency.times(3))
+                    Text("4 times a day").tag(Frequency.times(4))
+                    if medication.times.count > 4 {
+                        Text("\(medication.times.count) times a day").tag(Frequency.times(medication.times.count))
+                    }
+                    Text("Any time of the day").tag(Frequency.anyTime)
+                    Text("When needed").tag(Frequency.asNeeded)
+                }
+                if !medication.isAsNeeded && !medication.times.isEmpty {
+                    TimesEditor(times: $medication.times)
+                    Toggle("Alerts", isOn: $medication.hasAlerts)
+                }
+                Toggle("Active", isOn: $medication.isActive)
+            } footer: {
+                if alertsAreOff && medication.hasAlerts { AlertsOffNote() }
+            }
+        }
+        .onAppear {
+            if medication.modelContext == nil, medication.times.isEmpty { medication.times = Self.times(1) }
+        }
+        .task { alertsAreOff = await Notifications.areRefused() }
+        .onChange(of: medication.hasAlerts) { _, new in
+            guard new else { return }
+            Task { alertsAreOff = await !Notifications.requestPermission() }
+        }
+    }
+
+    private var frequency: Binding<Frequency> {
+        Binding(
+            get: {
+                if medication.isAsNeeded { return .asNeeded }
+                return medication.times.isEmpty ? .anyTime : .times(medication.times.count)
+            },
+            set: { new in
+                medication.isAsNeeded = new == .asNeeded
+                if case .times(let count) = new { medication.times = Self.times(count) } else { medication.times = [] }
+            }
+        )
+    }
+
+    private static func times(_ count: Int) -> [Int] {
+        switch count {
+        case 1: [480]
+        case 2: [480, 1200]
+        case 3: [480, 840, 1200]
+        default: [480, 720, 960, 1200]
+        }
+    }
+}

@@ -1,0 +1,180 @@
+import SwiftUI
+
+/// Everything Displini tracks besides tasks.
+enum Feature: String, CaseIterable, Identifiable {
+    case work, school, cycle, medication, water, food, sport, sleep, journal
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .work: "Work"
+        case .school: "School"
+        case .cycle: "Menstrual Cycle"
+        case .medication: "Medication"
+        case .water: "Water"
+        case .food: "Food"
+        case .sport: "Sport"
+        case .sleep: "Sleep"
+        case .journal: "Journal"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .work: "briefcase.fill"
+        case .school: "graduationcap.fill"
+        case .cycle: "heart.fill"
+        case .medication: "pills.fill"
+        case .water: "drop.fill"
+        case .food: "fork.knife"
+        case .sport: "dumbbell.fill"
+        case .sleep: "moon.fill"
+        case .journal: "book.fill"
+        }
+    }
+
+    /// Carried over from the web app's design system.
+    var colorHex: String {
+        switch self {
+        case .work: "00FF99"
+        case .school: "FFD400"
+        case .cycle: "FF3B5F"
+        case .medication: "00CC7A"
+        case .water: "3FD2FF"
+        case .food: "F59E0B"
+        case .sport: "FF7A1D"
+        case .sleep: "4B1DDB"
+        case .journal: "C69C6D"
+        }
+    }
+
+    var color: Color { Color(hex: colorHex) }
+
+    static var groups: [(title: LocalizedStringKey, features: [Feature])] {
+        [
+            ("Productivity", [.work, .school]),
+            ("Health & Wellness", [.cycle, .medication]),
+            ("Food & Hydration", [.water, .food]),
+            ("Sport", [.sport]),
+            ("Rest & Reflect", [.sleep, .journal]),
+        ]
+    }
+}
+
+/// The menu with every tracker, statistics and settings.
+struct FeaturesView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(Feature.groups, id: \.features) { group in
+                    Section(group.title) {
+                        ForEach(group.features) { feature in
+                            NavigationLink(value: feature) {
+                                Label {
+                                    Text(feature.title)
+                                } icon: {
+                                    FeatureIcon(feature: feature)
+                                }
+                            }
+                            .accessibilityIdentifier("feature-\(feature.rawValue)")
+                        }
+                    }
+                }
+                Section {
+                    NavigationLink { StatisticsView() } label: { Label("Statistics", systemImage: "chart.bar") }
+                    NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
+                }
+                .tint(.primary)
+            }
+            .navigationTitle("Features")
+            .navigationDestination(for: Feature.self) { FeatureScreen(feature: $0) }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        #if os(macOS)
+        .frame(width: 520, height: 640)
+        #endif
+    }
+}
+
+struct FeatureIcon: View {
+    let feature: Feature
+
+    var body: some View {
+        Image(systemName: feature.symbol)
+            .font(.footnote)
+            .foregroundStyle(feature.color)
+            .frame(width: 30, height: 30)
+            .background(feature.color.opacity(0.15), in: .circle)
+    }
+}
+
+struct FeatureScreen: View {
+    let feature: Feature
+
+    var body: some View {
+        Group {
+            switch feature {
+            case .work: WorkView()
+            case .school: SchoolView()
+            case .cycle: CycleView()
+            case .medication: MedicationView()
+            case .water: WaterView()
+            case .food: FoodView()
+            case .sport: SportView()
+            case .sleep: SleepView()
+            case .journal: JournalView()
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(feature.title)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+}
+
+/// A tracker opened by itself, such as from the timeline.
+struct FeatureSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let feature: Feature
+
+    var body: some View {
+        NavigationStack {
+            FeatureScreen(feature: feature)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                }
+        }
+        #if os(macOS)
+        .frame(width: 520, height: 640)
+        #endif
+    }
+}
+
+extension View {
+    /// Adds the button that opens the features menu.
+    func featuresMenu() -> some View { modifier(FeaturesMenu()) }
+}
+
+private struct FeaturesMenu: ViewModifier {
+    @State private var isPresented = false
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    Button("Features", systemImage: "line.3.horizontal") {
+                        Haptics.play(.tap)
+                        isPresented = true
+                    }
+                        .accessibilityIdentifier("featuresButton")
+                }
+            }
+            .sheet(isPresented: $isPresented) { FeaturesView() }
+    }
+}
