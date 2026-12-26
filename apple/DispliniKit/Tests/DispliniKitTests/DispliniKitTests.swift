@@ -207,6 +207,15 @@ struct CenteredWeekTests {
     }
 }
 
+struct HeightTests {
+    @Test func longerTasksLookLongerUpToALimit() {
+        #expect(Timeline.height(forDuration: 5) == Timeline.height(forDuration: 30))
+        #expect(Timeline.height(forDuration: 60) < Timeline.height(forDuration: 90))
+        #expect(Timeline.height(forDuration: 90) < Timeline.height(forDuration: 120))
+        #expect(Timeline.height(forDuration: 480) == 200)
+    }
+}
+
 struct LaneTests {
     @Test func overlappingItemsShareTheWidth() {
         let lanes = Timeline.lanes(for: [

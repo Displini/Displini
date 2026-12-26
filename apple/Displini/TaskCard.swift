@@ -8,6 +8,8 @@ struct TaskCard: View {
     let task: PlannerTask
     let day: DayKey
     let overlapsEarlier: Bool
+    /// Set only while the task is going on.
+    let minutesLeft: Int?
     @Binding var editor: EditorRequest?
     @State private var confirmsDelete = false
 
@@ -15,12 +17,15 @@ struct TaskCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
+            HStack(spacing: 4) {
                 Button(action: toggle) {
                     HStack(spacing: 12) {
                         EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
                         details
                         Spacer(minLength: 0)
+                        Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(isDone ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
                     }
                     .contentShape(Rectangle())
                 }
@@ -56,6 +61,16 @@ struct TaskCard: View {
                 .font(.headline)
                 .strikethrough(isDone)
                 .foregroundStyle(isDone ? .secondary : .primary)
+            if let time = task.timelineItem {
+                Text("\(TimeText.clock(time.start)) – \(TimeText.clock(time.end)) · \(TimeText.duration(time.end - time.start))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let minutesLeft, !isDone {
+                Text("\(TimeText.duration(minutesLeft)) left")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color("AccentText"))
+            }
             if !task.notes.isEmpty {
                 Text(task.notes).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
             }

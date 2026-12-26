@@ -153,12 +153,7 @@ public enum Timeline {
 
     /// Longer tasks look longer, up to a limit that keeps the day scannable.
     public static func height(forDuration minutes: Int) -> Double {
-        switch minutes {
-        case ...60: 76
-        case ...120: 112
-        case ...180: 144
-        default: 176
-        }
+        min(200, max(76, 40 + Double(minutes) * 0.75))
     }
 
     /// Longer gaps look longer too, but take less room than tasks.

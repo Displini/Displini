@@ -109,9 +109,12 @@ struct DayView: View {
                             isLast: index == rows.count - 1,
                             // The next row shows the same time, or an earlier one when the two overlap.
                             showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
-                            isMissed: isMissed(row, tasksByID: tasksByID, itemsByID: itemsByID, now: now)
+                            isMissed: isMissed(row, tasksByID: tasksByID, itemsByID: itemsByID, now: now),
+                            color: color(of: row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID)
                         ) {
-                            rowContent(row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID)
+                            rowContent(
+                                row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID, now: now
+                            )
                         } onEditSleep: {
                             editsSleep = true
                         }
@@ -134,12 +137,16 @@ struct DayView: View {
         _ row: TimelineRow,
         tasksByID: [String: PlannerTask],
         eventsByID: [String: CalendarEntry],
-        itemsByID: [String: TrackerItem]
+        itemsByID: [String: TrackerItem],
+        now: Date
     ) -> some View {
         switch row.content {
         case .item(let id, let overlaps):
             if let task = tasksByID[id] {
-                TaskCard(task: task, day: day, overlapsEarlier: overlaps, editor: $editor)
+                TaskCard(
+                    task: task, day: day, overlapsEarlier: overlaps, minutesLeft: minutesLeft(in: row, now: now),
+                    editor: $editor
+                )
             } else if let event = eventsByID[id] {
                 EventCard(event: event)
             } else if let item = itemsByID[id] {
@@ -161,6 +168,21 @@ struct DayView: View {
         case .shortBreak, .wake, .sleep:
             EmptyView()
         }
+    }
+
+    private func color(
+        of row: TimelineRow, tasksByID: [String: PlannerTask],
+        eventsByID: [String: CalendarEntry], itemsByID: [String: TrackerItem]
+    ) -> Color? {
+        guard case .item(let id, _) = row.content else { return nil }
+        if let task = tasksByID[id] { return Color(hex: task.colorHex) }
+        return eventsByID[id]?.color ?? itemsByID[id].map { Color(hex: $0.colorHex) }
+    }
+
+    /// Set only while the row is going on.
+    private func minutesLeft(in row: TimelineRow, now: Date) -> Int? {
+        guard case .today(let minute) = moment(at: now), minute >= row.start, minute < row.end else { return nil }
+        return row.end - minute
     }
 
     private func isMissed(

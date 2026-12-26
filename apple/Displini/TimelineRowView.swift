@@ -12,10 +12,12 @@ struct TimelineRowView<Content: View>: View {
     let showsEnd: Bool
     /// Its time has passed, but it is not done.
     let isMissed: Bool
+    /// The colour of what is planned, for the part of the bar that is still to come.
+    let color: Color?
     @ViewBuilder let content: Content
     let onEditSleep: () -> Void
 
-    private let timeWidth = 62.0
+    private let timeWidth = 54.0
     private let barWidth = 8.0
 
     private var progress: Double { moment.progress(of: row) }
@@ -30,23 +32,49 @@ struct TimelineRowView<Content: View>: View {
     }
 
     private func stretch(minHeight: Double) -> some View {
-        HStack(alignment: row.isGap ? .center : .top, spacing: 16) {
+        HStack(alignment: row.isGap ? .center : .top, spacing: 10) {
             Color.clear.frame(width: timeWidth + barWidth + 8, height: 1)
-            content.frame(maxWidth: .infinity, alignment: .leading)
+            content
+                .overlay {
+                    if currentMinute != nil, !row.isGap {
+                        RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 2)
+                    }
+                }
+                // Keeps cards that follow each other directly apart.
+                .padding(.vertical, row.isGap ? 0 : 3)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: minHeight)
         .background(alignment: .topLeading) {
             GeometryReader { space in
                 let height = space.size.height
                 bar(height: height).offset(x: timeWidth + 8)
+                if currentMinute != nil {
+                    nowDot.offset(
+                        x: timeWidth + 8 + barWidth / 2 - nowDotSize / 2,
+                        y: min(max(height * progress - nowDotSize / 2, 0), height - nowDotSize)
+                    )
+                }
                 times(height: height).frame(width: timeWidth, alignment: .trailing)
             }
         }
     }
 
+    private let nowDotSize = 16.0
+
+    /// Marks the current time on the bar.
+    private var nowDot: some View {
+        Circle()
+            .fill(Color.accentColor)
+            .strokeBorder(Color("Page"), lineWidth: 3)
+            .frame(width: nowDotSize, height: nowDotSize)
+            .accessibilityHidden(true)
+    }
+
     private func bar(height: Double) -> some View {
         ZStack(alignment: .top) {
             Color("Track")
+            color?.opacity(0.4)
             if isMissed {
                 Stripes().fill(Color.accentColor)
             } else {
@@ -77,15 +105,12 @@ struct TimelineRowView<Content: View>: View {
                 }
             }
             if let currentMinute, let nowTop {
-                HStack(spacing: 3) {
-                    Image(systemName: "clock").font(.caption2)
-                    label(currentMinute)
-                }
-                .fontWeight(.bold)
-                .foregroundStyle(Color("AccentText"))
-                .offset(y: nowTop)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Now \(TimeText.clock(currentMinute))")
+                label(currentMinute)
+                    .fontWeight(.bold)
+                    .foregroundStyle(Color("AccentText"))
+                    .offset(y: nowTop)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Now \(TimeText.clock(currentMinute))")
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)

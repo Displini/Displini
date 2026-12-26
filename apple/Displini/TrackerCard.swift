@@ -26,7 +26,7 @@ struct TrackerRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
+            HStack(spacing: 4) {
                 Button {
                     if item.isCheckable { toggle() } else { opensFeature = true }
                 } label: {
