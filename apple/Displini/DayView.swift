@@ -44,7 +44,10 @@ struct DayView: View {
                     } description: {
                         Text("Add a task to start building this day.")
                     } actions: {
-                        Button("Add Task") { editor = .newTask(day: day, startMinute: context.suggestedStart(on: day)) }
+                        Button("Add Task") {
+                            let start = context.suggestedStart(on: day, duration: Setting.newTaskDuration)
+                            editor = .newTask(day: day, startMinute: start)
+                        }
                             .buttonStyle(.borderedProminent)
                             .foregroundStyle(.black)
                     }
@@ -271,8 +274,8 @@ struct DayProgress: View {
         HStack(alignment: .bottom, spacing: 12) {
             number(total - done, "remaining")
             ZStack(alignment: .bottom) {
-                arc(to: 1).stroke(Color.accentColor.opacity(0.25), style: Self.line)
-                arc(to: total == 0 ? 0 : Double(done) / Double(total)).stroke(Color.accentColor, style: Self.line)
+                arc(to: 1).stroke(Color.brand.opacity(0.25), style: Self.line)
+                arc(to: total == 0 ? 0 : Double(done) / Double(total)).stroke(Color.brand, style: Self.line)
                 number(done, "completed")
             }
             .frame(width: 116, height: 62)

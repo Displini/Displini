@@ -19,14 +19,14 @@ struct TaskEditor: View {
     private struct Draft {
         var title = ""
         var emoji = "📝"
-        var colorHex = Color.taskPalette[0]
+        var colorHex = UserDefaults.standard.string(forKey: Setting.newTaskColor) ?? Color.taskPalette[0]
         var notes = ""
         var isImportant = false
         var hasDay = true
         var date = Date()
         var isAllDay = false
         var start = TimeText.date(at: TimeText.nextQuarterHour())
-        var duration = PlannerTask.defaultDuration
+        var duration = Setting.newTaskDuration
         var alert: Int?
         var repeatRule: RepeatRule?
         var checklist: [ChecklistItem] = []
@@ -34,7 +34,7 @@ struct TaskEditor: View {
     }
 
     private static let emojis = ["📝", "💪", "🍽️", "💧", "📚", "💼", "🧘", "🛒", "🧹", "📞", "🚗", "😴"]
-    private static let durations = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240]
+    static let durations = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240]
 
     init(request: EditorRequest) {
         var draft = Draft()
@@ -44,6 +44,8 @@ struct TaskEditor: View {
             occurrence = nil
             draft.date = day.date()
             draft.start = TimeText.date(at: startMinute)
+            let alert = UserDefaults.standard.integer(forKey: Setting.newTaskAlert)
+            draft.alert = alert < 0 ? nil : alert
         case .newReminder:
             existing = nil
             occurrence = nil

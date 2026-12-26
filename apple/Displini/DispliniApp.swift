@@ -22,6 +22,7 @@ struct DispliniApp: App {
             RootView()
                 #if os(macOS)
                 .frame(minWidth: 480, minHeight: 560)
+                .onAppear { AppIcon.showInDock() }
                 #endif
         }
         .modelContainer(container)

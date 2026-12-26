@@ -84,6 +84,7 @@ struct RootView: View {
             .environment(selection)
             .environment(calendar)
             .sheet(item: $editor) { TaskEditor(request: $0) }
+            .tint(Color.brand)
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))
             .preferredColorScheme(appearance.colorScheme)
             .onChange(of: scenePhase, initial: true) {
@@ -177,7 +178,8 @@ struct RootView: View {
         if section == .reminders {
             editor = .newReminder
         } else {
-            editor = .newTask(day: selection.day, startMinute: context.suggestedStart(on: selection.day))
+            let start = context.suggestedStart(on: selection.day, duration: Setting.newTaskDuration)
+            editor = .newTask(day: selection.day, startMinute: start)
         }
     }
 }

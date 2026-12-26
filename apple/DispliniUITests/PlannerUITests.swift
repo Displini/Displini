@@ -178,6 +178,36 @@ final class PlannerUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Welcome to Displini"].exists)
     }
 
+    func testSettingsForColorAndNewTasksAreKept() {
+        var app = launchEmpty()
+        openSettings(in: app)
+        app.buttons["accent-purple"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["accent-purple"].firstMatch.isSelected)
+        capture("24-settings-purple")
+        let icon = app.buttons["icon-Sunset"].firstMatch
+        scroll(to: icon, in: app)
+        XCTAssertTrue(icon.exists)
+        capture("25-settings-icons")
+
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.buttons["featuresButton"].firstMatch.waitForExistence(timeout: 20))
+        capture("26-to-do-purple")
+        openSettings(in: app)
+        XCTAssertTrue(app.buttons["accent-purple"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["accent-purple"].firstMatch.isSelected)
+    }
+
+    private func openSettings(in app: XCUIApplication) {
+        app.buttons["featuresButton"].firstMatch.tap()
+        let link = app.buttons["Settings"].firstMatch
+        scroll(to: link, in: app)
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
     /// Opens every screen once, and keeps a picture of each.
     func testEveryFeatureOpens() {
         let app = launchEmpty()

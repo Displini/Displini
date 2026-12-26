@@ -37,7 +37,7 @@ struct TrackerRow: View {
                         if item.isCheckable {
                             Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                                 .font(.title3)
-                                .foregroundStyle(isDone ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                                .foregroundStyle(isDone ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
                         }
                     }
                     .contentShape(Rectangle())
@@ -117,7 +117,7 @@ struct ChecklistView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: isOn ? "checkmark.circle" : "circle")
-                            .foregroundStyle(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(isOn ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
                         Text(item.text)
                             .font(.subheadline)
                             .strikethrough(isOn)

@@ -93,8 +93,8 @@ struct WeekGrid: View {
                     .foregroundStyle(day == selected ? Color.black : Color.primary)
                     .frame(width: 30, height: 30)
                     .background {
-                        Circle().fill(day == selected ? Color.accentColor : .clear)
-                        Circle().strokeBorder(day == today ? Color.accentColor : .clear, lineWidth: 2)
+                        Circle().fill(day == selected ? Color.brand : .clear)
+                        Circle().strokeBorder(day == today ? Color.brand : .clear, lineWidth: 2)
                     }
                 HStack(spacing: 2) {
                     ForEach(allDay.prefix(3)) { Circle().fill($0.color).frame(width: 5, height: 5) }
@@ -169,7 +169,7 @@ struct WeekGrid: View {
     private var nowLine: some View {
         TimelineView(.everyMinute) { clock in
             Rectangle()
-                .fill(Color("AccentText"))
+                .fill(Color.brandText)
                 .frame(height: 2)
                 .offset(y: Double(TimeText.minute(of: clock.date)) / 60 * hourHeight)
         }

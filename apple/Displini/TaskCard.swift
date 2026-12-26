@@ -25,7 +25,7 @@ struct TaskCard: View {
                         Spacer(minLength: 0)
                         Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                             .font(.title3)
-                            .foregroundStyle(isDone ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(isDone ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
                     }
                     .contentShape(Rectangle())
                 }
@@ -69,7 +69,7 @@ struct TaskCard: View {
             if let minutesLeft, !isDone {
                 Text("\(TimeText.duration(minutesLeft)) left")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color("AccentText"))
+                    .foregroundStyle(Color.brandText)
             }
             if !task.notes.isEmpty {
                 Text(task.notes).font(.footnote).foregroundStyle(.secondary).lineLimit(2)

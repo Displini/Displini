@@ -67,8 +67,8 @@ struct PlannerView: View {
             )
             .datePickerStyle(.graphical)
             .labelsHidden()
-            // The selected day has white text, which the brand blue is too light for.
-            .tint(Color(hex: "0077B6"))
+            // The selected day has white text, which the accent colors are too light for.
+            .tint(Color.brandDark)
             Spacer()
         }
         .padding()

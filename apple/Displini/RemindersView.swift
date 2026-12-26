@@ -37,7 +37,7 @@ struct RemindersView: View {
                         Button("Add", systemImage: "plus.circle.fill", action: add)
                             .labelStyle(.iconOnly)
                             .buttonStyle(.plain)
-                            .foregroundStyle(Color(hex: "0077B6"))
+                            .foregroundStyle(Color.brandDark)
                             .disabled(trimmedTitle.isEmpty)
                             .accessibilityLabel("Add reminder")
                     }
@@ -95,7 +95,7 @@ struct RemindersView: View {
         .swipeActions(edge: .leading) {
             if task.completedAt == nil {
                 Button("Today", systemImage: "calendar.badge.plus") { moveToToday(task) }
-                    .tint(Color(hex: "0077B6"))
+                    .tint(Color.brandDark)
             }
         }
         .swipeActions(edge: .trailing) {

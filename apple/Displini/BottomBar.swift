@@ -36,7 +36,7 @@ struct BottomBar: View {
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(.black)
                     .frame(width: 52, height: 52)
-                    .background(Color.accentColor, in: .circle)
+                    .background(Color.brand, in: .circle)
                     .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
             }
             .buttonStyle(.plain)
@@ -63,7 +63,7 @@ struct BottomBar: View {
                     .symbolVariant(isSelected ? .fill : .none)
                     .contentTransition(.symbolEffect(.replace))
                     .font(.title3)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(isSelected ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
                     .frame(height: 24)
                 Text(item.title)
                     .font(.caption2.weight(isSelected ? .bold : .medium))

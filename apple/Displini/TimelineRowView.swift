@@ -37,7 +37,7 @@ struct TimelineRowView<Content: View>: View {
             content
                 .overlay {
                     if currentMinute != nil, !row.isGap {
-                        RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 2)
+                        RoundedRectangle(cornerRadius: 12).strokeBorder(Color.brand, lineWidth: 2)
                     }
                 }
                 // Keeps cards that follow each other directly apart.
@@ -65,7 +65,7 @@ struct TimelineRowView<Content: View>: View {
     /// Marks the current time on the bar.
     private var nowDot: some View {
         Circle()
-            .fill(Color.accentColor)
+            .fill(Color.brand)
             .strokeBorder(Color("Page"), lineWidth: 3)
             .frame(width: nowDotSize, height: nowDotSize)
             .accessibilityHidden(true)
@@ -76,9 +76,9 @@ struct TimelineRowView<Content: View>: View {
             Color("Track")
             color?.opacity(0.4)
             if isMissed {
-                Stripes().fill(Color.accentColor)
+                Stripes().fill(Color.brand)
             } else {
-                Color.accentColor.frame(height: height * progress)
+                Color.brand.frame(height: height * progress)
             }
         }
         .frame(width: barWidth, height: height)
@@ -107,7 +107,7 @@ struct TimelineRowView<Content: View>: View {
             if let currentMinute, let nowTop {
                 label(currentMinute)
                     .fontWeight(.bold)
-                    .foregroundStyle(Color("AccentText"))
+                    .foregroundStyle(Color.brandText)
                     .offset(y: nowTop)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Now \(TimeText.clock(currentMinute))")
@@ -127,7 +127,7 @@ struct TimelineRowView<Content: View>: View {
     }
 
     private func marker(_ title: LocalizedStringKey, emoji: String) -> some View {
-        let color = progress >= 1 ? Color.accentColor : Color("Track")
+        let color = progress >= 1 ? Color.brand : Color("Track")
         return Button(action: onEditSleep) {
             HStack(spacing: 0) {
                 VStack(alignment: .trailing, spacing: 1) {

@@ -68,7 +68,7 @@ private struct WelcomeView: View {
         HStack(spacing: 6) {
             ForEach(Step.allCases, id: \.self) { item in
                 Capsule()
-                    .fill(item.rawValue <= step.rawValue ? Color.accentColor : Color("Track"))
+                    .fill(item.rawValue <= step.rawValue ? Color.brand : Color("Track"))
                     .frame(width: item == step ? 28 : 8, height: 8)
             }
         }
@@ -95,7 +95,7 @@ private struct WelcomeView: View {
         HStack(alignment: .top, spacing: 16) {
             Image(systemName: symbol)
                 .font(.title2)
-                .foregroundStyle(Color("AccentText"))
+                .foregroundStyle(Color.brandText)
                 .frame(width: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

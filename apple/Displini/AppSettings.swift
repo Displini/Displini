@@ -9,6 +9,12 @@ import SwiftUI
 enum Setting {
     static let hasSeenWelcome = "hasSeenWelcome"
     static let appearance = "appearance"
+    /// `Accent`. Read it through `Theme`.
+    static let accent = "accent"
+    static let newTaskMinutes = "newTaskMinutes"
+    /// Minutes before the start, or -1 for no alert.
+    static let newTaskAlert = "newTaskAlert"
+    static let newTaskColor = "newTaskColor"
     /// `Calendar.firstWeekday`, or 0 to follow the device.
     static let firstWeekday = "firstWeekday"
     static let confetti = "confetti"
@@ -49,6 +55,10 @@ enum Setting {
             hasSeenWelcome: false,
             calendarMode: CalendarMode.month.rawValue,
             appearance: Appearance.system.rawValue,
+            accent: Accent.blue.rawValue,
+            newTaskMinutes: PlannerTask.defaultDuration,
+            newTaskAlert: -1,
+            newTaskColor: Color.taskPalette[0],
             firstWeekday: 0,
             confetti: true,
             haptics: true,
@@ -84,8 +94,25 @@ enum Setting {
         UserDefaults.standard.register(defaults: startValues)
     }
 
-    static func resetAll() {
-        for key in startValues.keys { UserDefaults.standard.removeObject(forKey: key) }
+    static var newTaskDuration: Int { UserDefaults.standard.integer(forKey: newTaskMinutes) }
+
+    @MainActor
+    static func resetAll() { reset(Array(startValues.keys)) }
+
+    /// Only what the Settings screen shows, so goals, reminder times and paydays stay.
+    @MainActor
+    static func resetLook() {
+        reset([
+            appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
+            scrollsToNow, showsQuote, showsAffirmation, showsWater, showsFood, showsTasksInCalendar,
+            showsTrackersInCalendar, SleepTimes.isOnKey,
+        ])
+    }
+
+    @MainActor
+    private static func reset(_ keys: [String]) {
+        for key in keys { UserDefaults.standard.removeObject(forKey: key) }
+        Theme.shared.reload()
     }
 }
 

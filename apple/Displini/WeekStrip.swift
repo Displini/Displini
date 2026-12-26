@@ -37,12 +37,12 @@ struct WeekStrip: View {
         return VStack(spacing: 1) {
             Text(day.date().formatted(.dateTime.weekday(.abbreviated)))
                 .font(.caption2)
-                .foregroundStyle(isSelected ? AnyShapeStyle(Color("AccentText")) : AnyShapeStyle(.secondary))
+                .foregroundStyle(isSelected ? AnyShapeStyle(Color.brandText) : AnyShapeStyle(.secondary))
             Text(day.day, format: .number)
                 .font(isSelected ? .title3.bold() : .headline)
-                .foregroundStyle(isSelected ? Color("AccentText") : Color.primary)
+                .foregroundStyle(isSelected ? Color.brandText : Color.primary)
             if day.month == today.month {
-                Circle().fill(day == today ? Color.accentColor : .clear).frame(width: 5, height: 5)
+                Circle().fill(day == today ? Color.brand : .clear).frame(width: 5, height: 5)
             } else {
                 Text(day.date().formatted(.dateTime.month(.abbreviated)))
                     .font(.system(size: 9))
@@ -53,9 +53,9 @@ struct WeekStrip: View {
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, minHeight: 58)
         .overlay {
-            Capsule().inset(by: 2).stroke(Color.accentColor.opacity(0.25), lineWidth: isSelected ? 3.5 : 2.5)
+            Capsule().inset(by: 2).stroke(Color.brand.opacity(0.25), lineWidth: isSelected ? 3.5 : 2.5)
             Capsule().inset(by: 2).trim(from: 0, to: progress)
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: isSelected ? 3.5 : 2.5, lineCap: .round))
+                .stroke(Color.brand, style: StrokeStyle(lineWidth: isSelected ? 3.5 : 2.5, lineCap: .round))
         }
         .contentShape(Capsule())
     }

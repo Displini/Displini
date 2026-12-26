@@ -86,7 +86,7 @@ struct WeekdayPicker: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(isOn ? Color.black : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 36)
-                        .background(isOn ? Color.accentColor : Color("Track"), in: .circle)
+                        .background(isOn ? Color.brand : Color("Track"), in: .circle)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

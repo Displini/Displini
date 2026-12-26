@@ -156,8 +156,8 @@ struct CalendarView: View {
                 .opacity(day.month == selection.day.month ? 1 : 0.35)
                 .frame(width: 34, height: 34)
                 .background {
-                    Circle().fill(isSelected ? Color.accentColor : .clear)
-                    Circle().strokeBorder(day == selection.today ? Color.accentColor : .clear, lineWidth: 2)
+                    Circle().fill(isSelected ? Color.brand : .clear)
+                    Circle().strokeBorder(day == selection.today ? Color.brand : .clear, lineWidth: 2)
                 }
             HStack(spacing: 2) {
                 ForEach(Array(dots.prefix(3).enumerated()), id: \.offset) { _, color in

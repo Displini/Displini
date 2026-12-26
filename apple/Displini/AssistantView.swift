@@ -99,7 +99,7 @@ struct AssistantView: View {
                         .labelStyle(.iconOnly)
                         .font(.title)
                         .buttonStyle(.plain)
-                        .foregroundStyle(canSend ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+                        .foregroundStyle(canSend ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.tertiary))
                         .disabled(!canSend)
                 }
                 .padding(.horizontal)
@@ -127,7 +127,7 @@ struct AssistantView: View {
                 .foregroundStyle(message.isFromPerson ? Color.black : Color.primary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(message.isFromPerson ? Color.accentColor : Color("Card"), in: .rect(cornerRadius: 18))
+                .background(message.isFromPerson ? Color.brand : Color("Card"), in: .rect(cornerRadius: 18))
                 .textSelection(.enabled)
             ForEach(message.suggestions) { suggestionCard($0) }
         }
@@ -136,7 +136,7 @@ struct AssistantView: View {
 
     private func suggestionCard(_ suggestion: TaskSuggestion) -> some View {
         HStack(spacing: 12) {
-            EmojiBadge(emoji: suggestion.emoji, color: .accentColor)
+            EmojiBadge(emoji: suggestion.emoji, color: .brand)
             VStack(alignment: .leading, spacing: 2) {
                 Text(suggestion.title).font(.headline)
                 Text(when(suggestion)).font(.caption).foregroundStyle(.secondary)
