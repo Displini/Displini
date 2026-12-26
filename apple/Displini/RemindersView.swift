@@ -67,6 +67,11 @@ struct RemindersView: View {
                 }
             }
             .scrollDismissesKeyboard(.immediately)
+            .clearsBottomBar()
+            // Otherwise the keyboard returns when the editor closes, and hides the bottom bar.
+            .onChange(of: editor?.id) { _, id in
+                if id != nil { addFocused = false }
+            }
             .navigationTitle("Reminders")
             .featuresMenu()
             .toolbar {
@@ -107,7 +112,8 @@ struct RemindersView: View {
         withAnimation { context.insert(task) }
         context.saveNow()
         newTitle = ""
-        addFocused = true
+        // Focusing again would make the keyboard drop and return, and the bottom bar flash.
+        addFocused = false
     }
 
     /// Goes into today's next free time. An all-day task stays all day.

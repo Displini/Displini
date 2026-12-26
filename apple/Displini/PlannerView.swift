@@ -36,6 +36,7 @@ struct PlannerView: View {
                     }
                 }
             }
+            .clearsBottomBar()
             .background(Color("Page"))
             .navigationTitle(title)
             #if os(iOS)

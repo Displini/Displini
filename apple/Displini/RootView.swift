@@ -51,6 +51,7 @@ struct RootView: View {
 
     var body: some View {
         pages
+            .environment(\.bottomBarHeight, isTyping ? 0 : barHeight)
             .background(Color("Page"))
             .overlay(alignment: .bottom) {
                 // Makes room for the keyboard.
@@ -105,18 +106,13 @@ struct RootView: View {
         #endif
     }
 
+    @ViewBuilder
     private func page(_ section: AppSection) -> some View {
-        Group {
-            switch section {
-            case .reminders: RemindersView(editor: $editor)
-            case .toDo: PlannerView(editor: $editor)
-            case .calendar: CalendarView(editor: $editor) { animatedSection.wrappedValue = .toDo }
-            case .assistant: AssistantView(assistant: assistant)
-            }
-        }
-        // Each page makes its own room for the bar, because pages don't take over an inset from outside.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: isTyping ? 0 : barHeight)
+        switch section {
+        case .reminders: RemindersView(editor: $editor)
+        case .toDo: PlannerView(editor: $editor)
+        case .calendar: CalendarView(editor: $editor) { animatedSection.wrappedValue = .toDo }
+        case .assistant: AssistantView(assistant: assistant)
         }
     }
 

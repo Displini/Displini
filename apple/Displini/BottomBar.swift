@@ -79,6 +79,23 @@ struct BottomBar: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The room the floating bar takes, or 0 while it is hidden.
+    @Entry var bottomBarHeight = 0.0
+}
+
+extension View {
+    /// Keeps content clear of the floating bar. Use it inside a `NavigationStack`, which doesn't pass on
+    /// an inset from outside.
+    func clearsBottomBar() -> some View { modifier(BottomBarClearance()) }
+}
+
+private struct BottomBarClearance: ViewModifier {
+    @Environment(\.bottomBarHeight) private var height
+
+    func body(content: Content) -> some View { content.safeAreaPadding(.bottom, height) }
+}
+
 private extension View {
     @ViewBuilder
     func floatingBar() -> some View {

@@ -166,15 +166,15 @@ private struct Situation {
         return items.prefix(8).compactMap { item in
             let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { return nil }
-            let duration = min(480, max(5, item.duration))
+            let reminder = reminders.first { $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame }
+            let duration = reminder?.durationMinutes ?? min(480, max(5, item.duration))
             let wanted = min(max(item.start ?? earliest, isToday ? earliest : 0), Timeline.minutesPerDay - 5)
             let start = Timeline.firstFreeStart(from: wanted, duration: duration, among: busy)
-            let reminder = reminders.first { $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame }
             let id = UUID()
             busy.append(TimelineItem(id: id.uuidString, start: start, duration: duration))
             return TaskSuggestion(
                 title: title, emoji: reminder?.emoji ?? item.emoji, day: day, start: start,
-                duration: reminder?.durationMinutes ?? duration, steps: item.steps, reminderID: reminder?.id
+                duration: duration, steps: item.steps, reminderID: reminder?.id
             )
         }
     }

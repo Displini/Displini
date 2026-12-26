@@ -39,6 +39,7 @@ struct WaterView: View {
                         log(customAmount)
                         customAmount = 0
                     }
+                    .buttonStyle(.bordered)
                     .disabled(customAmount == 0)
                     .tint(.primary)
                 }
