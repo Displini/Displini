@@ -20,7 +20,8 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - Alerts: iOS holds 64 waiting alerts for each app, so `Notifications.reschedule` replaces them all after every change and when the app opens. 40 places are for tasks, medication and other appointments, and 20 for frequent ones such as water.
 - A tracker puts things on a day through `TrackerItem`. The timeline, calendar, day progress and assistant all read those, so a new tracker only has to add its items in `TrackerData.items(on:)`.
 - The assistant never sees medication or cycle entries.
-- On iPhone and iPad the four tabs are pages, so all of them stay alive next to each other. Anything that must happen on one tab only can't rely on `onAppear`.
+- On iPhone and iPad the four tabs are pages, so all of them stay alive next to each other. Anything that must happen on one tab only can't rely on `onAppear`. They sit in a horizontal `ScrollView`, because a paged `TabView` crashed when an iPad rotated.
+- `Color("AccentText")` is the brand blue for text. The accent color itself is too light to read on a light page.
 - Give feedback through `Haptics.play`, which follows the setting.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 

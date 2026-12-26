@@ -239,6 +239,7 @@ private extension WeeklyBlock.Kind {
         switch self {
         case .work:
             block.name = String(localized: "Work")
+            block.colorHex = Color.taskPalette[0]
             block.weekdays = [0, 1, 2, 3, 4]
         case .school:
             block.colorHex = Feature.school.colorHex

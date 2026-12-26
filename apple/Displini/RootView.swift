@@ -45,13 +45,18 @@ struct RootView: View {
     @State private var editor: EditorRequest?
     @State private var isTyping = false
     @State private var barHeight = 0.0
+    @State private var keyboardHeight = 0.0
+    #if os(iOS)
+    @State private var pagePosition = ScrollPosition(id: AppSection.toDo)
+    @State private var isSwiping = false
+    #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Setting.appearance) private var appearance = Appearance.system
     @AppStorage(Setting.firstWeekday) private var firstWeekday = 0
 
     var body: some View {
         pages
-            .environment(\.bottomBarHeight, isTyping ? 0 : barHeight)
+            .environment(\.bottomBarHeight, isTyping ? keyboardHeight : barHeight)
             .background(Color("Page"))
             .overlay(alignment: .bottom) {
                 // Makes room for the keyboard.
@@ -60,10 +65,14 @@ struct RootView: View {
                         .onGeometryChange(for: Double.self) { $0.size.height } action: { barHeight = $0 }
                 }
             }
-            .onChange(of: section) { Haptics.play(.selection) }
+            .onChange(of: section) {
+                hideKeyboard()
+                Haptics.play(.selection)
+            }
             .onChange(of: selection.day) { Haptics.play(.selection) }
         #if os(iOS)
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+                keyboardHeight = Self.coveredHeight(note)
                 isTyping = true
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
@@ -94,10 +103,34 @@ struct RootView: View {
     @ViewBuilder
     private var pages: some View {
         #if os(iOS)
-        TabView(selection: $section) {
-            ForEach(AppSection.allCases, id: \.self) { page($0).tag($0) }
+        // Not a paged TabView: that crashes when an iPad rotates, because each page has its own navigation bar.
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(AppSection.allCases, id: \.self) { item in
+                    page(item)
+                        .containerRelativeFrame(.horizontal)
+                        .accessibilityHidden(item != section)
+                }
+            }
+            .scrollTargetLayout()
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        // Otherwise the next page peeks out beside the notch when an iPhone lies on its side.
+        .ignoresSafeArea(.container, edges: .horizontal)
+        .scrollPosition($pagePosition)
+        .onScrollPhaseChange { _, phase in isSwiping = phase == .interacting || phase == .decelerating }
+        .onScrollGeometryChange(for: Int.self) { geometry in
+            Int((geometry.contentOffset.x / max(1, geometry.containerSize.width)).rounded())
+        } action: { _, index in
+            // Only a swipe picks the tab. A tap already did, and turning the device must not.
+            if isSwiping, AppSection.allCases.indices.contains(index) { section = AppSection.allCases[index] }
+        }
+        .onChange(of: section) {
+            guard !isSwiping else { return }
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { pagePosition.scrollTo(id: section) }
+        }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { _ in pagePosition.scrollTo(id: section) }
         #else
         page(section)
             .id(section)
@@ -118,6 +151,24 @@ struct RootView: View {
     private var animatedSection: Binding<AppSection> {
         $section.animation(reduceMotion ? nil : .smooth(duration: 0.35))
     }
+
+    private func hideKeyboard() {
+        #if os(iOS)
+        guard isTyping else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
+    }
+
+    #if os(iOS)
+    /// How much of the pages the keyboard covers. Pages in a scroll view don't make room for it by themselves.
+    private static func coveredHeight(_ note: Notification) -> Double {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              let window = windows.first else { return 0 }
+        let top = window.convert(frame, from: window.screen.coordinateSpace).minY
+        return max(0, window.bounds.maxY - top - window.safeAreaInsets.bottom)
+    }
+    #endif
 
     private func add() {
         Haptics.play(.tap)

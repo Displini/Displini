@@ -37,10 +37,10 @@ struct WeekStrip: View {
         return VStack(spacing: 1) {
             Text(day.date().formatted(.dateTime.weekday(.abbreviated)))
                 .font(.caption2)
-                .foregroundStyle(isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                .foregroundStyle(isSelected ? AnyShapeStyle(Color("AccentText")) : AnyShapeStyle(.secondary))
             Text(day.day, format: .number)
                 .font(isSelected ? .title3.bold() : .headline)
-                .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                .foregroundStyle(isSelected ? Color("AccentText") : Color.primary)
             Circle().fill(day == today ? Color.accentColor : .clear).frame(width: 5, height: 5)
         }
         .lineLimit(1)
