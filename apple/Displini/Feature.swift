@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Everything Displini tracks besides tasks.
 enum Feature: String, CaseIterable, Identifiable {
-    case work, school, cycle, medication, water, food, sport, sleep, journal
+    case work, school, cycle, medication, water, food, sport, steps, sleep, journal
 
     var id: Self { self }
 
@@ -15,6 +15,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .water: "Water"
         case .food: "Food"
         case .sport: "Sport"
+        case .steps: "Steps"
         case .sleep: "Sleep"
         case .journal: "Journal"
         }
@@ -29,6 +30,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .water: "drop.fill"
         case .food: "fork.knife"
         case .sport: "dumbbell.fill"
+        case .steps: "figure.walk"
         case .sleep: "moon.fill"
         case .journal: "book.fill"
         }
@@ -44,6 +46,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .water: "3FD2FF"
         case .food: "F59E0B"
         case .sport: "FF7A1D"
+        case .steps: "8B5CF6"
         case .sleep: "4B1DDB"
         case .journal: "C69C6D"
         }
@@ -56,7 +59,7 @@ enum Feature: String, CaseIterable, Identifiable {
             ("Productivity", [.work, .school]),
             ("Health & Wellness", [.cycle, .medication]),
             ("Food & Hydration", [.water, .food]),
-            ("Sport", [.sport]),
+            ("Sport", [.sport, .steps]),
             ("Rest & Reflect", [.sleep, .journal]),
         ]
     }
@@ -126,6 +129,7 @@ struct FeatureScreen: View {
             case .water: WaterView()
             case .food: FoodView()
             case .sport: SportView()
+            case .steps: StepsView()
             case .sleep: SleepView()
             case .journal: JournalView()
             }

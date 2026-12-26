@@ -40,6 +40,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = DaySelection()
     @State private var calendar = CalendarStore()
+    @State private var steps = StepCounter()
     @State private var assistant = Assistant()
     @State private var section = AppSection.toDo
     @State private var editor: EditorRequest?
@@ -83,6 +84,7 @@ struct RootView: View {
             .modifier(WelcomeSheet())
             .environment(selection)
             .environment(calendar)
+            .environment(steps)
             .sheet(item: $editor) { TaskEditor(request: $0) }
             .tint(Color.brand)
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))
@@ -93,6 +95,7 @@ struct RootView: View {
                 calendar.refresh()
                 // Only the next alerts fit on the device, so opening the app tops them up.
                 Notifications.reschedule(from: context)
+                Task { await steps.refresh(context) }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
                 selection.refreshToday()

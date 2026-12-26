@@ -250,6 +250,22 @@ final class PlannerUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Welcome to Displini"].exists)
     }
 
+    func testStepsCanBeAddedByHand() {
+        let app = launchEmpty()
+        openFeature("steps", in: app)
+        let field = app.textFields["Add steps"].firstMatch
+        scroll(to: field, in: app)
+        field.tap()
+        field.typeText("2500")
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Added today"].firstMatch.waitForExistence(timeout: 5))
+        capture("27-steps")
+        closeFeature(in: app)
+        let card = app.buttons["Steps"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue((card.value as? String ?? "").contains("500"))
+    }
+
     func testSettingsForColorAndNewTasksAreKept() {
         var app = launchEmpty()
         openSettings(in: app)
@@ -283,7 +299,7 @@ final class PlannerUITests: XCTestCase {
     /// Opens every screen once, and keeps a picture of each.
     func testEveryFeatureOpens() {
         let app = launchEmpty()
-        for feature in ["work", "school", "cycle", "medication", "water", "food", "sport", "sleep", "journal"] {
+        for feature in ["work", "school", "cycle", "medication", "water", "food", "sport", "steps", "sleep", "journal"] {
             openFeature(feature, in: app)
             capture("feature-\(feature)")
             closeFeature(in: app)

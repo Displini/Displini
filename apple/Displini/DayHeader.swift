@@ -2,16 +2,19 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// What stands above the timeline: today's water and food, and a text for the day.
+/// What stands above the timeline: today's water, food and steps, and a text for the day.
 struct DayHeader: View {
     @Environment(\.modelContext) private var context
     @Query private var drinks: [WaterDrink]
     @Query private var meals: [Meal]
+    @Query private var stepDays: [StepDay]
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.waterGoalMl) private var waterGoalMl = 2000
     @AppStorage(Setting.waterUnit) private var waterUnit = WaterUnit.ml
     @AppStorage(Setting.showsFood) private var showsFood = false
     @AppStorage(Setting.calorieGoal) private var calorieGoal = 2000
+    @AppStorage(Setting.showsSteps) private var showsSteps = false
+    @AppStorage(Setting.stepGoal) private var stepGoal = 10_000
     @AppStorage(Setting.showsQuote) private var showsQuote = false
     @AppStorage(Setting.showsAffirmation) private var showsAffirmation = false
     @State private var opened: Feature?
@@ -22,6 +25,7 @@ struct DayHeader: View {
         let key = day.string
         _drinks = Query(filter: #Predicate<WaterDrink> { $0.dayString == key })
         _meals = Query(filter: #Predicate<Meal> { $0.dayString == key })
+        _stepDays = Query(filter: #Predicate<StepDay> { $0.dayString == key })
     }
 
     var body: some View {
@@ -40,6 +44,7 @@ struct DayHeader: View {
                     if showsFood { food }
                 }
             }
+            if showsSteps { steps }
         }
         .sheet(item: $opened) { FeatureSheet(feature: $0) }
     }
@@ -73,6 +78,12 @@ struct DayHeader: View {
 
     private var food: some View {
         goal(.food, value: meals.reduce(0) { $0 + $1.calories }, of: calorieGoal, unit: "kcal")
+            .padding(.horizontal, 12)
+            .cardBackground()
+    }
+
+    private var steps: some View {
+        goal(.steps, value: stepDays.map(\.total).max() ?? 0, of: stepGoal, unit: String(localized: "steps"))
             .padding(.horizontal, 12)
             .cardBackground()
     }

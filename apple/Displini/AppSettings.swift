@@ -38,6 +38,9 @@ enum Setting {
     static let calorieGoal = "calorieGoal"
     static let proteinGoal = "proteinGoal"
 
+    static let showsSteps = "showsSteps"
+    static let stepGoal = "stepGoal"
+
     static let journalReminds = "journalReminds"
     static let journalTimes = "journalTimes"
     static let journalDays = "journalDays"
@@ -76,6 +79,8 @@ enum Setting {
             showsFood: false,
             calorieGoal: 2000,
             proteinGoal: 150,
+            showsSteps: false,
+            stepGoal: 10_000,
             journalReminds: false,
             journalTimes: "1200",
             journalDays: "0,1,2,3,4,5,6",
@@ -104,7 +109,7 @@ enum Setting {
     static func resetLook() {
         reset([
             appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
-            scrollsToNow, showsQuote, showsAffirmation, showsWater, showsFood, showsTasksInCalendar,
+            scrollsToNow, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps, showsTasksInCalendar,
             showsTrackersInCalendar, SleepTimes.isOnKey,
         ])
     }

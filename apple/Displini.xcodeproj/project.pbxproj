@@ -189,6 +189,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
+				INFOPLIST_KEY_NSMotionUsageDescription = "Displini shows how many steps you took.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks.";
 				ENABLE_RESOURCE_ACCESS_CALENDARS = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -220,6 +221,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
+				INFOPLIST_KEY_NSMotionUsageDescription = "Displini shows how many steps you took.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks.";
 				ENABLE_RESOURCE_ACCESS_CALENDARS = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";

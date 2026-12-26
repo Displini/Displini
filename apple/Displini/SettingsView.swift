@@ -16,6 +16,7 @@ struct SettingsView: View {
     @AppStorage(Setting.showsAffirmation) private var showsAffirmation = false
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.showsFood) private var showsFood = false
+    @AppStorage(Setting.showsSteps) private var showsSteps = false
     @AppStorage(SleepTimes.isOnKey) private var showsSleep = true
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
@@ -65,6 +66,7 @@ struct SettingsView: View {
                 Toggle("Wake and sleep times", isOn: $showsSleep)
                 Toggle("Water", isOn: $showsWater)
                 Toggle("Food", isOn: $showsFood)
+                Toggle("Steps", isOn: $showsSteps)
                 Toggle("Quote of the day", isOn: $showsQuote)
                 Toggle("Daily affirmation", isOn: $showsAffirmation)
             }

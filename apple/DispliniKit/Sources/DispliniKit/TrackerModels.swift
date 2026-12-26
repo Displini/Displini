@@ -245,11 +245,26 @@ public final class WaterDrink {
     }
 }
 
+/// The steps of one day.
+@Model
+public final class StepDay {
+    public var id: UUID = UUID()
+    public var dayString: String = ""
+    /// From the iPhone.
+    public var counted: Int = 0
+    /// Typed in by the person.
+    public var added: Int = 0
+
+    public init(day: DayKey) { dayString = day.string }
+
+    public var total: Int { counted + added }
+}
+
 public enum DispliniSchema {
     public static var models: [any PersistentModel.Type] {
         [
             PlannerTask.self, Medication.self, WeeklyBlock.self, SleepSchedule.self,
-            JournalEntry.self, CycleDay.self, Meal.self, WaterDrink.self,
+            JournalEntry.self, CycleDay.self, Meal.self, WaterDrink.self, StepDay.self,
         ]
     }
 }

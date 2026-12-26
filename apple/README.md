@@ -52,6 +52,7 @@ The screens are in the `frontend-todo` branch.
 | Photos, locations, quick add, Google and Microsoft import | Later |
 | Sleep, water, medication, cycle, food, sport, journal, work and school trackers | Rebuilt, on the timeline, calendar and alerts |
 | Statistics, features menu, dark mode, week start, confetti, quote, affirmations | Rebuilt |
+| Steps | New. Reads the iPhone's own count (Motion & Fitness, which needs no paid account), and steps can be added by hand. The Health app would add steps from an Apple Watch |
 | Accent colors, app icons, defaults for new tasks | New, in Settings. Use `Color.brand`, not `accentColor`. An icon needs an `AppIcon-…` and an `Icon-…` in the asset catalog, a case in `AppIcon`, and its name in the build setting for alternate icons |
 | Calendar week and list views, welcome screens | Rebuilt. The day view is the To Do tab. The welcome screens don't ask for gender, birth date, height or weight, because nothing uses them |
 | Profile, language, time zone, metric or imperial settings | The device decides these, or they need an account |
