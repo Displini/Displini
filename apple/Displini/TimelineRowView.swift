@@ -13,20 +13,18 @@ struct TimelineRowView<Content: View>: View {
     let showsEnd: Bool
     /// Its time has passed, but it is not done.
     let isMissed: Bool
-    /// The colour of what is planned, for the part of the bar that is still to come.
-    let color: Color?
     @ViewBuilder let content: Content
     let onEditSleep: () -> Void
 
     private let timeWidth = 54.0
-    private let barWidth = 6.0
+    private let barWidth = 5.0
 
     private var progress: Double { moment.progress(of: row) }
 
     var body: some View {
         switch row.content {
-        case .wake: marker("Wake up", emoji: "☀️")
-        case .sleep: marker("Sleep", emoji: "🌙")
+        case .wake: marker("Wake up")
+        case .sleep: marker("Sleep")
         case .item: stretch(minHeight: Timeline.height(forDuration: row.end - row.start))
         case .freeTime, .shortBreak: stretch(minHeight: Timeline.height(forGap: row.end - row.start))
         }
@@ -36,13 +34,12 @@ struct TimelineRowView<Content: View>: View {
         HStack(alignment: row.isGap ? .center : .top, spacing: 10) {
             Color.clear.frame(width: timeWidth + barWidth + 8, height: 1)
             content
-                .overlay {
-                    if currentMinute != nil, !row.isGap {
-                        CurrentCardBorder()
-                    }
+                .background {
+                    // Only what is going on now gets a card, so it stands out without a colour.
+                    if currentMinute != nil, !row.isGap { Color.clear.cardBackground() }
                 }
-                // Keeps cards that follow each other directly apart.
-                .padding(.vertical, row.isGap ? 0 : 5)
+                .padding(.vertical, row.isGap ? 0 : 3)
+                .padding(.leading, row.isGap ? 10 : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: minHeight)
@@ -61,22 +58,20 @@ struct TimelineRowView<Content: View>: View {
         }
     }
 
-    private let nowDotSize = 18.0
+    private let nowDotSize = 14.0
 
     /// Marks the current time on the bar.
     private var nowDot: some View {
         Circle()
-            .fill(Color.brand)
+            .fill(.primary)
             .strokeBorder(Color("Page"), lineWidth: 3)
             .frame(width: nowDotSize, height: nowDotSize)
-            .background { Circle().fill(Color.brand.opacity(0.25)).padding(-5) }
             .accessibilityHidden(true)
     }
 
     private func bar(height: Double) -> some View {
         ZStack(alignment: .top) {
             Color("Track")
-            color?.opacity(0.45)
             if isMissed {
                 Stripes().fill(Color.brand)
             } else {
@@ -99,8 +94,8 @@ struct TimelineRowView<Content: View>: View {
             Color.clear
             if !row.isGap {
                 // The current time takes the place of a label it would cover.
-                if showsStart, nowTop.map({ $0 >= 18 }) ?? true {
-                    label(row.start).foregroundStyle(.secondary)
+                if showsStart, nowTop.map({ $0 >= 27 }) ?? true {
+                    label(row.start).foregroundStyle(.secondary).offset(y: 9)
                 }
                 if showsEnd, row.end > row.start, nowTop.map({ $0 <= height - 36 }) ?? true {
                     label(row.end).foregroundStyle(.secondary).offset(y: height - 18)
@@ -108,8 +103,7 @@ struct TimelineRowView<Content: View>: View {
             }
             if let currentMinute, let nowTop {
                 label(currentMinute)
-                    .fontWeight(.bold)
-                    .foregroundStyle(Color.brandText)
+                    .fontWeight(.semibold)
                     .offset(y: nowTop)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Now \(TimeText.clock(currentMinute))")
@@ -125,34 +119,19 @@ struct TimelineRowView<Content: View>: View {
     }
 
     private func label(_ minute: Int) -> some View {
-        Text(TimeText.clock(minute)).font(.footnote.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+        Text(TimeText.clock(minute)).font(.footnote).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
     }
 
-    private func marker(_ title: LocalizedStringKey, emoji: String) -> some View {
-        let color = progress >= 1 ? Color.brand : Color("Track")
-        return Button(action: onEditSleep) {
+    private func marker(_ title: LocalizedStringKey) -> some View {
+        Button(action: onEditSleep) {
             HStack(spacing: 0) {
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
-                    label(row.start)
-                }
-                .frame(width: timeWidth - 6, alignment: .trailing)
-                .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                Text(emoji)
-                    .font(.footnote)
-                    .frame(width: 28, height: 28)
-                    .background(color, in: .circle)
-                    .padding(.leading, 4)
+                label(row.start)
+                    .foregroundStyle(.secondary)
+                    .frame(width: timeWidth, alignment: .trailing)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                bar(height: 40).padding(.leading, 8)
+                Text(title).font(.subheadline).padding(.leading, 23)
                 Spacer(minLength: 0)
-            }
-            .background(alignment: .leading) {
-                // Joins the bar to the rows above and below.
-                VStack(spacing: 0) {
-                    isFirst ? Color.clear : color
-                    isLast ? Color.clear : color
-                }
-                .frame(width: barWidth)
-                .offset(x: timeWidth + 8)
             }
             .contentShape(Rectangle())
         }

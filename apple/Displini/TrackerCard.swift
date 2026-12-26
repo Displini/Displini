@@ -10,12 +10,9 @@ struct TrackerCard: View {
 
     var body: some View {
         TrackerRow(item: item, day: day, overlapsEarlier: overlapsEarlier)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .cardBackground(
-                tint: Color(hex: item.colorHex), isFaded: item.isCheckable && item.isDone(on: day)
-            )
     }
 }
 

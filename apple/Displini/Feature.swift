@@ -116,7 +116,7 @@ struct FeatureIcon: View {
             .font(.footnote)
             .foregroundStyle(isDark ? .white : .black.opacity(0.75))
             .frame(width: 32, height: 32)
-            .background(feature.color.gradient, in: .rect(cornerRadius: 10, style: .continuous))
+            .background(feature.color, in: .circle)
     }
 }
 

@@ -12,14 +12,13 @@ struct TaskRow: View {
     var onMoveToToday: (() -> Void)?
     @State private var confirmsDelete = false
 
-    private var color: Color { Color(hex: task.colorHex) }
     private var isDone: Bool { task.isCompleted(on: day) }
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Button { editor = .edit(task, day: day) } label: {
                 HStack(spacing: 12) {
-                    EmojiBadge(emoji: task.emoji, color: color, isDone: isDone)
+                    EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
                     details
                     Spacer(minLength: 0)
                 }
@@ -99,8 +98,8 @@ struct EventRow: View {
         HStack(spacing: 12) {
             Image(systemName: "calendar")
                 .foregroundStyle(event.color)
-                .frame(width: 46, height: 46)
-                .background(event.color.opacity(0.18), in: .rect(cornerRadius: 15, style: .continuous))
+                .frame(width: 42, height: 42)
+                .background(event.color.opacity(0.18), in: .circle)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 if !event.isAllDay {
@@ -126,14 +125,9 @@ struct EmojiBadge: View {
     var body: some View {
         Text(emoji)
             .font(.title2)
-            .frame(width: 46, height: 46)
-            .background(
-                LinearGradient(
-                    colors: [color.opacity(0.6), color.opacity(0.28)], startPoint: .topLeading, endPoint: .bottomTrailing
-                ),
-                in: .rect(cornerRadius: 15, style: .continuous)
-            )
-            .opacity(isDone ? 0.6 : 1)
+            .frame(width: 42, height: 42)
+            .background(color, in: .circle)
+            .opacity(isDone ? 0.45 : 1)
             .accessibilityHidden(true)
     }
 }

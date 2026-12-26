@@ -2,7 +2,7 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// Seven days with today in the middle, each with a line that fills as its tasks are done.
+/// Seven days with today in the middle, each with a ring that fills as its tasks are done.
 struct WeekStrip: View {
     @Query(filter: #Predicate<PlannerTask> { $0.dayString != "" }) private var tasks: [PlannerTask]
     @Trackers() private var trackers
@@ -34,42 +34,38 @@ struct WeekStrip: View {
         let total = dayTasks.count + items.count
         let progress = total == 0 ? 0 : Double(done) / Double(total)
 
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        return VStack(spacing: 1) {
+        return VStack(spacing: 4) {
             Text(day.date().formatted(.dateTime.weekday(.abbreviated)))
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(isSelected ? AnyShapeStyle(.black.opacity(0.7)) : AnyShapeStyle(.secondary))
+                .font(.caption2.weight(isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? .primary : .secondary)
             Text(day.day, format: .number)
-                .font(.title3.weight(.heavy))
-                .foregroundStyle(isSelected ? .black : day == today ? Color.brandText : .primary)
-            if day.month == today.month {
-                Capsule()
-                    .fill(isSelected ? AnyShapeStyle(.black.opacity(0.2)) : AnyShapeStyle(Color("Track")))
-                    .frame(width: 20, height: 4)
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(isSelected ? .black : Color.brand).frame(width: 20 * progress, height: 4)
+                .font(.body.weight(isSelected || day == today ? .semibold : .medium))
+                .foregroundStyle(isSelected ? Color("Page") : day == today ? Color.brandText : .primary)
+                .frame(width: 40, height: 40)
+                .background {
+                    if isSelected { Circle().fill(.primary).padding(4.5) }
+                    if total > 0 {
+                        Circle().inset(by: 1.5).stroke(Color("Track"), lineWidth: 2.5)
+                        Circle().inset(by: 1.5).trim(from: 0, to: progress)
+                            .stroke(Color.brand, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
                     }
-                    .padding(.vertical, 3)
-            } else {
-                Text(day.date().formatted(.dateTime.month(.abbreviated)))
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.black.opacity(0.7)) : AnyShapeStyle(.secondary))
+                }
+            if showsMonth {
+                Text(day.month == today.month ? "" : day.date().formatted(.dateTime.month(.abbreviated)))
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
             }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .frame(maxWidth: .infinity, minHeight: 64)
-        .background {
-            if isSelected {
-                shape.fill(Color.brandGradient).shadow(color: .brand.opacity(0.4), radius: 8, y: 4)
-            } else {
-                shape.fill(Color("Card").opacity(0.7))
-                shape.strokeBorder(day == today ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.primary.opacity(0.06)))
-            }
-        }
-        .animation(.snappy, value: isSelected)
-        .contentShape(shape)
+        .frame(maxWidth: .infinity)
+        .animation(.snappy, value: progress)
+        .contentShape(Rectangle())
     }
+
+    /// Only when the week reaches into another month.
+    private var showsMonth: Bool { selection.week(centeredOn: today).contains { $0.month != today.month } }
 
     private func arrow(_ title: LocalizedStringKey, image: String, days: Int) -> some View {
         Button {

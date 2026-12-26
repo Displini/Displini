@@ -304,7 +304,7 @@ private struct DragHours: View {
             .frame(maxWidth: .infinity)
             .background(Color("Page"))
             .clipped()
-            // Also covers the timeline behind the floating bar.
+            // Also covers the timeline behind the bottom bar.
             .ignoresSafeArea(edges: .bottom)
             .task {
                 while !Task.isCancelled {

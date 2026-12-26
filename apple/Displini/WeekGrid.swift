@@ -91,10 +91,10 @@ struct WeekGrid: View {
                 Text(day.date().formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(.secondary)
                 Text(day.day, format: .number)
                     .font(.callout.weight(day == today ? .bold : .regular))
-                    .foregroundStyle(day == selected ? Color.black : Color.primary)
+                    .foregroundStyle(day == selected ? Color("Page") : Color.primary)
                     .frame(width: 30, height: 30)
                     .background {
-                        Circle().fill(day == selected ? AnyShapeStyle(Color.brandGradient) : AnyShapeStyle(.clear))
+                        Circle().fill(day == selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear))
                         Circle().strokeBorder(day == today ? Color.brand : .clear, lineWidth: 2)
                     }
                 HStack(spacing: 2) {

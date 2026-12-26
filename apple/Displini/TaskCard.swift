@@ -49,9 +49,9 @@ struct TaskCard: View {
             }
             if !task.checklist.isEmpty { checklist }
         }
-        .padding(12)
+        .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .cardBackground(tint: Color(hex: task.colorHex), isFaded: isDone)
+        .contentShape(.rect)
         .movesInTime(task)
         #if os(macOS)
         .contextMenu { menu }
@@ -74,19 +74,12 @@ struct TaskCard: View {
                 .strikethrough(isDone)
                 .foregroundStyle(isDone ? .secondary : .primary)
             if let time = task.timelineItem {
-                Text("\(TimeText.clock(time.start)) – \(TimeText.clock(time.end)) · \(TimeText.duration(time.end - time.start))")
-                    .font(.caption)
+                Text(timeText(time))
+                    .font(.footnote)
+                    .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .foregroundStyle(.secondary)
-            }
-            if let minutesLeft, !isDone {
-                Text("\(TimeText.duration(minutesLeft)) left")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(Color.brandText)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.brand.opacity(0.18), in: .capsule)
             }
             if !task.notes.isEmpty {
                 Text(task.notes).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
@@ -109,6 +102,12 @@ struct TaskCard: View {
             .foregroundStyle(.secondary)
         }
         .multilineTextAlignment(.leading)
+    }
+
+    private func timeText(_ time: TimelineItem) -> String {
+        let span = "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))"
+        if let minutesLeft, !isDone { return String(localized: "\(span), \(TimeText.duration(minutesLeft)) left") }
+        return "\(span), \(TimeText.duration(time.end - time.start))"
     }
 
     private var checklist: some View {
@@ -146,9 +145,8 @@ struct EventCard: View {
 
     var body: some View {
         EventRow(event: event)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .cardBackground(tint: event.color)
     }
 }

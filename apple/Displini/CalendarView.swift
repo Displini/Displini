@@ -152,11 +152,11 @@ struct CalendarView: View {
         return VStack(spacing: 3) {
             Text(day.day, format: .number)
                 .font(.body.weight(day == selection.today ? .bold : .regular))
-                .foregroundStyle(isSelected ? Color.black : Color.primary)
+                .foregroundStyle(isSelected ? Color("Page") : Color.primary)
                 .opacity(day.month == selection.day.month ? 1 : 0.35)
                 .frame(width: 34, height: 34)
                 .background {
-                    Circle().fill(isSelected ? AnyShapeStyle(Color.brandGradient) : AnyShapeStyle(.clear))
+                    Circle().fill(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear))
                     Circle().strokeBorder(day == selection.today ? Color.brand : .clear, lineWidth: 2)
                 }
             HStack(spacing: 2) {

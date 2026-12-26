@@ -120,8 +120,7 @@ struct DayView: View {
                                 || rows[index - 1].start != row.start,
                             // The next row shows the same time, or an earlier one when the two overlap.
                             showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
-                            isMissed: isMissed(row, tasksByID: tasksByID, itemsByID: itemsByID, now: now),
-                            color: color(of: row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID)
+                            isMissed: isMissed(row, tasksByID: tasksByID, itemsByID: itemsByID, now: now)
                         ) {
                             rowContent(
                                 row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID, now: now
@@ -165,35 +164,19 @@ struct DayView: View {
             }
         case .freeTime:
             HStack(spacing: 10) {
-                Text("Free time: \(TimeText.duration(row.end - row.start))")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Text("\(TimeText.duration(row.end - row.start)) free").foregroundStyle(.secondary)
                 if !isOver(row) {
-                    Button { editor = .newTask(day: day, startMinute: freeStart(in: row)) } label: {
-                        Label("Add task", systemImage: "plus")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 28)
-                            .overlay {
-                                Capsule().strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                            }
-                            .contentShape(.capsule)
-                    }
-                    .buttonStyle(.plain)
+                    Button("Add task") { editor = .newTask(day: day, startMinute: freeStart(in: row)) }
+                        .buttonStyle(.plain)
+                        .fontWeight(.semibold)
+                        .frame(minHeight: 36)
+                        .contentShape(.rect)
                 }
             }
+            .font(.footnote)
         case .shortBreak, .wake, .sleep:
             EmptyView()
         }
-    }
-
-    private func color(
-        of row: TimelineRow, tasksByID: [String: PlannerTask],
-        eventsByID: [String: CalendarEntry], itemsByID: [String: TrackerItem]
-    ) -> Color? {
-        guard case .item(let id, _) = row.content else { return nil }
-        if let task = tasksByID[id] { return Color(hex: task.colorHex) }
-        return eventsByID[id]?.color ?? itemsByID[id].map { Color(hex: $0.colorHex) }
     }
 
     /// Set only while the row is going on.
@@ -289,10 +272,10 @@ struct DayProgress: View {
             number(total - done, "remaining", font: .title3)
             ZStack(alignment: .bottom) {
                 arc(to: 1).stroke(Color("Track"), style: Self.line)
-                arc(to: total == 0 ? 0 : Double(done) / Double(total)).stroke(Color.brandGradient, style: Self.line)
+                arc(to: total == 0 ? 0 : Double(done) / Double(total)).stroke(Color.brand, style: Self.line)
                 number(done, "completed", font: .title)
             }
-            .frame(width: 124, height: 74)
+            .frame(width: 116, height: 70)
             number(total, "planned", font: .title3)
         }
         .animation(.snappy, value: done)
@@ -300,7 +283,7 @@ struct DayProgress: View {
         .accessibilityLabel("\(done) of \(total) tasks completed")
     }
 
-    private static let line = StrokeStyle(lineWidth: 9, lineCap: .round)
+    private static let line = StrokeStyle(lineWidth: 7, lineCap: .round)
 
     private func arc(to fraction: Double) -> some Shape {
         HalfCircle().trim(from: 0, to: fraction)
@@ -308,8 +291,8 @@ struct DayProgress: View {
 
     private func number(_ value: Int, _ label: LocalizedStringKey, font: Font) -> some View {
         VStack(spacing: 0) {
-            Text(value, format: .number).font(font.weight(.heavy)).contentTransition(.numericText())
-            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text(value, format: .number).font(font.weight(.semibold)).contentTransition(.numericText())
+            Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .frame(minWidth: 72)
     }

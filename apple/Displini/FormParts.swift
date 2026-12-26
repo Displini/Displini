@@ -202,7 +202,11 @@ struct AmountField: View {
     var body: some View {
         LabeledContent(title) {
             HStack(spacing: 6) {
-                TextField(title, value: Binding(get: { value }, set: { value = max(0, $0) }), format: .number)
+                // Empty instead of 0, because typing 25 in front of a 0 would make 250.
+                TextField(
+                    title, value: Binding<Int?>(get: { value == 0 ? nil : value }, set: { value = max(0, $0 ?? 0) }),
+                    format: .number, prompt: Text(verbatim: "0")
+                )
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: 90)

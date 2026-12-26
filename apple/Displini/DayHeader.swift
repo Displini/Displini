@@ -53,7 +53,7 @@ struct DayHeader: View {
         text
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .cardBackground(tint: Color.brand)
+            .cardBackground()
     }
 
     private var water: some View {
@@ -73,19 +73,19 @@ struct DayHeader: View {
             .accessibilityLabel("Add \(waterUnit.quickAmounts[0]) \(waterUnit.rawValue) of water")
         }
         .padding(.leading, 12)
-        .cardBackground(tint: Feature.water.color)
+        .cardBackground()
     }
 
     private var food: some View {
         goal(.food, value: meals.reduce(0) { $0 + $1.calories }, of: calorieGoal, unit: "kcal")
             .padding(.horizontal, 12)
-            .cardBackground(tint: Feature.food.color)
+            .cardBackground()
     }
 
     private var steps: some View {
         goal(.steps, value: stepDays.map(\.total).max() ?? 0, of: stepGoal, unit: String(localized: "steps"))
             .padding(.horizontal, 12)
-            .cardBackground(tint: Feature.steps.color)
+            .cardBackground()
     }
 
     private func goal(_ feature: Feature, value: Int, of goal: Int, unit: String) -> some View {

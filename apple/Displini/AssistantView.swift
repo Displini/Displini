@@ -128,7 +128,7 @@ struct AssistantView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .background(
-                    message.isFromPerson ? AnyShapeStyle(Color.brandGradient) : AnyShapeStyle(Color("Card")),
+                    message.isFromPerson ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color("Card")),
                     in: .rect(cornerRadius: 20, style: .continuous)
                 )
                 .textSelection(.enabled)
