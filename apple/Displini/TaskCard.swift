@@ -25,7 +25,6 @@ struct TaskCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .doneFeedback(isDone)
                 .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
 
                 Button { editor = .edit(task, day: day) } label: {
@@ -93,6 +92,7 @@ struct TaskCard: View {
     }
 
     private func toggle() {
+        Haptics.play(isDone ? .selection : .success)
         withAnimation(.snappy) { task.setCompleted(!isDone, on: day) }
         context.saveNow()
     }

@@ -90,6 +90,7 @@ final class Assistant {
               !messages[message].suggestions[index].isAdded
         else { return }
         messages[message].suggestions[index].isAdded = true
+        Haptics.play(.success)
 
         if let id = suggestion.reminderID {
             let descriptor = FetchDescriptor<PlannerTask>(predicate: #Predicate { $0.id == id })

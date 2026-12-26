@@ -61,6 +61,7 @@ struct BottomBar: View {
             VStack(spacing: 3) {
                 Image(systemName: item.symbol)
                     .symbolVariant(isSelected ? .fill : .none)
+                    .contentTransition(.symbolEffect(.replace))
                     .font(.title3)
                     .foregroundStyle(isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
                     .frame(height: 24)

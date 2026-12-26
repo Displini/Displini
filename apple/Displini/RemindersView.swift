@@ -103,6 +103,7 @@ struct RemindersView: View {
         guard !trimmedTitle.isEmpty else { return }
         let task = PlannerTask(title: trimmedTitle)
         task.isImportant = onlyImportant
+        Haptics.play(.success)
         withAnimation { context.insert(task) }
         context.saveNow()
         newTitle = ""
@@ -115,6 +116,7 @@ struct RemindersView: View {
         if !wasAllDay {
             task.startMinute = context.suggestedStart(on: selection.today, duration: task.durationMinutes)
         }
+        Haptics.play(.success)
         withAnimation { task.day = selection.today }
         context.saveNow()
     }

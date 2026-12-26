@@ -30,7 +30,10 @@ struct PalettePicker: View {
             Text(title)
             Spacer()
             ForEach(Color.taskPalette, id: \.self) { hex in
-                Button { selection = hex } label: {
+                Button {
+                    Haptics.play(.selection)
+                    selection = hex
+                } label: {
                     Circle()
                         .fill(Color(hex: hex))
                         .frame(width: 24, height: 24)
@@ -75,7 +78,10 @@ struct WeekdayPicker: View {
         HStack(spacing: 4) {
             ForEach(DayKey(Date()).week(calendar: .planner), id: \.weekdayIndex) { day in
                 let isOn = selection.contains(day.weekdayIndex)
-                Button { selection.set(day.weekdayIndex, !isOn) } label: {
+                Button {
+                    Haptics.play(.selection)
+                    selection.set(day.weekdayIndex, !isOn)
+                } label: {
                     Text(day.date().formatted(.dateTime.weekday(.narrow)))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(isOn ? Color.black : Color.primary)
@@ -263,6 +269,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
                     Button("Delete", role: .destructive) { confirmsDelete = true }
                         .confirmationDialog("Delete this?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                             Button("Delete", role: .destructive) {
+                                Haptics.play(.warning)
                                 isDeleted = true
                                 dismiss()
                             }
@@ -280,7 +287,10 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isNew ? "Save" : "Done") {
-                        if isNew { context.insert(record) }
+                        if isNew {
+                            Haptics.play(.success)
+                            context.insert(record)
+                        }
                         context.saveNow()
                         dismiss()
                     }

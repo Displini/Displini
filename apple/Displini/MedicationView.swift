@@ -37,6 +37,7 @@ struct MedicationView: View {
                                 }
                             }
                             Button("Take") {
+                                Haptics.play(.success)
                                 medication.setTaken(true, TimeText.minute(of: Date()), on: today)
                                 context.saveNow()
                             }
@@ -66,6 +67,7 @@ struct MedicationView: View {
         Toggle(isOn: Binding(
             get: { medication.isTaken(minute, on: day) },
             set: {
+                Haptics.play($0 ? .success : .selection)
                 medication.setTaken($0, minute, on: day)
                 context.saveNow()
             }

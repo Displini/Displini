@@ -123,6 +123,19 @@ final class PlannerUITests: XCTestCase {
         capture("15-day-done")
     }
 
+    #if os(iOS)
+    func testSwipeMovesBetweenTabs() {
+        let app = launchEmpty()
+        app.swipeLeft()
+        XCTAssertTrue(app.buttons["Next month"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Calendar"].firstMatch.isSelected)
+        capture("16-swiped-to-calendar")
+        app.swipeRight()
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected)
+    }
+    #endif
+
     /// Opens every screen once, and keeps a picture of each.
     func testEveryFeatureOpens() {
         let app = launchEmpty()

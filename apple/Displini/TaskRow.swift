@@ -36,7 +36,6 @@ struct TaskRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .doneFeedback(isDone)
             .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
         }
         .padding(.vertical, 4)
@@ -89,6 +88,7 @@ struct TaskRow: View {
     }
 
     private func toggle() {
+        Haptics.play(isDone ? .selection : .success)
         withAnimation(.snappy) { task.setCompleted(!isDone, on: day) }
         context.saveNow()
     }
@@ -158,12 +158,14 @@ private struct DeleteDialog: ViewModifier {
         content.confirmationDialog("Delete this repeating task?", isPresented: $isPresented, titleVisibility: .visible) {
             if let day {
                 Button("This Day Only", role: .destructive) {
+                    Haptics.play(.warning)
                     task.skippedDays.append(day.string)
                     context.saveNow()
                     onDelete()
                 }
                 if day != task.day {
                     Button("This and Future Days", role: .destructive) {
+                        Haptics.play(.warning)
                         task.repeatEndString = day.adding(days: -1).string
                         context.saveNow()
                         onDelete()

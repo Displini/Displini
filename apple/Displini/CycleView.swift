@@ -81,6 +81,7 @@ struct CycleView: View {
 
     private func logPeriod() {
         let entry = days.first { $0.dayString == selection.today.string } ?? CycleDay(day: selection.today)
+        Haptics.play(.success)
         entry.flowRaw = CycleDay.Flow.medium.rawValue
         if entry.modelContext == nil { context.insert(entry) }
         context.saveNow()

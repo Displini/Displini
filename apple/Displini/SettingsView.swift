@@ -68,6 +68,7 @@ struct SettingsView: View {
     private func deleteAll() {
         do {
             try context.deleteEverything()
+            Haptics.play(.warning)
             Setting.resetAll()
             Notifications.reschedule(from: context)
         } catch {

@@ -51,6 +51,7 @@ struct WaterView: View {
                             Spacer()
                             Text("\(unit.amount(fromMl: drink.ml)) \(unit.rawValue)").foregroundStyle(.secondary)
                             RemoveButton {
+                                Haptics.play(.warning)
                                 context.delete(drink)
                                 context.saveNow()
                             }
@@ -107,6 +108,7 @@ extension ModelContext {
     @MainActor
     func logWater(ml: Int, on day: DayKey) {
         guard ml > 0 else { return }
+        Haptics.play(.tap)
         insert(WaterDrink(ml: ml, day: day))
         // Someone who logs water wants to see how far they are.
         UserDefaults.standard.set(true, forKey: Setting.showsWater)

@@ -80,6 +80,7 @@ private struct BlockList: View {
                     if kind == .workout {
                         let isDone = block.doneDays.contains(today.string)
                         Button(isDone ? "Done" : "Done today", systemImage: isDone ? "checkmark" : "circle") {
+                            Haptics.play(isDone ? .selection : .success)
                             block.doneDays.set(today.string, !isDone)
                             context.saveNow()
                         }
@@ -278,6 +279,7 @@ private struct FocusTimer: View {
     }
 
     private func start(minutes: Int, isBreak: Bool) {
+        Haptics.play(.tap)
         self.isBreak = isBreak
         end = minutes == 0 ? 0 : Date().addingTimeInterval(Double(minutes) * 60).timeIntervalSince1970
         Task {

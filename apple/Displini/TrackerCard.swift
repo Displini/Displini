@@ -43,7 +43,6 @@ struct TrackerRow: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .doneFeedback(isDone)
                 .accessibilityLabel(label)
 
                 Button { opensFeature = true } label: {
@@ -96,6 +95,7 @@ struct TrackerRow: View {
     }
 
     private func toggle() {
+        Haptics.play(isDone ? .selection : .success)
         withAnimation(.snappy) { item.setDone(!isDone, on: day) }
         context.saveNow()
     }
@@ -112,6 +112,7 @@ struct ChecklistView: View {
             ForEach(items) { item in
                 let isOn = isChecked(item)
                 Button {
+                    Haptics.play(.selection)
                     withAnimation(.snappy) { setChecked(item, !isOn) }
                 } label: {
                     HStack(spacing: 8) {
@@ -130,15 +131,6 @@ struct ChecklistView: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
-        }
-    }
-}
-
-extension View {
-    /// A tap in the hand when something is done, unless Settings turned it off.
-    func doneFeedback(_ isDone: Bool) -> some View {
-        sensoryFeedback(.success, trigger: isDone) { _, done in
-            done && UserDefaults.standard.bool(forKey: Setting.haptics)
         }
     }
 }

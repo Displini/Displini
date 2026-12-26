@@ -234,6 +234,7 @@ struct TaskEditor: View {
         task.checklist = items
 
         if existing == nil { context.insert(task) }
+        Haptics.play(.success)
         context.saveNow()
         dismiss()
     }

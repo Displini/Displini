@@ -168,7 +168,10 @@ private struct FeaturesMenu: ViewModifier {
         content
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    Button("Features", systemImage: "line.3.horizontal") { isPresented = true }
+                    Button("Features", systemImage: "line.3.horizontal") {
+                        Haptics.play(.tap)
+                        isPresented = true
+                    }
                         .accessibilityIdentifier("featuresButton")
                 }
             }
