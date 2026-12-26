@@ -19,6 +19,7 @@ final class StepCounter {
     #if os(iOS)
     @ObservationIgnored private let pedometer = CMPedometer()
     @ObservationIgnored private var liveDay: DayKey?
+    @ObservationIgnored private var liveContext: ModelContext?
     #endif
 
     init() { readAccess() }
@@ -59,17 +60,20 @@ final class StepCounter {
     #if os(iOS)
     /// Keeps today's count moving while the app is open.
     private func follow(_ today: DayKey, in context: ModelContext) {
+        liveContext = context
         guard liveDay != today else { return }
         pedometer.stopUpdates()
         liveDay = today
-        pedometer.startUpdates(from: Calendar.current.startOfDay(for: today.date())) { @Sendable data, _ in
+        pedometer.startUpdates(from: Calendar.current.startOfDay(for: today.date())) { @Sendable [weak self] data, _ in
             guard let steps = data?.numberOfSteps.intValue else { return }
-            Task { @MainActor in
-                // After midnight this still counts from yesterday, until the next refresh.
-                guard DayKey(Date()) == today else { return }
-                Self.store(steps, on: today, in: context)
-            }
+            Task { @MainActor in self?.receive(steps, on: today) }
         }
+    }
+
+    private func receive(_ steps: Int, on day: DayKey) {
+        // After midnight this still counts from yesterday, until the next refresh.
+        guard let liveContext, DayKey(Date()) == day else { return }
+        Self.store(steps, on: day, in: liveContext)
     }
 
     private static func count(_ day: DayKey, with pedometer: CMPedometer) async -> Int? {
