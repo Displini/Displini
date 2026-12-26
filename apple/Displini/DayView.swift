@@ -49,8 +49,7 @@ struct DayView: View {
                             let start = context.suggestedStart(on: day, duration: Setting.newTaskDuration)
                             editor = .newTask(day: day, startMinute: start)
                         }
-                            .buttonStyle(.borderedProminent)
-                            .foregroundStyle(.black)
+                        .buttonStyle(.brand)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }

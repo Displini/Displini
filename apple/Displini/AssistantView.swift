@@ -149,9 +149,7 @@ struct AssistantView: View {
                 Label("Added", systemImage: "checkmark").font(.footnote).foregroundStyle(.secondary)
             } else {
                 Button("Add") { withAnimation { assistant.add(suggestion, context: context) } }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .foregroundStyle(.black)
+                    .buttonStyle(.brand)
                     .accessibilityLabel("Add \(suggestion.title)")
             }
         }

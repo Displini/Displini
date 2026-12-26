@@ -80,3 +80,22 @@ private extension Color {
         #endif
     }
 }
+
+/// A filled button in the accent colour.
+///
+/// The system's own turns grey on a Mac when the window is not in front, which makes black text unreadable.
+struct BrandButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.black)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.brand, in: .capsule)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(.capsule)
+    }
+}
+
+extension ButtonStyle where Self == BrandButtonStyle {
+    static var brand: BrandButtonStyle { BrandButtonStyle() }
+}

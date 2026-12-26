@@ -51,10 +51,9 @@ private struct WelcomeView: View {
             Button(action: next) {
                 Text(step == .extras ? "Start" : "Continue")
                     .fontWeight(.semibold)
-                    .foregroundStyle(.black)
                     .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.brand)
             .frame(maxWidth: 420)
             .padding(24)
         }
