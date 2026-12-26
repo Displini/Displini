@@ -25,7 +25,7 @@ struct DayView: View {
             } description: {
                 Text("Add a task to start building this day.")
             } actions: {
-                Button("Add Task") { editor = .new(day: day, startMinute: nil) }
+                Button("Add Task") { editor = .new(day: day, startMinute: context.suggestedStart(on: day)) }
                     .buttonStyle(.borderedProminent)
                     .foregroundStyle(.black)
             }
@@ -84,11 +84,13 @@ struct DayView: View {
         Button("Delete", systemImage: "trash", role: .destructive) {
             Notifications.cancel(task.id)
             withAnimation { context.delete(task) }
+            context.saveNow()
         }
     }
 
     private func toggle(_ task: PlannerTask) {
         withAnimation(.snappy) { task.completedAt = task.isCompleted ? nil : Date() }
+        context.saveNow()
         Notifications.update(for: task)
     }
 

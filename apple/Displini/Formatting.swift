@@ -17,6 +17,11 @@ enum TimeText {
         return midnight.addingTimeInterval(Double(minute) * 60)
     }
 
+    /// 23:45 at the latest, so a new task never lands on the wrong day.
+    static func nextQuarterHour() -> Int {
+        min((minute(of: Date()) / 15 + 1) * 15, Timeline.minutesPerDay - 15)
+    }
+
     static func minute(of date: Date) -> Int {
         let time = Calendar.current.dateComponents([.hour, .minute], from: date)
         return (time.hour ?? 0) * 60 + (time.minute ?? 0)

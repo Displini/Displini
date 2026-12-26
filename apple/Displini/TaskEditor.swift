@@ -32,8 +32,8 @@ struct TaskEditor: View {
             _notes = State(initialValue: "")
             _date = State(initialValue: day.date())
             _isAllDay = State(initialValue: false)
-            _start = State(initialValue: TimeText.date(at: startMinute ?? Self.nextQuarterHour()))
-            _duration = State(initialValue: 30)
+            _start = State(initialValue: TimeText.date(at: startMinute))
+            _duration = State(initialValue: PlannerTask.defaultDuration)
             _alert = State(initialValue: nil)
         case .edit(let task):
             existing = task
@@ -43,7 +43,7 @@ struct TaskEditor: View {
             _notes = State(initialValue: task.notes)
             _date = State(initialValue: (task.day ?? DayKey(Date())).date())
             _isAllDay = State(initialValue: task.startMinute == nil)
-            _start = State(initialValue: TimeText.date(at: task.startMinute ?? Self.nextQuarterHour()))
+            _start = State(initialValue: TimeText.date(at: task.startMinute ?? TimeText.nextQuarterHour()))
             _duration = State(initialValue: task.durationMinutes)
             _alert = State(initialValue: task.alertMinutesBefore)
         }
@@ -163,6 +163,7 @@ struct TaskEditor: View {
         task.durationMinutes = duration
         task.alertMinutesBefore = isAllDay ? nil : alert
         if existing == nil { context.insert(task) }
+        context.saveNow()
         Notifications.update(for: task)
         dismiss()
     }
@@ -171,11 +172,7 @@ struct TaskEditor: View {
         guard let existing else { return }
         Notifications.cancel(existing.id)
         context.delete(existing)
+        context.saveNow()
         dismiss()
-    }
-
-    /// 23:45 at the latest, so a new task never lands on the wrong day.
-    private static func nextQuarterHour() -> Int {
-        min((TimeText.minute(of: Date()) / 15 + 1) * 15, Timeline.minutesPerDay - 15)
     }
 }

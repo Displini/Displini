@@ -6,11 +6,14 @@ public struct TimelineItem: Hashable, Sendable {
     /// Minutes after midnight.
     public let start: Int
     public let duration: Int
+    /// Decides the order of tasks at the same time.
+    public let createdAt: Date
 
-    public init(id: UUID, start: Int, duration: Int) {
+    public init(id: UUID, start: Int, duration: Int, createdAt: Date = .distantPast) {
         self.id = id
         self.start = start
         self.duration = max(0, duration)
+        self.createdAt = createdAt
     }
 
     /// A task stops at midnight, because a day's timeline does.
@@ -43,7 +46,7 @@ public enum Timeline {
     /// Orders a day's tasks and puts the free time between them.
     public static func rows(for items: [TimelineItem]) -> [TimelineRow] {
         let sorted = items.sorted {
-            ($0.start, $0.end, $0.id.uuidString) < ($1.start, $1.end, $1.id.uuidString)
+            ($0.start, $0.createdAt, $0.id.uuidString) < ($1.start, $1.createdAt, $1.id.uuidString)
         }
         var rows: [TimelineRow] = []
         var busyUntil: Int?
@@ -61,6 +64,18 @@ public enum Timeline {
             busyUntil = max(busyUntil ?? 0, item.end)
         }
         return rows
+    }
+
+    /// The first start at or after `earliest` that leaves room for a task.
+    ///
+    /// Returns `earliest` when the rest of the day is full.
+    public static func firstFreeStart(from earliest: Int, duration: Int, among items: [TimelineItem]) -> Int {
+        var candidate = earliest
+        for item in items.sorted(by: { $0.start < $1.start }) where item.end > candidate {
+            if item.start >= candidate + duration { break }
+            candidate = item.end
+        }
+        return candidate + duration <= minutesPerDay ? candidate : earliest
     }
 
     /// Longer tasks look longer, up to a limit that keeps the day scannable.

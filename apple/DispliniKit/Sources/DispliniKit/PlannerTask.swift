@@ -7,6 +7,8 @@ import SwiftData
 /// sync requires both.
 @Model
 public final class PlannerTask {
+    public static let defaultDuration = 30
+
     public var id: UUID = UUID()
     public var title: String = ""
     public var emoji: String = "📝"
@@ -50,6 +52,6 @@ public final class PlannerTask {
     public var isCompleted: Bool { completedAt != nil }
 
     public var timelineItem: TimelineItem? {
-        startMinute.map { TimelineItem(id: id, start: $0, duration: durationMinutes) }
+        startMinute.map { TimelineItem(id: id, start: $0, duration: durationMinutes, createdAt: createdAt) }
     }
 }

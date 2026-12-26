@@ -67,6 +67,25 @@ struct TimelineTests {
         ])
     }
 
+    @Test func keepsTasksAtTheSameTimeInTheOrderTheyWereAdded() {
+        let items = (0..<8).map {
+            TimelineItem(id: UUID(), start: 600, duration: 60 - $0, createdAt: Date(timeIntervalSince1970: Double($0)))
+        }
+        let expected = items.map { $0.id.uuidString }
+        #expect(Timeline.rows(for: items.shuffled()).map(\.id) == expected)
+    }
+
+    @Test func suggestsTheFirstFreeStart() {
+        let busy = [item(600, 30), item(660, 60)]
+        #expect(Timeline.firstFreeStart(from: 540, duration: 30, among: busy) == 540)
+        #expect(Timeline.firstFreeStart(from: 600, duration: 30, among: busy) == 630)
+        #expect(Timeline.firstFreeStart(from: 600, duration: 45, among: busy) == 720)
+        // Starting inside a task moves to its end.
+        #expect(Timeline.firstFreeStart(from: 615, duration: 30, among: busy) == 630)
+        // A full evening falls back to the requested time.
+        #expect(Timeline.firstFreeStart(from: 1410, duration: 30, among: [item(1400, 40)]) == 1410)
+    }
+
     @Test func stopsAtMidnight() {
         #expect(item(1410, 120).end == 1440)
     }

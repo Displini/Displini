@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What the task editor was opened for.
 enum EditorRequest: Identifiable {
-    case new(day: DayKey, startMinute: Int?)
+    case new(day: DayKey, startMinute: Int)
     case edit(PlannerTask)
 
     var id: String {
@@ -16,6 +16,7 @@ enum EditorRequest: Identifiable {
 }
 
 struct PlannerView: View {
+    @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -61,7 +62,7 @@ struct PlannerView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add Task", systemImage: "plus") {
-                        editor = .new(day: day, startMinute: nil)
+                        editor = .new(day: day, startMinute: context.suggestedStart(on: day))
                     }
                     .keyboardShortcut("n")
                 }
@@ -83,6 +84,8 @@ struct PlannerView: View {
             )
             .datePickerStyle(.graphical)
             .labelsHidden()
+            // The selected day has white text, which the brand blue is too light for.
+            .tint(Color(hex: "0077B6"))
             Spacer()
         }
         .padding()
