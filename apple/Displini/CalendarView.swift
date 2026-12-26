@@ -33,11 +33,15 @@ struct CalendarView: View {
                 .padding(.vertical, 8)
                 .onChange(of: mode) { Haptics.play(.selection) }
 
-                switch mode {
-                case .month: month
-                case .week: week
-                case .list: list
+                ZStack {
+                    switch mode {
+                    case .month: month.transition(.opacity)
+                    case .week: week.transition(.opacity)
+                    case .list: list.transition(.opacity)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(.smooth(duration: 0.25), value: mode)
             }
             .pageLook()
             .navigationTitle("Calendar")
@@ -48,11 +52,15 @@ struct CalendarView: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     if selection.day != selection.today {
-                        Button("Today") { selection.day = selection.today }
+                        Button("Today") { show(selection.today) }
                     }
                 }
             }
         }
+    }
+
+    private func show(_ day: DayKey) {
+        withAnimation(.smooth(duration: 0.25)) { selection.day = day }
     }
 
     private var month: some View {
@@ -60,8 +68,11 @@ struct CalendarView: View {
         let events = calendar.entries(on: days)
         return CardList {
             Section {
-                header("Previous month", "Next month") { selection.day = selection.day.adding(months: $0) }
+                header("Previous month", "Next month") { show(selection.day.adding(months: $0)) }
                 monthGrid(days: days, events: events)
+                    // A new month fades in as a whole. Otherwise the days that both months show would fly around.
+                    .id(days.first)
+                    .transition(.opacity)
             }
             .listRowSeparator(.hidden)
             calendarAccess
@@ -74,7 +85,7 @@ struct CalendarView: View {
         let days = selection.day.week(calendar: weekCalendar)
         let events = calendar.entries(on: days)
         return VStack(spacing: 0) {
-            header("Previous week", "Next week") { selection.day = selection.day.adding(days: $0 * 7) }
+            header("Previous week", "Next week") { show(selection.day.adding(days: $0 * 7)) }
                 .padding(.horizontal)
             WeekGrid(
                 days: days, today: selection.today, selected: selection.day,
@@ -85,6 +96,8 @@ struct CalendarView: View {
                 },
                 onEdit: { editor = .edit($0, day: $1) }
             )
+            .id(days.first)
+            .transition(.opacity)
         }
     }
 
@@ -105,6 +118,7 @@ struct CalendarView: View {
     ) -> some View {
         HStack {
             Text(selection.day.date().formatted(.dateTime.month(.wide).year())).font(.title3.bold())
+                .contentTransition(.opacity)
                 .accessibilityIdentifier("month")
             Spacer()
             Button(previous, systemImage: "chevron.left") { onMove(-1) }
@@ -129,7 +143,7 @@ struct CalendarView: View {
                 let dayTasks = tasks.filter { $0.occurs(on: day) }
                 let dayEvents = events[day] ?? []
                 let items = showsTrackers ? trackers.items(on: day) : []
-                Button { selection.day = day } label: {
+                Button { show(day) } label: {
                     dayCell(day, dots: dots(tasks: dayTasks, events: dayEvents, items: items))
                 }
                 .buttonStyle(.plain)

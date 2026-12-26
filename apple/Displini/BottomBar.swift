@@ -26,6 +26,9 @@ enum AppSection: Hashable, CaseIterable {
 struct BottomBar: View {
     @Binding var section: AppSection
     let onAdd: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How often each tab was opened. Its icon bounces when this goes up, so not when the tab is left.
+    @State private var openings: [AppSection: Int] = [:]
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var heightClass
     #endif
@@ -57,6 +60,7 @@ struct BottomBar: View {
             tab(.calendar)
             tab(.assistant)
         }
+        .onChange(of: section) { if !reduceMotion { openings[section, default: 0] += 1 } }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 12)
         .padding(.top, isLow ? 2 : 8)
@@ -75,7 +79,9 @@ struct BottomBar: View {
                 Image(systemName: item.symbol)
                     .symbolVariant(isSelected ? .fill : .none)
                     .contentTransition(.symbolEffect(.replace))
-                    .font(.title3)
+                    // "calendar" and "sparkles" have no filled version, so on their own they would not change at all.
+                    .symbolEffect(.bounce, value: openings[item, default: 0])
+                    .font(.title3.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.muted))
                     .frame(height: 24)
                 if !isLow {

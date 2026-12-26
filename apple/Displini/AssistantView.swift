@@ -7,6 +7,7 @@ struct AssistantView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
     @Environment(CalendarStore.self) private var calendar
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let assistant: Assistant
     @State private var question = ""
     @FocusState private var isAsking: Bool
@@ -20,12 +21,16 @@ struct AssistantView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         welcome
                         ForEach(assistant.messages) { message in
-                            bubble(message).id(message.id)
+                            bubble(message)
+                                .id(message.id)
+                                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
                         if assistant.isThinking {
-                            ProgressView().padding(.leading, 12).accessibilityLabel("Thinking")
+                            ProgressView().padding(.leading, 12).accessibilityLabel("Thinking").transition(.opacity)
                         }
                     }
+                    .animation(.smooth(duration: 0.3), value: assistant.messages.count)
+                    .animation(.smooth(duration: 0.3), value: assistant.isThinking)
                     .padding()
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
