@@ -116,10 +116,12 @@ private struct Situation {
     let tasks: [PlannerTask]
     let reminders: [PlannerTask]
     let events: [CalendarEntry]
+    let trackers: [TrackerItem]
 
     init(day: DayKey, events: [CalendarEntry], context: ModelContext) {
         self.day = day
         self.events = events
+        trackers = TrackerData(context: context).items(on: day)
         let all = (try? context.fetch(FetchDescriptor<PlannerTask>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
         tasks = all.filter { $0.occurs(on: day) }.sorted { ($0.startMinute ?? -1) < ($1.startMinute ?? -1) }
         reminders = all.filter { $0.day == nil && $0.completedAt == nil }
@@ -127,7 +129,9 @@ private struct Situation {
 
     private var isToday: Bool { day == DayKey(Date()) }
     private var earliest: Int { isToday ? TimeText.nextQuarterHour() : 9 * 60 }
-    private var busy: [TimelineItem] { tasks.compactMap(\.timelineItem) + events.compactMap(\.timelineItem) }
+    private var busy: [TimelineItem] {
+        tasks.compactMap(\.timelineItem) + events.compactMap(\.timelineItem) + trackers.compactMap(\.timelineItem)
+    }
 
     /// Kept short, because the on-device model reads a limited amount of text.
     var summary: String {
@@ -141,7 +145,13 @@ private struct Situation {
         lines += events.prefix(10).map { event in
             "- \(event.isAllDay ? "all day" : "\(Self.clock(event.start))-\(Self.clock(event.end))") \(event.title) (calendar)"
         }
-        if tasks.isEmpty && events.isEmpty { lines.append("- nothing") }
+        // Health entries stay out of the conversation.
+        let shared = trackers.filter { $0.feature != .cycle && $0.feature != .medication }
+        lines += shared.prefix(10).map { item in
+            let time = item.timelineItem.map { "\(Self.clock($0.start))-\(Self.clock($0.end))" } ?? "all day"
+            return "- \(time) \(item.title)"
+        }
+        if tasks.isEmpty && events.isEmpty && shared.isEmpty { lines.append("- nothing") }
         if !reminders.isEmpty {
             lines.append("Reminders without a day:")
             lines += reminders.prefix(10).map { "- \($0.title)\($0.isImportant ? " (important)" : "")" }

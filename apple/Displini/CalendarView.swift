@@ -6,13 +6,19 @@ import SwiftUI
 struct CalendarView: View {
     @Environment(DaySelection.self) private var selection
     @Environment(CalendarStore.self) private var calendar
+    @Environment(\.calendar) private var weekCalendar
     @Query(filter: #Predicate<PlannerTask> { $0.dayString != "" }, sort: \PlannerTask.createdAt)
-    private var tasks: [PlannerTask]
+    private var allTasks: [PlannerTask]
+    @Trackers() private var trackers
+    @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
+    @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
     @Binding var editor: EditorRequest?
     let onOpenDay: () -> Void
 
+    private var tasks: [PlannerTask] { showsTasks ? allTasks : [] }
+
     var body: some View {
-        let days = selection.day.monthGrid()
+        let days = selection.day.monthGrid(calendar: weekCalendar)
         let events = calendar.entries(on: days)
 
         NavigationStack {
@@ -29,8 +35,9 @@ struct CalendarView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .featuresMenu()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .primaryAction) {
                     Button("Today") { selection.day = selection.today }
                         .disabled(selection.day == selection.today)
                 }
@@ -52,7 +59,8 @@ struct CalendarView: View {
     }
 
     private func monthGrid(days: [DayKey], events: [DayKey: [CalendarEntry]]) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
+        let tasks = tasks, trackers = trackers
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
             ForEach(days.prefix(7), id: \.self) { day in
                 Text(day.date().formatted(.dateTime.weekday(.short)))
                     .font(.caption2)
@@ -62,16 +70,23 @@ struct CalendarView: View {
             ForEach(days, id: \.self) { day in
                 let dayTasks = tasks.filter { $0.occurs(on: day) }
                 let dayEvents = events[day] ?? []
+                let items = showsTrackers ? trackers.items(on: day) : []
                 Button { selection.day = day } label: {
-                    dayCell(day, dots: dayTasks.map { Color(hex: $0.colorHex) } + dayEvents.map(\.color))
+                    dayCell(day, dots: dots(tasks: dayTasks, events: dayEvents, items: items))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
-                .accessibilityValue("\(dayTasks.count + dayEvents.count) planned")
+                .accessibilityValue("\(dayTasks.count + dayEvents.count + items.count) planned")
                 .accessibilityAddTraits(day == selection.day ? .isSelected : [])
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    /// One for each task and event, and one for each tracker.
+    private func dots(tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem]) -> [Color] {
+        let features = Feature.allCases.filter { feature in items.contains { $0.feature == feature } }
+        return tasks.map { Color(hex: $0.colorHex) } + events.map(\.color) + features.map(\.color)
     }
 
     private func dayCell(_ day: DayKey, dots: [Color]) -> some View {
@@ -121,7 +136,9 @@ struct CalendarView: View {
         let dayTasks = tasks.filter { $0.occurs(on: day) }
         // All-day items come first, then everything by time.
         let items = (events.map { AgendaItem(start: $0.isAllDay ? -1 : $0.start, content: .event($0)) }
-            + dayTasks.map { AgendaItem(start: $0.startMinute ?? -1, content: .task($0)) })
+            + dayTasks.map { AgendaItem(start: $0.startMinute ?? -1, content: .task($0)) }
+            + (showsTrackers ? trackers.items(on: day) : [])
+                .map { AgendaItem(start: $0.start ?? -1, content: .tracker($0)) })
             .sorted { ($0.start, $0.id) < ($1.start, $1.id) }
 
         return Section {
@@ -132,6 +149,7 @@ struct CalendarView: View {
                 switch item.content {
                 case .event(let event): EventRow(event: event)
                 case .task(let task): TaskRow(task: task, day: day, editor: $editor)
+                case .tracker(let item): TrackerRow(item: item, day: day)
                 }
             }
             Button("Open Day Timeline", systemImage: "arrow.right", action: onOpenDay).tint(.primary)
@@ -141,10 +159,12 @@ struct CalendarView: View {
     }
 }
 
+@MainActor
 private struct AgendaItem: Identifiable {
     enum Content {
         case event(CalendarEntry)
         case task(PlannerTask)
+        case tracker(TrackerItem)
     }
 
     let start: Int
@@ -154,6 +174,7 @@ private struct AgendaItem: Identifiable {
         switch content {
         case .event(let event): event.id
         case .task(let task): task.id.uuidString
+        case .tracker(let item): item.id
         }
     }
 }

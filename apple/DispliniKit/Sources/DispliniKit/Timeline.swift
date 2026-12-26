@@ -8,12 +8,21 @@ public struct TimelineItem: Hashable, Sendable {
     public let duration: Int
     /// Decides the order of tasks at the same time.
     public let createdAt: Date
+    /// True for something other things can happen during, such as a work day.
+    public let allowsOverlap: Bool
 
-    public init(id: String, start: Int, duration: Int, createdAt: Date = .distantPast) {
+    public init(
+        id: String,
+        start: Int,
+        duration: Int,
+        createdAt: Date = .distantPast,
+        allowsOverlap: Bool = false
+    ) {
         self.id = id
         self.start = start
         self.duration = max(0, duration)
         self.createdAt = createdAt
+        self.allowsOverlap = allowsOverlap
     }
 
     /// A task stops at midnight, because a day's timeline does.
@@ -49,12 +58,16 @@ public enum Timeline {
     public static let minimumFreeTime = 60
 
     /// Orders a day and fills the time between its items, so the rows follow each other without holes.
+    ///
+    /// `sleep` is past `minutesPerDay` for someone who goes to bed after midnight.
     public static func rows(for items: [TimelineItem], wake: Int? = nil, sleep: Int? = nil) -> [TimelineRow] {
         let sorted = items.sorted {
             ($0.start, $0.createdAt, $0.id) < ($1.start, $1.createdAt, $1.id)
         }
         var rows: [TimelineRow] = []
         var busyUntil: Int?
+        /// Like `busyUntil`, for items that can't share their time.
+        var takenUntil = 0
 
         func fillGap(until minute: Int) {
             guard let from = busyUntil, minute > from else { return }
@@ -79,13 +92,14 @@ public enum Timeline {
                 pendingSleep = nil
             }
             fillGap(until: item.start)
-            let overlaps = busyUntil.map { item.start < $0 } ?? false
+            let overlaps = !item.allowsOverlap && item.start < takenUntil
             rows.append(TimelineRow(
                 content: .item(id: item.id, overlapsEarlier: overlaps),
                 start: item.start,
                 end: item.end
             ))
             busyUntil = max(busyUntil ?? 0, item.end)
+            if !item.allowsOverlap { takenUntil = max(takenUntil, item.end) }
         }
         if let minute = pendingWake { mark(.wake, at: minute) }
         if let minute = pendingSleep { mark(.sleep, at: minute) }

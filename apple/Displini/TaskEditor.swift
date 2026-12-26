@@ -76,10 +76,8 @@ struct TaskEditor: View {
                     TextField("What do you need to do?", text: $draft.title)
                         .focused($titleFocused)
                         .accessibilityIdentifier("taskTitle")
-                    Picker("Icon", selection: $draft.emoji) {
-                        ForEach(emojiChoices, id: \.self) { Text($0).tag($0) }
-                    }
-                    colorPicker
+                    EmojiPicker(choices: Self.emojis, selection: $draft.emoji)
+                    PalettePicker("Color", selection: $draft.colorHex)
                     Toggle("Important", isOn: $draft.isImportant)
                 }
                 scheduleSection
@@ -134,12 +132,7 @@ struct TaskEditor: View {
                     Picker("Length", selection: $draft.duration) {
                         ForEach(durationChoices, id: \.self) { Text(TimeText.duration($0)).tag($0) }
                     }
-                    Picker("Alert", selection: $draft.alert) {
-                        Text("None").tag(Int?.none)
-                        ForEach(Reminder.leadTimes, id: \.self) { minutes in
-                            Text(alertLabel(minutes)).tag(Int?.some(minutes))
-                        }
-                    }
+                    AlertPicker(selection: $draft.alert)
                 }
                 Picker("Repeat", selection: $draft.repeatRule) {
                     Text("Never").tag(RepeatRule?.none)
@@ -187,44 +180,12 @@ struct TaskEditor: View {
         }
     }
 
-    private var colorPicker: some View {
-        HStack {
-            Text("Color")
-            Spacer()
-            ForEach(Color.taskPalette, id: \.self) { hex in
-                Button { draft.colorHex = hex } label: {
-                    Circle()
-                        .fill(Color(hex: hex))
-                        .frame(width: 24, height: 24)
-                        .overlay { Circle().stroke(.primary, lineWidth: hex == draft.colorHex ? 2 : 0).padding(-3) }
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
-                .accessibilityAddTraits(hex == draft.colorHex ? .isSelected : [])
-            }
-        }
-    }
-
     /// Keeps a value that is not in the standard list, so opening a task never changes it.
-    private var emojiChoices: [String] {
-        Self.emojis.contains(draft.emoji) ? Self.emojis : [draft.emoji] + Self.emojis
-    }
-
     private var durationChoices: [Int] {
         Self.durations.contains(draft.duration) ? Self.durations : (Self.durations + [draft.duration]).sorted()
     }
 
     private var trimmedTitle: String { draft.title.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    private func alertLabel(_ minutes: Int) -> String {
-        switch minutes {
-        case 0: String(localized: "At start")
-        case 1440: String(localized: "1 day before")
-        default: String(localized: "\(TimeText.duration(minutes)) before")
-        }
-    }
 
     private func repeatLabel(_ rule: RepeatRule) -> LocalizedStringKey {
         switch rule {

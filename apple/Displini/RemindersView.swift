@@ -68,6 +68,7 @@ struct RemindersView: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Reminders")
+            .featuresMenu()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Toggle("Only important", systemImage: "flag", isOn: $onlyImportant)

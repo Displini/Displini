@@ -7,11 +7,14 @@ struct DayView: View {
     @Environment(\.modelContext) private var context
     @Environment(CalendarStore.self) private var calendar
     @AppStorage(SleepTimes.isOnKey) private var showsSleep = true
-    @AppStorage(SleepTimes.wakeKey) private var wake = SleepTimes.defaultWake
-    @AppStorage(SleepTimes.sleepKey) private var sleep = SleepTimes.defaultSleep
+    @AppStorage(Setting.confetti) private var usesConfetti = true
+    @AppStorage(Setting.scrollsToNow) private var scrollsToNow = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Trackers() private var trackers
     @Query private var candidates: [PlannerTask]
     @Binding private var editor: EditorRequest?
     @State private var editsSleep = false
+    @State private var celebrates = false
     private let day: DayKey
 
     init(day: DayKey, editor: Binding<EditorRequest?>) {
@@ -27,72 +30,108 @@ struct DayView: View {
     var body: some View {
         let tasks = candidates.filter { $0.occurs(on: day) }
         let events = calendar.entries(on: day)
+        let trackers = trackers
+        let items = trackers.items(on: day)
+        let checkable = items.filter(\.isCheckable)
+        let done = tasks.filter { $0.isCompleted(on: day) }.count + checkable.filter { $0.isDone(on: day) }.count
+        let total = tasks.count + checkable.count
         Group {
-            if tasks.isEmpty && events.isEmpty {
-                ContentUnavailableView {
-                    Label("Nothing planned", systemImage: "checklist")
-                } description: {
-                    Text("Add a task to start building this day.")
-                } actions: {
-                    Button("Add Task") { editor = .newTask(day: day, startMinute: context.suggestedStart(on: day)) }
-                        .buttonStyle(.borderedProminent)
-                        .foregroundStyle(.black)
+            if tasks.isEmpty && events.isEmpty && items.isEmpty {
+                VStack(spacing: 0) {
+                    DayHeader(day: day).padding([.horizontal, .top], 12)
+                    ContentUnavailableView {
+                        Label("Nothing planned", systemImage: "checklist")
+                    } description: {
+                        Text("Add a task to start building this day.")
+                    } actions: {
+                        Button("Add Task") { editor = .newTask(day: day, startMinute: context.suggestedStart(on: day)) }
+                            .buttonStyle(.borderedProminent)
+                            .foregroundStyle(.black)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 // Redraws each minute, so the timeline keeps up with the clock.
                 TimelineView(.everyMinute) { clock in
-                    content(tasks: tasks, events: events, now: clock.date)
+                    content(
+                        tasks: tasks, events: events, items: items,
+                        sleepPlan: showsSleep ? trackers.sleepPlan(on: day) : nil,
+                        done: done, total: total, now: clock.date
+                    )
                 }
             }
         }
-        .sheet(isPresented: $editsSleep) { SleepEditor() }
+        .overlay { if celebrates { Confetti() } }
+        .onChange(of: DoneCount(day: day, count: done)) { old, new in
+            guard usesConfetti, !reduceMotion, old.day == new.day, new.count > old.count, done == total else { return }
+            celebrates = true
+        }
+        .task(id: celebrates) {
+            guard celebrates else { return }
+            try? await Task.sleep(for: .seconds(3))
+            celebrates = false
+        }
+        .sheet(isPresented: $editsSleep) { FeatureSheet(feature: .sleep) }
     }
 
-    private func content(tasks: [PlannerTask], events: [CalendarEntry], now: Date) -> some View {
+    private func content(
+        tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem],
+        sleepPlan: SleepPlan?, done: Int, total: Int, now: Date
+    ) -> some View {
         let allDayTasks = tasks.filter { $0.startMinute == nil }
         let allDayEvents = events.filter(\.isAllDay)
         let tasksByID = Dictionary(tasks.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         let eventsByID = Dictionary(events.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let rows = Timeline.rows(
-            for: tasks.compactMap(\.timelineItem) + eventsByID.values.compactMap(\.timelineItem),
-            wake: showsSleep ? wake : nil,
-            sleep: showsSleep ? sleep : nil
+            for: tasks.compactMap(\.timelineItem) + eventsByID.values.compactMap(\.timelineItem)
+                + items.compactMap(\.timelineItem),
+            wake: sleepPlan?.wake,
+            sleep: sleepPlan?.bedtime
         )
+        let allDayItems = items.filter { $0.start == nil }
 
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if !tasks.isEmpty {
-                    DayProgress(done: tasks.filter { $0.isCompleted(on: day) }.count, total: tasks.count)
-                        .frame(maxWidth: .infinity)
-                        .padding(.bottom, 20)
-                }
-                if !allDayTasks.isEmpty || !allDayEvents.isEmpty {
-                    Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    ForEach(allDayEvents) { EventRow(event: $0) }
-                    ForEach(allDayTasks) { TaskRow(task: $0, day: day, editor: $editor) }
-                    Divider().padding(.vertical, 16)
-                }
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    TimelineRowView(
-                        row: row,
-                        moment: moment(at: now),
-                        isFirst: index == 0,
-                        isLast: index == rows.count - 1,
-                        // The next row shows the same time when it follows directly.
-                        showsEnd: index == rows.count - 1 || rows[index + 1].start != row.end || rows[index + 1].isGap,
-                        isMissed: isMissed(row, tasksByID: tasksByID, now: now)
-                    ) {
-                        rowContent(row, tasksByID: tasksByID, eventsByID: eventsByID)
-                    } onEditSleep: {
-                        editsSleep = true
+        return ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    DayHeader(day: day).padding(.bottom, 16)
+                    if total > 0 {
+                        DayProgress(done: done, total: total)
+                            .frame(maxWidth: .infinity)
+                            .padding(.bottom, 20)
+                    }
+                    if !allDayTasks.isEmpty || !allDayEvents.isEmpty || !allDayItems.isEmpty {
+                        Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        ForEach(allDayEvents) { EventRow(event: $0) }
+                        ForEach(allDayItems) { TrackerRow(item: $0, day: day) }
+                        ForEach(allDayTasks) { TaskRow(task: $0, day: day, editor: $editor) }
+                        Divider().padding(.vertical, 16)
+                    }
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        TimelineRowView(
+                            row: row,
+                            moment: moment(at: now),
+                            isFirst: index == 0,
+                            isLast: index == rows.count - 1,
+                            // The next row shows the same time when it follows directly.
+                            showsEnd: index == rows.count - 1 || rows[index + 1].start != row.end || rows[index + 1].isGap,
+                            isMissed: isMissed(row, tasksByID: tasksByID, itemsByID: itemsByID, now: now)
+                        ) {
+                            rowContent(row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID)
+                        } onEditSleep: {
+                            editsSleep = true
+                        }
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 20)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 20)
-            .frame(maxWidth: 640)
-            .frame(maxWidth: .infinity)
+            .onAppear {
+                guard scrollsToNow, case .today(let minute) = moment(at: now) else { return }
+                scroll.scrollTo(rows.first { $0.end > minute }?.id, anchor: .center)
+            }
         }
     }
 
@@ -100,7 +139,8 @@ struct DayView: View {
     private func rowContent(
         _ row: TimelineRow,
         tasksByID: [String: PlannerTask],
-        eventsByID: [String: CalendarEntry]
+        eventsByID: [String: CalendarEntry],
+        itemsByID: [String: TrackerItem]
     ) -> some View {
         switch row.content {
         case .item(let id, let overlaps):
@@ -108,6 +148,8 @@ struct DayView: View {
                 TaskCard(task: task, day: day, overlapsEarlier: overlaps, editor: $editor)
             } else if let event = eventsByID[id] {
                 EventCard(event: event)
+            } else if let item = itemsByID[id] {
+                TrackerCard(item: item, day: day)
             }
         case .freeTime:
             HStack(spacing: 10) {
@@ -127,9 +169,12 @@ struct DayView: View {
         }
     }
 
-    private func isMissed(_ row: TimelineRow, tasksByID: [String: PlannerTask], now: Date) -> Bool {
-        guard case .item(let id, _) = row.content, let task = tasksByID[id] else { return false }
-        return moment(at: now).progress(of: row) >= 1 && !task.isCompleted(on: day)
+    private func isMissed(
+        _ row: TimelineRow, tasksByID: [String: PlannerTask], itemsByID: [String: TrackerItem], now: Date
+    ) -> Bool {
+        guard case .item(let id, _) = row.content, moment(at: now).progress(of: row) >= 1 else { return false }
+        if let item = itemsByID[id] { return item.isCheckable && !item.isDone(on: day) }
+        return tasksByID[id].map { !$0.isCompleted(on: day) } ?? false
     }
 
     private func isOver(_ row: TimelineRow) -> Bool {
@@ -138,9 +183,11 @@ struct DayView: View {
 
     /// Never suggests a time that has already passed.
     private func freeStart(in row: TimelineRow) -> Int {
-        guard case .today = moment(at: Date()) else { return row.start }
+        // The gap before a bedtime after midnight can start at midnight.
+        let latest = Timeline.minutesPerDay - 15
+        guard case .today = moment(at: Date()) else { return min(row.start, latest) }
         let next = TimeText.nextQuarterHour()
-        return next < row.end ? max(row.start, next) : row.start
+        return min(next < row.end ? max(row.start, next) : row.start, latest)
     }
 
     private func moment(at date: Date) -> DayMoment {
@@ -148,6 +195,12 @@ struct DayView: View {
         if day == today { return .today(minute: TimeText.minute(of: date)) }
         return day < today ? .past : .future
     }
+}
+
+/// Tells finishing something apart from opening another day.
+private struct DoneCount: Equatable {
+    let day: DayKey
+    let count: Int
 }
 
 enum DayMoment: Equatable {

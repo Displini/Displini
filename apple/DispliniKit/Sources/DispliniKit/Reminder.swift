@@ -49,8 +49,10 @@ public struct PlannedAlert: Hashable, Sendable {
 public enum Reminder {
     /// Choices offered when adding a task, in minutes before it starts.
     public static let leadTimes = [0, 5, 15, 30, 60, 1440]
-    /// iOS keeps at most 64 waiting alerts for each app.
-    public static let alertLimit = 60
+    /// iOS keeps at most 64 waiting alerts for each app. Frequent ones, such as drinking water,
+    /// have their own share, so that they can't push out a task or a medication.
+    public static let alertLimit = 40
+    public static let nudgeLimit = 20
 
     public static func fireTime(day: DayKey, startMinute: Int, minutesBefore: Int) -> WallTime {
         var fireDay = day
@@ -58,6 +60,11 @@ public enum Reminder {
         while minute < 0 {
             fireDay = fireDay.adding(days: -1)
             minute += Timeline.minutesPerDay
+        }
+        // A bedtime after midnight counts on from the evening before.
+        while minute >= Timeline.minutesPerDay {
+            fireDay = fireDay.adding(days: 1)
+            minute -= Timeline.minutesPerDay
         }
         return WallTime(day: fireDay, minute: minute)
     }

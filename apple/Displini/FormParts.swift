@@ -1,0 +1,305 @@
+import DispliniKit
+import SwiftData
+import SwiftUI
+
+// Form fields that the task editor and the trackers share.
+
+struct EmojiPicker: View {
+    let choices: [String]
+    @Binding var selection: String
+
+    var body: some View {
+        Picker("Icon", selection: $selection) {
+            // Keeps an icon that is not in the list, so opening an editor never changes it.
+            ForEach(choices.contains(selection) ? choices : [selection] + choices, id: \.self) { Text($0).tag($0) }
+        }
+    }
+}
+
+struct PalettePicker: View {
+    private let title: LocalizedStringKey
+    @Binding private var selection: String
+
+    init(_ title: LocalizedStringKey, selection: Binding<String>) {
+        self.title = title
+        _selection = selection
+    }
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            ForEach(Color.taskPalette, id: \.self) { hex in
+                Button { selection = hex } label: {
+                    Circle()
+                        .fill(Color(hex: hex))
+                        .frame(width: 24, height: 24)
+                        .overlay { Circle().stroke(.primary, lineWidth: hex == selection ? 2 : 0).padding(-3) }
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
+                .accessibilityAddTraits(hex == selection ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// Picks how long before the start an alert comes.
+struct AlertPicker: View {
+    @Binding var selection: Int?
+
+    var body: some View {
+        Picker("Alert", selection: $selection) {
+            Text("None").tag(Int?.none)
+            ForEach(Reminder.leadTimes, id: \.self) { Text(label($0)).tag(Int?.some($0)) }
+        }
+    }
+
+    private func label(_ minutes: Int) -> String {
+        switch minutes {
+        case 0: String(localized: "At start")
+        case 1440: String(localized: "1 day before")
+        default: String(localized: "\(TimeText.duration(minutes)) before")
+        }
+    }
+}
+
+/// Seven round buttons, starting on the person's first day of the week.
+struct WeekdayPicker: View {
+    /// See `DayKey.weekdayIndex`.
+    @Binding var selection: [Int]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(DayKey(Date()).week(calendar: .planner), id: \.weekdayIndex) { day in
+                let isOn = selection.contains(day.weekdayIndex)
+                Button { selection.set(day.weekdayIndex, !isOn) } label: {
+                    Text(day.date().formatted(.dateTime.weekday(.narrow)))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isOn ? Color.black : Color.primary)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background(isOn ? Color.accentColor : Color("Track"), in: .circle)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(day.date().formatted(.dateTime.weekday(.wide)))
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    /// Such as "Mon, Wed, Fri".
+    static func text(_ days: [Int]) -> String {
+        if Set(days).count == 7 { return String(localized: "Every day") }
+        return DayKey(Date()).week(calendar: .planner)
+            .filter { days.contains($0.weekdayIndex) }
+            .map { $0.date().formatted(.dateTime.weekday(.abbreviated)) }
+            .joined(separator: ", ")
+    }
+}
+
+struct MinutePicker: View {
+    private let title: LocalizedStringKey
+    @Binding private var minute: Int
+
+    init(_ title: LocalizedStringKey, minute: Binding<Int>) {
+        self.title = title
+        _minute = minute
+    }
+
+    var body: some View {
+        DatePicker(
+            title,
+            selection: Binding(get: { TimeText.date(at: minute) }, set: { minute = TimeText.minute(of: $0) }),
+            displayedComponents: .hourAndMinute
+        )
+    }
+}
+
+/// A list of times of day that can grow and shrink.
+struct TimesEditor: View {
+    @Binding var times: [Int]
+
+    var body: some View {
+        ForEach(times.indices, id: \.self) { index in
+            HStack {
+                MinutePicker("Time", minute: Binding(
+                    // The row can be read once more after its time was removed.
+                    get: { times.indices.contains(index) ? times[index] : 0 },
+                    set: { if times.indices.contains(index) { times[index] = $0 } }
+                ))
+                RemoveButton { times.remove(at: index) }
+            }
+        }
+        Button("Add Time", systemImage: "plus") {
+            times.append(times.max().map { min($0 + 240, Timeline.minutesPerDay - 60) } ?? 9 * 60)
+        }
+        .tint(.primary)
+    }
+}
+
+/// Edits what is on a checklist, not what is ticked.
+struct StepsEditor: View {
+    @Binding var steps: [ChecklistItem]
+    @FocusState private var focused: UUID?
+
+    var body: some View {
+        ForEach($steps) { $step in
+            HStack {
+                TextField("Item", text: $step.text)
+                    .focused($focused, equals: step.id)
+                    .onSubmit(add)
+                RemoveButton { steps.removeAll { $0.id == step.id } }
+            }
+        }
+        Button("Add Item", systemImage: "plus", action: add).tint(.primary)
+    }
+
+    private func add() {
+        // Return on an empty item ends the list instead of adding more empty ones.
+        if let last = steps.last, last.text.isEmpty {
+            focused = last.id
+            return
+        }
+        let step = ChecklistItem()
+        steps.append(step)
+        focused = step.id
+    }
+}
+
+struct RemoveButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button("Remove", systemImage: "minus.circle", action: action)
+            .labelStyle(.iconOnly)
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// A whole number with its unit behind it.
+struct AmountField: View {
+    private let title: LocalizedStringKey
+    private let unit: String
+    @Binding private var value: Int
+
+    init(_ title: LocalizedStringKey, value: Binding<Int>, unit: String) {
+        self.title = title
+        self.unit = unit
+        _value = value
+    }
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack(spacing: 6) {
+                TextField(title, value: Binding(get: { value }, set: { value = max(0, $0) }), format: .number)
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 90)
+                    #if os(iOS)
+                    .keyboardType(.numberPad)
+                    #endif
+                Text(unit).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// How far someone is towards a daily goal.
+struct GoalBar: View {
+    let title: LocalizedStringKey
+    let value: Int
+    let goal: Int
+    let unit: String
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text("\(value) of \(goal) \(unit)").foregroundStyle(.secondary).monospacedDigit()
+            }
+            .font(.subheadline)
+            ProgressView(value: goal > 0 ? min(1, Double(value) / Double(goal)) : 0).tint(color)
+        }
+        .animation(.snappy, value: value)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The frame around a tracker's form.
+///
+/// Something new is only stored on Save. Changes to something that exists apply right away.
+struct RecordEditor<Record: PersistentModel, Fields: View>: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var isNew: Bool
+    @State private var confirmsDelete = false
+    /// The record goes once the form is gone, because the form still reads it while closing.
+    @State private var isDeleted = false
+    private let title: LocalizedStringKey
+    private let record: Record
+    private let canSave: Bool
+    private let fields: Fields
+
+    init(_ title: LocalizedStringKey, record: Record, canSave: Bool = true, @ViewBuilder fields: () -> Fields) {
+        self.title = title
+        self.record = record
+        self.canSave = canSave
+        self.fields = fields()
+        _isNew = State(initialValue: record.modelContext == nil)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                fields
+                if !isNew {
+                    Button("Delete", role: .destructive) { confirmsDelete = true }
+                        .confirmationDialog("Delete this?", isPresented: $confirmsDelete, titleVisibility: .visible) {
+                            Button("Delete", role: .destructive) {
+                                isDeleted = true
+                                dismiss()
+                            }
+                        }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                if isNew {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isNew ? "Save" : "Done") {
+                        if isNew { context.insert(record) }
+                        context.saveNow()
+                        dismiss()
+                    }
+                    .disabled(!canSave)
+                }
+            }
+        }
+        .interactiveDismissDisabled(!isNew && !canSave)
+        .onDisappear {
+            guard !isNew else { return }
+            if isDeleted { context.delete(record) }
+            context.saveNow()
+        }
+        #if os(macOS)
+        .frame(width: 460, height: 600)
+        #endif
+    }
+}
+
+extension String {
+    var isBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}

@@ -76,7 +76,7 @@ public struct DayKey: Hashable, Comparable, Sendable {
     }
 
     /// Counts days from a fixed point, so distances need no calendar.
-    var ordinal: Int {
+    public var ordinal: Int {
         let shiftedYear = month > 2 ? year : year - 1
         let shiftedMonth = (month + 9) % 12
         return 365 * shiftedYear + shiftedYear / 4 - shiftedYear / 100 + shiftedYear / 400
@@ -84,7 +84,7 @@ public struct DayKey: Hashable, Comparable, Sendable {
     }
 
     /// 0 is Monday and 6 is Sunday.
-    var weekdayIndex: Int { (ordinal + 1) % 7 }
+    public var weekdayIndex: Int { (ordinal + 1) % 7 }
 
     public static func < (lhs: DayKey, rhs: DayKey) -> Bool {
         (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)

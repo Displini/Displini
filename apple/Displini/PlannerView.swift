@@ -41,8 +41,9 @@ struct PlannerView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .featuresMenu()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .primaryAction) {
                     Button("Today") { withAnimation { selection.day = selection.today } }
                         .disabled(selection.day == selection.today)
                 }

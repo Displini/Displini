@@ -44,6 +44,8 @@ struct RootView: View {
     @State private var section = AppSection.toDo
     @State private var editor: EditorRequest?
     @State private var isTyping = false
+    @AppStorage(Setting.appearance) private var appearance = Appearance.system
+    @AppStorage(Setting.firstWeekday) private var firstWeekday = 0
 
     var body: some View {
         Group {
@@ -69,6 +71,8 @@ struct RootView: View {
         .environment(selection)
         .environment(calendar)
         .sheet(item: $editor) { TaskEditor(request: $0) }
+        .environment(\.calendar, .planner(firstWeekday: firstWeekday))
+        .preferredColorScheme(appearance.colorScheme)
         .onChange(of: scenePhase, initial: true) {
             guard scenePhase == .active else { return }
             selection.refreshToday()

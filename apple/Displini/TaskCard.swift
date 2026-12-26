@@ -25,7 +25,7 @@ struct TaskCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .sensoryFeedback(.success, trigger: isDone) { _, done in done }
+                .doneFeedback(isDone)
                 .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
 
                 Button { editor = .edit(task, day: day) } label: {
@@ -81,30 +81,14 @@ struct TaskCard: View {
     }
 
     private var checklist: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(task.checklist) { item in
-                let isChecked = task.isChecked(item, on: day)
-                Button {
-                    withAnimation(.snappy) { task.setChecked(!isChecked, item, on: day) }
-                    context.saveNow()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: isChecked ? "checkmark.circle" : "circle")
-                            .foregroundStyle(isChecked ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
-                        Text(item.text)
-                            .font(.subheadline)
-                            .strikethrough(isChecked)
-                            .foregroundStyle(isChecked ? .secondary : .primary)
-                            .multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(minHeight: 32)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isChecked ? .isSelected : [])
+        ChecklistView(
+            items: task.checklist,
+            isChecked: { task.isChecked($0, on: day) },
+            setChecked: { item, checked in
+                task.setChecked(checked, item, on: day)
+                context.saveNow()
             }
-        }
+        )
         .padding(.leading, 56)
     }
 

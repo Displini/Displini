@@ -5,14 +5,17 @@ import SwiftUI
 /// A week of days, each with a ring that fills as its tasks are done.
 struct WeekStrip: View {
     @Query(filter: #Predicate<PlannerTask> { $0.dayString != "" }) private var tasks: [PlannerTask]
+    @Trackers() private var trackers
+    @Environment(\.calendar) private var calendar
     @Binding var selection: DayKey
     let today: DayKey
 
     var body: some View {
+        let trackers = trackers
         HStack(spacing: 4) {
             arrow("Previous week", image: "chevron.left", days: -7)
-            ForEach(selection.week(), id: \.self) { day in
-                Button { selection = day } label: { label(for: day) }
+            ForEach(selection.week(calendar: calendar), id: \.self) { day in
+                Button { selection = day } label: { label(for: day, trackers: trackers) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
                     .accessibilityAddTraits(day == selection ? .isSelected : [])
@@ -24,11 +27,13 @@ struct WeekStrip: View {
         .padding(.vertical, 10)
     }
 
-    private func label(for day: DayKey) -> some View {
+    private func label(for day: DayKey, trackers: TrackerData) -> some View {
         let isSelected = day == selection
         let dayTasks = tasks.filter { $0.occurs(on: day) }
-        let done = dayTasks.filter { $0.isCompleted(on: day) }.count
-        let progress = dayTasks.isEmpty ? 0 : Double(done) / Double(dayTasks.count)
+        let items = trackers.items(on: day).filter(\.isCheckable)
+        let done = dayTasks.filter { $0.isCompleted(on: day) }.count + items.filter { $0.isDone(on: day) }.count
+        let total = dayTasks.count + items.count
+        let progress = total == 0 ? 0 : Double(done) / Double(total)
 
         return VStack(spacing: 1) {
             Text(day.date().formatted(.dateTime.weekday(.abbreviated)))

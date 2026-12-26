@@ -36,7 +36,7 @@ struct TaskRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.success, trigger: isDone) { _, done in done }
+            .doneFeedback(isDone)
             .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
         }
         .padding(.vertical, 4)

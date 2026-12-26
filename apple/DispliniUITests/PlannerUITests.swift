@@ -87,6 +87,80 @@ final class PlannerUITests: XCTestCase {
         capture("7-next-month")
     }
 
+    func testTrackersShowUpOnTheDay() {
+        let app = launchEmpty()
+        openFeature("medication", in: app)
+        app.buttons["Add Medication"].firstMatch.tap()
+        let name = app.descendants(matching: .any)["medicationName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Vitamin D")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.switches.matching(NSPredicate(format: "label CONTAINS 'Vitamin D'")).firstMatch
+            .waitForExistence(timeout: 5))
+        capture("10-medication")
+        closeFeature(in: app)
+
+        openFeature("water", in: app)
+        app.buttons["Add 250 ml"].firstMatch.tap()
+        capture("11-water")
+        closeFeature(in: app)
+
+        openFeature("work", in: app)
+        app.buttons["Add Work Hours"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["blockName"].firstMatch.waitForExistence(timeout: 5))
+        capture("12-work-editor")
+        app.buttons["Save"].firstMatch.tap()
+        capture("13-work")
+        closeFeature(in: app)
+
+        XCTAssertTrue(app.buttons["Water"].firstMatch.waitForExistence(timeout: 5))
+        let dose = app.buttons["Mark Vitamin D as done"].firstMatch
+        XCTAssertTrue(dose.waitForExistence(timeout: 5))
+        capture("14-day-with-trackers")
+        dose.tap()
+        XCTAssertTrue(app.buttons["Mark Vitamin D as not done"].firstMatch.waitForExistence(timeout: 5))
+        capture("15-day-done")
+    }
+
+    /// Opens every screen once, and keeps a picture of each.
+    func testEveryFeatureOpens() {
+        let app = launchEmpty()
+        for feature in ["work", "school", "cycle", "medication", "water", "food", "sport", "sleep", "journal"] {
+            openFeature(feature, in: app)
+            capture("feature-\(feature)")
+            closeFeature(in: app)
+        }
+        for screen in ["Statistics", "Settings"] {
+            app.buttons["featuresButton"].firstMatch.tap()
+            let link = app.buttons[screen].firstMatch
+            scroll(to: link, in: app)
+            link.tap()
+            XCTAssertTrue(app.navigationBars[screen].waitForExistence(timeout: 5))
+            capture("feature-\(screen)")
+            closeFeature(in: app)
+        }
+    }
+
+    private func openFeature(_ name: String, in app: XCUIApplication) {
+        app.buttons["featuresButton"].firstMatch.tap()
+        let link = app.descendants(matching: .any)["feature-\(name)"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        if name == "work" { capture("9-features") }
+        scroll(to: link, in: app)
+        link.tap()
+        XCTAssertTrue(link.waitForNonExistence(timeout: 5))
+    }
+
+    /// Goes back to the menu, then closes it.
+    private func closeFeature(in app: XCUIApplication) {
+        app.navigationBars.buttons["Features"].firstMatch.tap()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+    }
+
     private func launchEmpty() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-resetData"]

@@ -24,6 +24,7 @@ extension ModelContext {
     }
 
     /// Where a new task goes: from now on today or 9:00 on other days, in the first free time.
+    @MainActor
     func suggestedStart(on day: DayKey, duration: Int = PlannerTask.defaultDuration) -> Int {
         let key = day.string
         let descriptor = FetchDescriptor<PlannerTask>(
@@ -34,6 +35,7 @@ extension ModelContext {
             from: day == DayKey(Date()) ? TimeText.nextQuarterHour() : 9 * 60,
             duration: duration,
             among: tasks.compactMap(\.timelineItem)
+                + TrackerData(context: self).items(on: day).compactMap(\.timelineItem)
         )
     }
 }
