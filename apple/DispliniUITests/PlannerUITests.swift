@@ -7,10 +7,7 @@ final class PlannerUITests: XCTestCase {
     }
 
     func testAddCompleteAndKeepATask() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-resetData"]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["Nothing planned"].waitForExistence(timeout: 20))
+        let app = launchEmpty()
         capture("1-empty")
 
         addTask("Morning run", in: app)
@@ -28,13 +25,82 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Write plan as done"].exists)
     }
 
-    private func addTask(_ title: String, in app: XCUIApplication) {
+    func testReminderCanBeScheduled() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Buy milk\n")
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
+        capture("4-reminders")
+
+        // Opens the row, not its tick box.
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Buy milk' AND NOT label BEGINSWITH 'Mark'")).firstMatch.tap()
+        let schedule = app.switches["Schedule"].firstMatch
+        XCTAssertTrue(schedule.waitForExistence(timeout: 5))
+        turnOn(schedule)
+        XCTAssertTrue(app.switches["All day"].waitForExistence(timeout: 5))
+        capture("5-schedule")
+        app.buttons["Save"].firstMatch.tap()
+
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForNonExistence(timeout: 5))
+        openTab("To Do", in: app)
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
+    }
+
+    func testRepeatingTaskIsDoneOneDayAtATime() {
+        let app = launchEmpty()
+        addTask("Stretch", in: app) {
+            let repeats = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat'")).firstMatch
+            self.scroll(to: repeats, in: app)
+            repeats.tap()
+            app.buttons["Every day"].firstMatch.tap()
+        }
+        app.buttons["Mark Stretch as done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark Stretch as not done"].waitForExistence(timeout: 5))
+
+        openTab("Calendar", in: app)
+        XCTAssertTrue(app.buttons["Next month"].waitForExistence(timeout: 5))
+        capture("6-calendar")
+        app.buttons["Next month"].firstMatch.tap()
+        let open = app.buttons["Mark Stretch as done"].firstMatch
+        scroll(to: open, in: app)
+        XCTAssertTrue(open.exists)
+        capture("7-next-month")
+    }
+
+    private func launchEmpty() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetData"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Nothing planned"].waitForExistence(timeout: 20))
+        return app
+    }
+
+    private func openTab(_ name: String, in app: XCUIApplication) {
+        let inTabBar = app.tabBars.buttons[name].firstMatch
+        (inTabBar.exists ? inTabBar : app.buttons[name].firstMatch).tap()
+    }
+
+    /// Taps the control itself, because tapping the middle of the row does nothing.
+    private func turnOn(_ toggle: XCUIElement) {
+        let control = toggle.switches.firstMatch
+        (control.exists ? control : toggle).tap()
+    }
+
+    private func scroll(to element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<5 where !(element.exists && element.isHittable) { app.swipeUp() }
+    }
+
+    private func addTask(_ title: String, in app: XCUIApplication, fillIn: () -> Void = {}) {
         app.navigationBars.buttons["Add Task"].firstMatch.tap()
         let field = app.descendants(matching: .any)["taskTitle"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText(title)
         if title == "Morning run" { capture("editor") }
+        fillIn()
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Mark \(title) as done"].waitForExistence(timeout: 10))
     }

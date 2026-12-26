@@ -18,7 +18,7 @@ struct DispliniApp: App {
 
     var body: some Scene {
         WindowGroup {
-            PlannerView()
+            RootView()
                 #if os(macOS)
                 .frame(minWidth: 480, minHeight: 560)
                 #endif

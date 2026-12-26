@@ -6,90 +6,96 @@ struct TaskEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @FocusState private var titleFocused: Bool
+    @FocusState private var focusedItem: UUID?
 
     private let existing: PlannerTask?
-    @State private var title: String
-    @State private var emoji: String
-    @State private var colorHex: String
-    @State private var notes: String
-    @State private var date: Date
-    @State private var isAllDay: Bool
-    @State private var start: Date
-    @State private var duration: Int
-    @State private var alert: Int?
+    /// The day a repeating task was opened from. Its checklist is ticked for this day.
+    private let occurrence: DayKey?
+    @State private var draft: Draft
     @State private var alertsAreOff = false
+    @State private var confirmsDelete = false
+
+    /// What is being edited. The task itself changes only on Save.
+    private struct Draft {
+        var title = ""
+        var emoji = "📝"
+        var colorHex = Color.taskPalette[0]
+        var notes = ""
+        var isImportant = false
+        var hasDay = true
+        var date = Date()
+        var isAllDay = false
+        var start = TimeText.date(at: TimeText.nextQuarterHour())
+        var duration = PlannerTask.defaultDuration
+        var alert: Int?
+        var repeatRule: RepeatRule?
+        var checklist: [ChecklistItem] = []
+        var checked: Set<UUID> = []
+    }
 
     private static let emojis = ["📝", "💪", "🍽️", "💧", "📚", "💼", "🧘", "🛒", "🧹", "📞", "🚗", "😴"]
     private static let durations = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240]
 
     init(request: EditorRequest) {
+        var draft = Draft()
         switch request {
-        case .new(let day, let startMinute):
+        case .newTask(let day, let startMinute):
             existing = nil
-            _title = State(initialValue: "")
-            _emoji = State(initialValue: Self.emojis[0])
-            _colorHex = State(initialValue: Color.taskPalette[0])
-            _notes = State(initialValue: "")
-            _date = State(initialValue: day.date())
-            _isAllDay = State(initialValue: false)
-            _start = State(initialValue: TimeText.date(at: startMinute))
-            _duration = State(initialValue: PlannerTask.defaultDuration)
-            _alert = State(initialValue: nil)
-        case .edit(let task):
+            occurrence = nil
+            draft.date = day.date()
+            draft.start = TimeText.date(at: startMinute)
+        case .newReminder:
+            existing = nil
+            occurrence = nil
+            draft.hasDay = false
+        case .edit(let task, let day):
             existing = task
-            _title = State(initialValue: task.title)
-            _emoji = State(initialValue: task.emoji)
-            _colorHex = State(initialValue: task.colorHex)
-            _notes = State(initialValue: task.notes)
-            _date = State(initialValue: (task.day ?? DayKey(Date())).date())
-            _isAllDay = State(initialValue: task.startMinute == nil)
-            _start = State(initialValue: TimeText.date(at: task.startMinute ?? TimeText.nextQuarterHour()))
-            _duration = State(initialValue: task.durationMinutes)
-            _alert = State(initialValue: task.alertMinutesBefore)
+            occurrence = day
+            draft.title = task.title
+            draft.emoji = task.emoji
+            draft.colorHex = task.colorHex
+            draft.notes = task.notes
+            draft.isImportant = task.isImportant
+            draft.hasDay = task.day != nil
+            draft.date = (task.day ?? DayKey(Date())).date()
+            draft.isAllDay = task.day != nil && task.startMinute == nil
+            if let start = task.startMinute { draft.start = TimeText.date(at: start) }
+            draft.duration = task.durationMinutes
+            draft.alert = task.alertMinutesBefore
+            draft.repeatRule = task.repeatRule
+            draft.checklist = task.checklist
+            draft.checked = Set(task.checklist.filter { task.isChecked($0, on: day) }.map(\.id))
         }
+        _draft = State(initialValue: draft)
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("What do you need to do?", text: $title)
+                    TextField("What do you need to do?", text: $draft.title)
                         .focused($titleFocused)
                         .accessibilityIdentifier("taskTitle")
-                    Picker("Icon", selection: $emoji) {
+                    Picker("Icon", selection: $draft.emoji) {
                         ForEach(emojiChoices, id: \.self) { Text($0).tag($0) }
                     }
                     colorPicker
+                    Toggle("Important", isOn: $draft.isImportant)
                 }
-                Section {
-                    DatePicker("Date", selection: $date, displayedComponents: .date)
-                    Toggle("All day", isOn: $isAllDay)
-                    if !isAllDay {
-                        DatePicker("Start", selection: $start, displayedComponents: .hourAndMinute)
-                        Picker("Length", selection: $duration) {
-                            ForEach(durationChoices, id: \.self) { Text(TimeText.duration($0)).tag($0) }
-                        }
-                        Picker("Alert", selection: $alert) {
-                            Text("None").tag(Int?.none)
-                            ForEach(Reminder.leadTimes, id: \.self) { minutes in
-                                Text(alertLabel(minutes)).tag(Int?.some(minutes))
-                            }
-                        }
-                    }
-                } footer: {
-                    if alertsAreOff && !isAllDay && alert != nil {
-                        Text("Notifications are off for Displini, so this alert won't appear. You can turn them on in Settings.")
-                    }
-                }
+                scheduleSection
+                checklistSection
                 Section("Notes") {
-                    TextField("Notes", text: $notes, axis: .vertical).lineLimit(3...8).labelsHidden()
+                    TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(3...8).labelsHidden()
                 }
-                if existing != nil {
-                    Button("Delete Task", role: .destructive, action: delete)
+                if let existing {
+                    Button("Delete Task", role: .destructive) {
+                        if existing.repeatRule == nil { delete() } else { confirmsDelete = true }
+                    }
+                    .deleteDialog(for: existing, on: occurrence, isPresented: $confirmsDelete) { dismiss() }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(existing == nil ? "New Task" : "Edit Task")
+            .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -103,13 +109,82 @@ struct TaskEditor: View {
             }
         }
         .onAppear { titleFocused = existing == nil }
-        .onChange(of: alert) { _, newValue in
+        .onChange(of: draft.alert) { _, newValue in
             guard newValue != nil else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }
         }
         #if os(macOS)
-        .frame(width: 440, height: 560)
+        .frame(width: 440, height: 600)
         #endif
+    }
+
+    private var title: LocalizedStringKey {
+        if existing != nil { return "Edit Task" }
+        return draft.hasDay ? "New Task" : "New Reminder"
+    }
+
+    private var scheduleSection: some View {
+        Section {
+            Toggle("Schedule", isOn: $draft.hasDay.animation())
+            if draft.hasDay {
+                DatePicker(draft.repeatRule == nil ? "Date" : "Starts", selection: $draft.date, displayedComponents: .date)
+                Toggle("All day", isOn: $draft.isAllDay.animation())
+                if !draft.isAllDay {
+                    DatePicker("Time", selection: $draft.start, displayedComponents: .hourAndMinute)
+                    Picker("Length", selection: $draft.duration) {
+                        ForEach(durationChoices, id: \.self) { Text(TimeText.duration($0)).tag($0) }
+                    }
+                    Picker("Alert", selection: $draft.alert) {
+                        Text("None").tag(Int?.none)
+                        ForEach(Reminder.leadTimes, id: \.self) { minutes in
+                            Text(alertLabel(minutes)).tag(Int?.some(minutes))
+                        }
+                    }
+                }
+                Picker("Repeat", selection: $draft.repeatRule) {
+                    Text("Never").tag(RepeatRule?.none)
+                    ForEach(RepeatRule.allCases, id: \.self) { rule in
+                        Text(repeatLabel(rule)).tag(RepeatRule?.some(rule))
+                    }
+                }
+            }
+        } footer: {
+            if !draft.hasDay {
+                Text("This stays in Reminders until you schedule it.")
+            } else if alertsAreOff && !draft.isAllDay && draft.alert != nil {
+                Text("Notifications are off for Displini, so this alert won't appear. You can turn them on in Settings.")
+            } else if existing?.repeatRule != nil {
+                Text("Changes apply to every day this task repeats.")
+            }
+        }
+    }
+
+    private var checklistSection: some View {
+        Section("Checklist") {
+            ForEach($draft.checklist) { $item in
+                let isChecked = draft.checked.contains(item.id)
+                HStack {
+                    Button {
+                        if isChecked { draft.checked.remove(item.id) } else { draft.checked.insert(item.id) }
+                    } label: {
+                        Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(isChecked ? .primary : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isChecked ? "Uncheck \(item.text)" : "Check \(item.text)")
+                    TextField("Item", text: $item.text)
+                        .focused($focusedItem, equals: item.id)
+                        .onSubmit(addItem)
+                    Button("Remove item", systemImage: "minus.circle") {
+                        draft.checklist.removeAll { $0.id == item.id }
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            Button("Add Item", systemImage: "plus", action: addItem).tint(.primary)
+        }
     }
 
     private var colorPicker: some View {
@@ -117,31 +192,31 @@ struct TaskEditor: View {
             Text("Color")
             Spacer()
             ForEach(Color.taskPalette, id: \.self) { hex in
-                Button { colorHex = hex } label: {
+                Button { draft.colorHex = hex } label: {
                     Circle()
                         .fill(Color(hex: hex))
                         .frame(width: 24, height: 24)
-                        .overlay { Circle().stroke(.primary, lineWidth: hex == colorHex ? 2 : 0).padding(-3) }
+                        .overlay { Circle().stroke(.primary, lineWidth: hex == draft.colorHex ? 2 : 0).padding(-3) }
                         .padding(.vertical, 8)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
-                .accessibilityAddTraits(hex == colorHex ? .isSelected : [])
+                .accessibilityAddTraits(hex == draft.colorHex ? .isSelected : [])
             }
         }
     }
 
     /// Keeps a value that is not in the standard list, so opening a task never changes it.
     private var emojiChoices: [String] {
-        Self.emojis.contains(emoji) ? Self.emojis : [emoji] + Self.emojis
+        Self.emojis.contains(draft.emoji) ? Self.emojis : [draft.emoji] + Self.emojis
     }
 
     private var durationChoices: [Int] {
-        Self.durations.contains(duration) ? Self.durations : (Self.durations + [duration]).sorted()
+        Self.durations.contains(draft.duration) ? Self.durations : (Self.durations + [draft.duration]).sorted()
     }
 
-    private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmedTitle: String { draft.title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func alertLabel(_ minutes: Int) -> String {
         switch minutes {
@@ -151,28 +226,60 @@ struct TaskEditor: View {
         }
     }
 
+    private func repeatLabel(_ rule: RepeatRule) -> LocalizedStringKey {
+        switch rule {
+        case .daily: "Every day"
+        case .weekdays: "Every weekday"
+        case .weekly: "Every week"
+        case .monthly: "Every month"
+        case .yearly: "Every year"
+        }
+    }
+
+    private func addItem() {
+        // Return on an empty item ends the list instead of adding more empty ones.
+        if let last = draft.checklist.last, last.text.isEmpty {
+            focusedItem = last.id
+            return
+        }
+        let item = ChecklistItem()
+        draft.checklist.append(item)
+        focusedItem = item.id
+    }
+
     private func save() {
-        let day = DayKey(date)
-        let task = existing ?? PlannerTask(title: trimmedTitle, day: day)
+        let task = existing ?? PlannerTask(title: trimmedTitle)
         task.title = trimmedTitle
-        task.emoji = emoji
-        task.colorHex = colorHex
-        task.notes = notes
-        task.day = day
-        task.startMinute = isAllDay ? nil : TimeText.minute(of: start)
-        task.durationMinutes = duration
-        task.alertMinutesBefore = isAllDay ? nil : alert
+        task.emoji = draft.emoji
+        task.colorHex = draft.colorHex
+        task.notes = draft.notes
+        task.isImportant = draft.isImportant
+        task.startMinute = draft.hasDay && !draft.isAllDay ? TimeText.minute(of: draft.start) : nil
+        task.durationMinutes = draft.duration
+        task.alertMinutesBefore = task.startMinute == nil ? nil : draft.alert
+
+        // The rule changes while the old day is still set when repeating stops, and after
+        // the new day is set when it starts, so progress moves to the right day.
+        let rule = draft.hasDay ? draft.repeatRule : nil
+        if rule == nil { task.repeatRule = nil }
+        task.day = draft.hasDay ? DayKey(draft.date) : nil
+        task.repeatRule = rule
+
+        let items = draft.checklist.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        for item in Set(task.checklist).union(items) {
+            let isKept = items.contains { $0.id == item.id }
+            task.setChecked(isKept && draft.checked.contains(item.id), item, on: occurrence ?? task.day)
+        }
+        task.checklist = items
+
         if existing == nil { context.insert(task) }
         context.saveNow()
-        Notifications.update(for: task)
         dismiss()
     }
 
     private func delete() {
         guard let existing else { return }
-        Notifications.cancel(existing.id)
-        context.delete(existing)
-        context.saveNow()
+        context.remove(existing)
         dismiss()
     }
 }

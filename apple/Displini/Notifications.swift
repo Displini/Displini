@@ -1,5 +1,6 @@
 import DispliniKit
 import Foundation
+import SwiftData
 import UserNotifications
 
 /// Keeps the alerts waiting on this device in step with the tasks.
@@ -10,34 +11,30 @@ enum Notifications {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
-    static func update(for task: PlannerTask) {
-        cancel(task.id)
-        guard !task.isCompleted,
-              let day = task.day,
-              let start = task.startMinute,
-              let minutesBefore = task.alertMinutesBefore
-        else { return }
+    /// Replaces all waiting alerts with the soonest ones, since the device holds a limited number.
+    static func reschedule(from context: ModelContext) {
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
 
-        let fireTime = Reminder.fireTime(day: day, startMinute: start, minutesBefore: minutesBefore)
-        let trigger = UNCalendarNotificationTrigger(dateMatching: fireTime, repeats: false)
-        // Nil means the time has already passed.
-        guard trigger.nextTriggerDate() != nil else { return }
+        let descriptor = FetchDescriptor<PlannerTask>(predicate: #Predicate { $0.alertMinutesBefore != nil })
+        let tasks = (try? context.fetch(descriptor)) ?? []
+        let tasksByID = Dictionary(tasks.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
+        let now = WallTime(day: DayKey(Date()), minute: TimeText.minute(of: Date()))
 
-        let content = UNMutableNotificationContent()
-        content.title = "\(task.emoji) \(task.title)"
-        content.body = minutesBefore == 0
-            ? String(localized: "Starts now")
-            : String(localized: "Starts at \(TimeText.clock(start))")
-        content.sound = .default
-
-        let request = UNNotificationRequest(identifier: task.id.uuidString, content: content, trigger: trigger)
-        UNUserNotificationCenter.current().add(request) { error in
-            if let error { print("Could not schedule an alert: \(error)") }
+        for alert in Reminder.nextAlerts(for: tasks.compactMap(\.alertSource), after: now) {
+            guard let task = tasksByID[alert.sourceID], let start = task.startMinute else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = "\(task.emoji) \(task.title)"
+            content.body = task.alertMinutesBefore == 0
+                ? String(localized: "Starts now")
+                : String(localized: "Starts at \(TimeText.clock(start))")
+            content.sound = .default
+            center.add(UNNotificationRequest(
+                identifier: alert.id,
+                content: content,
+                trigger: UNCalendarNotificationTrigger(dateMatching: alert.time.components, repeats: false)
+            ))
         }
-    }
-
-    static func cancel(_ id: UUID) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id.uuidString])
     }
 }
 

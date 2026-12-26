@@ -1,15 +1,15 @@
 import Foundation
 
-/// The part of a task that decides where it goes on the timeline.
+/// The part of a task or calendar event that decides where it goes on the timeline.
 public struct TimelineItem: Hashable, Sendable {
-    public let id: UUID
+    public let id: String
     /// Minutes after midnight.
     public let start: Int
     public let duration: Int
     /// Decides the order of tasks at the same time.
     public let createdAt: Date
 
-    public init(id: UUID, start: Int, duration: Int, createdAt: Date = .distantPast) {
+    public init(id: String, start: Int, duration: Int, createdAt: Date = .distantPast) {
         self.id = id
         self.start = start
         self.duration = max(0, duration)
@@ -22,7 +22,7 @@ public struct TimelineItem: Hashable, Sendable {
 
 public struct TimelineRow: Identifiable, Hashable, Sendable {
     public enum Content: Hashable, Sendable {
-        case task(id: UUID, overlapsEarlier: Bool)
+        case item(id: String, overlapsEarlier: Bool)
         case freeTime
     }
 
@@ -32,7 +32,7 @@ public struct TimelineRow: Identifiable, Hashable, Sendable {
 
     public var id: String {
         switch content {
-        case .task(let id, _): id.uuidString
+        case .item(let id, _): id
         case .freeTime: "free-\(start)"
         }
     }
@@ -46,7 +46,7 @@ public enum Timeline {
     /// Orders a day's tasks and puts the free time between them.
     public static func rows(for items: [TimelineItem]) -> [TimelineRow] {
         let sorted = items.sorted {
-            ($0.start, $0.createdAt, $0.id.uuidString) < ($1.start, $1.createdAt, $1.id.uuidString)
+            ($0.start, $0.createdAt, $0.id) < ($1.start, $1.createdAt, $1.id)
         }
         var rows: [TimelineRow] = []
         var busyUntil: Int?
@@ -57,7 +57,7 @@ public enum Timeline {
             }
             let overlaps = busyUntil.map { item.start < $0 } ?? false
             rows.append(TimelineRow(
-                content: .task(id: item.id, overlapsEarlier: overlaps),
+                content: .item(id: item.id, overlapsEarlier: overlaps),
                 start: item.start,
                 end: item.end
             ))
