@@ -84,7 +84,8 @@ struct PlannerView: View {
                     .font(.title3)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
-                    .padding(.leading, 6)
+                    .navigationBarLook()
+                    .padding(.leading, 12)
             }
             .overlay(alignment: .topTrailing) {
                 if selection.day != selection.today {

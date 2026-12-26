@@ -90,6 +90,78 @@ final class PlannerUITests: XCTestCase {
         capture("7-next-month")
     }
 
+    #if os(iOS)
+    func testTaskCanBeDraggedToAnotherTime() {
+        let app = launchEmpty()
+        addTask("Write plan", in: app)
+        let card = app.buttons["Mark Write plan as done"].firstMatch
+        let before = card.value as? String
+        // Up and to the side, which must not open another tab.
+        drag(card, by: CGVector(dx: 60, dy: -150))
+        XCTAssertTrue(waitForValue(of: card, toDifferFrom: before), "The task kept its old time")
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected)
+        capture("17-dragged")
+        let after = card.value as? String
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        XCTAssertEqual(card.value as? String, after)
+
+        // Holding the card and letting go changes nothing, and holding the pencil opens the menu.
+        card.press(forDuration: 1.2)
+        XCTAssertEqual(card.value as? String, after)
+        app.buttons["Edit Write plan"].firstMatch.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        capture("18-menu")
+    }
+
+    func testRepeatingTaskAsksWhichDaysToMove() {
+        let app = launchEmpty()
+        addTask("Stretch", in: app) {
+            let repeats = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat'")).firstMatch
+            self.scroll(to: repeats, in: app)
+            repeats.tap()
+            app.buttons["Every day"].firstMatch.tap()
+        }
+        let card = app.buttons["Mark Stretch as done"].firstMatch
+        let before = card.value as? String
+        drag(card, by: CGVector(dx: 0, dy: -150))
+        let onlyToday = app.buttons["This Day Only"].firstMatch
+        XCTAssertTrue(onlyToday.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["All Days"].exists)
+        capture("19-move-repeating")
+        onlyToday.tap()
+        XCTAssertTrue(waitForValue(of: card, toDifferFrom: before), "Today kept its old time")
+        XCTAssertEqual(app.buttons.matching(identifier: "Mark Stretch as done").count, 1)
+
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        openTab("Calendar", in: app)
+        let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
+        if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        tapWhenStill(day)
+        openTab("To Do", in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertEqual(card.value as? String, before, "Tomorrow moved too")
+    }
+
+    private func drag(_ element: XCUIElement, by distance: CGVector) {
+        let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.8, thenDragTo: from.withOffset(distance), withVelocity: .slow, thenHoldForDuration: 0.5)
+    }
+
+    private func waitForValue(of element: XCUIElement, toDifferFrom old: String?) -> Bool {
+        let changed = expectation(for: NSPredicate { object, _ in
+            MainActor.assumeIsolated {
+                guard let element = object as? XCUIElement, element.exists else { return false }
+                return element.value as? String != old
+            }
+        }, evaluatedWith: element)
+        return XCTWaiter.wait(for: [changed], timeout: 5) == .completed
+    }
+    #endif
+
     func testTrackersShowUpOnTheDay() {
         let app = launchEmpty()
         openFeature("medication", in: app)

@@ -210,6 +210,7 @@ struct CalendarView: View {
                 case .tracker(let item): TrackerRow(item: item, day: day)
                 }
             }
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             if opensDay {
                 Button("Open Day Timeline", systemImage: "arrow.right", action: onOpenDay).tint(.primary)
             }

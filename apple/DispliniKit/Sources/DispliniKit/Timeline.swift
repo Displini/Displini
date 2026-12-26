@@ -157,6 +157,24 @@ public enum Timeline {
         return lanes
     }
 
+    /// Dragging moves a task in steps of this many minutes.
+    public static let dragStep = 15
+
+    /// The start of a task that was dragged `minutes` later, or earlier when negative, on a quarter of an hour.
+    ///
+    /// Close to where it came from it keeps its old time, so a drag can be undone by going back.
+    public static func draggedStart(from original: Int, movedBy minutes: Double) -> Int {
+        guard abs(minutes) >= Double(dragStep) / 2 else { return original }
+        let step = Int(((Double(original) + minutes) / Double(dragStep)).rounded())
+        return min(max(0, step * dragStep), minutesPerDay - dragStep)
+    }
+
+    /// The next or previous quarter of an hour, for someone who can't drag.
+    public static func stepped(_ start: Int, later: Bool) -> Int {
+        let step = later ? start / dragStep + 1 : (start + dragStep - 1) / dragStep - 1
+        return min(max(0, step * dragStep), minutesPerDay - dragStep)
+    }
+
     /// Longer tasks look longer, up to a limit that keeps the day scannable.
     public static func height(forDuration minutes: Int) -> Double {
         min(200, max(76, 40 + Double(minutes) * 0.75))

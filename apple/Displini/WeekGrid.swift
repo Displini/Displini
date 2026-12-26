@@ -70,7 +70,8 @@ struct WeekGrid: View {
                     .padding(.vertical, 8)
                 }
                 .clearsBottomBar()
-                .onAppear { scroll.scrollTo(firstHour, anchor: .top) }
+                // Just below the edge, which would cut the first hour's label in half.
+                .onAppear { scroll.scrollTo(firstHour, anchor: UnitPoint(x: 0, y: 0.03)) }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -148,7 +149,7 @@ struct WeekGrid: View {
                 if let time = item.timelineItem {
                     let lane = lanes[item.id]
                     let width = space.size.width / Double(lane?.count ?? 1)
-                    block(item, on: day, isBehind: lane == nil && time.duration > 30)
+                    block(item, on: day, isBehind: lane == nil && time.duration > 30, isNarrow: width < 44)
                         .frame(width: max(0, width - 2), height: height(of: time))
                         .offset(x: width * Double(lane?.index ?? 0) + 1, y: Double(time.start) / 60 * hourHeight)
                 }
@@ -157,7 +158,8 @@ struct WeekGrid: View {
         .frame(maxWidth: .infinity)
         .frame(height: hourHeight * 24)
         .overlay(alignment: .leading) { Divider() }
-        .overlay(alignment: .top) {
+        // Behind the blocks, so it doesn't cross out their text.
+        .background(alignment: .top) {
             if day == today { nowLine }
         }
     }
@@ -178,9 +180,10 @@ struct WeekGrid: View {
         .accessibilityHidden(true)
     }
 
-    private func block(_ item: AgendaItem, on day: DayKey, isBehind: Bool) -> some View {
+    private func block(_ item: AgendaItem, on day: DayKey, isBehind: Bool, isNarrow: Bool) -> some View {
         Button { open(item, on: day) } label: {
-            Text("\(item.emoji) \(item.title)")
+            // Words don't fit in a narrow block.
+            Text(isNarrow && !item.emoji.isEmpty ? item.emoji : "\(item.emoji) \(item.title)")
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.leading)

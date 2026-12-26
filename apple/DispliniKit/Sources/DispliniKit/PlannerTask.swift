@@ -124,6 +124,25 @@ public final class PlannerTask {
 
     // MARK: Planning
 
+    /// Takes one day out of a repeating task, and returns a task for just that day at another time.
+    ///
+    /// The caller inserts the copy.
+    public func detachedCopy(on day: DayKey, start: Int) -> PlannerTask {
+        let copy = PlannerTask(title: title, day: day)
+        copy.emoji = emoji
+        copy.colorHex = colorHex
+        copy.notes = notes
+        copy.isImportant = isImportant
+        copy.startMinute = start
+        copy.durationMinutes = durationMinutes
+        copy.alertMinutesBefore = alertMinutesBefore
+        copy.checklist = checklist
+        for item in checklist where isChecked(item, on: day) { copy.setChecked(true, item, on: day) }
+        copy.setCompleted(isCompleted(on: day), on: day)
+        skippedDays.append(day.string)
+        return copy
+    }
+
     public var timelineItem: TimelineItem? {
         startMinute.map {
             TimelineItem(id: id.uuidString, start: $0, duration: durationMinutes, createdAt: createdAt)

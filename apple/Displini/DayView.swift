@@ -15,6 +15,7 @@ struct DayView: View {
     @Binding private var editor: EditorRequest?
     @State private var editsSleep = false
     @State private var celebrates = false
+    @State private var drag = TaskDrag()
     private let day: DayKey
 
     init(day: DayKey, editor: Binding<EditorRequest?>) {
@@ -63,6 +64,11 @@ struct DayView: View {
                 }
             }
         }
+        .dropsTasks(
+            drag, on: day,
+            blocks: tasks.compactMap(DayBlock.init) + events.compactMap(DayBlock.init) + items.compactMap(DayBlock.init)
+        )
+        .environment(drag)
         .overlay { if celebrates { Confetti() } }
         .onChange(of: DoneCount(day: day, count: done)) { old, new in
             guard usesConfetti, !reduceMotion, old.day == new.day, new.count > old.count, done == total else { return }

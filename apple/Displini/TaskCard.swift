@@ -5,6 +5,7 @@ import SwiftUI
 /// A task on the timeline. Tapping it marks it as done, and the pencil opens it.
 struct TaskCard: View {
     @Environment(\.modelContext) private var context
+    @Environment(TaskDrag.self) private var drag
     let task: PlannerTask
     let day: DayKey
     let overlapsEarlier: Bool
@@ -31,6 +32,9 @@ struct TaskCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
+                .accessibilityValue(time)
+                .accessibilityAction(named: "Move earlier") { step(later: false) }
+                .accessibilityAction(named: "Move later") { step(later: true) }
 
                 Button { editor = .edit(task, day: day) } label: {
                     Image(systemName: "pencil")
@@ -40,19 +44,29 @@ struct TaskCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Edit \(task.title)")
+                #if os(iOS)
+                // Not on the whole card: holding that picks it up, and a menu would get in the way of the finger.
+                .contextMenu { menu }
+                #endif
             }
             if !task.checklist.isEmpty { checklist }
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .cardBackground()
-        .contextMenu {
-            Button("Edit", systemImage: "pencil") { editor = .edit(task, day: day) }
-            Button("Delete", systemImage: "trash", role: .destructive) {
-                if task.repeatRule == nil { context.remove(task) } else { confirmsDelete = true }
-            }
-        }
+        .movesInTime(task)
+        #if os(macOS)
+        .contextMenu { menu }
+        #endif
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
+    }
+
+    @ViewBuilder
+    private var menu: some View {
+        Button("Edit", systemImage: "pencil") { editor = .edit(task, day: day) }
+        Button("Delete", systemImage: "trash", role: .destructive) {
+            if task.repeatRule == nil { context.remove(task) } else { confirmsDelete = true }
+        }
     }
 
     private var details: some View {
@@ -64,6 +78,8 @@ struct TaskCard: View {
             if let time = task.timelineItem {
                 Text("\(TimeText.clock(time.start)) – \(TimeText.clock(time.end)) · \(TimeText.duration(time.end - time.start))")
                     .font(.caption)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(.secondary)
             }
             if let minutesLeft, !isDone {
@@ -104,6 +120,16 @@ struct TaskCard: View {
             }
         )
         .padding(.leading, 56)
+    }
+
+    private var time: String {
+        task.timelineItem.map { "\(TimeText.clock($0.start)) – \(TimeText.clock($0.end))" } ?? ""
+    }
+
+    private func step(later: Bool) {
+        guard let start = task.startMinute else { return }
+        let moved = Timeline.stepped(start, later: later)
+        if moved != start { drag.move = TaskDrag.Move(task: task, start: moved) }
     }
 
     private func toggle() {

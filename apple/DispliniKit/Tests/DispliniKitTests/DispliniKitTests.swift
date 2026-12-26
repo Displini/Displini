@@ -87,6 +87,50 @@ struct TimelineTests {
         #expect(Timeline.firstFreeStart(from: 1410, duration: 30, among: [item(1400, 40)]) == 1410)
     }
 
+    @Test func draggingSnapsToQuartersAndStaysInTheDay() {
+        #expect(Timeline.draggedStart(from: 600, movedBy: 62) == 660)
+        #expect(Timeline.draggedStart(from: 600, movedBy: -68) == 525)
+        // An odd time stays as it is until the task really moves, and then lands on a quarter.
+        #expect(Timeline.draggedStart(from: 605, movedBy: 7) == 605)
+        #expect(Timeline.draggedStart(from: 605, movedBy: 8) == 615)
+        #expect(Timeline.draggedStart(from: 600, movedBy: -5000) == 0)
+        #expect(Timeline.draggedStart(from: 600, movedBy: 5000) == 1425)
+    }
+
+    @Test func stepsToTheNextQuarter() {
+        #expect(Timeline.stepped(600, later: true) == 615)
+        #expect(Timeline.stepped(600, later: false) == 585)
+        #expect(Timeline.stepped(605, later: true) == 615)
+        #expect(Timeline.stepped(605, later: false) == 600)
+        #expect(Timeline.stepped(0, later: false) == 0)
+        #expect(Timeline.stepped(1425, later: true) == 1425)
+    }
+
+    @Test func movingOneDayTakesItOutOfTheSeries() {
+        let first = DayKey("2026-12-26")!, second = DayKey("2026-12-27")!
+        let task = PlannerTask(title: "Stretch", day: first)
+        task.startMinute = 480
+        task.durationMinutes = 45
+        task.alertMinutesBefore = 10
+        task.notes = "Slowly"
+        task.isImportant = true
+        task.colorHex = "FF7A1D"
+        task.emoji = "🧘"
+        task.checklist = [ChecklistItem(text: "Mat"), ChecklistItem(text: "Music")]
+        task.repeatRule = .daily
+        task.setChecked(true, task.checklist[0], on: second)
+        task.setCompleted(true, on: second)
+
+        let copy = task.detachedCopy(on: second, start: 600)
+        #expect(task.occurs(on: first) && !task.occurs(on: second) && task.occurs(on: second.adding(days: 1)))
+        #expect(task.startMinute == 480)
+        #expect(copy.occurs(on: second) && !copy.occurs(on: first) && copy.repeatRule == nil)
+        #expect(copy.startMinute == 600 && copy.durationMinutes == 45 && copy.alertMinutesBefore == 10)
+        #expect(copy.notes == "Slowly" && copy.isImportant && copy.colorHex == "FF7A1D" && copy.emoji == "🧘")
+        #expect(copy.isCompleted(on: second))
+        #expect(copy.checklist.map { copy.isChecked($0, on: second) } == [true, false])
+    }
+
     @Test func stopsAtMidnight() {
         #expect(item(1410, 120).end == 1440)
     }

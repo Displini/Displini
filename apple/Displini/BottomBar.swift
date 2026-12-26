@@ -26,6 +26,18 @@ enum AppSection: Hashable, CaseIterable {
 struct BottomBar: View {
     @Binding var section: AppSection
     let onAdd: () -> Void
+    #if os(iOS)
+    @Environment(\.verticalSizeClass) private var heightClass
+    #endif
+
+    /// Lower, for an iPhone on its side.
+    private var isLow: Bool {
+        #if os(iOS)
+        heightClass == .compact
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -35,7 +47,7 @@ struct BottomBar: View {
                 Image(systemName: "plus")
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(.black)
-                    .frame(width: 52, height: 52)
+                    .frame(width: isLow ? 40 : 52, height: isLow ? 40 : 52)
                     .background(Color.brand, in: .circle)
                     .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
             }
@@ -48,7 +60,7 @@ struct BottomBar: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, isLow ? 2 : 8)
         .floatingBar()
         .frame(maxWidth: 420)
         .padding(.horizontal, 12)
@@ -65,16 +77,19 @@ struct BottomBar: View {
                     .font(.title3)
                     .foregroundStyle(isSelected ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
                     .frame(height: 24)
-                Text(item.title)
-                    .font(.caption2.weight(isSelected ? .bold : .medium))
-                    .foregroundStyle(isSelected ? .primary : .secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                if !isLow {
+                    Text(item.title)
+                        .font(.caption2.weight(isSelected ? .bold : .medium))
+                        .foregroundStyle(isSelected ? .primary : .secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: isLow ? 44 : 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(item.title))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -88,6 +103,14 @@ extension View {
     /// Keeps content clear of the floating bar. Use it inside a `NavigationStack`, which doesn't pass on
     /// an inset from outside.
     func clearsBottomBar() -> some View { modifier(BottomBarClearance()) }
+}
+
+extension View {
+    /// Looks like the buttons in a navigation bar, for the page without one.
+    @ViewBuilder
+    func navigationBarLook() -> some View {
+        if #available(iOS 26, macOS 26, *) { glassEffect(.regular.interactive(), in: .circle) } else { self }
+    }
 }
 
 private struct BottomBarClearance: ViewModifier {
