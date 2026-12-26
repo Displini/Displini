@@ -2,11 +2,10 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// A week of days, each with a ring that fills as its tasks are done.
+/// Seven days with today in the middle, each with a ring that fills as its tasks are done.
 struct WeekStrip: View {
     @Query(filter: #Predicate<PlannerTask> { $0.dayString != "" }) private var tasks: [PlannerTask]
     @Trackers() private var trackers
-    @Environment(\.calendar) private var calendar
     @Binding var selection: DayKey
     let today: DayKey
 
@@ -14,7 +13,7 @@ struct WeekStrip: View {
         let trackers = trackers
         HStack(spacing: 4) {
             arrow("Previous week", image: "chevron.left", days: -7)
-            ForEach(selection.week(calendar: calendar), id: \.self) { day in
+            ForEach(selection.week(centeredOn: today), id: \.self) { day in
                 Button { selection = day } label: { label(for: day, trackers: trackers) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))

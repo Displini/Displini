@@ -196,6 +196,17 @@ struct ReminderTests {
     }
 }
 
+struct CenteredWeekTests {
+    @Test func todayStaysInTheMiddle() {
+        let today = DayKey(year: 2026, month: 12, day: 26)
+        let week = today.week(centeredOn: today)
+        #expect(week.map(\.day) == [23, 24, 25, 26, 27, 28, 29])
+        #expect(week.allSatisfy { $0.week(centeredOn: today) == week })
+        #expect(today.adding(days: 4).week(centeredOn: today).first?.string == "2026-12-30")
+        #expect(today.adding(days: -4).week(centeredOn: today).last?.string == "2026-12-22")
+    }
+}
+
 struct TrackerTests {
     private func day(_ string: String) -> DayKey { DayKey(string)! }
 

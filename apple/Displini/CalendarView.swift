@@ -38,8 +38,9 @@ struct CalendarView: View {
             .featuresMenu()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Today") { selection.day = selection.today }
-                        .disabled(selection.day == selection.today)
+                    if selection.day != selection.today {
+                        Button("Today") { selection.day = selection.today }
+                    }
                 }
             }
         }
