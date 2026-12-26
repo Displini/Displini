@@ -138,7 +138,8 @@ struct WeekGrid: View {
     }
 
     private func column(_ day: DayKey) -> some View {
-        let timed = (items[day] ?? []).filter { $0.timelineItem != nil }
+        // The grid ends at midnight.
+        let timed = (items[day] ?? []).filter { ($0.start ?? Timeline.minutesPerDay) < Timeline.minutesPerDay }
         let lanes = Timeline.lanes(for: timed.compactMap(\.timelineItem))
         // What allows overlap lies behind the rest.
         let ordered = timed.filter { lanes[$0.id] == nil } + timed.filter { lanes[$0.id] != nil }
@@ -163,7 +164,7 @@ struct WeekGrid: View {
 
     /// Short things stay tall enough to tap, without covering what comes right after them by much.
     private func height(of time: TimelineItem) -> Double {
-        max(20, Double(time.end - time.start) / 60 * hourHeight - 1)
+        max(20, Double(min(time.end, Timeline.minutesPerDay) - time.start) / 60 * hourHeight - 1)
     }
 
     private var nowLine: some View {

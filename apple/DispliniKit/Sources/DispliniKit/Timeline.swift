@@ -10,23 +10,29 @@ public struct TimelineItem: Hashable, Sendable {
     public let createdAt: Date
     /// True for something other things can happen during, such as a work day.
     public let allowsOverlap: Bool
+    /// True for something that belongs to the evening, also when that lasts past midnight.
+    public let runsPastMidnight: Bool
 
     public init(
         id: String,
         start: Int,
         duration: Int,
         createdAt: Date = .distantPast,
-        allowsOverlap: Bool = false
+        allowsOverlap: Bool = false,
+        runsPastMidnight: Bool = false
     ) {
         self.id = id
         self.start = start
         self.duration = max(0, duration)
         self.createdAt = createdAt
         self.allowsOverlap = allowsOverlap
+        self.runsPastMidnight = runsPastMidnight
     }
 
-    /// A task stops at midnight, because a day's timeline does.
-    public var end: Int { min(start + duration, Timeline.minutesPerDay) }
+    /// A task stops at midnight. Only the way to bed goes on.
+    public var end: Int {
+        runsPastMidnight ? start + duration : min(start + duration, Timeline.minutesPerDay)
+    }
 }
 
 public struct TimelineRow: Identifiable, Hashable, Sendable {

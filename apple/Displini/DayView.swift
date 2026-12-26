@@ -110,6 +110,9 @@ struct DayView: View {
                             moment: moment(at: now),
                             isFirst: index == 0,
                             isLast: index == rows.count - 1,
+                            // "Wake up" right above it already shows the time.
+                            showsStart: index == 0 || rows[index - 1].content != .wake
+                                || rows[index - 1].start != row.start,
                             // The next row shows the same time, or an earlier one when the two overlap.
                             showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
                             isMissed: isMissed(row, tasksByID: tasksByID, itemsByID: itemsByID, now: now),
@@ -153,7 +156,7 @@ struct DayView: View {
             } else if let event = eventsByID[id] {
                 EventCard(event: event)
             } else if let item = itemsByID[id] {
-                TrackerCard(item: item, day: day)
+                TrackerCard(item: item, day: day, overlapsEarlier: overlaps)
             }
         case .freeTime:
             HStack(spacing: 10) {

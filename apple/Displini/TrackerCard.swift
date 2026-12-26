@@ -6,9 +6,10 @@ import SwiftUI
 struct TrackerCard: View {
     let item: TrackerItem
     let day: DayKey
+    let overlapsEarlier: Bool
 
     var body: some View {
-        TrackerRow(item: item, day: day)
+        TrackerRow(item: item, day: day, overlapsEarlier: overlapsEarlier)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -20,6 +21,7 @@ struct TrackerRow: View {
     @Environment(\.modelContext) private var context
     let item: TrackerItem
     let day: DayKey
+    var overlapsEarlier = false
     @State private var opensFeature = false
 
     private var isDone: Bool { item.isDone(on: day) }
@@ -46,9 +48,9 @@ struct TrackerRow: View {
                 .accessibilityLabel(label)
 
                 Button { opensFeature = true } label: {
-                    Image(systemName: item.feature.symbol)
+                    Image(systemName: "chevron.right")
                         .font(.footnote)
-                        .foregroundStyle(item.feature.color)
+                        .foregroundStyle(.secondary)
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -87,6 +89,11 @@ struct TrackerRow: View {
             }
             if let time = item.timelineItem {
                 Text(item.duration > 5 ? "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))" : TimeText.clock(time.start))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if overlapsEarlier {
+                Label("Overlaps", systemImage: "exclamationmark.triangle")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

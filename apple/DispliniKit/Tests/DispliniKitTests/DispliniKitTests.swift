@@ -207,6 +207,18 @@ struct CenteredWeekTests {
     }
 }
 
+struct EveningTests {
+    @Test(arguments: [(30, 45), (60, 30)])
+    func windDownIsWholeAndEndsAtABedtimeAfterMidnight(bedtime: Int, length: Int) {
+        let plan = SleepPlan(wake: 480, bedtime: bedtime, windDown: length)
+        let windDown = TimelineItem(id: "w", start: plan.windDownStart, duration: length, runsPastMidnight: true)
+        let rows = Timeline.rows(for: [windDown], wake: plan.wake, sleep: plan.bedtime)
+        #expect(rows.map(\.content) == [.wake, .freeTime, .item(id: "w", overlapsEarlier: false), .sleep])
+        #expect(rows[2].end - rows[2].start == length)
+        #expect(rows[2].end == rows[3].start)
+    }
+}
+
 struct HeightTests {
     @Test func longerTasksLookLongerUpToALimit() {
         #expect(Timeline.height(forDuration: 5) == Timeline.height(forDuration: 30))

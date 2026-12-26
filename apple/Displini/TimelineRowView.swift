@@ -9,6 +9,7 @@ struct TimelineRowView<Content: View>: View {
     let moment: DayMoment
     let isFirst: Bool
     let isLast: Bool
+    let showsStart: Bool
     let showsEnd: Bool
     /// Its time has passed, but it is not done.
     let isMissed: Bool
@@ -97,7 +98,7 @@ struct TimelineRowView<Content: View>: View {
             Color.clear
             if !row.isGap {
                 // The current time takes the place of a label it would cover.
-                if nowTop.map({ $0 >= 18 }) ?? true {
+                if showsStart, nowTop.map({ $0 >= 18 }) ?? true {
                     label(row.start)
                 }
                 if showsEnd, row.end > row.start, nowTop.map({ $0 <= height - 36 }) ?? true {

@@ -27,7 +27,15 @@ struct TrackerItem: Identifiable {
     var source = Source.notice
 
     var timelineItem: TimelineItem? {
-        start.map { TimelineItem(id: id, start: $0, duration: duration, allowsOverlap: allowsOverlap) }
+        start.map {
+            TimelineItem(
+                id: id, start: $0, duration: duration, allowsOverlap: allowsOverlap, runsPastMidnight: isRoutine
+            )
+        }
+    }
+
+    private var isRoutine: Bool {
+        if case .routine = source { true } else { false }
     }
 
     /// Work, school and a dose can share their time with a task.
@@ -191,7 +199,7 @@ struct TrackerData {
             items.append(TrackerItem(
                 id: "\(routine.rawValue)-\(schedule.id)", feature: .sleep,
                 title: isMorning ? String(localized: "Start up") : String(localized: "Wind down"),
-                emoji: isMorning ? "🌅" : "🌙",
+                emoji: isMorning ? "🌅" : "🌆",
                 colorHex: isMorning ? schedule.startUpColorHex : schedule.windDownColorHex,
                 start: start, duration: isMorning ? schedule.startUp : schedule.windDown,
                 source: .routine(schedule, routine)
@@ -200,13 +208,8 @@ struct TrackerData {
 
         if let schedule = sleepSchedule(on: day) {
             if schedule.startUp > 0 { add(.startUp, of: schedule, at: schedule.wake) }
-            let start = schedule.plan.windDownStart
-            if schedule.windDown > 0, start < Timeline.minutesPerDay { add(.windDown, of: schedule, at: start) }
-        }
-        // Last night's routine belongs to this day when it starts after midnight.
-        if let schedule = sleepSchedule(on: day.adding(days: -1)) {
-            let start = schedule.plan.windDownStart - Timeline.minutesPerDay
-            if schedule.windDown > 0, start >= 0 { add(.windDown, of: schedule, at: start) }
+            // Stays with this evening when it starts after midnight, right before going to sleep.
+            if schedule.windDown > 0 { add(.windDown, of: schedule, at: schedule.plan.windDownStart) }
         }
         return items
     }
