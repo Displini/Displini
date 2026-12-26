@@ -9,6 +9,8 @@ struct WaitingSuggestions: DynamicProperty {
     @Query(filter: #Predicate<EventSuggestion> { $0.stateRaw == "waiting" }, sort: \EventSuggestion.dayString)
     private var all: [EventSuggestion]
 
+    init() {}
+
     var wrappedValue: [EventSuggestion] {
         let today = DayKey(Date()).string
         return all
@@ -22,7 +24,7 @@ struct MailView: View {
     @Environment(\.modelContext) private var context
     @Environment(MailStore.self) private var mail
     @Query(sort: \MailAccount.createdAt) private var accounts: [MailAccount]
-    @WaitingSuggestions private var suggestions
+    @WaitingSuggestions() private var suggestions
     @State private var isConnecting = false
     @State private var removing: MailAccount?
 
@@ -110,7 +112,7 @@ struct MailView: View {
 /// Suggestions from email on the AI tab, or a way to start getting them.
 struct MailCard: View {
     @Query private var accounts: [MailAccount]
-    @WaitingSuggestions private var suggestions
+    @WaitingSuggestions() private var suggestions
     @State private var showsMail = false
 
     var body: some View {
