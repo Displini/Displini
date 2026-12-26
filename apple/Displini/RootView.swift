@@ -36,27 +36,36 @@ final class DaySelection {
 }
 
 struct RootView: View {
-    private enum Section { case reminders, toDo, calendar }
-
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = DaySelection()
     @State private var calendar = CalendarStore()
-    @State private var section = Section.toDo
+    @State private var assistant = Assistant()
+    @State private var section = AppSection.toDo
     @State private var editor: EditorRequest?
+    @State private var isTyping = false
 
     var body: some View {
-        TabView(selection: $section) {
-            Tab("Reminders", systemImage: "bell", value: .reminders) {
-                RemindersView(editor: $editor)
-            }
-            Tab("To Do", systemImage: "checklist", value: .toDo) {
-                PlannerView(editor: $editor)
-            }
-            Tab("Calendar", systemImage: "calendar", value: .calendar) {
-                CalendarView(editor: $editor) { section = .toDo }
+        Group {
+            switch section {
+            case .reminders: RemindersView(editor: $editor)
+            case .toDo: PlannerView(editor: $editor)
+            case .calendar: CalendarView(editor: $editor) { section = .toDo }
+            case .assistant: AssistantView(assistant: assistant)
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Makes room for the keyboard.
+            if !isTyping { BottomBar(section: $section, onAdd: add) }
+        }
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            isTyping = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isTyping = false
+        }
+        #endif
         .environment(selection)
         .environment(calendar)
         .sheet(item: $editor) { TaskEditor(request: $0) }
@@ -72,6 +81,14 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in
             calendar.refresh()
+        }
+    }
+
+    private func add() {
+        if section == .reminders {
+            editor = .newReminder
+        } else {
+            editor = .newTask(day: selection.day, startMinute: context.suggestedStart(on: selection.day))
         }
     }
 }

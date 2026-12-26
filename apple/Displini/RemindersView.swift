@@ -66,13 +66,11 @@ struct RemindersView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Reminders")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Toggle("Only important", systemImage: "flag", isOn: $onlyImportant)
-                }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Add Reminder", systemImage: "plus") { editor = .newReminder }
+                    Toggle("Only important", systemImage: "flag", isOn: $onlyImportant)
                 }
             }
         }

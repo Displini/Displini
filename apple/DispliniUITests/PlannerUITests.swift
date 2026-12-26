@@ -49,6 +49,23 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
     }
 
+    func testAssistantPlansReminders() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Call the bank\n")
+        openTab("AI", in: app)
+        app.buttons["Plan my reminders"].firstMatch.tap()
+        let add = app.buttons["Add Call the bank"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        capture("8-assistant")
+        add.tap()
+        openTab("To Do", in: app)
+        XCTAssertTrue(app.buttons["Mark Call the bank as done"].waitForExistence(timeout: 5))
+    }
+
     func testRepeatingTaskIsDoneOneDayAtATime() {
         let app = launchEmpty()
         addTask("Stretch", in: app) {
@@ -79,8 +96,11 @@ final class PlannerUITests: XCTestCase {
     }
 
     private func openTab(_ name: String, in app: XCUIApplication) {
-        let inTabBar = app.tabBars.buttons[name].firstMatch
-        (inTabBar.exists ? inTabBar : app.buttons[name].firstMatch).tap()
+        let tab = app.buttons[name].firstMatch
+        // The bar is hidden while typing. Scrolling puts the keyboard away.
+        if !tab.waitForExistence(timeout: 2) { app.swipeDown() }
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        tab.tap()
     }
 
     /// Taps the control itself, because tapping the middle of the row does nothing.
@@ -94,7 +114,7 @@ final class PlannerUITests: XCTestCase {
     }
 
     private func addTask(_ title: String, in app: XCUIApplication, fillIn: () -> Void = {}) {
-        app.navigationBars.buttons["Add Task"].firstMatch.tap()
+        app.buttons["addButton"].firstMatch.tap()
         let field = app.descendants(matching: .any)["taskTitle"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()

@@ -4,7 +4,6 @@ import SwiftUI
 
 /// The To Do tab: one day at a time.
 struct PlannerView: View {
-    @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -37,6 +36,7 @@ struct PlannerView: View {
                     }
                 }
             }
+            .background(Color("Page"))
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -45,12 +45,6 @@ struct PlannerView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Today") { withAnimation { selection.day = selection.today } }
                         .disabled(selection.day == selection.today)
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Add Task", systemImage: "plus") {
-                        editor = .newTask(day: selection.day, startMinute: context.suggestedStart(on: selection.day))
-                    }
-                    .keyboardShortcut("n")
                 }
             }
         }

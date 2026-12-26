@@ -23,7 +23,11 @@ public struct TimelineItem: Hashable, Sendable {
 public struct TimelineRow: Identifiable, Hashable, Sendable {
     public enum Content: Hashable, Sendable {
         case item(id: String, overlapsEarlier: Bool)
+        /// Long enough to plan something in.
         case freeTime
+        case shortBreak
+        case wake
+        case sleep
     }
 
     public let content: Content
@@ -33,28 +37,48 @@ public struct TimelineRow: Identifiable, Hashable, Sendable {
     public var id: String {
         switch content {
         case .item(let id, _): id
-        case .freeTime: "free-\(start)"
+        case .freeTime, .shortBreak: "gap-\(start)"
+        case .wake: "wake"
+        case .sleep: "sleep"
         }
     }
 }
 
 public enum Timeline {
     public static let minutesPerDay = 24 * 60
-    /// Shorter gaps are left out, so the day does not fill up with small breaks.
     public static let minimumFreeTime = 60
 
-    /// Orders a day's tasks and puts the free time between them.
-    public static func rows(for items: [TimelineItem]) -> [TimelineRow] {
+    /// Orders a day and fills the time between its items, so the rows follow each other without holes.
+    public static func rows(for items: [TimelineItem], wake: Int? = nil, sleep: Int? = nil) -> [TimelineRow] {
         let sorted = items.sorted {
             ($0.start, $0.createdAt, $0.id) < ($1.start, $1.createdAt, $1.id)
         }
         var rows: [TimelineRow] = []
         var busyUntil: Int?
 
+        func fillGap(until minute: Int) {
+            guard let from = busyUntil, minute > from else { return }
+            let content: TimelineRow.Content = minute - from >= minimumFreeTime ? .freeTime : .shortBreak
+            rows.append(TimelineRow(content: content, start: from, end: minute))
+        }
+        func mark(_ content: TimelineRow.Content, at minute: Int) {
+            fillGap(until: minute)
+            rows.append(TimelineRow(content: content, start: minute, end: minute))
+            busyUntil = max(busyUntil ?? minute, minute)
+        }
+
+        var pendingWake = wake
+        var pendingSleep = sleep
         for item in sorted {
-            if let busyUntil, item.start - busyUntil >= minimumFreeTime {
-                rows.append(TimelineRow(content: .freeTime, start: busyUntil, end: item.start))
+            if let minute = pendingWake, minute <= item.start {
+                mark(.wake, at: minute)
+                pendingWake = nil
             }
+            if let minute = pendingSleep, minute <= item.start {
+                mark(.sleep, at: minute)
+                pendingSleep = nil
+            }
+            fillGap(until: item.start)
             let overlaps = busyUntil.map { item.start < $0 } ?? false
             rows.append(TimelineRow(
                 content: .item(id: item.id, overlapsEarlier: overlaps),
@@ -63,6 +87,8 @@ public enum Timeline {
             ))
             busyUntil = max(busyUntil ?? 0, item.end)
         }
+        if let minute = pendingWake { mark(.wake, at: minute) }
+        if let minute = pendingSleep { mark(.sleep, at: minute) }
         return rows
     }
 
@@ -81,11 +107,16 @@ public enum Timeline {
     /// Longer tasks look longer, up to a limit that keeps the day scannable.
     public static func height(forDuration minutes: Int) -> Double {
         switch minutes {
-        case ...60: 72
-        case ...120: 104
-        case ...180: 136
-        default: 168
+        case ...60: 76
+        case ...120: 112
+        case ...180: 144
+        default: 176
         }
+    }
+
+    /// Longer gaps look longer too, but take less room than tasks.
+    public static func height(forGap minutes: Int) -> Double {
+        min(120, max(28, Double(minutes) * 0.6))
     }
 
     /// How much of a row has passed, from 0 to 1.

@@ -7,9 +7,6 @@ struct TaskRow: View {
     let task: PlannerTask
     /// The day this row is for, or nil for a reminder without one.
     let day: DayKey?
-    var overlapsEarlier = false
-    var progress = 0.0
-    var height = 60.0
     @Binding var editor: EditorRequest?
     /// Adds "Move to Today" to the menu.
     var onMoveToToday: (() -> Void)?
@@ -22,7 +19,7 @@ struct TaskRow: View {
         HStack(alignment: .center, spacing: 12) {
             Button { editor = .edit(task, day: day) } label: {
                 HStack(spacing: 12) {
-                    badge
+                    EmojiBadge(emoji: task.emoji, color: color, isDone: isDone)
                     details
                     Spacer(minLength: 0)
                 }
@@ -42,7 +39,6 @@ struct TaskRow: View {
             .sensoryFeedback(.success, trigger: isDone) { _, done in done }
             .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
         }
-        .frame(minHeight: height)
         .padding(.vertical, 4)
         .contextMenu {
             if let onMoveToToday, !isDone {
@@ -54,22 +50,6 @@ struct TaskRow: View {
             }
         }
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
-    }
-
-    /// Fills from the top as the task's time passes.
-    private var badge: some View {
-        Text(task.emoji)
-            .font(.title2)
-            .frame(width: 52)
-            .frame(maxHeight: .infinity)
-            .background {
-                GeometryReader { space in
-                    color.opacity(0.25)
-                    color.opacity(0.75).frame(height: space.size.height * progress)
-                }
-            }
-            .clipShape(Capsule())
-            .accessibilityHidden(true)
     }
 
     private var details: some View {
@@ -104,11 +84,6 @@ struct TaskRow: View {
             if !task.notes.isEmpty {
                 Text(task.notes).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
             }
-            if overlapsEarlier {
-                Label("Overlaps something earlier", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         }
         .multilineTextAlignment(.leading)
     }
@@ -121,17 +96,13 @@ struct TaskRow: View {
 
 struct EventRow: View {
     let event: CalendarEntry
-    let progress: Double
-    let height: Double
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "calendar")
                 .foregroundStyle(event.color)
-                .frame(width: 52)
-                .frame(maxHeight: .infinity)
-                .background { event.color.opacity(progress >= 1 ? 0.35 : 0.15) }
-                .clipShape(Capsule())
+                .frame(width: 44, height: 44)
+                .background(event.color.opacity(0.15), in: .circle)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 if !event.isAllDay {
@@ -144,34 +115,23 @@ struct EventRow: View {
             }
             Spacer(minLength: 0)
         }
-        .frame(minHeight: height)
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 }
 
-struct FreeTimeRow: View {
-    let minutes: Int
-    let progress: Double
-    let onAdd: () -> Void
+struct EmojiBadge: View {
+    let emoji: String
+    let color: Color
+    var isDone = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            Capsule()
-                .fill(progress >= 1 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary))
-                .frame(width: 4, height: 44)
-                .frame(width: 52)
-            Text("\(TimeText.duration(minutes)) free").font(.subheadline).foregroundStyle(.secondary)
-            Spacer()
-            if progress < 1 {
-                Button("Add Task", systemImage: "plus", action: onAdd)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.circle)
-                    .accessibilityLabel("Add a task in this free time")
-            }
-        }
-        .padding(.vertical, 4)
+        Text(emoji)
+            .font(.title2)
+            .frame(width: 44, height: 44)
+            .background(color, in: .circle)
+            .opacity(isDone ? 0.6 : 1)
+            .accessibilityHidden(true)
     }
 }
 

@@ -25,11 +25,12 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 1. **To Do**: day timeline, add, edit, complete, repeat, checklists, alerts. Built.
 2. **Reminders**: things without a day, and unfinished tasks from earlier days. Built.
 3. **Calendar**: a month with tasks and Apple Calendar events. Built.
-4. **Onboarding, settings and widgets.**
-5. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
-6. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
-7. **TestFlight and the App Store.** Needs the same paid account.
-8. **Web**, then health tracking and AI, one at a time.
+4. **AI**: plans reminders into free time on every device, and chats through Apple's on-device model where Apple Intelligence is available. Built.
+5. **Onboarding, settings, widgets and the health trackers**, one at a time.
+6. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
+7. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
+8. **TestFlight and the App Store.** Needs the same paid account.
+9. **Web**.
 
 ## What carries over from the web app
 
@@ -43,4 +44,5 @@ The screens are in the `frontend-todo` branch.
 | Repeating tasks, checklists, importance, reminders inbox, month calendar | Rebuilt |
 | Photos, locations, quick add, Google and Microsoft import | Later |
 | Sleep, water, medication, cycle, journal, work and school trackers | Later, one at a time |
+| Look: bottom bar with +, bar with times and stripes for missed tasks, day progress, sleep markers | Rebuilt |
 | Demo login, canned AI replies, seeded test tasks | Dropped |

@@ -4,7 +4,6 @@ import SwiftUI
 
 /// The Calendar tab: a month, and what is on the selected day.
 struct CalendarView: View {
-    @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
     @Environment(CalendarStore.self) private var calendar
     @Query(filter: #Predicate<PlannerTask> { $0.dayString != "" }, sort: \PlannerTask.createdAt)
@@ -34,11 +33,6 @@ struct CalendarView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Today") { selection.day = selection.today }
                         .disabled(selection.day == selection.today)
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Add Task", systemImage: "plus") {
-                        editor = .newTask(day: selection.day, startMinute: context.suggestedStart(on: selection.day))
-                    }
                 }
             }
         }
@@ -136,7 +130,7 @@ struct CalendarView: View {
             }
             ForEach(items) { item in
                 switch item.content {
-                case .event(let event): EventRow(event: event, progress: 0, height: 52)
+                case .event(let event): EventRow(event: event)
                 case .task(let task): TaskRow(task: task, day: day, editor: $editor)
                 }
             }

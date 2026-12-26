@@ -53,13 +53,14 @@ struct TimelineTests {
         #expect(rows.filter { $0.content == .freeTime }.count == 2)
 
         let close = Timeline.rows(for: [item(480, 60), item(599, 30)])
-        #expect(close.count == 2)
+        #expect(close.map(\.id).count == 3)
+        #expect(close[1].content == .shortBreak)
     }
 
     @Test func marksOverlapsAgainstTheLongestEarlierTask() {
         let long = item(480, 240), short = item(500, 10), later = item(600, 30), after = item(720, 30)
         let rows = Timeline.rows(for: [long, short, later, after])
-        #expect(rows.map(\.content) == [
+        #expect(rows.map(\.content).filter { $0 != .shortBreak } == [
             .item(id: long.id, overlapsEarlier: false),
             .item(id: short.id, overlapsEarlier: true),
             .item(id: later.id, overlapsEarlier: true),
@@ -88,6 +89,24 @@ struct TimelineTests {
 
     @Test func stopsAtMidnight() {
         #expect(item(1410, 120).end == 1440)
+    }
+
+    @Test func placesWakeAndSleep() {
+        let run = item(480, 60), late = item(1400, 20)
+        let rows = Timeline.rows(for: [late, run], wake: 420, sleep: 1380)
+        #expect(rows.map(\.content) == [
+            .wake, .freeTime, .item(id: run.id, overlapsEarlier: false), .freeTime,
+            .sleep, .shortBreak, .item(id: late.id, overlapsEarlier: false),
+        ])
+        // Every row starts where the one before it ended.
+        for (row, next) in zip(rows, rows.dropFirst()) { #expect(row.end == next.start) }
+        #expect(Timeline.rows(for: [], wake: 420, sleep: 1380).map(\.content) == [.wake, .freeTime, .sleep])
+    }
+
+    @Test func wakingDuringATaskAddsNoGap() {
+        let night = item(400, 60)
+        let rows = Timeline.rows(for: [night], wake: 420)
+        #expect(rows.map(\.content) == [.item(id: night.id, overlapsEarlier: false), .wake])
     }
 
     @Test func reportsProgress() {
