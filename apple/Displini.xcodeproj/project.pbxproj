@@ -1,0 +1,336 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+		D15B00000000000000000001 /* DispliniKit in Frameworks */ = {isa = PBXBuildFile; productRef = D15B00000000000000000002 /* DispliniKit */; };
+		D15B00000000000000000002 /* DispliniKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DispliniKit;
+		};
+		D15B00000000000000000003 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = DispliniKit;
+		};
+		D15B00000000000000000004 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D15B00000000000000000100;
+			proxyType = 1;
+			remoteGlobalIDString = D15B00000000000000000020;
+			remoteInfo = Displini;
+		};
+		D15B00000000000000000005 = {
+			isa = PBXTargetDependency;
+			target = D15B00000000000000000020 /* Displini */;
+			targetProxy = D15B00000000000000000004;
+		};
+		D15B00000000000000000006 /* Displini.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Displini.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D15B00000000000000000007 /* DispliniUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DispliniUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D15B00000000000000000008 /* Displini */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Displini;
+			sourceTree = "<group>";
+		};
+		D15B00000000000000000009 /* DispliniUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DispliniUITests;
+			sourceTree = "<group>";
+		};
+		D15B00000000000000000010 = {
+			isa = PBXGroup;
+			children = (
+				D15B00000000000000000008 /* Displini */,
+				D15B00000000000000000009 /* DispliniUITests */,
+				D15B00000000000000000011 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D15B00000000000000000011 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D15B00000000000000000006 /* Displini.app */,
+				D15B00000000000000000007 /* DispliniUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D15B00000000000000000020 /* Displini */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D15B00000000000000000060;
+			buildPhases = (
+				D15B00000000000000000030,
+				D15B00000000000000000031,
+				D15B00000000000000000032,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D15B00000000000000000008 /* Displini */,
+			);
+			name = Displini;
+			packageProductDependencies = (
+				D15B00000000000000000002 /* DispliniKit */,
+			);
+			productName = Displini;
+			productReference = D15B00000000000000000006 /* Displini.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D15B00000000000000000021 /* DispliniUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D15B00000000000000000061;
+			buildPhases = (
+				D15B00000000000000000033,
+				D15B00000000000000000034,
+				D15B00000000000000000035,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D15B00000000000000000005,
+			);
+			fileSystemSynchronizedGroups = (
+				D15B00000000000000000009 /* DispliniUITests */,
+			);
+			name = DispliniUITests;
+			productName = DispliniUITests;
+			productReference = D15B00000000000000000007 /* DispliniUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		D15B00000000000000000100 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					D15B00000000000000000021 = {
+						TestTargetID = D15B00000000000000000020;
+					};
+				};
+			};
+			buildConfigurationList = D15B00000000000000000062;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = D15B00000000000000000010;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				D15B00000000000000000003,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = D15B00000000000000000011 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D15B00000000000000000020 /* Displini */,
+				D15B00000000000000000021 /* DispliniUITests */,
+			);
+		};
+		D15B00000000000000000030 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15B00000000000000000031 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D15B00000000000000000001 /* DispliniKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15B00000000000000000032 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15B00000000000000000033 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15B00000000000000000034 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15B00000000000000000035 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15B00000000000000000050 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Displini;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.displini.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = "@executable_path/Frameworks";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
+			};
+			name = Debug;
+		};
+		D15B00000000000000000051 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Displini;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.displini.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = "@executable_path/Frameworks";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
+			};
+			name = Release;
+		};
+		D15B00000000000000000052 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.displini.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Displini;
+			};
+			name = Debug;
+		};
+		D15B00000000000000000053 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.displini.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Displini;
+			};
+			name = Release;
+		};
+		D15B00000000000000000054 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SWIFT_VERSION = 6.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		D15B00000000000000000055 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SWIFT_VERSION = 6.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D15B00000000000000000060 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D15B00000000000000000050 /* Debug */,
+				D15B00000000000000000051 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D15B00000000000000000061 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D15B00000000000000000052 /* Debug */,
+				D15B00000000000000000053 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D15B00000000000000000062 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D15B00000000000000000054 /* Debug */,
+				D15B00000000000000000055 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = D15B00000000000000000100 /* Project object */;
+}

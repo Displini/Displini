@@ -1,0 +1,61 @@
+name: Apple app
+
+on:
+  pull_request:
+    paths: ["apple/**", ".github/workflows/apple.yml"]
+  push:
+    branches: [main]
+    paths: ["apple/**", ".github/workflows/apple.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apple
+
+jobs:
+  logic:
+    name: Planner logic and Watch, Mac builds
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the planner logic
+        run: swift test --package-path DispliniKit
+      - name: Build the shared code for Apple Watch
+        working-directory: apple/DispliniKit
+        run: xcodebuild build -quiet -scheme DispliniKit -destination 'generic/platform=watchOS Simulator'
+      - name: Build the Mac app
+        run: >-
+          xcodebuild build -quiet -project Displini.xcodeproj -scheme Displini
+          -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO
+
+  app:
+    name: ${{ matrix.device }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ["iPhone 17", "iPad (A16)"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the app in the simulator
+        run: >-
+          xcodebuild test -quiet -project Displini.xcodeproj -scheme Displini
+          -destination 'platform=iOS Simulator,name=${{ matrix.device }}'
+          -resultBundlePath result.xcresult
+      - name: Collect the screenshots
+        if: ${{ !cancelled() }}
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path screenshots
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots ${{ matrix.device }}
+          path: apple/screenshots
