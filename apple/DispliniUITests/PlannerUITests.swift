@@ -57,11 +57,11 @@ final class PlannerUITests: XCTestCase {
         field.tap()
         field.typeText("Call the bank\n")
         openTab("AI", in: app)
-        app.buttons["Plan my reminders"].firstMatch.tap()
+        tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
         let add = app.buttons["Add Call the bank"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         capture("8-assistant")
-        add.tap()
+        tapWhenStill(add)
         XCTAssertTrue(add.waitForNonExistence(timeout: 5), "The suggestion was not added")
         openTab("To Do", in: app)
         XCTAssertTrue(app.buttons["Mark Call the bank as done"].waitForExistence(timeout: 5), "The added task is not on the day")
@@ -247,6 +247,19 @@ final class PlannerUITests: XCTestCase {
         if !tab.waitForExistence(timeout: 2) { app.swipeDown() }
         XCTAssertTrue(tab.waitForExistence(timeout: 5))
         tab.tap()
+    }
+
+    /// A tab slides in after it was picked. A tap during that slide lands on whatever lies next to the element.
+    private func tapWhenStill(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        var last = CGRect.null
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while element.frame != last, Date() < deadline {
+            last = element.frame
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        XCTAssertEqual(element.frame, last, "The element keeps moving")
+        element.tap()
     }
 
     /// Taps the control itself, because tapping the middle of the row does nothing.
