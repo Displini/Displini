@@ -82,6 +82,7 @@ struct RootView: View {
             .environment(selection)
             .environment(calendar)
             .sheet(item: $editor) { TaskEditor(request: $0) }
+            .modifier(WelcomeSheet())
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))
             .preferredColorScheme(appearance.colorScheme)
             .onChange(of: scenePhase, initial: true) {

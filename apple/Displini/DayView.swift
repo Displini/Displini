@@ -55,8 +55,7 @@ struct DayView: View {
                 TimelineView(.everyMinute) { clock in
                     content(
                         tasks: tasks, events: events, items: items,
-                        sleepPlan: showsSleep ? trackers.sleepPlan(on: day) : nil,
-                        done: done, total: total, now: clock.date
+                        sleepPlan: showsSleep ? trackers.sleepPlan(on: day) : nil, now: clock.date
                     )
                 }
             }
@@ -76,7 +75,7 @@ struct DayView: View {
 
     private func content(
         tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem],
-        sleepPlan: SleepPlan?, done: Int, total: Int, now: Date
+        sleepPlan: SleepPlan?, now: Date
     ) -> some View {
         let allDayTasks = tasks.filter { $0.startMinute == nil }
         let allDayEvents = events.filter(\.isAllDay)
@@ -95,11 +94,6 @@ struct DayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     DayHeader(day: day).padding(.bottom, 16)
-                    if total > 0 {
-                        DayProgress(done: done, total: total)
-                            .frame(maxWidth: .infinity)
-                            .padding(.bottom, 20)
-                    }
                     if !allDayTasks.isEmpty || !allDayEvents.isEmpty || !allDayItems.isEmpty {
                         Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                         ForEach(allDayEvents) { EventRow(event: $0) }
@@ -113,8 +107,8 @@ struct DayView: View {
                             moment: moment(at: now),
                             isFirst: index == 0,
                             isLast: index == rows.count - 1,
-                            // The next row shows the same time when it follows directly.
-                            showsEnd: index == rows.count - 1 || rows[index + 1].start != row.end || rows[index + 1].isGap,
+                            // The next row shows the same time, or an earlier one when the two overlap.
+                            showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
                             isMissed: isMissed(row, tasksByID: tasksByID, itemsByID: itemsByID, now: now)
                         ) {
                             rowContent(row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID)
@@ -219,6 +213,31 @@ enum DayMoment: Equatable {
 
 extension TimelineRow {
     var isGap: Bool { content == .freeTime || content == .shortBreak }
+}
+
+/// The progress of one day, for above the day strip.
+struct DaySummary: View {
+    @Query private var candidates: [PlannerTask]
+    @Trackers() private var trackers
+    private let day: DayKey
+
+    init(day: DayKey) {
+        self.day = day
+        let key = day.string
+        _candidates = Query(filter: #Predicate<PlannerTask> { $0.dayString == key || $0.repeatRaw != nil })
+    }
+
+    var body: some View {
+        let tasks = candidates.filter { $0.occurs(on: day) }
+        let items = trackers.items(on: day).filter(\.isCheckable)
+        DayProgress(
+            done: tasks.filter { $0.isCompleted(on: day) }.count + items.filter { $0.isDone(on: day) }.count,
+            total: tasks.count + items.count
+        )
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
 }
 
 /// How many of the day's tasks are done.

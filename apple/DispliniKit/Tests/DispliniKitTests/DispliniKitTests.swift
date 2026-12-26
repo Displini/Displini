@@ -207,6 +207,24 @@ struct CenteredWeekTests {
     }
 }
 
+struct LaneTests {
+    @Test func overlappingItemsShareTheWidth() {
+        let lanes = Timeline.lanes(for: [
+            TimelineItem(id: "work", start: 540, duration: 480, allowsOverlap: true),
+            TimelineItem(id: "a", start: 540, duration: 60),
+            TimelineItem(id: "b", start: 570, duration: 60),
+            TimelineItem(id: "c", start: 600, duration: 60),
+            TimelineItem(id: "alone", start: 700, duration: 30),
+        ])
+        #expect(lanes["a"] == TimelineLane(index: 0, count: 2))
+        #expect(lanes["b"] == TimelineLane(index: 1, count: 2))
+        // Uses the lane that "a" left.
+        #expect(lanes["c"] == TimelineLane(index: 0, count: 2))
+        #expect(lanes["alone"] == TimelineLane(index: 0, count: 1))
+        #expect(lanes["work"] == nil)
+    }
+}
+
 struct TrackerTests {
     private func day(_ string: String) -> DayKey { DayKey(string)! }
 

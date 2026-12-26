@@ -23,6 +23,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - On iPhone and iPad the four tabs are pages, so all of them stay alive next to each other. Anything that must happen on one tab only can't rely on `onAppear`. They sit in a horizontal `ScrollView`, because a paged `TabView` crashed when an iPad rotated.
 - `Color("AccentText")` is the brand blue for text. The accent color itself is too light to read on a light page.
 - Give feedback through `Haptics.play`, which follows the setting.
+- Add `-showsWelcome` to `-resetData` to start with the welcome screens.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan
@@ -32,7 +33,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 3. **Calendar**: a month with tasks and Apple Calendar events. Built.
 4. **AI**: plans reminders into free time on every device, and chats through Apple's on-device model where Apple Intelligence is available. Built.
 5. **Trackers**: work, school, cycle, medication, water, food, sport, sleep and journal, with statistics and settings. Built.
-6. **Onboarding and widgets**.
+6. **Widgets**.
 7. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
 8. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
 9. **TestFlight and the App Store.** Needs the same paid account.
@@ -51,6 +52,7 @@ The screens are in the `frontend-todo` branch.
 | Photos, locations, quick add, Google and Microsoft import | Later |
 | Sleep, water, medication, cycle, food, sport, journal, work and school trackers | Rebuilt, on the timeline, calendar and alerts |
 | Statistics, features menu, dark mode, week start, confetti, quote, affirmations | Rebuilt |
+| Calendar week and list views, welcome screens | Rebuilt. The day view is the To Do tab. The welcome screens don't ask for gender, birth date, height or weight, because nothing uses them |
 | Profile, language, time zone, metric or imperial settings | The device decides these, or they need an account |
 | Look: bottom bar with +, bar with times and stripes for missed tasks, day progress, sleep markers | Rebuilt |
 | Demo login, canned AI replies, seeded test tasks | Dropped |

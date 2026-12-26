@@ -2,7 +2,7 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// The Calendar tab: a month, and what is on the selected day.
+/// The Calendar tab: a month with the selected day, a week, or a list of what is coming.
 struct CalendarView: View {
     @Environment(DaySelection.self) private var selection
     @Environment(CalendarStore.self) private var calendar
@@ -12,26 +12,34 @@ struct CalendarView: View {
     @Trackers() private var trackers
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
+    @AppStorage(Setting.calendarMode) private var mode = CalendarMode.month
     @Binding var editor: EditorRequest?
     let onOpenDay: () -> Void
 
     private var tasks: [PlannerTask] { showsTasks ? allTasks : [] }
 
     var body: some View {
-        let days = selection.day.monthGrid(calendar: weekCalendar)
-        let events = calendar.entries(on: days)
-
         NavigationStack {
-            List {
-                Section {
-                    monthHeader
-                    monthGrid(days: days, events: events)
+            VStack(spacing: 0) {
+                Picker("View", selection: $mode) {
+                    Text("Month").tag(CalendarMode.month)
+                    Text("Week").tag(CalendarMode.week)
+                    Text("List").tag(CalendarMode.list)
                 }
-                .listRowSeparator(.hidden)
-                calendarAccess
-                agenda(events: events[selection.day] ?? [])
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 420)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .onChange(of: mode) { Haptics.play(.selection) }
+
+                switch mode {
+                case .month: month
+                case .week: week
+                case .list: list
+                }
             }
-            .clearsBottomBar()
+            .background(Color("Page"))
             .navigationTitle("Calendar")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -47,13 +55,60 @@ struct CalendarView: View {
         }
     }
 
-    private var monthHeader: some View {
+    private var month: some View {
+        let days = selection.day.monthGrid(calendar: weekCalendar)
+        let events = calendar.entries(on: days)
+        return List {
+            Section {
+                header("Previous month", "Next month") { selection.day = selection.day.adding(months: $0) }
+                monthGrid(days: days, events: events)
+            }
+            .listRowSeparator(.hidden)
+            calendarAccess
+            agenda(on: selection.day, events: events[selection.day] ?? [], opensDay: true)
+        }
+        .clearsBottomBar()
+    }
+
+    private var week: some View {
+        let days = selection.day.week(calendar: weekCalendar)
+        let events = calendar.entries(on: days)
+        return VStack(spacing: 0) {
+            header("Previous week", "Next week") { selection.day = selection.day.adding(days: $0 * 7) }
+                .padding(.horizontal)
+            WeekGrid(
+                days: days, today: selection.today, selected: selection.day,
+                items: Dictionary(uniqueKeysWithValues: days.map { ($0, agendaItems(on: $0, events: events[$0] ?? [])) }),
+                onSelectDay: { day in
+                    selection.day = day
+                    onOpenDay()
+                },
+                onEdit: { editor = .edit($0, day: $1) }
+            )
+        }
+    }
+
+    /// The coming four weeks, without the empty days.
+    private var list: some View {
+        let days = (0..<28).map { selection.day.adding(days: $0) }
+        let events = calendar.entries(on: days)
+        let busyDays = days.filter { $0 == selection.day || !agendaItems(on: $0, events: events[$0] ?? []).isEmpty }
+        return List {
+            calendarAccess
+            ForEach(busyDays, id: \.self) { agenda(on: $0, events: events[$0] ?? [], opensDay: false) }
+        }
+        .clearsBottomBar()
+    }
+
+    private func header(
+        _ previous: LocalizedStringKey, _ next: LocalizedStringKey, onMove: @escaping (Int) -> Void
+    ) -> some View {
         HStack {
             Text(selection.day.date().formatted(.dateTime.month(.wide).year())).font(.title3.bold())
                 .accessibilityIdentifier("month")
             Spacer()
-            Button("Previous month", systemImage: "chevron.left") { selection.day = selection.day.adding(months: -1) }
-            Button("Next month", systemImage: "chevron.right") { selection.day = selection.day.adding(months: 1) }
+            Button(previous, systemImage: "chevron.left") { onMove(-1) }
+            Button(next, systemImage: "chevron.right") { onMove(1) }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
@@ -134,16 +189,16 @@ struct CalendarView: View {
         }
     }
 
-    private func agenda(events: [CalendarEntry]) -> some View {
-        let day = selection.day
-        let dayTasks = tasks.filter { $0.occurs(on: day) }
-        // All-day items come first, then everything by time.
-        let items = (events.map { AgendaItem(start: $0.isAllDay ? -1 : $0.start, content: .event($0)) }
-            + dayTasks.map { AgendaItem(start: $0.startMinute ?? -1, content: .task($0)) }
-            + (showsTrackers ? trackers.items(on: day) : [])
-                .map { AgendaItem(start: $0.start ?? -1, content: .tracker($0)) })
-            .sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+    /// All-day items come first, then everything by time.
+    private func agendaItems(on day: DayKey, events: [CalendarEntry]) -> [AgendaItem] {
+        let contents: [AgendaItem.Content] = events.map { .event($0) }
+            + tasks.filter { $0.occurs(on: day) }.map { .task($0) }
+            + (showsTrackers ? trackers.items(on: day) : []).map { .tracker($0) }
+        return contents.map(AgendaItem.init).sorted { ($0.start ?? -1, $0.id) < ($1.start ?? -1, $1.id) }
+    }
 
+    private func agenda(on day: DayKey, events: [CalendarEntry], opensDay: Bool) -> some View {
+        let items = agendaItems(on: day, events: events)
         return Section {
             if items.isEmpty {
                 Text("Nothing planned").foregroundStyle(.secondary)
@@ -155,28 +210,15 @@ struct CalendarView: View {
                 case .tracker(let item): TrackerRow(item: item, day: day)
                 }
             }
-            Button("Open Day Timeline", systemImage: "arrow.right", action: onOpenDay).tint(.primary)
+            if opensDay {
+                Button("Open Day Timeline", systemImage: "arrow.right", action: onOpenDay).tint(.primary)
+            }
         } header: {
             Text(day.date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
         }
     }
 }
 
-private struct AgendaItem: Identifiable {
-    enum Content {
-        case event(CalendarEntry)
-        case task(PlannerTask)
-        case tracker(TrackerItem)
-    }
-
-    let start: Int
-    let content: Content
-
-    var id: String {
-        switch content {
-        case .event(let event): event.id
-        case .task(let task): task.id.uuidString
-        case .tracker(let item): item.id
-        }
-    }
+enum CalendarMode: String {
+    case month, week, list
 }

@@ -53,6 +53,13 @@ public struct TimelineRow: Identifiable, Hashable, Sendable {
     }
 }
 
+/// Where an item goes when several share the same time side by side.
+public struct TimelineLane: Hashable, Sendable {
+    public let index: Int
+    /// How many lanes there are at that time.
+    public let count: Int
+}
+
 public enum Timeline {
     public static let minutesPerDay = 24 * 60
     public static let minimumFreeTime = 60
@@ -116,6 +123,32 @@ public enum Timeline {
             candidate = item.end
         }
         return candidate + duration <= minutesPerDay ? candidate : earliest
+    }
+
+    /// Divides items that overlap over lanes, by id. Items that allow overlap lie behind the rest, so they get none.
+    public static func lanes(for items: [TimelineItem]) -> [String: TimelineLane] {
+        var lanes: [String: TimelineLane] = [:]
+        // Items that overlap directly or through another item.
+        var group: [(id: String, lane: Int)] = []
+        var laneEnds: [Int] = []
+
+        func closeGroup() {
+            for member in group { lanes[member.id] = TimelineLane(index: member.lane, count: laneEnds.count) }
+            group = []
+            laneEnds = []
+        }
+
+        let sorted = items.filter { !$0.allowsOverlap }.sorted {
+            ($0.start, $0.createdAt, $0.id) < ($1.start, $1.createdAt, $1.id)
+        }
+        for item in sorted {
+            if laneEnds.allSatisfy({ $0 <= item.start }) { closeGroup() }
+            let lane = laneEnds.firstIndex { $0 <= item.start } ?? laneEnds.count
+            if lane == laneEnds.count { laneEnds.append(item.end) } else { laneEnds[lane] = item.end }
+            group.append((item.id, lane))
+        }
+        closeGroup()
+        return lanes
     }
 
     /// Longer tasks look longer, up to a limit that keeps the day scannable.

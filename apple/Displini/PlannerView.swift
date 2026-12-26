@@ -26,10 +26,14 @@ struct PlannerView: View {
                     HStack(spacing: 0) {
                         sidebar
                         Divider()
-                        DayView(day: selection.day, editor: $editor)
+                        VStack(spacing: 0) {
+                            DaySummary(day: selection.day)
+                            DayView(day: selection.day, editor: $editor)
+                        }
                     }
                 } else {
                     VStack(spacing: 0) {
+                        DaySummary(day: selection.day)
                         WeekStrip(selection: $selection.day, today: selection.today)
                         Divider()
                         DayView(day: selection.day, editor: $editor)

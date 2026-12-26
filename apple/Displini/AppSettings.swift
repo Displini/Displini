@@ -7,6 +7,7 @@ import SwiftUI
 /// Views read them with `@AppStorage`, and everything else through `UserDefaults.standard`,
 /// which knows the starting values once `registerDefaults` has run.
 enum Setting {
+    static let hasSeenWelcome = "hasSeenWelcome"
     static let appearance = "appearance"
     /// `Calendar.firstWeekday`, or 0 to follow the device.
     static let firstWeekday = "firstWeekday"
@@ -15,6 +16,7 @@ enum Setting {
     static let scrollsToNow = "scrollsToNow"
     static let showsQuote = "showsQuote"
     static let showsAffirmation = "showsAffirmation"
+    static let calendarMode = "calendarMode"
     static let showsTasksInCalendar = "showsTasksInCalendar"
     static let showsTrackersInCalendar = "showsTrackersInCalendar"
 
@@ -44,6 +46,8 @@ enum Setting {
 
     private static var startValues: [String: Any] {
         [
+            hasSeenWelcome: false,
+            calendarMode: CalendarMode.month.rawValue,
             appearance: Appearance.system.rawValue,
             firstWeekday: 0,
             confetti: true,

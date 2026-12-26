@@ -139,6 +139,45 @@ final class PlannerUITests: XCTestCase {
     }
     #endif
 
+    func testCalendarShowsAWeekAndAList() {
+        let app = launchEmpty()
+        addTask("Dentist", in: app)
+        openTab("Calendar", in: app)
+        tapWhenStill(app.buttons["Week"].firstMatch)
+        XCTAssertTrue(app.buttons["Next week"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForExistence(timeout: 5))
+        capture("19-week")
+        app.buttons["Next week"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Today"].firstMatch.tap()
+        tapWhenStill(app.buttons["List"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Dentist as done"].firstMatch.waitForExistence(timeout: 5))
+        capture("20-list")
+    }
+
+    func testWelcomeScreensShowOnce() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetData", "-showsWelcome"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 20))
+        capture("21-welcome")
+        app.buttons["Continue"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Wake up"].firstMatch.waitForExistence(timeout: 5))
+        capture("22-welcome-sleep")
+        app.buttons["Continue"].firstMatch.tap()
+        XCTAssertTrue(app.switches["Water"].firstMatch.waitForExistence(timeout: 5))
+        capture("23-welcome-extras")
+        turnOn(app.switches["Water"].firstMatch)
+        app.buttons["Start"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Water"].firstMatch.waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["Welcome to Displini"].exists)
+    }
+
     /// Opens every screen once, and keeps a picture of each.
     func testEveryFeatureOpens() {
         let app = launchEmpty()
