@@ -71,7 +71,7 @@ struct FeaturesView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 ForEach(Feature.groups, id: \.features) { group in
                     Section(group.title) {
                         ForEach(group.features) { feature in
@@ -108,15 +108,12 @@ struct FeaturesView: View {
 struct FeatureIcon: View {
     let feature: Feature
 
-    /// Whether the colour needs a white symbol.
-    private var isDark: Bool { [.sleep, .cycle, .steps].contains(feature) }
-
     var body: some View {
         Image(systemName: feature.symbol)
-            .font(.footnote)
-            .foregroundStyle(isDark ? .white : .black.opacity(0.75))
+            .font(.subheadline)
+            .foregroundStyle(.primary)
             .frame(width: 32, height: 32)
-            .background(feature.color, in: .circle)
+            .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color("Track")) }
     }
 }
 

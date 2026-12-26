@@ -17,23 +17,22 @@ struct WaterView: View {
 
     var body: some View {
         let today = drinks.filter { $0.dayString == selection.today.string }
-        Form {
+        CardForm {
             Section {
                 GoalBar(
                     title: "Today",
                     value: unit.amount(fromMl: today.reduce(0) { $0 + $1.ml }),
-                    goal: unit.amount(fromMl: goalMl), unit: unit.rawValue, color: Feature.water.color
+                    goal: unit.amount(fromMl: goalMl), unit: unit.rawValue, color: .brand
                 )
                 HStack {
                     ForEach(unit.quickAmounts, id: \.self) { amount in
                         Button { log(amount) } label: {
-                            Text("+\(amount)").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                            Text("+\(amount)").frame(maxWidth: .infinity)
                         }
                         .accessibilityLabel("Add \(amount) \(unit.rawValue)")
                     }
                 }
-                .buttonStyle(.bordered)
-                .tint(.primary)
+                .buttonStyle(.quiet)
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 HStack(spacing: 8) {
                     AmountField("Other amount", value: $customAmount, unit: unit.rawValue)
@@ -41,9 +40,8 @@ struct WaterView: View {
                         log(customAmount)
                         customAmount = 0
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.quiet)
                     .disabled(customAmount == 0)
-                    .tint(.primary)
                 }
             }
             if !today.isEmpty {
@@ -52,7 +50,7 @@ struct WaterView: View {
                         HStack {
                             Text(drink.createdAt.formatted(date: .omitted, time: .shortened))
                             Spacer()
-                            Text("\(unit.amount(fromMl: drink.ml)) \(unit.rawValue)").foregroundStyle(.secondary)
+                            Text("\(unit.amount(fromMl: drink.ml)) \(unit.rawValue)").foregroundStyle(Color.muted)
                             RemoveButton {
                                 Haptics.play(.warning)
                                 context.delete(drink)

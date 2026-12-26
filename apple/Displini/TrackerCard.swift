@@ -10,8 +10,8 @@ struct TrackerCard: View {
 
     var body: some View {
         TrackerRow(item: item, day: day, overlapsEarlier: overlapsEarlier)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
@@ -50,7 +50,7 @@ struct TrackerRow: View {
                 Button { opensFeature = true } label: {
                     Image(systemName: "chevron.right")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.muted)
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -80,24 +80,24 @@ struct TrackerRow: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(item.title)
                 .font(.headline)
                 .strikethrough(isDone)
-                .foregroundStyle(isDone ? .secondary : .primary)
+                .foregroundStyle(isDone ? Color.muted : .primary)
                 .fixedSize(horizontal: false, vertical: true)
             if !item.detail.isEmpty {
-                Text(item.detail).font(.footnote).foregroundStyle(.secondary)
+                Text(item.detail).font(.footnote).foregroundStyle(Color.muted)
             }
             if let time = item.timelineItem {
                 Text(item.duration > 5 ? "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))" : TimeText.clock(time.start))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
             }
             if overlapsEarlier {
                 Label("Overlaps", systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
             }
         }
         .multilineTextAlignment(.leading)
@@ -117,7 +117,7 @@ struct ChecklistView: View {
     let setChecked: (ChecklistItem, Bool) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(items) { item in
                 let isOn = isChecked(item)
                 Button {
@@ -126,11 +126,11 @@ struct ChecklistView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: isOn ? "checkmark.circle" : "circle")
-                            .foregroundStyle(isOn ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(isOn ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color.muted))
                         Text(item.text)
                             .font(.subheadline)
                             .strikethrough(isOn)
-                            .foregroundStyle(isOn ? .secondary : .primary)
+                            .foregroundStyle(isOn ? Color.muted : .primary)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                     }

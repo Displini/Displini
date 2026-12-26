@@ -65,6 +65,8 @@ extension Color {
         let accent = Theme.shared.accent
         return Color(light: accent.dark, dark: accent.color)
     }
+    /// For less important text. The system's own grey is only 3.4 to 1 on a white card.
+    static var muted: Color { Color("Muted") }
     /// The accent colour behind white text.
     static var brandDark: Color { Theme.shared.accent.dark }
 }
@@ -91,10 +93,38 @@ struct BrandButtonStyle: ButtonStyle {
             .foregroundStyle(.black)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(Color.brand, in: .capsule)
+            .background(Color.brand, in: .rect(cornerRadius: 8, style: .continuous))
             .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(.capsule)
+            .contentShape(.rect)
     }
+}
+
+/// Any other button on a card: a thin line instead of a grey block.
+struct QuietButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(isEnabled ? .primary : Color.muted)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(configuration.isPressed ? Color("Track") : Color("Card"))
+                    .strokeBorder(Color("Track"))
+            }
+            // Easy to hit, although it looks lower.
+            .padding(.vertical, 4)
+            .contentShape(.rect)
+            .padding(.vertical, -4)
+    }
+}
+
+extension ButtonStyle where Self == QuietButtonStyle {
+    static var quiet: QuietButtonStyle { QuietButtonStyle() }
 }
 
 extension ButtonStyle where Self == BrandButtonStyle {

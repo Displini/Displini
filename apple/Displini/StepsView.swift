@@ -16,11 +16,11 @@ struct StepsView: View {
     var body: some View {
         let steps = Dictionary(records.map { ($0.dayString, $0.total) }, uniquingKeysWith: max)
         let week = (0..<7).reversed().map { selection.today.adding(days: -$0) }
-        Form {
+        CardForm {
             Section {
                 GoalBar(
                     title: "Today", value: steps[selection.today.string] ?? 0, goal: goal,
-                    unit: String(localized: "steps"), color: Feature.steps.color
+                    unit: String(localized: "steps"), color: .brand
                 )
                 if counter.access == .notAsked {
                     Button("Count my steps", systemImage: "figure.walk") {
@@ -29,7 +29,6 @@ struct StepsView: View {
                             if counter.access == .granted { showsSteps = true }
                         }
                     }
-                    .tint(.primary)
                 }
                 if counter.access == .refused, let settings {
                     Link("Allow Motion & Fitness in Settings", destination: settings)
@@ -49,11 +48,11 @@ struct StepsView: View {
                             x: .value("Day", day.date(), unit: .day),
                             y: .value("Steps", steps[day.string] ?? 0)
                         )
-                        .foregroundStyle(Feature.steps.color.opacity((steps[day.string] ?? 0) >= goal ? 1 : 0.5))
+                        .foregroundStyle(Color.brand.opacity((steps[day.string] ?? 0) >= goal ? 1 : 0.5))
                         .cornerRadius(4)
                     }
                     RuleMark(y: .value("Goal", goal))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.muted)
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4]))
                 }
                 .chartXAxis {
@@ -71,9 +70,8 @@ struct StepsView: View {
                         add(extra)
                         extra = 0
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.quiet)
                     .disabled(extra == 0)
-                    .tint(.primary)
                 }
                 if let added = records.first(where: { $0.dayString == selection.today.string })?.added, added > 0 {
                     LabeledContent("Added today") {

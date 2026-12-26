@@ -22,8 +22,8 @@ struct WeekStrip: View {
             arrow("Next week", image: "chevron.right", days: 7)
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 12)
     }
 
     private func label(for day: DayKey, trackers: TrackerData) -> some View {
@@ -37,13 +37,13 @@ struct WeekStrip: View {
         return VStack(spacing: 4) {
             Text(day.date().formatted(.dateTime.weekday(.abbreviated)))
                 .font(.caption2.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? .primary : .secondary)
+                .foregroundStyle(isSelected ? .primary : Color.muted)
             Text(day.day, format: .number)
                 .font(.body.weight(isSelected || day == today ? .semibold : .medium))
                 .foregroundStyle(isSelected ? Color("Page") : day == today ? Color.brandText : .primary)
                 .frame(width: 40, height: 40)
                 .background {
-                    if isSelected { Circle().fill(.primary).padding(4.5) }
+                    if isSelected { Circle().fill(.primary).padding(4) }
                     if total > 0 {
                         Circle().inset(by: 1.5).stroke(Color("Track"), lineWidth: 2.5)
                         Circle().inset(by: 1.5).trim(from: 0, to: progress)
@@ -54,7 +54,7 @@ struct WeekStrip: View {
             if showsMonth {
                 Text(day.month == today.month ? "" : day.date().formatted(.dateTime.month(.abbreviated)))
                     .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
             }
         }
         .lineLimit(1)
@@ -78,6 +78,6 @@ struct WeekStrip: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.muted)
     }
 }

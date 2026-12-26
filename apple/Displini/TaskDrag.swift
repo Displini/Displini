@@ -275,7 +275,7 @@ private struct DragHours: View {
                 Color.clear
                 ForEach(0...24, id: \.self) { hour in
                     HStack(spacing: 8) {
-                        time(hour * 60 % Timeline.minutesPerDay).foregroundStyle(.secondary)
+                        time(hour * 60 % Timeline.minutesPerDay).foregroundStyle(Color.muted)
                         Rectangle().fill(.primary.opacity(0.12)).frame(height: 1)
                     }
                     .frame(height: 20)

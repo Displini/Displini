@@ -103,7 +103,7 @@ struct DayView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     DayHeader(day: day).padding(.bottom, 16)
                     if !allDayTasks.isEmpty || !allDayEvents.isEmpty || !allDayItems.isEmpty {
-                        Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
                         ForEach(allDayEvents) { EventRow(event: $0) }
                         ForEach(allDayItems) { TrackerRow(item: $0, day: day) }
                         ForEach(allDayTasks) { TaskRow(task: $0, day: day, editor: $editor) }
@@ -163,8 +163,8 @@ struct DayView: View {
                 TrackerCard(item: item, day: day, overlapsEarlier: overlaps)
             }
         case .freeTime:
-            HStack(spacing: 10) {
-                Text("\(TimeText.duration(row.end - row.start)) free").foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Text("\(TimeText.duration(row.end - row.start)) free").foregroundStyle(Color.muted)
                 if !isOver(row) {
                     Button("Add task") { editor = .newTask(day: day, startMinute: freeStart(in: row)) }
                         .buttonStyle(.plain)
@@ -292,7 +292,7 @@ struct DayProgress: View {
     private func number(_ value: Int, _ label: LocalizedStringKey, font: Font) -> some View {
         VStack(spacing: 0) {
             Text(value, format: .number).font(font.weight(.semibold)).contentTransition(.numericText())
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(Color.muted)
         }
         .frame(minWidth: 72)
     }

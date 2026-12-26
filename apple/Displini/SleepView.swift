@@ -14,7 +14,7 @@ struct SleepView: View {
         let tonight = trackers.sleepPlan(on: selection.today)
         let tomorrow = trackers.sleepPlan(on: selection.today.adding(days: 1))
         let asleep = SleepPlan(wake: tomorrow.wake, bedtime: tonight.bedtime % Timeline.minutesPerDay).minutesAsleep
-        Form {
+        CardForm {
             Section("Tonight") {
                 LabeledContent("Bedtime", value: TimeText.clock(tonight.bedtime))
                 LabeledContent("Wake up", value: TimeText.clock(tomorrow.wake))
@@ -48,7 +48,7 @@ struct SleepView: View {
             Text(schedule.name)
             Text("\(TimeText.clock(schedule.bedtime)) – \(TimeText.clock(schedule.wake)) · \(schedule.isActive ? WeekdayPicker.text(schedule.weekdays) : String(localized: "Paused"))")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

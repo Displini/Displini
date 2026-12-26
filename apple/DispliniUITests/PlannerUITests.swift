@@ -148,6 +148,9 @@ final class PlannerUITests: XCTestCase {
 
     private func drag(_ element: XCUIElement, by distance: CGVector) {
         let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        // Just after midnight a new task is at the top of the day, with only the header above it.
+        var distance = distance
+        if element.frame.midY < 420 { distance.dy = abs(distance.dy) }
         from.press(forDuration: 0.8, thenDragTo: from.withOffset(distance), withVelocity: .slow, thenHoldForDuration: 0.5)
     }
 
@@ -257,7 +260,8 @@ final class PlannerUITests: XCTestCase {
         scroll(to: field, in: app)
         field.tap()
         field.typeText("2500")
-        app.buttons["Add"].firstMatch.tap()
+        // The sheet on an iPad moves up for the keyboard.
+        tapWhenStill(app.buttons["Add"].firstMatch)
         XCTAssertTrue(app.staticTexts["Added today"].firstMatch.waitForExistence(timeout: 5))
         capture("27-steps")
         closeFeature(in: app)

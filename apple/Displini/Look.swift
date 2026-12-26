@@ -12,10 +12,39 @@ extension View {
 
     func cardBackground() -> some View {
         background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color("Card"))
                 .strokeBorder(Color("Track"))
         }
+    }
+}
+
+/// A form whose rows are the same surface as the cards. The system's own rows are a lighter grey at night.
+struct CardForm<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Form { Group { content }.cardRows() }
+    }
+}
+
+/// The same for a list.
+struct CardList<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        List { Group { content }.cardRows() }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func cardRows() -> some View {
+        #if os(iOS)
+        listRowBackground(Color("Card"))
+        #else
+        self
+        #endif
     }
 }
 
@@ -31,7 +60,7 @@ struct CheckMark: View {
                     .foregroundStyle(Color("Page"), Color.primary)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             } else {
-                Image(systemName: "circle").fontWeight(.light).foregroundStyle(.secondary)
+                Image(systemName: "circle").fontWeight(.light).foregroundStyle(Color.muted)
             }
         }
         .font(.title2)
@@ -40,11 +69,11 @@ struct CheckMark: View {
 
 /// Where the first line of a title on the timeline is, so its time can stand level with it.
 enum CardLayout {
-    static let badge = 42.0
+    static let badge = 44.0
     /// From the badge's edge to the title.
     static let titleLeading = badge + 12
     /// Above the title: the space around the card and the space in it.
-    static let titleTop = 13.0
+    static let titleTop = 16.0
     #if os(macOS)
     static let titleLine = 16.0
     #else

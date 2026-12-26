@@ -29,7 +29,7 @@ struct SettingsView: View {
     @State private var deleteFailed = false
 
     var body: some View {
-        Form {
+        CardForm {
             Section("Colors") {
                 Picker("Appearance", selection: $appearance) {
                     Text("Automatic").tag(Appearance.system)

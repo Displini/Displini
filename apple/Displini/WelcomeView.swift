@@ -99,14 +99,14 @@ private struct WelcomeView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
-                Text(text).font(.subheadline).foregroundStyle(.secondary)
+                Text(text).font(.subheadline).foregroundStyle(Color.muted)
             }
         }
         .accessibilityElement(children: .combine)
     }
 
     private var sleep: some View {
-        Form {
+        CardForm {
             Section {
                 MinutePicker("Wake up", minute: $wake)
                 MinutePicker("Sleep", minute: $bedtime)
@@ -121,7 +121,7 @@ private struct WelcomeView: View {
     }
 
     private var extras: some View {
-        Form {
+        CardForm {
             Section("Show on my day") {
                 Toggle("Water", isOn: $showsWater)
                 Toggle("Food", isOn: $showsFood)

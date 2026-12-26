@@ -76,12 +76,12 @@ struct BottomBar: View {
                     .symbolVariant(isSelected ? .fill : .none)
                     .contentTransition(.symbolEffect(.replace))
                     .font(.title3)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.muted))
                     .frame(height: 24)
                 if !isLow {
                     Text(item.title)
                         .font(.caption2.weight(isSelected ? .semibold : .medium))
-                        .foregroundStyle(isSelected ? .primary : .secondary)
+                        .foregroundStyle(isSelected ? .primary : Color.muted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }

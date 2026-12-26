@@ -18,7 +18,7 @@ struct StatisticsView: View {
     var body: some View {
         let month = selection.today.adding(months: -monthsBack)
         let prefix = String(month.string.prefix(7))
-        List {
+        CardList {
             Section {
                 HStack {
                     Button("Previous month", systemImage: "chevron.left") { monthsBack += 1 }

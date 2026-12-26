@@ -73,7 +73,7 @@ struct TaskEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 Section {
                     TextField("What do you need to do?", text: $draft.title)
                         .focused($titleFocused)
@@ -164,7 +164,7 @@ struct TaskEditor: View {
                         if isChecked { draft.checked.remove(item.id) } else { draft.checked.insert(item.id) }
                     } label: {
                         Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(isChecked ? .primary : .secondary)
+                            .foregroundStyle(isChecked ? .primary : Color.muted)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(isChecked ? "Uncheck \(item.text)" : "Check \(item.text)")
@@ -176,7 +176,7 @@ struct TaskEditor: View {
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
                 }
             }
             Button("Add Item", systemImage: "plus", action: addItem).tint(.primary)

@@ -14,13 +14,13 @@ struct FoodView: View {
     var body: some View {
         let day = selection.day
         let dayMeals = meals.filter { $0.dayString == day.string }
-        Form {
+        CardForm {
             Section {
                 DayStepper()
                 GoalBar(title: "Calories", value: dayMeals.reduce(0) { $0 + $1.calories }, goal: calorieGoal,
-                        unit: "kcal", color: Feature.food.color)
+                        unit: "kcal", color: .brand)
                 GoalBar(title: "Protein", value: dayMeals.reduce(0) { $0 + $1.protein }, goal: proteinGoal,
-                        unit: "g", color: Feature.food.color)
+                        unit: "g", color: .brand)
                 LabeledContent("Carbs", value: "\(dayMeals.reduce(0) { $0 + $1.carbs }) g")
                 LabeledContent("Fat", value: "\(dayMeals.reduce(0) { $0 + $1.fat }) g")
             }
@@ -49,10 +49,10 @@ struct FoodView: View {
                 Text(meal.name)
                 Text("\(meal.protein) g protein · \(meal.carbs) g carbs · \(meal.fat) g fat")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
             }
             Spacer()
-            Text("\(meal.calories) kcal").foregroundStyle(.secondary)
+            Text("\(meal.calories) kcal").foregroundStyle(Color.muted)
         }
         .contentShape(Rectangle())
     }

@@ -86,6 +86,7 @@ struct RootView: View {
             .environment(calendar)
             .environment(steps)
             .sheet(item: $editor) { TaskEditor(request: $0) }
+            .monospacedDigit()
             // The darker shade, because this also colors the text of buttons.
             .tint(Color.brandText)
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))

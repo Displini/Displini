@@ -89,7 +89,7 @@ struct WeekGrid: View {
         let allDay = (items[day] ?? []).filter { $0.start == nil }
         return Button { onSelectDay(day) } label: {
             VStack(spacing: 2) {
-                Text(day.date().formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(.secondary)
+                Text(day.date().formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(Color.muted)
                 Text(day.day, format: .number)
                     .font(.callout.weight(day == today ? .bold : .regular))
                     .foregroundStyle(day == selected ? Color("Page") : Color.primary)
@@ -117,7 +117,7 @@ struct WeekGrid: View {
             ForEach(0..<24, id: \.self) { hour in
                 Text(TimeText.clock(hour * 60))
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .offset(y: -7)

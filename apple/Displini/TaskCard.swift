@@ -40,7 +40,7 @@ struct TaskCard: View {
 
                 Button { editor = .edit(task, day: day) } label: {
                     Image(systemName: "pencil")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.muted)
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -54,7 +54,7 @@ struct TaskCard: View {
             }
             if !task.checklist.isEmpty { checklist }
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(.rect)
         .movesInTime(task)
@@ -73,11 +73,11 @@ struct TaskCard: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(task.title)
                 .font(.headline)
                 .strikethrough(isDone)
-                .foregroundStyle(isDone ? .secondary : .primary)
+                .foregroundStyle(isDone ? Color.muted : .primary)
                 .fixedSize(horizontal: false, vertical: true)
             if let time = task.timelineItem {
                 Text(timeText(time))
@@ -85,12 +85,12 @@ struct TaskCard: View {
                     .monospacedDigit()
                     .lineLimit(size.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.7)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
             }
             if !task.notes.isEmpty {
-                Text(task.notes).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                Text(task.notes).font(.footnote).foregroundStyle(Color.muted).lineLimit(2)
             }
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 if task.isImportant {
                     Image(systemName: "flag.fill").foregroundStyle(.red).accessibilityLabel("Important")
                 }
@@ -105,7 +105,7 @@ struct TaskCard: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.muted)
         }
         .multilineTextAlignment(.leading)
     }
@@ -151,8 +151,8 @@ struct EventCard: View {
 
     var body: some View {
         EventRow(event: event)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }

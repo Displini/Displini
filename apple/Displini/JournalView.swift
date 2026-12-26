@@ -19,7 +19,7 @@ struct JournalView: View {
 
     var body: some View {
         let shown = entries.filter(matches)
-        Form {
+        CardForm {
             Section {
                 Text(DailyText.prompt(on: selection.today)).font(.headline)
                 Button("New Entry", systemImage: "square.and.pencil") {
@@ -30,7 +30,7 @@ struct JournalView: View {
             if !entries.isEmpty {
                 Section { filters }
                 Section("Entries") {
-                    if shown.isEmpty { Text("No entries match.").foregroundStyle(.secondary) }
+                    if shown.isEmpty { Text("No entries match.").foregroundStyle(Color.muted) }
                     ForEach(shown) { entry in
                         Button { editing = entry } label: { row(entry) }.buttonStyle(.plain)
                     }
@@ -97,7 +97,7 @@ struct JournalView: View {
                 TimeText.clock(entry.minute),
             ] + entry.tags.map { "#\($0)" }).joined(separator: " · "))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

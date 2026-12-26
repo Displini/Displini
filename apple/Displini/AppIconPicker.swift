@@ -67,7 +67,7 @@ struct AppIconPicker: View {
                 }
             }
             if failed {
-                Text("The icon could not be changed. Please try again.").font(.footnote).foregroundStyle(.secondary)
+                Text("The icon could not be changed. Please try again.").font(.footnote).foregroundStyle(Color.muted)
             }
         }
         .padding(.vertical, 4)
@@ -82,7 +82,7 @@ struct AppIconPicker: View {
                 .background {
                     if icon == selected { RoundedRectangle(cornerRadius: 16).stroke(Color.brand, lineWidth: 3) }
                 }
-            Text(icon.title).font(.caption).foregroundStyle(icon == selected ? .primary : .secondary)
+            Text(icon.title).font(.caption).foregroundStyle(icon == selected ? .primary : Color.muted)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())

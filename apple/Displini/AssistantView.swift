@@ -17,7 +17,7 @@ struct AssistantView: View {
         NavigationStack {
             ScrollViewReader { scroll in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 16) {
                         welcome
                         ForEach(assistant.messages) { message in
                             bubble(message).id(message.id)
@@ -48,7 +48,7 @@ struct AssistantView: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("I can help you plan your day.", systemImage: "sparkles").font(.headline)
-            Text(status).font(.subheadline).foregroundStyle(.secondary)
+            Text(status).font(.subheadline).foregroundStyle(Color.muted)
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -69,7 +69,7 @@ struct AssistantView: View {
     }
 
     private var controls: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             ScrollView(.horizontal) {
                 HStack {
                     chip("Plan my reminders", symbol: "bell") {
@@ -91,10 +91,9 @@ struct AssistantView: View {
                         .textFieldStyle(.plain)
                         .focused($isAsking)
                         .onSubmit(send)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(Color("Card"), in: .rect(cornerRadius: 20))
-                        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.primary.opacity(0.15)) }
+                        .padding(12)
+                        .background(Color("Card"), in: .rect(cornerRadius: 12))
+                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color("Track")) }
                     Button("Send", systemImage: "arrow.up.circle.fill", action: send)
                         .labelStyle(.iconOnly)
                         .font(.title)
@@ -106,17 +105,14 @@ struct AssistantView: View {
             }
         }
         .frame(maxWidth: 640)
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
         .background(Color("Page"))
     }
 
     private func chip(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
         Button(title, systemImage: symbol, action: action)
-            .font(.footnote)
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .tint(.primary)
+            .buttonStyle(.quiet)
             .disabled(assistant.isThinking)
     }
 
@@ -129,7 +125,7 @@ struct AssistantView: View {
                 .padding(.vertical, 10)
                 .background(
                     message.isFromPerson ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color("Card")),
-                    in: .rect(cornerRadius: 20, style: .continuous)
+                    in: .rect(cornerRadius: 12, style: .continuous)
                 )
                 .textSelection(.enabled)
             ForEach(message.suggestions) { suggestionCard($0) }
@@ -140,23 +136,23 @@ struct AssistantView: View {
     private func suggestionCard(_ suggestion: TaskSuggestion) -> some View {
         HStack(spacing: 12) {
             EmojiBadge(emoji: suggestion.emoji, color: .brand)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(suggestion.title).font(.headline)
-                Text(when(suggestion)).font(.caption).foregroundStyle(.secondary)
+                Text(when(suggestion)).font(.caption).foregroundStyle(Color.muted)
                 ForEach(Array(suggestion.steps.enumerated()), id: \.offset) { _, step in
-                    Text("• \(step)").font(.footnote).foregroundStyle(.secondary)
+                    Text("• \(step)").font(.footnote).foregroundStyle(Color.muted)
                 }
             }
             Spacer(minLength: 0)
             if suggestion.isAdded {
-                Label("Added", systemImage: "checkmark").font(.footnote).foregroundStyle(.secondary)
+                Label("Added", systemImage: "checkmark").font(.footnote).foregroundStyle(Color.muted)
             } else {
                 Button("Add") { withAnimation { assistant.add(suggestion, context: context) } }
                     .buttonStyle(.brand)
                     .accessibilityLabel("Add \(suggestion.title)")
             }
         }
-        .padding(10)
+        .padding(12)
         .cardBackground()
     }
 

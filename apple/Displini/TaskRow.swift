@@ -49,8 +49,8 @@ struct TaskRow: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
                 if let start = task.startMinute, let item = task.timelineItem, day != nil {
                     Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))")
                     if task.alertMinutesBefore != nil {
@@ -66,8 +66,8 @@ struct TaskRow: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            .foregroundStyle(Color.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if task.isImportant {
                     Image(systemName: "flag.fill").font(.caption).foregroundStyle(.red)
                         .accessibilityLabel("Important")
@@ -75,10 +75,10 @@ struct TaskRow: View {
                 Text(task.title)
                     .font(.headline)
                     .strikethrough(isDone)
-                    .foregroundStyle(isDone ? .secondary : .primary)
+                    .foregroundStyle(isDone ? Color.muted : .primary)
             }
             if !task.notes.isEmpty {
-                Text(task.notes).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                Text(task.notes).font(.subheadline).foregroundStyle(Color.muted).lineLimit(2)
             }
         }
         .multilineTextAlignment(.leading)
@@ -98,17 +98,17 @@ struct EventRow: View {
         HStack(spacing: 12) {
             Image(systemName: "calendar")
                 .foregroundStyle(event.color)
-                .frame(width: 42, height: 42)
+                .frame(width: CardLayout.badge, height: CardLayout.badge)
                 .background(event.color.opacity(0.18), in: .circle)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 if !event.isAllDay {
                     Text("\(TimeText.clock(event.start)) – \(TimeText.clock(event.end))")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.muted)
                 }
                 Text(event.title).font(.headline)
-                Text(event.calendarName).font(.caption).foregroundStyle(.secondary)
+                Text(event.calendarName).font(.caption).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
         }

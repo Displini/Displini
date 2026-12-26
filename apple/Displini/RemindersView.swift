@@ -27,7 +27,7 @@ struct RemindersView: View {
             .sorted { $0.dayString > $1.dayString }
 
         NavigationStack {
-            List {
+            CardList {
                 Section {
                     HStack {
                         TextField("Add a reminder", text: $newTitle)
@@ -88,7 +88,7 @@ struct RemindersView: View {
             if let day {
                 Text(day.date().formatted(.dateTime.weekday(.wide).day().month()))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
             }
             TaskRow(task: task, day: day, editor: $editor) { moveToToday(task) }
         }

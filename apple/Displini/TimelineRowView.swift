@@ -32,15 +32,15 @@ struct TimelineRowView<Content: View>: View {
     }
 
     private func stretch(minHeight: Double) -> some View {
-        HStack(alignment: row.isGap ? .center : .top, spacing: 10) {
+        HStack(alignment: row.isGap ? .center : .top, spacing: 8) {
             Color.clear.frame(width: timeWidth + barWidth + 8, height: 1)
             content
                 .background {
                     // Only what is going on now gets a card, so it stands out without a colour.
                     if currentMinute != nil, !row.isGap { Color.clear.cardBackground() }
                 }
-                .padding(.vertical, row.isGap ? 0 : 3)
-                .padding(.leading, row.isGap ? 10 : 0)
+                .padding(.vertical, row.isGap ? 0 : 4)
+                .padding(.leading, row.isGap ? 12 : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: minHeight)
@@ -97,10 +97,10 @@ struct TimelineRowView<Content: View>: View {
             if !row.isGap {
                 // The current time takes the place of a label it would cover.
                 if showsStart, nowTop.map({ $0 >= startTop + 18 }) ?? true {
-                    label(row.start).foregroundStyle(.secondary).frame(height: 18).offset(y: startTop)
+                    label(row.start).foregroundStyle(Color.muted).frame(height: 18).offset(y: startTop)
                 }
                 if showsEnd, row.end > row.start, nowTop.map({ $0 <= height - 36 }) ?? true {
-                    label(row.end).foregroundStyle(.secondary).frame(height: 18).offset(y: height - 18)
+                    label(row.end).foregroundStyle(Color.muted).frame(height: 18).offset(y: height - 18)
                 }
             }
             if let currentMinute, let nowTop {
@@ -129,7 +129,7 @@ struct TimelineRowView<Content: View>: View {
         Button(action: onEditSleep) {
             HStack(spacing: 0) {
                 label(row.start)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
                     .frame(width: timeWidth, alignment: .trailing)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 bar(height: 40).padding(.leading, 8)

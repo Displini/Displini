@@ -29,17 +29,17 @@ struct DayHeader: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             if showsAffirmation {
                 text(Text(DailyText.affirmation(on: day)).font(.subheadline.weight(.medium)))
             }
             if showsQuote {
                 let quote = DailyText.quote(on: day)
                 text(Text("“\(quote.text)”").font(.subheadline.italic())
-                    + Text("\n\(quote.author)").font(.caption).foregroundStyle(.secondary))
+                    + Text("\n\(quote.author)").font(.caption).foregroundStyle(Color.muted))
             }
             if showsWater || showsFood {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     if showsWater { water }
                     if showsFood { food }
                 }
@@ -65,7 +65,8 @@ struct DayHeader: View {
             } label: {
                 Image(systemName: "plus.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(Feature.water.color)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.black, Color.brand)
                     .frame(width: 40, height: 44)
                     .contentShape(Rectangle())
             }
@@ -94,12 +95,12 @@ struct DayHeader: View {
                 Label {
                     Text("\(value) / \(goal) \(unit)").monospacedDigit().contentTransition(.numericText())
                 } icon: {
-                    Image(systemName: feature.symbol).foregroundStyle(feature.color)
+                    Image(systemName: feature.symbol).foregroundStyle(Color.muted)
                 }
                 .font(.caption.weight(.medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                ProgressLine(value: value, goal: goal, color: feature.color)
+                ProgressLine(value: value, goal: goal, color: .brand)
             }
             .frame(maxWidth: .infinity, minHeight: 62)
             .contentShape(Rectangle())

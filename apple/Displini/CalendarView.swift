@@ -58,7 +58,7 @@ struct CalendarView: View {
     private var month: some View {
         let days = selection.day.monthGrid(calendar: weekCalendar)
         let events = calendar.entries(on: days)
-        return List {
+        return CardList {
             Section {
                 header("Previous month", "Next month") { selection.day = selection.day.adding(months: $0) }
                 monthGrid(days: days, events: events)
@@ -93,7 +93,7 @@ struct CalendarView: View {
         let days = (0..<28).map { selection.day.adding(days: $0) }
         let events = calendar.entries(on: days)
         let busyDays = days.filter { $0 == selection.day || !agendaItems(on: $0, events: events[$0] ?? []).isEmpty }
-        return List {
+        return CardList {
             calendarAccess
             ForEach(busyDays, id: \.self) { agenda(on: $0, events: events[$0] ?? [], opensDay: false) }
         }
@@ -122,7 +122,7 @@ struct CalendarView: View {
             ForEach(Array(days.prefix(7).enumerated()), id: \.offset) { _, day in
                 Text(day.date().formatted(.dateTime.weekday(.short)))
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
                     .accessibilityHidden(true)
             }
             ForEach(days, id: \.self) { day in
@@ -201,7 +201,7 @@ struct CalendarView: View {
         let items = agendaItems(on: day, events: events)
         return Section {
             if items.isEmpty {
-                Text("Nothing planned").foregroundStyle(.secondary)
+                Text("Nothing planned").foregroundStyle(Color.muted)
             }
             ForEach(items) { item in
                 switch item.content {

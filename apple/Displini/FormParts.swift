@@ -183,7 +183,7 @@ struct RemoveButton: View {
         Button("Remove", systemImage: "minus.circle", action: action)
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.muted)
     }
 }
 
@@ -211,9 +211,10 @@ struct AmountField: View {
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: 90)
                     #if os(iOS)
-                    .keyboardType(.numberPad)
+                    // An iPad closes its number pad at a tap next to it, and that tap is lost: "Add" did nothing.
+                    .keyboardType(UIDevice.current.userInterfaceIdiom == .pad ? .numbersAndPunctuation : .numberPad)
                     #endif
-                Text(unit).foregroundStyle(.secondary)
+                Text(unit).foregroundStyle(Color.muted)
             }
         }
     }
@@ -232,7 +233,7 @@ struct GoalBar: View {
             HStack {
                 Text(title)
                 Spacer()
-                Text("\(value) of \(goal) \(unit)").foregroundStyle(.secondary).monospacedDigit()
+                Text("\(value) of \(goal) \(unit)").foregroundStyle(Color.muted).monospacedDigit()
             }
             .font(.subheadline)
             ProgressLine(value: value, goal: goal, color: color)
@@ -276,7 +277,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 fields
                 if !isNew {
                     Button("Delete", role: .destructive) { confirmsDelete = true }
