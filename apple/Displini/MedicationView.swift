@@ -113,7 +113,8 @@ private struct MedicationEditor: View {
     @State private var alertsAreOff = false
 
     var body: some View {
-        RecordEditor("Medication", record: medication, canSave: !medication.name.isBlank) {
+        RecordEditor("Medication", record: medication, canSave: !medication.name.isBlank,
+                     wantsAlerts: medication.hasAlerts && !medication.times.isEmpty) {
             Section {
                 TextField("Name, such as Vitamin D", text: $medication.name)
                     .accessibilityIdentifier("medicationName")
@@ -145,8 +146,10 @@ private struct MedicationEditor: View {
         .onAppear {
             if medication.modelContext == nil, medication.times.isEmpty { medication.times = Self.times(1) }
         }
-        .task(id: medication.hasAlerts) {
-            if medication.hasAlerts { alertsAreOff = await !Notifications.requestPermission() }
+        .task { alertsAreOff = await Notifications.areRefused() }
+        .onChange(of: medication.hasAlerts) { _, new in
+            guard new else { return }
+            Task { alertsAreOff = await !Notifications.requestPermission() }
         }
     }
 
