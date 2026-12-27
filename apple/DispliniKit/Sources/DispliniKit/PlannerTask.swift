@@ -32,6 +32,8 @@ public final class PlannerTask {
     public var durationMinutes: Int = 30
     /// Minutes before the start, or nil for no alert.
     public var alertMinutesBefore: Int?
+    /// The `TaskCalendar` it belongs to. A calendar that no longer exists counts as none.
+    public var calendarID: UUID?
     public var createdAt: Date = Date()
     /// When it was done. Repeating tasks use `completedDays`.
     public var completedAt: Date?
@@ -136,6 +138,7 @@ public final class PlannerTask {
         copy.startMinute = start
         copy.durationMinutes = durationMinutes
         copy.alertMinutesBefore = alertMinutesBefore
+        copy.calendarID = calendarID
         copy.checklist = checklist
         for item in checklist where isChecked(item, on: day) { copy.setChecked(true, item, on: day) }
         copy.setCompleted(isCompleted(on: day), on: day)

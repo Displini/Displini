@@ -24,6 +24,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - `Color("AccentText")` is the brand blue for text. The accent color itself is too light to read on a light page.
 - Give feedback through `Haptics.play`, which follows the setting.
 - Add `-showsWelcome` to `-resetData` to start with the welcome screens.
+- Connected calendars come from EventKit, which has every account in the device's settings (iCloud, Google, Outlook), so Displini needs no sign-in of its own. Turning one off hides its events everywhere. A `TaskCalendar` is made in Displini and groups tasks; turning it off hides them on the Calendar tab only.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan
@@ -49,7 +50,8 @@ The screens are in the `frontend-todo` branch.
 | Task fields: emoji, color, notes, start, length, alert | Rebuilt in `PlannerTask.swift` |
 | Brand colors and logo | Reused |
 | Repeating tasks, checklists, importance, reminders inbox, month calendar | Rebuilt |
-| Photos, locations, quick add, Google and Microsoft import | Later |
+| Google and Microsoft import | Through the accounts on the device, under Calendars |
+| Photos, locations | Later |
 | Sleep, water, medication, cycle, food, sport, journal, work and school trackers | Rebuilt, on the timeline, calendar and alerts |
 | Statistics, features menu, dark mode, week start, confetti, quote, affirmations | Rebuilt |
 | Steps | New. Reads the iPhone's own count (Motion & Fitness, which needs no paid account), and steps can be added by hand. The Health app would add steps from an Apple Watch |

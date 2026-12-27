@@ -9,14 +9,21 @@ struct CalendarView: View {
     @Environment(\.calendar) private var weekCalendar
     @Query(filter: #Predicate<PlannerTask> { $0.dayString != "" }, sort: \PlannerTask.createdAt)
     private var allTasks: [PlannerTask]
+    @Query private var taskCalendars: [TaskCalendar]
     @Trackers() private var trackers
+    @State private var showsCalendars = false
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
     @AppStorage(Setting.calendarMode) private var mode = CalendarMode.month
     @Binding var editor: EditorRequest?
     let onOpenDay: () -> Void
 
-    private var tasks: [PlannerTask] { showsTasks ? allTasks : [] }
+    private var tasks: [PlannerTask] {
+        guard showsTasks else { return [] }
+        let hidden = Set(taskCalendars.filter(\.isHidden).map(\.id))
+        guard !hidden.isEmpty else { return allTasks }
+        return allTasks.filter { task in !(task.calendarID.map(hidden.contains) ?? false) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -55,8 +62,17 @@ struct CalendarView: View {
                         Button("Today") { show(selection.today) }
                     }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Calendars", systemImage: "calendar.badge.plus") {
+                        Haptics.play(.tap)
+                        showsCalendars = true
+                    }
+                    .tint(.primary)
+                    .accessibilityIdentifier("calendarsButton")
+                }
             }
         }
+        .sheet(isPresented: $showsCalendars) { CalendarsSheet() }
     }
 
     private func show(_ day: DayKey) {

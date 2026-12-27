@@ -18,13 +18,28 @@ struct CalendarEntry: Identifiable {
     }
 }
 
-/// Reads events from Apple Calendar. It never changes them.
+/// An account in the device's settings, such as iCloud or Google, with its calendars.
+struct CalendarAccount: Identifiable {
+    struct Item: Identifiable {
+        let id: String
+        let name: String
+        let color: Color
+    }
+
+    let id: String
+    let name: String
+    let calendars: [Item]
+}
+
+/// Reads events from every calendar account on the device. It never changes them.
 @MainActor
 @Observable
 final class CalendarStore {
     enum Access { case notAsked, granted, refused }
 
     private(set) var access = Access.notAsked
+    /// Identifiers of the calendars that are turned off.
+    private var hidden: Set<String> = []
     /// Changes when events do, so views that read events are redrawn.
     private var revision = 0
     @ObservationIgnored private let store = EKEventStore()
@@ -37,7 +52,38 @@ final class CalendarStore {
         case .notDetermined: .notAsked
         default: .refused
         }
+        hidden = Set(UserDefaults.standard.stringArray(forKey: Setting.hiddenCalendars) ?? [])
         revision += 1
+    }
+
+    var accounts: [CalendarAccount] {
+        _ = revision
+        guard access == .granted else { return [] }
+        let groups = Dictionary(grouping: store.calendars(for: .event)) { $0.source?.sourceIdentifier ?? "" }
+        return groups.map { id, calendars in
+            let source = calendars.first?.source
+            let name = source?.title ?? ""
+            return CalendarAccount(
+                id: id,
+                name: source?.sourceType == .local || name.isEmpty ? String(localized: "On this device") : name,
+                calendars: calendars
+                    .map { calendar in
+                        CalendarAccount.Item(
+                            id: calendar.calendarIdentifier, name: calendar.title,
+                            color: calendar.cgColor.map { Color(cgColor: $0) } ?? .gray
+                        )
+                    }
+                    .sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+            )
+        }
+        .sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+    }
+
+    func isShown(_ calendar: CalendarAccount.Item) -> Bool { !hidden.contains(calendar.id) }
+
+    func setShown(_ shown: Bool, _ calendar: CalendarAccount.Item) {
+        if shown { hidden.remove(calendar.id) } else { hidden.insert(calendar.id) }
+        UserDefaults.standard.set(hidden.sorted(), forKey: Setting.hiddenCalendars)
     }
 
     func connect() {
@@ -57,7 +103,9 @@ final class CalendarStore {
         let calendar = Calendar.current
         let from = calendar.startOfDay(for: first.date())
         let to = calendar.startOfDay(for: last.adding(days: 1).date())
-        let predicate = store.predicateForEvents(withStart: from, end: to, calendars: nil)
+        let shown = store.calendars(for: .event).filter { !hidden.contains($0.calendarIdentifier) }
+        guard !shown.isEmpty else { return [:] }
+        let predicate = store.predicateForEvents(withStart: from, end: to, calendars: shown)
 
         var result: [DayKey: [CalendarEntry]] = [:]
         for event in store.events(matching: predicate) {

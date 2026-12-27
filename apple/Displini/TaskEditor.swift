@@ -33,6 +33,7 @@ struct TaskEditor: View {
         var start = TimeText.date(at: TimeText.nextQuarterHour())
         var duration = Setting.newTaskDuration
         var alert: Int?
+        var calendarID: UUID?
         var repeatRule: RepeatRule?
         var checklist: [ChecklistItem] = []
         var checked: Set<UUID> = []
@@ -72,6 +73,7 @@ struct TaskEditor: View {
             if let start = task.startMinute { draft.start = TimeText.date(at: start) }
             draft.duration = task.durationMinutes
             draft.alert = task.alertMinutesBefore
+            draft.calendarID = task.calendarID
             draft.repeatRule = task.repeatRule
             draft.checklist = task.checklist
             draft.checked = Set(task.checklist.filter { task.isChecked($0, on: day) }.map(\.id))
@@ -91,6 +93,7 @@ struct TaskEditor: View {
                 }
                 if existing == nil { savedSection }
                 scheduleSection
+                CalendarPicker(selection: $draft.calendarID, colorHex: $draft.colorHex)
                 checklistSection
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, prompt: Text("Add notes"), axis: .vertical)
@@ -370,6 +373,7 @@ struct TaskEditor: View {
         task.startMinute = draft.hasDay && !draft.isAllDay ? TimeText.minute(of: draft.start) : nil
         task.durationMinutes = draft.duration
         task.alertMinutesBefore = task.startMinute == nil ? nil : draft.alert
+        task.calendarID = draft.calendarID
 
         // The rule changes while the old day is still set when repeating stops, and after
         // the new day is set when it starts, so progress moves to the right day.

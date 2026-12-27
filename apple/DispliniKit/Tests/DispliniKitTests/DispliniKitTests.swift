@@ -121,7 +121,9 @@ struct TimelineTests {
         task.setChecked(true, task.checklist[0], on: second)
         task.setCompleted(true, on: second)
 
+        task.calendarID = UUID()
         let copy = task.detachedCopy(on: second, start: 600)
+        #expect(copy.calendarID == task.calendarID)
         #expect(task.occurs(on: first) && !task.occurs(on: second) && task.occurs(on: second.adding(days: 1)))
         #expect(task.startMinute == 480)
         #expect(copy.occurs(on: second) && !copy.occurs(on: first) && copy.repeatRule == nil)

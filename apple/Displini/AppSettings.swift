@@ -25,6 +25,8 @@ enum Setting {
     static let calendarMode = "calendarMode"
     static let showsTasksInCalendar = "showsTasksInCalendar"
     static let showsTrackersInCalendar = "showsTrackersInCalendar"
+    /// Identifiers of connected calendars that are turned off. Read them through `CalendarStore`.
+    static let hiddenCalendars = "hiddenCalendars"
 
     static let showsWater = "showsWater"
     static let waterGoalMl = "waterGoalMl"
@@ -70,6 +72,7 @@ enum Setting {
             showsAffirmation: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
+            hiddenCalendars: [String](),
             showsWater: false,
             waterGoalMl: 2000,
             waterUnit: WaterUnit.ml.rawValue,
