@@ -20,7 +20,6 @@ private struct WelcomeView: View {
     }
 
     @Environment(\.modelContext) private var context
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(CalendarStore.self) private var calendar
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.showsFood) private var showsFood = false
@@ -49,11 +48,15 @@ private struct WelcomeView: View {
             .padding(.horizontal, 24)
             .padding(.top, 12)
 
-            switch step {
-            case .hello: hello
-            case .sleep: SleepView(isWelcome: true).formStyle(.grouped).scrollContentBackground(.hidden)
-            case .extras: extras
+            // The stack keeps two steps from sharing the height while one makes room for the other.
+            ZStack {
+                switch step {
+                case .hello: hello
+                case .sleep: SleepView(isWelcome: true).formStyle(.grouped).scrollContentBackground(.hidden)
+                case .extras: extras
+                }
             }
+            .frame(maxHeight: .infinity)
 
             Button(action: next) {
                 Text(step == .extras ? "Start" : "Continue")
@@ -101,6 +104,8 @@ private struct WelcomeView: View {
         HStack(alignment: .top, spacing: 16) {
             Image(systemName: symbol)
                 .font(.title2)
+                // The room it has does not grow with the text.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(Color.brandText)
                 .frame(width: 32)
                 .accessibilityHidden(true)
@@ -153,6 +158,6 @@ private struct WelcomeView: View {
 
     private func go(to number: Int) {
         guard let target = Step(rawValue: number) else { return }
-        withAnimation(reduceMotion ? nil : .smooth) { step = target }
+        withAnimation(.move) { step = target }
     }
 }

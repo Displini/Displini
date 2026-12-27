@@ -8,31 +8,34 @@ struct WeekStrip: View {
     @Trackers() private var trackers
     @Binding var selection: DayKey
     let today: DayKey
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let trackers = trackers
-        HStack(spacing: 4) {
+        let trackers = trackers, tasks = TaskIndex(tasks)
+        HStack(spacing: 2) {
             arrow("Previous week", image: "chevron.left", days: -7)
             ForEach(selection.week(centeredOn: selection), id: \.self) { day in
-                let progress = progress(on: day, trackers: trackers)
+                let progress = progress(on: day, tasks: tasks, trackers: trackers)
                 Button { selection = day } label: { label(for: day, progress: progress) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
                     .accessibilityValue(progress.total == 0 ? "" : "\(progress.done) of \(progress.total) tasks completed")
                     .accessibilityAddTraits(day == selection ? .isSelected : [])
+                    // Otherwise the tapped day moves with its press effect, and slides over the day next to it.
+                    .geometryGroup()
+                    // A day that leaves is gone at once, so the others don't slide through it.
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
             arrow("Next week", image: "chevron.right", days: 7)
         }
         // The picked day slides to the middle.
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: selection)
+        .animation(.move, value: selection)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 4)
         .padding(.vertical, 12)
     }
 
-    private func progress(on day: DayKey, trackers: TrackerData) -> (done: Int, total: Int) {
-        let dayTasks = tasks.filter { $0.occurs(on: day) }
+    private func progress(on day: DayKey, tasks: TaskIndex, trackers: TrackerData) -> (done: Int, total: Int) {
+        let dayTasks = tasks.on(day)
         let items = trackers.items(on: day).filter(\.isCheckable)
         let done = dayTasks.filter { $0.isCompleted(on: day) }.count + items.filter { $0.isDone(on: day) }.count
         return (done, dayTasks.count + items.count)
@@ -56,7 +59,7 @@ struct WeekStrip: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity)
-        .animation(.feedback, value: fraction)
+        .animation(.filling, value: fraction)
         .contentShape(Rectangle())
     }
 
@@ -67,10 +70,10 @@ struct WeekStrip: View {
             Label(title, systemImage: image)
                 .labelStyle(.iconOnly)
                 .font(.footnote)
-                .frame(width: 18, height: 64)
+                .frame(width: 28, height: 64)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .foregroundStyle(Color.muted)
     }
 }

@@ -53,7 +53,8 @@ struct BottomBar: View {
                     .frame(width: isLow ? 40 : 52, height: isLow ? 40 : 52)
                     .background(Color.brand, in: .circle)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressButtonStyle(scale: 0.9))
+            .accessibilityShowsLargeContentViewer { Label("Add", systemImage: "plus") }
             #if os(iOS)
             // On a Mac this is in the menu bar.
             .keyboardShortcut("n")
@@ -68,6 +69,8 @@ struct BottomBar: View {
         .padding(.horizontal, 12)
         .padding(.top, isLow ? 4 : 8)
         .frame(maxWidth: 480)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
         .frame(maxWidth: .infinity)
         .background(Color("Page"), ignoresSafeAreaEdges: [.bottom, .horizontal])
         .overlay(alignment: .top) {
@@ -87,6 +90,8 @@ struct BottomBar: View {
                     .font(.title3.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.muted))
                     .frame(height: 24)
+                    // Its check mark must not count as "selected".
+                    .accessibilityHidden(true)
                 if !isLow {
                     Text(item.title)
                         .font(.caption2.weight(isSelected ? .semibold : .medium))
@@ -98,9 +103,12 @@ struct BottomBar: View {
             .frame(maxWidth: .infinity, minHeight: isLow ? 44 : 48)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
+        // The bar stays small with large text, so holding a tab shows it large.
+        .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.symbol) }
         .accessibilityLabel(Text(item.title))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityRemoveTraits(isSelected ? [] : .isSelected)
     }
 }
 

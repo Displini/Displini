@@ -21,6 +21,14 @@ struct AgendaItem {
     /// Minutes after midnight, or nil for the whole day.
     var start: Int? { timelineItem?.start }
 
+    func isDone(on day: DayKey) -> Bool {
+        switch content {
+        case .event: false
+        case .task(let task): task.isCompleted(on: day)
+        case .tracker(let item): item.isCheckable && item.isDone(on: day)
+        }
+    }
+
     init(_ content: Content) {
         self.content = content
         switch content {
@@ -95,19 +103,26 @@ struct WeekGrid: View {
             HStack(spacing: 8) {
                 ForEach((items[day] ?? []).filter { $0.start == nil }) { item in
                     Button { open(item, on: day) } label: {
-                        Text("\(item.emoji) \(item.title)")
-                            .font(.footnote.weight(.medium))
-                            .lineLimit(1)
-                            .padding(.horizontal, 8)
-                            .frame(minHeight: 32)
-                            .background(item.color.opacity(0.4), in: .rect(cornerRadius: 8))
-                            .contentShape(.rect)
+                        let isDone = item.isDone(on: day)
+                        HStack(spacing: 4) {
+                            if isDone { Image(systemName: "checkmark").accessibilityHidden(true) }
+                            Text("\(item.emoji) \(item.title)").strikethrough(isDone).lineLimit(1)
+                        }
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(isDone ? Color.muted : .primary)
+                        .padding(.horizontal, 8)
+                        .frame(minHeight: 32)
+                        .background(item.color.opacity(isDone ? 0.15 : 0.4), in: .rect(cornerRadius: 8))
+                        .padding(.vertical, 6)
+                        .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
+                    .accessibilityLabel(item.title)
+                    .accessibilityValue(item.isDone(on: day) ? Text("Done") : Text(verbatim: ""))
                 }
             }
             .padding(.horizontal)
-            .padding(.vertical, 8)
+            .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
         .keepsSwipesFromTabs()
@@ -134,7 +149,7 @@ struct WeekGrid: View {
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
         .accessibilityValue("\((items[day] ?? []).count) planned")
         .accessibilityHint("Opens the day")
@@ -210,23 +225,28 @@ struct WeekGrid: View {
     }
 
     private func block(_ item: AgendaItem, on day: DayKey, isBehind: Bool, isNarrow: Bool) -> some View {
-        Button { open(item, on: day) } label: {
-            // Words don't fit in a narrow block.
-            Text(isNarrow && !item.emoji.isEmpty ? item.emoji : "\(item.emoji) \(item.title)")
-                .font(days.count > 1 ? .system(size: 10, weight: .medium) : .footnote.weight(.medium))
-                .foregroundStyle(.primary)
+        let isDone = item.isDone(on: day)
+        let start = item.start.map(TimeText.clock) ?? ""
+        return Button { open(item, on: day) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                if isDone && !isNarrow { Image(systemName: "checkmark").imageScale(.small) }
+                // Words don't fit in a narrow block.
+                Text(isNarrow && !item.emoji.isEmpty ? item.emoji : "\(item.emoji) \(item.title)").strikethrough(isDone)
+            }
+                .font(days.count > 1 ? .caption2.weight(.medium) : .footnote.weight(.medium))
+                .foregroundStyle(isDone ? Color.muted : .primary)
                 .multilineTextAlignment(.leading)
                 // Less than elsewhere, because a day is only 48 points wide on an iPhone.
                 .padding(2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(item.color.opacity(isBehind ? 0.15 : 0.4), in: .rect(cornerRadius: 6))
+                .background(item.color.opacity(isBehind || isDone ? 0.15 : 0.4), in: .rect(cornerRadius: 6))
                 .background(isBehind ? Color.clear : Color("Card"), in: .rect(cornerRadius: 6))
                 .clipped()
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(item.title)
-        .accessibilityValue(item.start.map(TimeText.clock) ?? "")
+        .accessibilityValue(isDone ? "\(start), \(String(localized: "Done"))" : start)
     }
 
     private func open(_ item: AgendaItem, on day: DayKey) {

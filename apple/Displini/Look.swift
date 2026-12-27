@@ -7,7 +7,7 @@ import SwiftUI
 extension View {
     /// The page behind a screen, also behind its list or form.
     func pageLook() -> some View {
-        scrollContentBackground(.hidden).background(Color("Page"))
+        scrollContentBackground(.hidden).background(Color("Page")).calmsMotion()
     }
 
     func cardBackground() -> some View {
@@ -74,6 +74,8 @@ struct CheckMark: View {
             }
         }
         .font(.title2)
+        // It has to stay inside the 44 points of its button, clear of what is next to it.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
 
@@ -99,11 +101,11 @@ struct ProgressRing: View {
     var body: some View {
         ZStack {
             Circle().inset(by: width / 2).stroke(Color("Track"), lineWidth: width)
-            if fraction > 0 {
-                Circle().inset(by: width / 2).trim(from: 0, to: fraction)
-                    .stroke(Color.brand, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
+            // Always there, so that the first step also grows from the top. Its round end would show at zero.
+            Circle().inset(by: width / 2).trim(from: 0, to: fraction)
+                .stroke(Color.brand, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .opacity(fraction > 0 ? 1 : 0)
         }
         .accessibilityHidden(true)
     }
@@ -111,7 +113,6 @@ struct ProgressRing: View {
 
 /// How far a goal is. The bar fills up when it comes on screen, and again with each step.
 struct ProgressLine: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let value: Int
     let goal: Int
     var height = 8.0
@@ -133,8 +134,8 @@ struct ProgressLine: View {
             }
             .clipShape(.capsule)
             .frame(height: height)
-            .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
-            .animation(reduceMotion ? nil : .smooth(duration: 0.8), value: isShown)
+            .animation(.filling, value: value)
+            .animation(.filling, value: isShown)
             .onAppear { isShown = true }
             .accessibilityHidden(true)
     }

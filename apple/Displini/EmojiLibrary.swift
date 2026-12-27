@@ -79,7 +79,7 @@ struct EmojiLibrary: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.muted).accessibilityHidden(true)
-            TextField("Search or type an emoji", text: $search)
+            TextField("Search", text: $search, prompt: Text("Search or type an emoji").foregroundStyle(Color.muted))
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("emojiSearch")
@@ -131,7 +131,7 @@ struct EmojiLibrary: View {
                 .background(emoji == selection ? Color("Track") : .clear, in: .rect(cornerRadius: 8))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(name)
         .accessibilityAddTraits(emoji == selection ? .isSelected : [])
     }

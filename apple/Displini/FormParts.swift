@@ -39,7 +39,7 @@ struct EmojiGrid: View {
                         .background(emoji == selection ? Color("Track") : .clear, in: .rect(cornerRadius: 8))
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityAddTraits(emoji == selection ? .isSelected : [])
             }
         }
@@ -85,7 +85,7 @@ struct DurationPicker: View {
                 } label: {
                     chip(Text(TimeText.duration(minutes)), isOn: selection == minutes)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityAddTraits(selection == minutes ? .isSelected : [])
             }
             Menu {
@@ -99,7 +99,7 @@ struct DurationPicker: View {
                     isOn: !Self.usual.contains(selection)
                 )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel("Other length")
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -156,8 +156,8 @@ struct PalettePicker: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
+            .buttonStyle(.press)
+            .accessibilityLabel(LocalizedStringKey(Color.taskPaletteNames[hex] ?? "Color"))
             .accessibilityAddTraits(hex == selection ? .isSelected : [])
         }
     }
@@ -227,9 +227,10 @@ struct WeekdayPicker: View {
                         .foregroundStyle(isOn ? Color.onBrand : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background(isOn ? Color.brand : Color("Track"), in: .circle)
+                        .padding(.vertical, 4)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityLabel(day.date().formatted(.dateTime.weekday(.wide)))
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
@@ -341,7 +342,7 @@ struct PromptField: View {
     }
 
     var body: some View {
-        TextField(title, text: $text, prompt: Text(title), axis: axis)
+        TextField(title, text: $text, prompt: Text(title).foregroundStyle(Color.muted), axis: axis)
             .labelsHidden()
             .multilineTextAlignment(.leading)
     }
@@ -354,6 +355,7 @@ struct RoomyButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.6 : 1)
+            .animation(.feedback, value: configuration.isPressed)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(.rect)
             .padding(.vertical, -12)
@@ -380,7 +382,7 @@ struct AmountField: View {
                 // Empty instead of 0, because typing 25 in front of a 0 would make 250.
                 TextField(
                     title, value: Binding<Int?>(get: { value == 0 ? nil : value }, set: { value = max(0, $0 ?? 0) }),
-                    format: .number, prompt: Text(verbatim: "0")
+                    format: .number, prompt: Text(verbatim: "0").foregroundStyle(Color.muted)
                 )
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)
@@ -425,7 +427,7 @@ struct GoalBar: View {
                     .foregroundStyle(Color.muted)
                     .monospacedDigit()
                     .contentTransition(.numericText(value: Double(value)))
-                    .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
+                    .animation(.filling, value: value)
             }
             .font(.subheadline)
             ProgressLine(value: value, goal: goal, height: 12)

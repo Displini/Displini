@@ -47,7 +47,7 @@ struct CalendarsView: View {
         HStack {
             Button { edited = calendar } label: {
                 CalendarLabel(name: calendar.name, color: Color(hex: calendar.colorHex))
-                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)

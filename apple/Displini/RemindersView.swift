@@ -71,7 +71,7 @@ struct RemindersView: View {
                 }
                 .scrollDismissesKeyboard(.immediately)
                 .clearsBottomBar()
-                .animation(.smooth(duration: 0.25), value: page)
+                .animation(.move, value: page)
             }
             .pageLook()
             // Otherwise the keyboard returns when the editor closes, and hides the bottom bar.
@@ -207,7 +207,7 @@ struct RemindersView: View {
         let task = PlannerTask(title: trimmedTitle)
         task.isImportant = importance == .important
         Haptics.play(.success)
-        withAnimation { context.insert(task) }
+        withAnimation(.move) { context.insert(task) }
         context.saveNow()
         newTitle = ""
         // Focusing again would make the keyboard drop and return, and the bottom bar flash.
@@ -221,7 +221,7 @@ struct RemindersView: View {
             task.startMinute = context.suggestedStart(on: selection.today, duration: task.durationMinutes)
         }
         Haptics.play(.success)
-        withAnimation { task.day = selection.today }
+        withAnimation(.move) { task.day = selection.today }
         context.saveNow()
     }
 }

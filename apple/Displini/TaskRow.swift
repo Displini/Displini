@@ -13,14 +13,19 @@ struct TaskRow: View {
     /// Shows a button to give it a day.
     var onSchedule: (() -> Void)?
     @State private var confirmsDelete = false
+    @Environment(\.dynamicTypeSize) private var size
 
     private var isDone: Bool { task.isCompleted(on: day) }
+    private var hasAlert: Bool { task.startMinute != nil && day != nil && task.alertMinutesBefore != nil }
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Button { editor = .edit(task, day: day) } label: {
                 HStack(spacing: 12) {
-                    EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                    // Without it, a title in large text has room for its words.
+                    if !size.isAccessibilitySize {
+                        EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                    }
                     details
                     Spacer(minLength: 0)
                 }
@@ -39,7 +44,7 @@ struct TaskRow: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .padding(.trailing, -12)
                 .accessibilityLabel("Schedule \(task.title)")
             }
@@ -49,7 +54,7 @@ struct TaskRow: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
         }
         .padding(.vertical, 4)
@@ -67,22 +72,26 @@ struct TaskRow: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
+            // In large text, the time gets a line of its own.
+            let line = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+            line {
                 if let start = task.startMinute, let item = task.timelineItem, day != nil {
-                    Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))").lineLimit(1).layoutPriority(1)
-                    if task.alertMinutesBefore != nil {
-                        Image(systemName: "bell.fill").accessibilityLabel("Alert on")
-                    }
+                    Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))")
+                        .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
                 }
-                if task.repeatRule != nil {
-                    Image(systemName: "repeat").accessibilityLabel("Repeats")
-                }
-                if !task.checklist.isEmpty {
-                    let checked = task.checklist.filter { task.isChecked($0, on: day) }.count
-                    // Not a label, which gets a wide column for its icon in a list.
-                    HStack(spacing: 4) {
-                        Image(systemName: "checklist").accessibilityHidden(true)
-                        Text("\(checked) of \(task.checklist.count)").lineLimit(1)
+                if hasAlert || task.repeatRule != nil || !task.checklist.isEmpty {
+                    HStack(spacing: 8) {
+                        if hasAlert { Image(systemName: "bell.fill").accessibilityLabel("Alert on") }
+                        if task.repeatRule != nil { Image(systemName: "repeat").accessibilityLabel("Repeats") }
+                        if !task.checklist.isEmpty {
+                            let checked = task.checklist.filter { task.isChecked($0, on: day) }.count
+                            // Not a label, which gets a wide column for its icon in a list.
+                            HStack(spacing: 4) {
+                                Image(systemName: "checklist").accessibilityHidden(true)
+                                Text("\(checked) of \(task.checklist.count)").lineLimit(1)
+                            }
+                        }
                     }
                 }
             }
@@ -113,15 +122,18 @@ struct TaskRow: View {
 }
 
 struct EventRow: View {
+    @Environment(\.dynamicTypeSize) private var size
     let event: CalendarEntry
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "calendar")
-                .foregroundStyle(event.color)
-                .frame(width: CardLayout.badge, height: CardLayout.badge)
-                .background(event.color.opacity(0.18), in: .circle)
-                .accessibilityHidden(true)
+            if !size.isAccessibilitySize {
+                Image(systemName: "calendar")
+                    .foregroundStyle(event.color)
+                    .frame(width: CardLayout.badge, height: CardLayout.badge)
+                    .background(event.color.opacity(0.18), in: .circle)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 if !event.isAllDay {
                     Text("\(TimeText.clock(event.start)) – \(TimeText.clock(event.end))")
@@ -154,7 +166,7 @@ struct EmojiBadge: View {
 }
 
 extension View {
-    /// Asks which days to delete. `day` is the day the task was opened from.
+    /// Asks whether to delete a task, and which days of one that repeats. `day` is the day the task was opened from.
     func deleteDialog(
         for task: PlannerTask,
         on day: DayKey?,
@@ -173,8 +185,12 @@ private struct DeleteDialog: ViewModifier {
     let onDelete: () -> Void
 
     func body(content: Content) -> some View {
-        content.confirmationDialog("Delete this repeating task?", isPresented: $isPresented, titleVisibility: .visible) {
-            if let day {
+        let repeats = task.repeatRule != nil
+        content.confirmationDialog(
+            repeats ? "Delete this repeating task?" : "Delete this task?",
+            isPresented: $isPresented, titleVisibility: .visible
+        ) {
+            if repeats, let day {
                 Button("This Day Only", role: .destructive) {
                     Haptics.play(.warning)
                     task.skippedDays.append(day.string)
@@ -190,7 +206,7 @@ private struct DeleteDialog: ViewModifier {
                     }
                 }
             }
-            Button("All Days", role: .destructive) {
+            Button(repeats ? "All Days" : "Delete Task", role: .destructive) {
                 context.remove(task)
                 onDelete()
             }
