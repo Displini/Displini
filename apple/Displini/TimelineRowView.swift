@@ -149,7 +149,10 @@ struct TimelineRowView<Content: View>: View {
             .font(.system(size: 15))
             .fixedSize()
             .frame(width: endEmojiSize, height: endEmojiSize)
-            .background(progress >= 1 ? Color.brand : Color("Track"), in: .circle)
+            // Only the ring has the accent color. A sun can't be seen on a yellow one.
+            .background {
+                Circle().fill(Color("Card")).strokeBorder(progress >= 1 ? Color.brand : Color("Track"), lineWidth: 3)
+            }
             .accessibilityHidden(true)
     }
 
@@ -159,7 +162,7 @@ struct TimelineRowView<Content: View>: View {
                 label(row.start)
                     .foregroundStyle(Color.muted)
                     // Leaves room for the emoji on the line, which is wider than a dot.
-                    .padding(.trailing, isEnd ? 4 : 0)
+                    .padding(.trailing, isEnd ? 8 : 0)
                     .frame(width: timeWidth, alignment: .trailing)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 // The day's first and last line start and stop at their dot.
