@@ -61,8 +61,7 @@ struct SportView: View {
         CardForm {
             if !workouts.isEmpty {
                 Section {
-                    GoalBar(title: "Workouts this week", value: done, goal: max(planned, done), unit: "",
-                            color: .brand)
+                    GoalBar(title: "Workouts this week", symbol: Feature.sport.symbol, value: done, goal: max(planned, done), unit: "")
                 }
             }
             BlockList(kind: .workout, editing: $editing)

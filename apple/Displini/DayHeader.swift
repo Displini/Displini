@@ -118,7 +118,7 @@ struct DayHeader: View {
                     .minimumScaleFactor(0.7)
                     Spacer(minLength: feature == .water ? 36 : 0)
                 }
-                ProgressLine(value: value, goal: goal, color: .brand)
+                ProgressLine(value: value, goal: goal)
             }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

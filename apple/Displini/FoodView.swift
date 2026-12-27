@@ -17,10 +17,10 @@ struct FoodView: View {
         CardForm {
             Section {
                 DayStepper()
-                GoalBar(title: "Calories", value: dayMeals.reduce(0) { $0 + $1.calories }, goal: calorieGoal,
-                        unit: "kcal", color: .brand)
-                GoalBar(title: "Protein", value: dayMeals.reduce(0) { $0 + $1.protein }, goal: proteinGoal,
-                        unit: "g", color: .brand)
+                GoalBar(title: "Calories", symbol: Feature.food.symbol, value: dayMeals.reduce(0) { $0 + $1.calories }, goal: calorieGoal,
+                        unit: "kcal")
+                GoalBar(title: "Protein", symbol: "fish.fill", value: dayMeals.reduce(0) { $0 + $1.protein }, goal: proteinGoal,
+                        unit: "g")
                 LabeledContent("Carbs", value: "\(dayMeals.reduce(0) { $0 + $1.carbs }) g")
                 LabeledContent("Fat", value: "\(dayMeals.reduce(0) { $0 + $1.fat }) g")
             }
