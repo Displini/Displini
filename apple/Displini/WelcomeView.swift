@@ -58,7 +58,8 @@ private struct WelcomeView: View {
             }
             .frame(maxHeight: .infinity)
 
-            Button(action: next) {
+            // Holds on to the step it was drawn for. One tap can arrive twice, which skipped the sleep times.
+            Button { [step] in next(after: step) } label: {
                 Text(step == .extras ? "Start" : "Continue")
                     .fontWeight(.semibold)
                     .frame(maxWidth: .infinity, minHeight: 32)
@@ -146,14 +147,14 @@ private struct WelcomeView: View {
         .tint(.primary)
     }
 
-    private func next() {
+    private func next(after current: Step) {
         Haptics.play(.tap)
-        guard step != .extras else {
+        guard current != .extras else {
             Notifications.reschedule(from: context)
             onFinish()
             return
         }
-        go(to: step.rawValue + 1)
+        go(to: current.rawValue + 1)
     }
 
     private func go(to number: Int) {
