@@ -47,7 +47,7 @@ struct MailView: View {
                             .accessibilityLabel("Disconnect \(account.address)")
                     }
                 }
-                Button("Connect Email", systemImage: "plus") { isConnecting = true }.tint(.primary)
+                Button("Connect Email", systemImage: "plus") { isConnecting = true }.tint(.primary).fullSeparator()
             } header: {
                 Text("Accounts")
             } footer: {
@@ -93,6 +93,7 @@ struct MailView: View {
                     Task { await mail.check(context: context) }
                 }
                 .tint(.primary)
+                .fullSeparator()
             }
         } header: {
             Text("Suggestions")
@@ -202,6 +203,7 @@ private struct SuggestionRow: View {
             }
         }
         .padding(.vertical, 4)
+        .fullSeparator()
     }
 
     private var when: String {
@@ -227,6 +229,11 @@ private struct SuggestionRow: View {
                 && ($0.isAllDay ? nil : $0.start) == suggestion.startMinute
         }
     }
+}
+
+private extension View {
+    /// Starts the line between rows at the row's edge. By default it starts at the first text, after an icon.
+    func fullSeparator() -> some View { alignmentGuide(.listRowSeparatorLeading) { $0[.leading] } }
 }
 
 private struct ConnectMailView: View {
