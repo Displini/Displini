@@ -8,6 +8,7 @@ struct DispliniApp: App {
     private let notifications = NotificationDelegate()
     #if os(iOS)
     private let privacyCover = PrivacyCover()
+    private let watchLink: WatchLink
     #endif
 
     init() {
@@ -20,6 +21,9 @@ struct DispliniApp: App {
         notifications.register()
         #if os(iOS)
         privacyCover.register()
+        watchLink = WatchLink(context: container.mainContext)
+        // Here and not on a screen, because the watch can start the app in the background.
+        watchLink.start()
         #endif
     }
 

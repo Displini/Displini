@@ -1,6 +1,6 @@
 # Displini for Apple devices
 
-A native SwiftUI day planner. One app target runs on iPhone, iPad and Mac.
+A native SwiftUI day planner. One app target runs on iPhone, iPad and Mac, and a second one on Apple Watch.
 
 ## Run it
 
@@ -11,6 +11,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 
 - `DispliniKit/`: the stored models and planner logic, shared by every device. Test it with `swift test`.
 - `Displini/`: the app's screens.
+- `DispliniWatch/`: the Apple Watch app, which is installed along with the iPhone app. `DispliniWatchUITests/` tests it with a sample day.
 - `AssistantCheck/`: tries the assistant's language model on a Mac, without the app.
 - `DispliniUITests/`: adds and completes tasks in a simulator.
 
@@ -31,6 +32,8 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - `-sampleMail` is a launch argument that replaces every mail server with a sample one. Sign in as `sample@example.com` with the password `sample`. It exists only in debug builds.
 - Add `-showsWelcome` to `-resetData` to start with the welcome screens.
 - Connected calendars come from EventKit, which has every account in the device's settings (iCloud, Google, Outlook), so Displini needs no sign-in of its own. Turning one off hides its events everywhere. A `TaskCalendar` is made in Displini and groups tasks; turning it off hides them on the Calendar tab only.
+- The Apple Watch has no store of its own. The iPhone sends it a `WatchPlan` with the coming week, and the watch sends back `WatchTick`s, which `WatchLink` applies like a tap in the app. A tick waits on the watch until a plan comes back that has it, so it also works while the iPhone is away. This needs no paid account, and iCloud sync must leave the watch out.
+- The Watch simulator doesn't support `transferUserInfo`, the queue for when the iPhone is out of reach. Test that on a real watch.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan

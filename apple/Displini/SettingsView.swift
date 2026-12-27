@@ -123,7 +123,7 @@ struct SettingsView: View {
                 if deleteFailed {
                     Text("Your data could not be deleted. Please try again.")
                 } else {
-                    Text("Everything you enter stays on this device. This also signs out of your email.")
+                    Text("Everything you enter stays on this device, and on your Apple Watch if you use Displini there. This also signs out of your email.")
                 }
             }
             Section {

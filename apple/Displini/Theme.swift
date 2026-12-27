@@ -58,6 +58,10 @@ struct AccentColors {
         Color(light: Color(dark), dark: Color(dark.adjusted(towards: .white, contrast: 4, on: nightCard)))
     }
 
+    fileprivate static func night(_ custom: RGB) -> RGB {
+        custom.adjusted(towards: .white, contrast: 2.2, on: nightCard)
+    }
+
     init(_ accent: Accent) {
         (fill, onFill, dark) = (accent.color, .black, accent.dark)
         text = Color(light: accent.dark, dark: accent.color)
@@ -69,7 +73,7 @@ struct AccentColors {
         let page = RGB(hex: "F7F7F9") ?? .white, nightCard = Self.nightCard
         // The empty part of a line or ring is a grey, so a colour that is almost one has to differ more.
         let light = custom.adjusted(towards: .black, contrast: custom.isGray ? 2.2 : 1.3, on: page)
-        let night = custom.adjusted(towards: .white, contrast: 2.2, on: nightCard)
+        let night = Self.night(custom)
         let dark = custom.adjusted(towards: .black, contrast: 4.5, on: page)
         fill = Color(light: Color(light), dark: Color(night))
         onFill = Color(light: Color(light.text), dark: Color(night.text))
@@ -95,6 +99,12 @@ final class Theme {
     /// The name of an `Accent`, or the six digits of someone's own colour.
     private(set) var choice = Accent.blue.rawValue
     private(set) var colors = AccentColors(.blue)
+
+    /// The accent colour on a black background, for the watch.
+    var nightHex: String {
+        if let accent = Accent(rawValue: choice) { return accent.hexes.color }
+        return AccentColors.night(RGB(hex: choice) ?? .white).hex
+    }
 
     /// Set only for someone's own colour.
     var customHex: String? { Accent(rawValue: choice) == nil ? choice : nil }
