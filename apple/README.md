@@ -11,6 +11,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 
 - `DispliniKit/`: the stored models and planner logic, shared by every device. Test it with `swift test`.
 - `Displini/`: the app's screens.
+- `DispliniWidgets/`: the widgets for the home and lock screen of iPhone and iPad.
 - `AssistantCheck/`: tries the assistant's language model on a Mac, without the app.
 - `DispliniUITests/`: adds and completes tasks in a simulator.
 
@@ -26,6 +27,9 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - `-noLanguageModel` is a launch argument that acts like a device without Apple Intelligence, for the UI tests.
 - On iPhone and iPad the four tabs are pages, so all of them stay alive next to each other. Anything that must happen on one tab only can't rely on `onAppear`. They sit in a horizontal `ScrollView`, because a paged `TabView` crashed when an iPad rotated.
 - `Color("AccentText")` is the brand blue for text. The accent color itself is too light to read on a light page.
+- Widgets never open the task database. `WidgetUpdates.write` makes a small summary in an app group after each save, and what someone ticks off waits there until the app opens. An alert for that task can therefore still go off.
+- Anyone can see a home screen, so medication only counts in a widget's progress and cycle entries stay out. `WidgetUpdates` decides this.
+- Because the app has an app group, SwiftData would by itself open a new and empty database there. `makeContainer` therefore names the place of the database.
 - Give feedback through `Haptics.play`, which follows the setting.
 - Email is read over IMAP, straight from the device to the mail server, with an app password from the keychain. The inbox is opened read-only. Nothing from an email reaches a day until the person taps Add, and a date found by the language model counts only if the email itself contains it (`DateMentions`). Without the model, `AppointmentFinder` finds appointments by rules.
 - `-sampleMail` is a launch argument that replaces every mail server with a sample one. Sign in as `sample@example.com` with the password `sample`. It exists only in debug builds.
@@ -41,7 +45,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 4. **AI**: on every device it tells what is left and when there is time, plans reminders and missed tasks, and reads a typed line such as "Dentist tomorrow 14:00". Where Apple Intelligence is available it also answers free questions, and proposes to add, move, finish or delete. Built.
 5. **Trackers**: work, school, cycle, medication, water, food, sport, sleep and journal, with statistics and settings. Built.
 6. **Events from email**: suggests appointments, reservations, tickets and online meetings (Teams, Zoom, Google Meet, Webex) from iCloud, Gmail and other IMAP inboxes. Built. Outlook needs an app registration at Microsoft first.
-7. **Widgets**.
+7. **Widgets**: what is next today with tick boxes, and water. Built.
 8. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
 9. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
 10. **TestFlight and the App Store.** Needs the same paid account.
