@@ -6,7 +6,12 @@ import SwiftUI
 /// Rows have no space between them, so their pieces of bar join into one line.
 struct TimelineRowView<Content: View>: View {
     let row: TimelineRow
-    let moment: DayMoment
+    /// How much of this row's piece of the line is full.
+    let progress: Double
+    /// The time now, if the line ends in this row.
+    let currentMinute: Int?
+    /// Whether it is going on now. More rows can be, when they overlap.
+    let isCurrent: Bool
     let isFirst: Bool
     let isLast: Bool
     let showsStart: Bool
@@ -19,8 +24,6 @@ struct TimelineRowView<Content: View>: View {
     private let timeWidth = 54.0
     private let barWidth = 5.0
     @ScaledMetric(relativeTo: .headline) private var titleLine = CardLayout.titleLine
-
-    private var progress: Double { moment.progress(of: row) }
 
     var body: some View {
         switch row.content {
@@ -37,7 +40,7 @@ struct TimelineRowView<Content: View>: View {
             content
                 .background {
                     // Only what is going on now gets a card, so it stands out without a colour.
-                    if currentMinute != nil, !row.isGap { Color.clear.cardBackground() }
+                    if isCurrent, !row.isGap { Color.clear.cardBackground() }
                 }
                 .padding(.vertical, row.isGap ? 0 : 4)
                 .padding(.leading, row.isGap ? 12 : 0)
@@ -125,12 +128,6 @@ struct TimelineRowView<Content: View>: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-    }
-
-    /// Set only for the row that the current time falls in.
-    private var currentMinute: Int? {
-        guard case .today(let minute) = moment, minute >= row.start, minute < row.end else { return nil }
-        return minute
     }
 
     private func label(_ minute: Int) -> some View {

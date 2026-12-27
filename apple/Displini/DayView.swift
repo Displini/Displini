@@ -98,6 +98,8 @@ struct DayView: View {
             sleep: sleepPlan?.bedtime
         )
         let allDayItems = items.filter { $0.start == nil }
+        let moment = moment(at: now)
+        let line = moment.line(through: rows)
 
         return ScrollViewReader { scroll in
             ScrollView {
@@ -120,7 +122,9 @@ struct DayView: View {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         TimelineRowView(
                             row: row,
-                            moment: moment(at: now),
+                            progress: line.fill(ofRow: index),
+                            currentMinute: line.isMoving && line.index == index ? moment.minute : nil,
+                            isCurrent: moment.isDuring(row),
                             isFirst: index == 0,
                             isLast: index == rows.count - 1,
                             // "Wake up" right above it already shows the time.
@@ -144,7 +148,7 @@ struct DayView: View {
                 .frame(maxWidth: .infinity)
             }
             .onAppear {
-                guard scrollsToNow, case .today(let minute) = moment(at: now) else { return }
+                guard scrollsToNow, case .today(let minute) = moment else { return }
                 scroll.scrollTo(rows.first { $0.end > minute }?.id, anchor: .center)
             }
         }
@@ -237,6 +241,23 @@ enum DayMoment: Equatable {
         case .past: 1
         case .today(let minute): Timeline.progress(of: row, at: minute)
         case .future: 0
+        }
+    }
+
+    /// Only for today.
+    var minute: Int? {
+        if case .today(let minute) = self { minute } else { nil }
+    }
+
+    func isDuring(_ row: TimelineRow) -> Bool {
+        minute.map { $0 >= row.start && $0 < row.end } ?? false
+    }
+
+    func line(through rows: [TimelineRow]) -> TimelineLine {
+        switch self {
+        case .past: TimelineLine(index: rows.count, progress: 1, isMoving: false)
+        case .today(let minute): Timeline.line(through: rows, at: minute)
+        case .future: TimelineLine(index: -1, progress: 0, isMoving: false)
         }
     }
 }
