@@ -60,6 +60,13 @@ public struct PlannerSnapshot: Sendable {
             self.entries = entries.sorted { ($0.start ?? -1) < ($1.start ?? -1) }
         }
 
+        /// Only what is in one part of the day, or lasts all day.
+        func only(_ part: TimeSpan) -> Day {
+            Day(day: day, wake: max(wake, part.start), bedtime: min(bedtime, part.end), entries: entries.filter { entry in
+                entry.span.map { $0.start < part.end && part.start < $0.end } ?? true
+            })
+        }
+
         /// The free time between waking up and going to bed, after `now` when this day is today.
         public func freeTime(now: WallTime, adding taken: [TimeSpan] = [], minimum: Int = 15) -> [TimeSpan] {
             guard day >= now.day else { return [] }

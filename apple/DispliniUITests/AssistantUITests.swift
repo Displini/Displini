@@ -21,6 +21,11 @@ final class AssistantUITests: XCTestCase {
         send("Lunch tomorrow 14:00", in: app)
         XCTAssertTrue(app.staticTexts["At the same time as Dentist"].firstMatch.waitForExistence(timeout: 5))
 
+        // An answer in words does the same as the buttons.
+        send("No, at 16:00 instead", in: app)
+        send("yes", in: app)
+        XCTAssertTrue(app.staticTexts["Done."].firstMatch.waitForExistence(timeout: 5))
+
         // Clear words work without the language model.
         send("What do I have tomorrow?", in: app)
         XCTAssertTrue(starting("Tomorrow, you have", in: app).waitForExistence(timeout: 5))

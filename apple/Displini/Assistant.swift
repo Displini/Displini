@@ -65,9 +65,26 @@ final class Assistant {
             let reply = try await model.answer(question, about: snapshot, history: history, pending: pending) { show($0) }
             var maker = ProposalMaker(snapshot: snapshot) { planner.day($0) }
             let isDutch = OnDeviceModel.isDutch(question)
+            let spokenDays = SpokenTime(question, today: snapshot.now.day).days
             let ready = ReadyAnswers(now: snapshot.now, isDutch: isDutch, clock: TimeText.clock)
             switch reply {
             case .text(let text): show(text)
+            case .left: show((spokenDays.isEmpty ? [day] : spokenDays).map { ready.left(on: planner.day($0)) }.joined(separator: "\n\n"))
+            case .wasDone: show(ready.wasDone(question, in: snapshot) ?? AssistantWords.explain(.nothing, isDutch))
+            case .quietestDay, .busiestDay:
+                var isQuietest = false
+                if case .quietestDay = reply { isQuietest = true }
+                show(ready.compare((0..<7).map { planner.day(snapshot.now.day.adding(days: $0)) }, quietest: isQuietest))
+            case .makeRoom:
+                maker.makeRoom(on: max(spokenDays.first ?? day, snapshot.now.day))
+                show(AssistantWords.makeRoom(isEmpty: maker.proposals.isEmpty, isDutch), maker.proposals)
+            case .help: show(ready.abilities)
+            case .accept:
+                for proposal in pending { accept(proposal, context: context) }
+                show(isDutch ? "Gedaan." : "Done.")
+            case .dismiss:
+                for index in messages.indices { messages[index].proposals.removeAll(where: pending.contains) }
+                show(isDutch ? "Oké, ik laat het zo." : "Okay, I'll leave it as it is.")
             case .planDay:
                 maker.plan(snapshot.missed + snapshot.reminders, on: max(day, snapshot.now.day), limit: 6)
                 show(AssistantWords.planDay(isEmpty: maker.proposals.isEmpty, isDutch), maker.proposals)
@@ -81,7 +98,7 @@ final class Assistant {
                 if case .freeTime = reply { isFreeTime = true }
                 show(ready.overview(
                     (spoken.days.isEmpty ? [day] : spoken.days).map(planner.day),
-                    showsFreeTime: isFreeTime, length: spoken.duration
+                    showsFreeTime: isFreeTime, length: spoken.duration, part: spoken.part
                 ))
             case .changes(let requests):
                 maker.add(requests, question: question, defaultDuration: Setting.newTaskDuration, pending: pending)

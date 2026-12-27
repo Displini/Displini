@@ -15,18 +15,21 @@ public struct ReadyAnswers {
 
     // MARK: Days
 
-    /// What is on some days, or when there is time. `length` is what should fit, in minutes.
-    public func overview(_ days: [PlannerSnapshot.Day], showsFreeTime: Bool, length: Int?) -> String {
-        days.map { day in
+    /// What is on some days, or when there is time. `length` is what should fit, in minutes, and `part` the only part
+    /// of the days that matters.
+    public func overview(_ days: [PlannerSnapshot.Day], showsFreeTime: Bool, length: Int?, part: TimeSpan? = nil) -> String {
+        days.map { whole in
             var lines: [String] = []
-            let name = name(day.day)
+            let day = part.map(whole.only) ?? whole
+            let between = part.map { isDutch ? " tussen \(clock($0.start)) en \(clock($0.end))" : " between \(clock($0.start)) and \(clock($0.end))" }
+            let name = name(day.day) + (between ?? "")
             if showsFreeTime {
                 let free = day.freeTime(now: now, minimum: max(length ?? 30, 5))
                 let isWholeDay = day.entries.isEmpty
                 if free.isEmpty {
                     lines.append(isDutch ? "\(name) heb je daar geen ruimte meer voor." : "\(name) has no room left for that.")
                 } else if isWholeDay {
-                    lines.append(isDutch ? "Ja, \(name.lowercased()) is helemaal vrij." : "Yes, \(inSentence(name)) is completely free.")
+                    lines.append(isDutch ? "Ja, \(inSentence(name)) is helemaal vrij." : "Yes, \(inSentence(name)) is completely free.")
                 } else {
                     lines.append(isDutch ? "\(name) heb je tijd:" : "\(name), you have time:")
                     lines += free.map { "• \(clock($0.start)) – \(clock($0.end))" }
@@ -37,9 +40,7 @@ public struct ReadyAnswers {
             } else {
                 lines.append(isDutch ? "\(name) heb je:" : "\(name), you have:")
             }
-            lines += day.entries.map { entry in
-                "• \(entry.start.map { "\(clock($0))  " } ?? "")\(entry.title)\(entry.isDone ? " ✓" : "")"
-            }
+            lines += day.entries.map(line)
             return lines.joined(separator: "\n")
         }.joined(separator: "\n\n")
     }
@@ -57,7 +58,83 @@ public struct ReadyAnswers {
         return "\(weekdays[day.weekdayIndex]) \(day.day) \(months[day.month - 1])"
     }
 
-    private func inSentence(_ name: String) -> String { ["Today", "Tomorrow"].contains(name) ? name.lowercased() : name }
+    private func inSentence(_ name: String) -> String {
+        isDutch || ["Today", "Tomorrow"].contains(where: name.hasPrefix) ? name.prefix(1).lowercased() + name.dropFirst() : name
+    }
+
+    /// The day with the least or the most planned, by hours.
+    public func compare(_ days: [PlannerSnapshot.Day], quietest: Bool) -> String {
+        func minutes(_ day: PlannerSnapshot.Day) -> Int { day.entries.compactMap(\.span).reduce(0) { $0 + $1.end - $1.start } }
+        let ahead = days.filter { $0.day >= now.day }.prefix(7)
+        guard let wanted = (quietest ? ahead.map(minutes).min() : ahead.map(minutes).max()) else {
+            return isDutch ? "Er staat nog niets gepland." : "Nothing is planned yet."
+        }
+        let chosen = ahead.filter { minutes($0) == wanted }
+        if wanted == 0 {
+            guard chosen.count < ahead.count else { return isDutch ? "De komende 7 dagen zijn nog helemaal leeg." : "The next 7 days are still empty." }
+            let title = isDutch ? "Op deze dagen heb je nog niets gepland:" : "You have nothing planned yet on:"
+            return ([title] + chosen.map { "• \(name($0.day))" }).joined(separator: "\n")
+        }
+        guard let day = chosen.first else { return "" }
+        let title = isDutch
+            ? "\(name(day.day)) is de \(quietest ? "rustigste" : "drukste") van de komende 7 dagen:"
+            : "\(name(day.day)) is the \(quietest ? "quietest" : "busiest") of the next 7 days:"
+        return ([title] + day.entries.map(line)).joined(separator: "\n")
+    }
+
+    private func line(_ entry: PlannerSnapshot.Entry) -> String {
+        "• \(entry.start.map { "\(clock($0))  " } ?? "")\(entry.title)\(entry.isDone ? " ✓" : "")"
+    }
+
+    /// How many tasks are still open on a day, and which.
+    public func left(on day: PlannerSnapshot.Day) -> String {
+        let open = day.entries.filter { $0.taskID != nil && !$0.isDone }
+        let when = inSentence(name(day.day))
+        guard !open.isEmpty else {
+            return isDutch ? "Je hebt \(when) geen open taken meer." : "You have no open tasks left \(on(day.day))."
+        }
+        let title = isDutch
+            ? "Je hebt \(when) nog \(open.count) \(open.count == 1 ? "taak" : "taken") open:"
+            : "You have \(open.count) \(open.count == 1 ? "task" : "tasks") left \(on(day.day)):"
+        return ([title] + open.map(line)).joined(separator: "\n")
+    }
+
+    private func on(_ day: DayKey) -> String {
+        let name = inSentence(name(day))
+        return ["today", "tomorrow"].contains(name) ? name : "on \(name)"
+    }
+
+    /// Whether the tasks that the question names are done, or nil when it names none.
+    public func wasDone(_ question: String, in snapshot: PlannerSnapshot) -> String? {
+        let asked = SpokenTime(question, today: now.day).days
+        let days = snapshot.days.filter { asked.isEmpty ? $0.day == now.day : asked.contains($0.day) }.flatMap(\.entries)
+        let named = (days + snapshot.missed + snapshot.reminders).filter { $0.source != .event && ProposalMaker.names([$0.title], in: question) }
+        guard !named.isEmpty else { return nil }
+        return named.prefix(5).map { entry in
+            if entry.isDone { return isDutch ? "Ja, \u{201C}\(entry.title)\u{201D} is afgevinkt." : "Yes, \u{201C}\(entry.title)\u{201D} is ticked off." }
+            return isDutch ? "Nog niet, \u{201C}\(entry.title)\u{201D} staat nog open." : "Not yet, \u{201C}\(entry.title)\u{201D} is still open."
+        }.joined(separator: "\n")
+    }
+
+    public var abilities: String {
+        isDutch ? """
+            Dit kan ik voor je doen:
+            • Plannen: \u{201C}Tandarts dinsdag om 14:00\u{201D}
+            • Verplaatsen, afvinken of verwijderen: \u{201C}Verplaats sporten naar vrijdag\u{201D}
+            • Vertellen wat er is: \u{201C}Wat heb ik morgen?\u{201D} of \u{201C}Wanneer ben ik vrij?\u{201D}
+            • Je dag rustiger maken: \u{201C}Ik heb te veel te doen vandaag\u{201D}
+            • Water noteren en terugkijken: \u{201C}Hoe was mijn week?\u{201D}
+            Ik verander pas iets als jij het goedkeurt.
+            """ : """
+            Here is what I can do:
+            • Plan things: \u{201C}Dentist Tuesday at 14:00\u{201D}
+            • Move, finish or delete: \u{201C}Move the gym to Friday\u{201D}
+            • Tell you what's on: \u{201C}What do I have tomorrow?\u{201D} or \u{201C}When am I free?\u{201D}
+            • Make a day lighter: \u{201C}I have too much to do today\u{201D}
+            • Log water and look back: \u{201C}How was my week?\u{201D}
+            Nothing changes until you say yes.
+            """
+    }
 
     // MARK: Tasks
 
@@ -139,7 +216,10 @@ public struct ReadyAnswers {
                 : (isDutch ? "Je hebt je doel gehaald!" : "You reached your goal!")
             let average = isDutch
                 ? "Gemiddeld deze week: \(write(value.average)) per dag." : "Average this week: \(write(value.average)) a day."
-            return "\(start) \(end)\n\(average)"
+            // A question for yes or no gets that first.
+            let first = ProposalMaker.plain(question).split(separator: " ").first.map(String.init) ?? ""
+            let isYesOrNo = ["have", "did", "am", "is", "heb", "ben"].contains(first) && left > 0
+            return (isYesOrNo ? (isDutch ? "Nog niet. " : "Not yet. ") : "") + "\(start) \(end)\n\(average)"
         }
         if !words.isDisjoint(with: ["steps", "step", "stappen", "stappendoel"]) { return line(week.steps, String.init, ("steps", "stappen")) }
         if !words.isDisjoint(with: ["calories", "kcal", "calorieen", "eaten", "gegeten"]) {

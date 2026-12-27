@@ -16,13 +16,23 @@ public struct SpokenTime: Hashable, Sendable {
     public private(set) var repeats: RepeatRule?
     /// The morning, afternoon or evening, when no exact time was named.
     public private(set) var part: TimeSpan?
+    /// The person named several days for the same thing, such as "Tuesday and Thursday".
+    public private(set) var listsDays = false
+    /// How many days of the week something should be on.
+    public private(set) var perWeek: Int?
+    /// "Before bed", so as late as possible.
+    public private(set) var isBeforeBed = false
+    /// A morning hour that can also be meant for the evening, such as "at 6".
+    public private(set) var isVague = false
     /// The text without the words above.
     public private(set) var rest = ""
 
     public init(_ text: String, today: DayKey) {
         var left = text
-        readPart(text)
+        readPart(&left)
+        writeClock(&left)
         readShift(&left)
+        readPerWeek(&left)
         readRepeats(&left)
         readRange(&left)
         readDuration(&left)
@@ -37,7 +47,40 @@ public struct SpokenTime: Hashable, Sendable {
 
     // MARK: Changes and repeats
 
-    private mutating func readPart(_ text: String) {
+    /// Dinner at 7 is in the evening.
+    private var isEveningThing = false
+
+    private mutating func readPart(_ text: inout String) {
+        isEveningThing = text.firstMatch(
+            #"(?<!\w)(?:dinner|diner|avondeten|uit eten|borrel|drinks|movie|film|bioscoop|cinema|concert|date night)(?!\w)"#
+        ) != nil
+        if let match = text.firstMatch(#"(?<!\w)(?:before (?:i go to )?(?:bed|bedtime|sleeping)|voor (?:het slapen\s*gaan|het slapen|bedtijd|ik ga slapen))(?!\w)"#) {
+            isBeforeBed = true
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
+        // "'s Ochtends" says when, and doesn't belong in a title.
+        if let match = text.firstMatch(#"(?<!\w)['’]s\s+(ochtend|morgen|middag|avond)s(?!\w)"#) {
+            part = switch match[1].lowercased() {
+            case "ochtend", "morgen": TimeSpan(start: 8 * 60, end: 12 * 60)
+            case "middag": TimeSpan(start: 13 * 60, end: 18 * 60)
+            default: TimeSpan(start: 18 * 60, end: 23 * 60)
+            }
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
+        let moments: [(String, TimeSpan)] = [
+            (#"(?<!\w)(?:after|na) (?:work|het werk|school)(?!\w)"#, TimeSpan(start: 17 * 60 + 30, end: 23 * 60)),
+            (#"(?<!\w)(?:after|na) (?:dinner|het eten|het avondeten)(?!\w)"#, TimeSpan(start: 19 * 60, end: 23 * 60)),
+            (#"(?<!\w)(?:before|voor) (?:work|het werk)(?!\w)"#, TimeSpan(start: 6 * 60, end: 9 * 60)),
+            (#"(?<!\w)(?:(?:during|in|tijdens) (?:my |the |mijn |de )?(?:lunch break|lunchpauze|lunch)|at lunchtime)(?!\w)"#, TimeSpan(start: 12 * 60, end: 14 * 60)),
+        ]
+        for (pattern, span) in moments {
+            guard let match = text.firstMatch(pattern) else { continue }
+            part = span
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
         let parts: [(String, TimeSpan)] = [
             (#"(?:tonight|evening|vanavond|avond)(?!\w)"#, TimeSpan(start: 18 * 60, end: 23 * 60)),
             (#"(?:afternoon|middag)(?!\w)"#, TimeSpan(start: 13 * 60, end: 18 * 60)),
@@ -62,6 +105,20 @@ public struct SpokenTime: Hashable, Sendable {
         }
     }
 
+    /// "3 times a week" repeats, and "in my week" is for the coming days.
+    private mutating func readPerWeek(_ text: inout String) {
+        let amounts = ["two": 2, "twee": 2, "three": 3, "drie": 3, "four": 4, "vier": 4, "five": 5, "vijf": 5]
+        if let match = text.firstMatch(#"(?<!\w)(?:(\d|two|twee|three|drie|four|vier|five|vijf|a few|een paar)\s*(?:times|x|keer)|twice)\s+(a|per|this|deze|in de|the)\s+week(?!\w)"#) {
+            let amount = match[1].lowercased()
+            perWeek = min(max(amount.isEmpty ? 2 : Int(amount) ?? amounts[amount] ?? 3, 1), 7)
+            if ["a", "per", "in de"].contains(match[2].lowercased()) { repeats = .weekly }
+            text.replaceSubrange(match.range, with: " ")
+        } else if let match = text.firstMatch(#"(?<!\w)(?:in(?:to)? my week|in mijn week)(?!\w)"#) {
+            perWeek = 3
+            text.replaceSubrange(match.range, with: " ")
+        }
+    }
+
     private mutating func readRepeats(_ text: inout String) {
         let every = #"(?<!\w)(?:every|each|elke|iedere)\s+"#
         let rules: [(String, RepeatRule)] = [
@@ -79,8 +136,13 @@ public struct SpokenTime: Hashable, Sendable {
             text.replaceSubrange(match.range, with: " ")
             return
         }
-        // "Every Monday" also names the day, so only the first word goes.
         let names = Self.weekdays.joined().joined(separator: "|")
+        // "Mondays" is every Monday.
+        while let match = text.firstMatch(#"(?<!\w)(?:['’]s\s+)?("# + names + #")s(?!\w)"#) {
+            repeats = .weekly
+            text.replaceSubrange(match.range, with: match[1])
+        }
+        // "Every Monday" also names the day, so only the first word goes.
         if let match = text.firstMatch(every + "(?=" + names + ")") {
             repeats = .weekly
             text.replaceSubrange(match.range, with: " ")
@@ -88,6 +150,46 @@ public struct SpokenTime: Hashable, Sendable {
     }
 
     // MARK: Times
+
+    private static let hourWords = [
+        ["one", "een", "één"], ["two", "twee"], ["three", "drie"], ["four", "vier"], ["five", "vijf"], ["six", "zes"],
+        ["seven", "zeven"], ["eight", "acht"], ["nine", "negen"], ["ten", "tien"], ["eleven", "elf"], ["twelve", "twaalf"],
+    ]
+
+    /// Writes "half 3", "kwart over 5" and "at five" with numbers, so everything after this can read them.
+    private func writeClock(_ text: inout String) {
+        let word = Self.hourWords.joined().joined(separator: "|")
+        let hour = #"(\d{1,2}|"# + word + #")(?![\w:.]*\d)(?!\w)"#
+        let few = #"(5|10|20|vijf|tien|twintig|five|ten|twenty)"#
+        let notAnAmount = #"(?!\s*(?:lit|l\b|ml|kilo|kg|gram|min))"#
+        func number(_ name: String) -> Int {
+            let name = name.lowercased()
+            if ["twintig", "twenty"].contains(name) { return 20 }
+            return Int(name) ?? (Self.hourWords.firstIndex { $0.contains(name) }.map { $0 + 1 } ?? 0)
+        }
+        func replace(_ pattern: String, _ minute: (Match) -> Int) {
+            while let match = text.firstMatch(pattern) {
+                let total = (minute(match) + 12 * 60) % (12 * 60)
+                let hour = total / 60 == 0 ? 12 : total / 60
+                text.replaceSubrange(match.range, with: String(format: "%d:%02d", hour, total % 60))
+            }
+        }
+        // In Dutch, half 3 is half an hour before 3.
+        replace(#"(?<!\w)"# + few + #"\s+(voor|over)\s+half\s+"# + hour) {
+            number($0[3]) * 60 - 30 + ($0[2].lowercased() == "voor" ? -1 : 1) * number($0[1])
+        }
+        replace(#"(?<!\w)half\s+"# + hour + notAnAmount) { number($0[1]) * 60 - 30 }
+        replace(#"(?<!\w)half\s+past\s+"# + hour) { number($0[1]) * 60 + 30 }
+        replace(#"(?<!\w)(?:a\s+)?(?:quarter|kwart)\s+(past|after|to|over|voor)\s+"# + hour) {
+            number($0[2]) * 60 + (["to", "voor"].contains($0[1].lowercased()) ? -15 : 15)
+        }
+        replace(#"(?<=\b(?:at|om)\s)"# + few + #"\s+(past|to|over|voor)\s+"# + hour) {
+            number($0[3]) * 60 + (["to", "voor"].contains($0[2].lowercased()) ? -1 : 1) * number($0[1])
+        }
+        // "At one shop" is no time, so what comes next has to fit.
+        let next = #"(?=\s*(?:$|[,.!?;]|(?:uur|o'clock|am|pm|on|op|tomorrow|today|tonight|morgen|vandaag|vanavond|for|voor|with|met)\b))"#
+        replace(#"(?<=\b(?:at|om)\s)("# + word + ")" + next) { number($0[1]) * 60 }
+    }
 
     private static let clock = #"(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|uur|u|h|o'clock)?"#
 
@@ -101,8 +203,8 @@ public struct SpokenTime: Hashable, Sendable {
         let joinsNumbers = ["and", "en"].contains(match[5].lowercased()) && match[1].isEmpty
         guard isTime, !joinsNumbers else { return }
         let firstHalf = match[4].isEmpty && ["am", "pm"].contains(match[8].lowercased()) ? match[8] : match[4]
-        guard let start = Self.minute(match[2], match[3], firstHalf),
-              var end = Self.minute(match[6], match[7], match[8]) else { return }
+        guard let start = minute(match[2], match[3], firstHalf),
+              var end = minute(match[6], match[7], match[8]) else { return }
         if end <= start, end + 12 * 60 > start, end < 12 * 60 { end += 12 * 60 }
         guard end > start else { return }
         times = [start]
@@ -147,7 +249,10 @@ public struct SpokenTime: Hashable, Sendable {
         ]
         for pattern in patterns {
             while let match = text.firstMatch(pattern) {
-                if let minute = Self.minute(match[1], match[2], match[3]) { times.append(minute) }
+                if let minute = minute(match[1], match[2], match[3]) {
+                    times.append(minute)
+                    isVague = times.count == 1 && match[1].count == 1 && match[3].lowercased() != "am" && (6 * 60..<9 * 60).contains(minute)
+                }
                 text.replaceSubrange(match.range, with: " ")
             }
         }
@@ -162,7 +267,7 @@ public struct SpokenTime: Hashable, Sendable {
         }
     }
 
-    private static func minute(_ hourText: String, _ minuteText: String, _ half: String) -> Int? {
+    private func minute(_ hourText: String, _ minuteText: String, _ half: String) -> Int? {
         guard var hour = Int(hourText), hour < 24 else { return nil }
         let minute = Int(minuteText) ?? 0
         guard minute < 60 else { return nil }
@@ -170,7 +275,12 @@ public struct SpokenTime: Hashable, Sendable {
         case "am": if hour == 12 { hour = 0 }
         case "pm": if hour < 12 { hour += 12 }
         // Few people plan something at 3 at night, and those can type 03:00.
-        default: if (1...5).contains(hour), !hourText.hasPrefix("0") { hour += 12 }
+        default:
+            guard !hourText.hasPrefix("0") else { break }
+            let isEvening = part.map { $0.start >= 17 * 60 } ?? false
+            let isMorning = part.map { $0.end <= 12 * 60 } ?? false
+            if (1...5).contains(hour), !isMorning { hour += 12 }
+            if (6...11).contains(hour), isEvening || isBeforeBed || (isEveningThing && hour < 10 && !isMorning) { hour += 12 }
         }
         return hour * 60 + minute
     }
@@ -191,13 +301,13 @@ public struct SpokenTime: Hashable, Sendable {
     private static let part = #"(?:\s*(?:ochtend|morgen|middag|avond|nacht|morning|afternoon|evening|night))?"#
 
     private mutating func readDays(_ text: inout String, today: DayKey) {
-        var found: [(position: Int, day: DayKey)] = []
+        var found: [(position: Int, end: Int, day: DayKey)] = []
         func take(_ pattern: String, _ read: (Match) -> DayKey?) {
             while let match = text.firstMatch(pattern) {
                 let position = text.distance(from: text.startIndex, to: match.range.lowerBound)
-                if let day = read(match) { found.append((position, day)) }
-                // Keeps every later position the same.
                 let length = text.distance(from: match.range.lowerBound, to: match.range.upperBound)
+                if let day = read(match) { found.append((position, position + length, day)) }
+                // Keeps every later position the same.
                 text.replaceSubrange(match.range, with: String(repeating: " ", count: length))
             }
         }
@@ -217,7 +327,7 @@ public struct SpokenTime: Hashable, Sendable {
         take(#"(?<!\w)(?:the day after tomorrow|day after tomorrow|overmorgen)"# + Self.part + #"(?!\w)"#) { _ in
             today.adding(days: 2)
         }
-        take(#"(?<!\w)(?<!goede )(?<!goeden )(?:tomorrow|morgen)"# + Self.part + #"(?!\w)"#) { _ in today.adding(days: 1) }
+        take(#"(?<!\w)(?<!goede )(?<!goeden )(?:tomorrow|tomorow|tommorow|tommorrow|tmrw|tmr|morgen)"# + Self.part + #"(?!\w)"#) { _ in today.adding(days: 1) }
         take(#"(?<!\w)(?:yesterday|gisteren)"# + Self.part + #"(?!\w)"#) { _ in today.adding(days: -1) }
         take(#"(?<!\w)(?:today|tonight|vandaag|vanochtend|vanmorgen|vanmiddag|vanavond|this (?:morning|afternoon|evening))(?!\w)"#) { _ in
             today
@@ -246,8 +356,18 @@ public struct SpokenTime: Hashable, Sendable {
             return match.isNext ? saturday.adding(days: 7) : saturday
         }
         take(#"(?<!\w)(?:next week|volgende week)(?!\w)"#) { _ in today.adding(days: 7 - today.weekdayIndex) }
-        for item in found.sorted(by: { $0.position < $1.position }) where !days.contains(item.day) {
-            days.append(item.day)
+        found.sort { $0.position < $1.position }
+        for item in found where !days.contains(item.day) { days.append(item.day) }
+        // Only "and" or a comma between them, so not "from Tuesday to Thursday".
+        let characters = Array(text)
+        let gaps = zip(found, found.dropFirst()).map { String(characters[min($0.end, $1.position)..<$1.position]) }
+        listsDays = days.count > 1 && gaps.allSatisfy { $0.firstMatch(#"^\s*(?:,|&|\+|and|en|,\s*and)\s*$"#) != nil }
+        if listsDays {
+            for (item, gap) in zip(found, gaps).reversed() {
+                let start = text.index(text.startIndex, offsetBy: item.end)
+                let end = text.index(start, offsetBy: gap.count)
+                text.replaceSubrange(start..<end, with: " ")
+            }
         }
     }
 

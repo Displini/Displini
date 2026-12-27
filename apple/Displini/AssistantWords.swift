@@ -29,6 +29,15 @@ enum AssistantWords {
             : "This is still open and fits into your free time. Want to do something else too? Type it, and I'll find time for it."
     }
 
+    static func makeRoom(isEmpty: Bool, _ isDutch: Bool) -> String {
+        if isEmpty {
+            return isDutch
+                ? "Ik zie niets dat vanzelf kan wachten. Wat er staat is belangrijk, herhaalt zich, of komt uit een gekoppelde agenda."
+                : "I don't see anything that can simply wait. What is there is important, repeats, or comes from a connected calendar."
+        }
+        return isDutch ? "Dit lijkt me niet dringend. Zal ik het naar een andere dag verplaatsen?" : "This doesn't look urgent. Shall I move it to another day?"
+    }
+
     static func explain(_ problem: ProposalMaker.Problem, _ isDutch: Bool) -> String {
         switch problem {
         case .notFound(let title):

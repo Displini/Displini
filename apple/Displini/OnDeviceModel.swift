@@ -24,6 +24,9 @@ final class OnDeviceModel {
         case planDay, review, agenda, freeTime, tracker, priorities
         /// The answer to "When is…?", for a title from the planner.
         case time
+        case left, wasDone, quietestDay, busiestDay, makeRoom, help
+        /// The person answered the suggestions with "yes" or "no".
+        case accept, dismiss
     }
 
     enum Failure: Error {
@@ -61,6 +64,14 @@ final class OnDeviceModel {
             guard kind == .moveTask, let last = pending.last else { return nil }
             return .changes([AssistantRequest(kind: kind, title: last.title)])
         }
+        if let last = pending.last {
+            switch SpokenGoal.response(question) {
+            case .yes: return .accept
+            case .no: return .dismiss
+            case .change: return .changes([AssistantRequest(kind: .moveTask, title: last.title)])
+            case nil: break
+            }
+        }
         return switch SpokenGoal(question) {
         case .review: .review
         case .agenda: .agenda
@@ -68,12 +79,19 @@ final class OnDeviceModel {
         case .tracker: .tracker
         case .priorities: .priorities
         case .time: ReadyAnswers(now: snapshot.now, isDutch: false) { _ in "" }.times(of: question, in: snapshot) == nil ? nil : .time
+        case .planDay: .planDay
+        case .left: .left
+        case .wasDone: ReadyAnswers(now: snapshot.now, isDutch: false) { _ in "" }.wasDone(question, in: snapshot) == nil ? nil : .wasDone
+        case .quietestDay: .quietestDay
+        case .busiestDay: .busiestDay
+        case .makeRoom: .makeRoom
+        case .help: .help
         case .logWater: .changes([AssistantRequest(kind: .logWater)])
         case .move: change(.moveTask)
         case .finish: change(.finishTask)
         case .delete: change(.deleteTask)
         case nil: SpokenGoal.soundsDone(question) ? change(.finishTask) : nil
-        case .remind, .question, .advice: nil
+        case .add, .remind, .question, .advice: nil
         }
     }
 
@@ -113,9 +131,12 @@ final class OnDeviceModel {
         case .move: return .moveTask
         case .finish: return .finishTask
         case .delete: return .deleteTask
+        case .add: return .addTask
         case .remind: return .addReminder
         case .logWater: return .logWater
         case .advice: return .askSomethingElse
+        // It names nothing from the planner, so the model may know what is meant.
+        case .wasDone: return .askAboutPlanner
         case .question, .time:
             let titles = (snapshot.days.flatMap(\.entries) + snapshot.reminders + snapshot.missed + snapshot.found).map(\.title)
             switch SpokenGoal.isAboutPlanner(question, titles: titles) {
@@ -124,7 +145,7 @@ final class OnDeviceModel {
             default: break
             }
         // The rest never gets here, because `clearReply` has it.
-        case nil, .review, .agenda, .freeTime, .tracker, .priorities: break
+        case nil, .review, .agenda, .freeTime, .tracker, .priorities, .planDay, .left, .quietestDay, .busiestDay, .makeRoom, .help: break
         }
         let goal = try await sort(question, history: history)
         let isQuestion = spoken == .question || spoken == .time
@@ -227,6 +248,11 @@ final class OnDeviceModel {
             // The app shows plain text.
             text = part.content.replacingOccurrences(of: #"\*{1,2}([^*\n]+)\*{1,2}"#, with: "$1", options: .regularExpression)
             if !text.isEmpty { onText(text) }
+        }
+        // It sometimes answers a short message as a quote.
+        if text.count > 2, let first = text.first, let last = text.last, "\"\u{201C}".contains(first), "\"\u{201D}".contains(last),
+           !text.dropFirst().dropLast().contains(where: { "\"\u{201C}\u{201D}".contains($0) }) {
+            text = String(text.dropFirst().dropLast())
         }
         guard !text.isBlankText else { throw Failure.other }
         return text
