@@ -624,7 +624,11 @@ final class PlannerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-resetData"] + arguments
         app.launch()
-        XCTAssertTrue(app.staticTexts["Nothing planned"].waitForExistence(timeout: 20))
+        let wakeUp = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
+        XCTAssertTrue(wakeUp.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mark '")).firstMatch.exists)
+        // The timeline already says how much is free.
+        XCTAssertFalse(app.staticTexts["Nothing planned"].exists)
         return app
     }
 
