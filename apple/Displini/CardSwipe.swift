@@ -82,7 +82,9 @@ private struct CardSwipe: ViewModifier {
 
     private func move(_ distance: Double) {
         guard !drag.isActive else { return }
-        let target = origin + distance
+        var target = origin + distance
+        // Swiping an open card back closes it, and never opens the other side at once.
+        if origin != 0 { target = origin > 0 ? max(0, target) : min(0, target) }
         // Pulls back a little once both buttons are out.
         let extra = max(0, abs(target) - Self.openWidth)
         offset = (min(abs(target), Self.openWidth) + extra * 0.2) * (target < 0 ? -1 : 1)
