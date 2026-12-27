@@ -161,6 +161,33 @@ struct TimelineTests {
         #expect(Timeline.progress(of: row, at: 630) == 0.5)
         #expect(Timeline.progress(of: row, at: 700) == 1)
     }
+
+    @Test func theLineHasOneEndWhenTasksOverlap() {
+        let rows = Timeline.rows(
+            for: [item(600, 120), item(657, 60), item(660, 30), item(720, 45)], wake: 420, sleep: 1380
+        )
+        func fills(at minute: Int) -> [Double] {
+            let line = Timeline.line(through: rows, at: minute)
+            return rows.indices.map(line.fill)
+        }
+        for minute in stride(from: 0, to: Timeline.minutesPerDay, by: 7) {
+            let fills = fills(at: minute)
+            #expect(fills.filter { $0 > 0 && $0 < 1 }.count <= 1)
+            #expect(fills == fills.sorted(by: >))
+        }
+        // 11:15: wake up, the gap and the first two tasks are full, and the third is half way.
+        #expect(fills(at: 675) == [1, 1, 1, 1, 0.5, 0, 0, 0])
+        #expect(Timeline.line(through: rows, at: 675).isMoving)
+        // 11:40: the third is over, but the first two are still going on.
+        #expect(Timeline.line(through: rows, at: 700) == TimelineLine(index: 4, progress: 1, isMoving: true))
+        #expect(Timeline.line(through: rows, at: 300) == TimelineLine(index: -1, progress: 0, isMoving: false))
+        #expect(Timeline.line(through: rows, at: 1400) == TimelineLine(index: 7, progress: 1, isMoving: false))
+    }
+
+    @Test func theLineStaysInATaskThatGoesOnWhileWakingUp() {
+        let rows = Timeline.rows(for: [item(400, 60)], wake: 420)
+        #expect(Timeline.line(through: rows, at: 430) == TimelineLine(index: 0, progress: 0.5, isMoving: true))
+    }
 }
 
 struct DayMathTests {

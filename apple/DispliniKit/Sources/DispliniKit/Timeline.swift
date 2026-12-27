@@ -191,4 +191,36 @@ public enum Timeline {
         let fraction = Double(minute - row.start) / Double(row.end - row.start)
         return min(1, max(0, fraction))
     }
+
+    /// How far the day's line has come at `minute`, for all rows together.
+    ///
+    /// Rows can overlap, so several can be going on at once. The line still has one end: everything above it is
+    /// full and everything below it is empty.
+    public static func line(through rows: [TimelineRow], at minute: Int) -> TimelineLine {
+        let isMoving = rows.contains { $0.start <= minute && $0.end > minute }
+        // Waking up and going to bed take no time, so the line can't end there while something is going on.
+        let index = rows.lastIndex { $0.start <= minute && (!isMoving || $0.end > $0.start) }
+        guard let index else { return TimelineLine(index: -1, progress: 0, isMoving: false) }
+        return TimelineLine(index: index, progress: progress(of: rows[index], at: minute), isMoving: isMoving)
+    }
+}
+
+/// Where the filled part of the day's line ends.
+public struct TimelineLine: Hashable, Sendable {
+    /// The row it ends in, or -1 before the first one.
+    public let index: Int
+    /// How much of that row it fills, from 0 to 1.
+    public let progress: Double
+    /// False when nothing is going on, such as at night.
+    public let isMoving: Bool
+
+    public init(index: Int, progress: Double, isMoving: Bool) {
+        self.index = index
+        self.progress = progress
+        self.isMoving = isMoving
+    }
+
+    public func fill(ofRow row: Int) -> Double {
+        row == index ? progress : row < index ? 1 : 0
+    }
 }
