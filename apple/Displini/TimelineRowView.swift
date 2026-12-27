@@ -126,7 +126,6 @@ struct TimelineRowView<Content: View>: View {
                     .fontWeight(.semibold)
                     .frame(height: 18)
                     .offset(y: nowTop)
-                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Now \(TimeText.clock(currentMinute))")
             }
         }
