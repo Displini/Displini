@@ -15,6 +15,8 @@ final class OnDeviceModel {
         case needsAppleIntelligence
         case downloading
         case unsupported
+        /// The simulator says that the model is available, and then refuses every question.
+        case simulator
     }
 
     enum Reply: Sendable {
@@ -37,6 +39,9 @@ final class OnDeviceModel {
         // The UI tests need the same answers on every Mac.
         if ProcessInfo.processInfo.arguments.contains("-noLanguageModel") { return .unsupported }
         #endif
+        #if targetEnvironment(simulator)
+        return .simulator
+        #else
         guard #available(iOS 26, macOS 26, *) else { return .unsupported }
         switch SystemLanguageModel.default.availability {
         case .available: return .ready
@@ -44,6 +49,7 @@ final class OnDeviceModel {
         case .unavailable(.modelNotReady): return .downloading
         case .unavailable: return .unsupported
         }
+        #endif
     }
 
     /// What clear words are enough for, also on a device without the model. Nil when it needs to think.
