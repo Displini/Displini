@@ -47,6 +47,10 @@ let dentist = task("Dentist", "🦷", today.adding(days: 23), 630, 30)
     )
 }
 
+@MainActor func ready(_ question: String) -> ReadyAnswers {
+    ReadyAnswers(now: now, isDutch: OnDeviceModel.isDutch(question)) { String(format: "%02d:%02d", $0 / 60, $0 % 60) }
+}
+
 struct Check {
     let question: String
     var history: [String] = []
@@ -108,9 +112,16 @@ let checks = [
     Check(question: "Hoeveel stappen heb ik vandaag gezet?", says: ["4200", "4.200"], proposes: none),
     Check(question: "What's the difference between a virus and a bacterium?", says: ["cell"], proposes: none),
     Check(question: "Cancel my yoga class", proposes: none),
-    Check(question: "Ik heb de badkamer schoongemaakt", proposes: { $0.allSatisfy { !isMove($0) } }),
+    Check(question: "Ik heb de badkamer schoongemaakt", proposes: none),
     Check(question: "Afspraak kapper volgende week dinsdag 11:00", proposes: { one($0) { $0.start == 660 && $0.day == today.adding(days: 8) } }),
     Check(question: "Plan an evening walk every day", proposes: { one($0) { repeats($0) == .daily && ($0.start ?? 0) >= 1080 } }),
+    Check(question: "Who wrote Romeo and Juliet?", says: ["shakespeare"], proposes: none),
+    Check(question: "Hoe kook ik een ei?", says: ["minuten", "water"], proposes: none),
+    Check(question: "How can I focus better at work?", proposes: none),
+    Check(question: "What time is my piano lesson?", says: ["16:00", "4:00"], proposes: none),
+    Check(question: "Met wie eet ik vrijdag?", says: ["Anna"], proposes: none),
+    Check(question: "Do I still have something important to do?", says: ["proposal", "bank"], proposes: none),
+    Check(question: "Have I reached my step goal?", says: ["4200", "4,200", "10000", "10,000"], proposes: none),
     Check(question: "Can you move my run to tonight?", proposes: none),
 ]
 
@@ -134,6 +145,19 @@ for check in checks {
             case .text(let text):
                 message = text
                 isRightLanguage = OnDeviceModel.isDutch(text) == OnDeviceModel.isDutch(check.question)
+            case .review:
+                var week = ReadyAnswers.Week()
+                (week.planned, week.done) = (20, 14)
+                week.steps = .init(average: 7300, goal: 10000)
+                week.water = .init(average: 1400, goal: 2000)
+                message = ready(check.question).review(week) { "\($0) ml" }
+            case .agenda, .freeTime:
+                let spoken = SpokenTime(check.question, today: today)
+                var isFreeTime = false
+                if case .freeTime = reply { isFreeTime = true }
+                message = ready(check.question).overview(
+                    (spoken.days.isEmpty ? [today] : spoken.days).map { day($0) }, showsFreeTime: isFreeTime, length: spoken.duration
+                )
             case .planDay: maker.plan(state.missed + state.reminders, on: today, limit: 6)
             case .changes(let requests):
                 maker.add(requests, question: check.question, defaultDuration: 30, pending: check.pending)

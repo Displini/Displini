@@ -41,7 +41,8 @@ final class Assistant {
         let snapshot = planner.read(question: question, selected: day)
         let pending = messages.last.map { message in message.proposals.filter { !message.accepted.contains($0.id) } } ?? []
         messages.append(ChatMessage(isFromPerson: true, text: question))
-        guard availability == .ready else { return addTyped(question, snapshot: snapshot, planner: planner) }
+        let clear = OnDeviceModel.clearReply(to: question, about: snapshot, pending: pending)
+        guard availability == .ready || clear != nil else { return addTyped(question, snapshot: snapshot, planner: planner) }
 
         isThinking = true
         let asked = conversation
@@ -69,6 +70,15 @@ final class Assistant {
             case .planDay:
                 maker.plan(snapshot.missed + snapshot.reminders, on: max(day, snapshot.now.day), limit: 6)
                 show(AssistantWords.planDay(isEmpty: maker.proposals.isEmpty, isDutch), maker.proposals)
+            case .review: show(Self.review(planner, isDutch: isDutch))
+            case .agenda, .freeTime:
+                let spoken = SpokenTime(question, today: snapshot.now.day)
+                var isFreeTime = false
+                if case .freeTime = reply { isFreeTime = true }
+                show(ReadyAnswers(now: snapshot.now, isDutch: isDutch, clock: TimeText.clock).overview(
+                    (spoken.days.isEmpty ? [day] : spoken.days).map(planner.day),
+                    showsFreeTime: isFreeTime, length: spoken.duration
+                ))
             case .changes(let requests):
                 maker.add(requests, question: question, defaultDuration: Setting.newTaskDuration, pending: pending)
                 if asked == conversation { withdraw(pending, replacedBy: maker.proposals) }
@@ -112,6 +122,26 @@ final class Assistant {
     }
 
     // MARK: Ready-made questions
+
+    private static func review(_ planner: AssistantSnapshot, isDutch: Bool) -> String {
+        let unit = WaterUnit(rawValue: UserDefaults.standard.string(forKey: Setting.waterUnit) ?? "") ?? .ml
+        return ReadyAnswers(now: planner.now, isDutch: isDutch, clock: TimeText.clock)
+            .review(planner.week) { "\(unit.amount(fromMl: $0)) \(unit.rawValue)" }
+    }
+
+    func lookBack(calendar: CalendarStore, context: ModelContext) {
+        messages.append(ChatMessage(isFromPerson: true, text: String(localized: "How was my week?")))
+        answer(Self.review(AssistantSnapshot(calendar: calendar, context: context), isDutch: false))
+    }
+
+    /// Everything that is still open, in the free time of the day.
+    func planDay(_ day: DayKey, calendar: CalendarStore, context: ModelContext) {
+        let planner = AssistantSnapshot(calendar: calendar, context: context)
+        messages.append(ChatMessage(isFromPerson: true, text: String(localized: "Help me plan my day")))
+        var maker = ProposalMaker(snapshot: planner.read(question: "", selected: day)) { planner.day($0) }
+        maker.plan(planner.missed + planner.reminders, on: max(day, planner.now.day), limit: 6)
+        answer(AssistantWords.planDay(isEmpty: maker.proposals.isEmpty, false), maker.proposals)
+    }
 
     /// Puts open reminders into the day's free time.
     func planReminders(on day: DayKey, calendar: CalendarStore, context: ModelContext) {

@@ -20,6 +20,14 @@ final class AssistantUITests: XCTestCase {
         // Typing it again on the same day and time tells about the overlap.
         send("Lunch tomorrow 14:00", in: app)
         XCTAssertTrue(app.staticTexts["At the same time as Dentist"].firstMatch.waitForExistence(timeout: 5))
+
+        // Clear words work without the language model.
+        send("What do I have tomorrow?", in: app)
+        XCTAssertTrue(starting("Tomorrow, you have", in: app).waitForExistence(timeout: 5))
+        send("Delete the dentist", in: app)
+        capture("52-assistant-delete")
+        tapWhenStill(app.buttons["Delete Dentist"].firstMatch)
+        XCTAssertTrue(app.buttons["Delete Dentist"].waitForNonExistence(timeout: 5))
     }
 
     func testReadyMadeAnswers() {

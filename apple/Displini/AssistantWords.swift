@@ -45,6 +45,10 @@ enum AssistantWords {
                 : "Where do you want to move \u{201C}\(title)\u{201D}? Name the title with a day or time."
         case .alreadyDone(let title):
             isDutch ? "\u{201C}\(title)\u{201D} is al klaar." : "\u{201C}\(title)\u{201D} is already done."
+        case .nothingToFinish:
+            isDutch
+                ? "Goed gedaan! Dit staat niet in je planner, dus er is niets om af te vinken."
+                : "Well done! It isn't in your planner, so there is nothing to tick off."
         case .nothing:
             isDutch
                 ? "Ik weet niet welke taak je bedoelt. Noem de titel, dan regel ik het."

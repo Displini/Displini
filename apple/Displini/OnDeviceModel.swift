@@ -20,8 +20,8 @@ final class OnDeviceModel {
     enum Reply: Sendable {
         case text(String)
         case changes([AssistantRequest])
-        /// The app plans the day itself.
-        case planDay
+        /// The app does these itself, because they need counting.
+        case planDay, review, agenda, freeTime
     }
 
     enum Failure: Error {
@@ -46,14 +46,38 @@ final class OnDeviceModel {
         }
     }
 
+    /// What clear words are enough for, also on a device without the model. Nil when it needs to think.
+    static func clearReply(to question: String, about snapshot: PlannerSnapshot, pending: [AssistantProposal]) -> Reply? {
+        func change(_ kind: AssistantRequest.Kind) -> Reply? {
+            let titles = ProposalMaker.candidates(in: snapshot, for: question, pending: pending)
+            if ProposalMaker.names(titles, in: question) {
+                return titles.count == 1 ? .changes([AssistantRequest(kind: kind, title: titles[0])]) : nil
+            }
+            // "Make it an hour later" is about what was proposed just now.
+            guard kind == .moveTask, let last = pending.last else { return nil }
+            return .changes([AssistantRequest(kind: kind, title: last.title)])
+        }
+        return switch SpokenGoal(question) {
+        case .review: .review
+        case .agenda: .agenda
+        case .freeTime: .freeTime
+        case .logWater: .changes([AssistantRequest(kind: .logWater)])
+        case .move: change(.moveTask)
+        case .finish: change(.finishTask)
+        case .delete: change(.deleteTask)
+        case .remind, .tracker, .question, .advice, nil: nil
+        }
+    }
+
     /// `onText` gets the answer so far, each time it grows. `pending` are proposals that were not accepted yet.
     func answer(
         _ question: String, about snapshot: PlannerSnapshot, history: [String], pending: [AssistantProposal] = [],
         onText: (String) -> Void = { _ in }
     ) async throws -> Reply {
+        if let reply = Self.clearReply(to: question, about: snapshot, pending: pending) { return reply }
         guard #available(iOS 26, macOS 26, *) else { throw Failure.other }
         do {
-            switch try await goal(of: question, history: history) {
+            switch try await goal(of: question, about: snapshot, history: history) {
             case .askAboutPlanner:
                 return try await .text(tell(question, about: snapshot, history: history, onText: onText))
             case .askSomethingElse, .chat:
@@ -75,7 +99,7 @@ final class OnDeviceModel {
     // MARK: What the person wants
 
     @available(iOS 26, macOS 26, *)
-    private func goal(of question: String, history: [String]) async throws -> Goal {
+    private func goal(of question: String, about snapshot: PlannerSnapshot, history: [String]) async throws -> Goal {
         let spoken = SpokenGoal(question)
         switch spoken {
         case .move: return .moveTask
@@ -83,9 +107,17 @@ final class OnDeviceModel {
         case .delete: return .deleteTask
         case .remind: return .addReminder
         case .logWater: return .logWater
-        case .review: return .askAboutPlanner
+        case .tracker: return .askAboutPlanner
         case .advice: return .askSomethingElse
-        case .question, nil: break
+        case .question:
+            let titles = (snapshot.days.flatMap(\.entries) + snapshot.reminders + snapshot.missed + snapshot.found).map(\.title)
+            switch SpokenGoal.isAboutPlanner(question, titles: titles) {
+            case true: return .askAboutPlanner
+            case false: return .askSomethingElse
+            default: break
+            }
+        // The last three never get here, because `clearReply` has them.
+        case nil, .review, .agenda, .freeTime: break
         }
         let goal = try await sort(question, history: history)
         switch goal {
@@ -148,8 +180,8 @@ final class OnDeviceModel {
 
     /// Only the days that were named, because a small model mixes days up when it sees more.
     private func text(of snapshot: PlannerSnapshot, for question: String, isShort: Bool) -> String {
-        if SpokenGoal(question) == .review {
-            return "Their last 7 days:\n" + snapshot.facts.filter { !$0.hasPrefix("Sleep plan") }.map { "- \($0)" }.joined(separator: "\n")
+        if SpokenGoal(question) == .tracker {
+            return snapshot.facts.isEmpty ? "Nothing is tracked yet." : snapshot.facts.map { "- \($0)" }.joined(separator: "\n")
         }
         return snapshot.text(
             isShort: isShort, only: SpokenTime(question, today: snapshot.now.day).days,
@@ -170,13 +202,12 @@ final class OnDeviceModel {
                 concrete tips. \(style)
                 """)
         } else {
-            var task = "Answer the question with only what is in their planner."
-                + " Name the titles and times that matter, like: On Friday you have yoga at 9:00 and lunch with Sam at 12:30."
-                + " Leave out what is done, unless they ask about it."
-            if SpokenGoal(question) == .review {
-                task = "Look back on their last 7 days with the numbers below. Name the numbers, say what went well and give one kind suggestion."
-            } else if SpokenGoal.isAboutTime(question) {
-                task += " Look at the free times. A day with a few hours of plans is not busy."
+            var task = "Answer the question with only what is in their planner. Leave out what is done, unless they ask about it. "
+                + (language == "Dutch"
+                    ? "Schrijf zoals: Vrijdag heb je om 9:00 yoga en om 12:30 lunch met Sam. Laat titels staan zoals ze zijn."
+                    : "Write like: On Friday you have yoga at 9:00 and lunch with Sam at 12:30. Keep titles as they are.")
+            if SpokenGoal(question) == .tracker {
+                task = "Answer the question with the numbers from their planner. Name the number they ask about and its goal."
             }
             session = LanguageModelSession(instructions: """
                 You are the friendly assistant in a day planner app. \(task) \(style)
@@ -259,10 +290,6 @@ final class OnDeviceModel {
         let titles = ProposalMaker.candidates(in: snapshot, for: question, pending: pending)
         func requests(_ titles: [String]) -> [AssistantRequest] { titles.map { AssistantRequest(kind: kind, title: $0) } }
         if titles.count == 1 { return requests(titles) }
-        // "Make it an hour later" is about what was proposed just now.
-        if kind == .moveTask, let last = pending.last, !ProposalMaker.names(titles, in: question) {
-            return requests([last.title])
-        }
         guard !titles.isEmpty else { return [] }
 
         let nothing = "none of these"
@@ -310,6 +337,7 @@ private extension String {
     var isBlankText: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
+/// The goals the model can choose from.
 @available(iOS 26, macOS 26, *)
 @Generable
 private enum Goal {

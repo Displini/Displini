@@ -80,6 +80,8 @@ public struct ProposalMaker {
         case alreadyDone(String)
         /// It is not clear what the request is about.
         case nothing
+        /// Someone finished something that is not in the planner.
+        case nothingToFinish
     }
 
     public let snapshot: PlannerSnapshot
@@ -118,7 +120,8 @@ public struct ProposalMaker {
                 change(title, isDelete: request.kind == .deleteTask, spoken: spoken)
             }
         }
-        if proposals.isEmpty, problems.isEmpty { problems.append(.nothing) }
+        // Without a title, the model found no task that fits.
+        if proposals.isEmpty, problems.isEmpty { problems.append(SpokenGoal(question) == .finish ? .nothingToFinish : .nothing) }
     }
 
     private mutating func addNew(
@@ -161,7 +164,9 @@ public struct ProposalMaker {
 
         var duration = request.minutes > 0 ? min(max(request.minutes, 5), 12 * 60) : defaultDuration
         if let spoken = spoken.duration, isOnly { duration = spoken } else if let reminder { duration = reminder.duration }
-        let start = place(on: target, wanted: time, duration: duration, isFixed: isFixed)
+        // A model often makes things take hours, and an evening is short.
+        if spoken.part != nil, spoken.duration == nil, reminder == nil { duration = min(duration, 60) }
+        let start = place(on: target, wanted: time, duration: duration, isFixed: isFixed, notBefore: spoken.part?.start ?? 0)
         if let reminder, let id = reminder.taskID, spoken.repeats == nil {
             propose(.schedule(id), title: reminder.title, emoji: reminder.emoji, day: target, start: start, duration: duration)
         } else {
@@ -218,7 +223,7 @@ public struct ProposalMaker {
         let target = max(spoken.days.last ?? day ?? snapshot.selected, snapshot.now.day)
         if let time { return (target, time) }
         if let part = spoken.part {
-            return (target, place(on: target, wanted: part.start, duration: duration, isFixed: false, ignoring: id))
+            return (target, place(on: target, wanted: part.start, duration: duration, isFixed: false, ignoring: id, notBefore: part.start))
         }
         // Only another day: the task keeps its time, or stays all day.
         if day != nil, start == nil { return (target, nil) }
@@ -261,11 +266,11 @@ public struct ProposalMaker {
     // MARK: Placing
 
     /// A time the person named stays, even when it overlaps. Any other time moves to where there is room.
-    private func place(on day: DayKey, wanted: Int?, duration: Int, isFixed: Bool, ignoring id: UUID? = nil) -> Int {
+    private func place(on day: DayKey, wanted: Int?, duration: Int, isFixed: Bool, ignoring id: UUID? = nil, notBefore: Int = 0) -> Int {
         if let wanted, isFixed { return wanted }
         let fallback = day == snapshot.now.day ? (snapshot.now.minute / 15 + 1) * 15 : 9 * 60
         return freeStart(on: day, from: wanted ?? fallback, duration: duration, ignoring: id)
-            ?? freeStart(on: day, from: 0, duration: duration, ignoring: id)
+            ?? freeStart(on: day, from: notBefore, duration: duration, ignoring: id)
             ?? min(max(wanted ?? fallback, day == snapshot.now.day ? fallback : 0), Timeline.minutesPerDay - 15)
     }
 

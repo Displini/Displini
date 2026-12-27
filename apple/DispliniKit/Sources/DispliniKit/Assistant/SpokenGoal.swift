@@ -5,6 +5,12 @@ import Foundation
 /// A small model often takes "Verplaats boodschappen" for a new task, so clear words go before the model.
 public enum SpokenGoal: Sendable {
     case move, finish, delete, remind, logWater
+    /// What is on the days that were named.
+    case agenda
+    /// When there is time, or whether something fits.
+    case freeTime
+    /// A number the trackers keep, such as steps.
+    case tracker
     /// About anything, the planner or not.
     case question
     /// How the past days went.
@@ -50,7 +56,8 @@ public enum SpokenGoal: Sendable {
                 return
             }
             if has("i finished", "im done with", "i am done with", "i completed", "ive finished", "ive done", "ik ben klaar met", "is klaar", "is done")
-                || (starts("ik heb", "ik heb net") && has("gedaan", "afgerond", "afgemaakt")) || starts("finished", "done with", "klaar met") {
+                || (starts("ik heb", "ik heb net") && has("gedaan", "afgerond", "afgemaakt")) || starts("finished", "done with", "klaar met", "i did", "i just did")
+                || Self.saysItWasDone(words) {
                 self = .finish
                 return
             }
@@ -64,7 +71,42 @@ public enum SpokenGoal: Sendable {
             return
         }
         guard isQuestion, !asksForAction else { return nil }
+        if has("water", "drink", "drank", "drunk", "gedronken", "steps", "stappen", "calories", "kcal", "calorieen", "eaten", "gegeten", "workouts"),
+           has("i", "my", "ik", "mijn"), has("how much", "how many", "hoeveel", "enough", "genoeg", "goal", "doel", "average", "gemiddeld") {
+            self = .tracker
+            return
+        }
+        let namesDay = !SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1)).days.isEmpty
+        if has("free", "busy", "vrij", "druk") && (namesDay || has("am i free", "ben ik vrij"))
+            || has("have time", "is there time", "heb ik tijd", "tijd heb ik") || (namesDay && has("heb ik") && has("tijd")) {
+            self = .freeTime
+            return
+        }
+        if namesDay, starts("what", "whats", "wat"), !has("should", "first", "eerst", "best", "beste", "zou"),
+           has("have", "planned", "scheduled", "schedule", "calendar", "whats on", "is on", "happening", "staat", "heb", "gepland", "agenda", "planning", "doen") {
+            self = .agenda
+            return
+        }
         self = .question
+    }
+
+    /// "Ik heb de badkamer schoongemaakt", but not "Ik heb een feest gepland" or "Ik heb een gesprek".
+    private static func saysItWasDone(_ words: String) -> Bool {
+        guard words.hasPrefix(" ik heb "), let last = words.split(separator: " ").last, last != "gepland" else { return false }
+        return last.count > 5 && last.contains("ge") && !last.hasSuffix("en") && (last.hasSuffix("t") || last.hasSuffix("d"))
+    }
+
+    /// Whether a question is about the person's planner, or nil when that is not clear.
+    public static func isAboutPlanner(_ text: String, titles: [String]) -> Bool? {
+        let words = Set(ProposalMaker.plain(text).split(separator: " ").map(String.init))
+        let planner: Set<String> = [
+            "planner", "planning", "plans", "planned", "gepland", "schedule", "scheduled", "calendar", "agenda", "task", "tasks",
+            "taak", "taken", "reminder", "reminders", "herinnering", "herinneringen", "appointment", "appointments", "afspraak",
+            "afspraken", "meeting", "meetings", "vergadering", "busy", "free", "druk", "vrij",
+        ]
+        if !words.isDisjoint(with: planner) || ProposalMaker.names(titles, in: text)
+            || !SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1)).days.isEmpty { return true }
+        return words.isDisjoint(with: ["i", "im", "my", "me", "we", "our", "ik", "mijn", "mij", "wij", "ons", "onze"]) ? false : nil
     }
 
     public static func isAboutDrinking(_ text: String) -> Bool {

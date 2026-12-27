@@ -21,12 +21,14 @@ final class AssistantSnapshot {
         trackers = TrackerData(context: context)
     }
 
+    var now: WallTime { WallTime(day: today, minute: TimeText.minute(of: Date())) }
+
     func read(question: String, selected: DayKey) -> PlannerSnapshot {
         let named = SpokenTime(question, today: today).days.prefix(4)
         let days = Set((0..<7).map { today.adding(days: $0) } + [selected] + named)
         let words = PlannerSnapshot.searchWords(in: question)
         return PlannerSnapshot(
-            now: WallTime(day: today, minute: TimeText.minute(of: Date())),
+            now: now,
             selected: selected,
             days: days.map(day),
             reminders: reminders,
@@ -142,8 +144,29 @@ final class AssistantSnapshot {
         return lines
     }
 
+    var week: ReadyAnswers.Week {
+        let settings = UserDefaults.standard
+        let days = Set((0..<7).map { today.adding(days: -$0).string })
+        func average(_ perDay: [String: Int], goal key: String) -> ReadyAnswers.Week.Average? {
+            guard !perDay.isEmpty else { return nil }
+            return .init(average: perDay.values.reduce(0, +) / perDay.count, goal: settings.integer(forKey: key))
+        }
+        var week = ReadyAnswers.Week()
+        (week.planned, week.done) = weekCounts
+        week.workouts = trackers.blocks.filter { $0.kind == .workout }.reduce(0) { $0 + $1.doneDays.filter(days.contains).count }
+        week.water = average(
+            total(all(WaterDrink.self).filter { days.contains($0.dayString) }, day: \.dayString, amount: \.ml),
+            goal: Setting.waterGoalMl
+        )
+        week.steps = average(
+            total(all(StepDay.self).filter { days.contains($0.dayString) }, day: \.dayString, amount: \.total),
+            goal: Setting.stepGoal
+        )
+        return week
+    }
+
     /// Tasks planned and done today and on the six days before.
-    var weekCounts: (planned: Int, done: Int) {
+    private var weekCounts: (planned: Int, done: Int) {
         (0..<7).map { today.adding(days: -$0) }.reduce(into: (planned: 0, done: 0)) { counts, day in
             let onDay = tasks.filter { $0.occurs(on: day) }
             counts.planned += onDay.count

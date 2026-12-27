@@ -95,9 +95,11 @@ struct AssistantView: View {
                     chip("When am I free?", symbol: "clock") {
                         assistant.tellFreeTime(on: selection.day, calendar: calendar, context: context)
                     }
-                    if isReady {
-                        chip("Help me plan my day", symbol: "calendar") { ask(String(localized: "Help me plan my day")) }
-                        chip("How was my week?", symbol: "chart.bar") { ask(String(localized: "How was my week?")) }
+                    chip("Help me plan my day", symbol: "calendar") {
+                        assistant.planDay(selection.day, calendar: calendar, context: context)
+                    }
+                    chip("How was my week?", symbol: "chart.bar") {
+                        assistant.lookBack(calendar: calendar, context: context)
                     }
                 }
                 .padding(.horizontal)
