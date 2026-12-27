@@ -103,7 +103,7 @@ struct TaskEditor: View {
                 scheduleSection
                 checklistSection
                 Section("Notes") {
-                    TextField("Notes", text: $draft.notes, prompt: Text("Add notes"), axis: .vertical)
+                    TextField("Notes", text: $draft.notes, prompt: Text("Add notes").foregroundStyle(Color.muted), axis: .vertical)
                         .lineLimit(1...8)
                         .labelsHidden()
                 }
@@ -206,7 +206,7 @@ struct TaskEditor: View {
                     if draft.title.isEmpty {
                         Text("What do you need to do?")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Color.muted)
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
                             .accessibilityHidden(true)
