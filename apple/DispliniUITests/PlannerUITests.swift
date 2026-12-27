@@ -223,6 +223,29 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Wind down as done"].firstMatch.exists)
     }
 
+    func testWakeUpIconCanBeChanged() {
+        let app = launchEmpty()
+        let marker = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
+        capture("44-sleep-icons")
+        tapWhenStill(marker)
+        let icon = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up' AND label CONTAINS '☀️'")).firstMatch
+        scroll(to: icon, in: app)
+        tapWhenStill(icon)
+        let search = app.textFields["emojiSearch"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("lobster")
+        tapWhenStill(app.buttons["lobster"].firstMatch)
+        let changed = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up' AND label CONTAINS '🦞'")).firstMatch
+        XCTAssertTrue(changed.waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["Done"].firstMatch)
+        XCTAssertTrue(changed.waitForNonExistence(timeout: 5))
+        capture("45-wake-up-icon")
+        // It is kept.
+        tapWhenStill(marker)
+        XCTAssertTrue(changed.waitForExistence(timeout: 5))
+    }
+
     private func nextWeekday() -> Date {
         (0..<7).lazy.map { Calendar.current.date(byAdding: .day, value: $0, to: Date())! }
             .first { !Calendar.current.isDateInWeekend($0) }!
