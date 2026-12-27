@@ -52,9 +52,8 @@ struct WeekStrip: View {
                 .font(isSelected ? .title3.weight(.bold) : .body.weight(day == today ? .semibold : .regular))
                 .foregroundStyle(isSelected ? .primary : day == today ? Color.brandText : Color.muted)
                 .frame(width: 40, height: 40)
-                .background {
-                    if progress.total > 0 { ProgressRing(fraction: fraction, width: 3) }
-                }
+                // Empty on a day without tasks. Without it, a new day looks as if its progress is missing.
+                .background { ProgressRing(fraction: fraction, width: 3) }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
