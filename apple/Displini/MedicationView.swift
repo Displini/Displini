@@ -12,7 +12,7 @@ struct MedicationView: View {
         let today = selection.today
         let planned = medications.filter { !$0.doses(on: today).isEmpty }
         let asNeeded = medications.filter { $0.isAsNeeded && $0.isActive }
-        Form {
+        CardForm {
             if !planned.isEmpty {
                 Section("Today") {
                     ForEach(planned) { medication in
@@ -28,7 +28,7 @@ struct MedicationView: View {
                             Text("\(medication.emoji) \(medication.name)")
                             Spacer()
                             if count > 0 {
-                                Text("\(count) today").foregroundStyle(.secondary)
+                                Text("\(count) today").foregroundStyle(Color.muted)
                                 RemoveButton {
                                     if let last = medication.taken.last(where: { $0.hasPrefix(today.string) }) {
                                         medication.taken.set(last, false)
@@ -41,8 +41,7 @@ struct MedicationView: View {
                                 medication.setTaken(true, TimeText.minute(of: Date()), on: today)
                                 context.saveNow()
                             }
-                            .buttonStyle(.bordered)
-                            .tint(.primary)
+                            .buttonStyle(.quiet)
                             .accessibilityLabel("Take \(medication.name)")
                         }
                     }
@@ -83,7 +82,7 @@ struct MedicationView: View {
             EmojiBadge(emoji: medication.emoji, color: Color(hex: medication.colorHex), isDone: !medication.isActive)
             VStack(alignment: .leading) {
                 Text(medication.name)
-                Text(summary(medication)).font(.caption).foregroundStyle(.secondary)
+                Text(summary(medication)).font(.caption).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
         }

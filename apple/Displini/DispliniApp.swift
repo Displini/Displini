@@ -22,6 +22,7 @@ struct DispliniApp: App {
             RootView()
                 #if os(macOS)
                 .frame(minWidth: 480, minHeight: 560)
+                .onAppear { AppIcon.showInDock() }
                 #endif
         }
         .modelContainer(container)
@@ -36,6 +37,9 @@ struct DispliniApp: App {
         if ProcessInfo.processInfo.arguments.contains("-resetData") {
             try container.mainContext.deleteEverything()
             Setting.resetAll()
+            // The other tests start behind the welcome screens.
+            let showsWelcome = ProcessInfo.processInfo.arguments.contains("-showsWelcome")
+            UserDefaults.standard.set(!showsWelcome, forKey: Setting.hasSeenWelcome)
         }
         #endif
         return container

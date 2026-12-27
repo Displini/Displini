@@ -9,6 +9,7 @@ struct PlannerView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     @Binding var editor: EditorRequest?
+    @State private var showsFeatures = false
 
     private var isWide: Bool {
         #if os(iOS)
@@ -26,10 +27,15 @@ struct PlannerView: View {
                     HStack(spacing: 0) {
                         sidebar
                         Divider()
-                        DayView(day: selection.day, editor: $editor)
+                        VStack(spacing: 0) {
+                            DayTitle(day: selection.day).padding(.vertical, 8)
+                            Divider()
+                            DayView(day: selection.day, editor: $editor)
+                        }
                     }
                 } else {
                     VStack(spacing: 0) {
+                        topRow
                         WeekStrip(selection: $selection.day, today: selection.today)
                         Divider()
                         DayView(day: selection.day, editor: $editor)
@@ -37,17 +43,17 @@ struct PlannerView: View {
                 }
             }
             .clearsBottomBar()
-            .background(Color("Page"))
-            .navigationTitle(title)
+            .pageLook()
+            .navigationTitle("To Do")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            // The top row has the bar's buttons, which leaves more room for the day.
+            .toolbar(isWide ? .automatic : .hidden, for: .navigationBar)
             #endif
             .featuresMenu()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    if selection.day != selection.today {
-                        Button("Today") { withAnimation { selection.day = selection.today } }
-                    }
+                    if selection.day != selection.today { todayButton }
                 }
             }
         }
@@ -62,15 +68,45 @@ struct PlannerView: View {
             )
             .datePickerStyle(.graphical)
             .labelsHidden()
-            // The selected day has white text, which the brand blue is too light for.
-            .tint(Color(hex: "0077B6"))
+            // The selected day has white text, which the accent colors are too light for.
+            .tint(Color.brandDark)
             Spacer()
         }
         .padding()
         .frame(width: 320)
     }
 
-    private var title: String {
-        selection.day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.wide))
+    /// The menu, the day and the way back to today in one row.
+    private var topRow: some View {
+        DayTitle(day: selection.day)
+            // Clear of the buttons on both sides.
+            .padding(.horizontal, 60)
+            .overlay(alignment: .topLeading) {
+                FeaturesButton(isPresented: $showsFeatures)
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .navigationBarLook()
+                    .padding(.leading, 12)
+            }
+            .overlay(alignment: .topTrailing) {
+                if selection.day != selection.today {
+                    todayButton
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: 48, height: 44)
+                        .contentShape(Rectangle())
+                        .padding(.trailing, 8)
+                }
+            }
+            .buttonStyle(.plain)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .sheet(isPresented: $showsFeatures) { FeaturesView() }
+    }
+
+    private var todayButton: some View {
+        Button("Today") { withAnimation { selection.day = selection.today } }
     }
 }

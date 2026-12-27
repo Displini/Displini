@@ -1,0 +1,350 @@
+import DispliniKit
+import SwiftData
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Moving a task to another time by dragging its card.
+///
+/// The day's normal timeline squeezes hours of free time into a small strip, so while a task is held, the day
+/// is shown to scale instead.
+@MainActor
+@Observable
+final class TaskDrag {
+    struct Move: Equatable {
+        let task: PlannerTask
+        let start: Int
+    }
+
+    /// 15 minutes are 18 points, enough to aim at with a finger.
+    static let pointsPerMinute = 1.2
+
+    private(set) var isActive = false
+    private(set) var start = 0
+    /// The part of the day above the top edge, in points.
+    private(set) var offset = 0.0
+    /// Where the task goes, until that is saved.
+    var move: Move?
+    private(set) var task: PlannerTask?
+    /// The card that is swiped open. Only one is at a time.
+    var openCard: UUID?
+    @ObservationIgnored private var anchor: Double?
+    @ObservationIgnored private var firstY = 0.0
+    @ObservationIgnored private var y = 0.0
+    @ObservationIgnored private var leftFirstSpot = false
+
+    /// The task that was picked up. Nothing shows until it is over the day.
+    func lift(_ task: PlannerTask) {
+        cancel()
+        openCard = nil
+        self.task = task
+        start = task.startMinute ?? 0
+    }
+
+    func enter(at y: Double) {
+        guard let task, let original = task.startMinute else { return }
+        if anchor == nil {
+            // Puts the task under the finger, so nothing jumps.
+            offset = Double(original) * Self.pointsPerMinute - y + 16
+            anchor = y + offset
+            firstY = y
+            Haptics.play(.tap)
+        }
+        isActive = true
+        drag(to: y)
+    }
+
+    func drag(to y: Double) {
+        guard isActive, let anchor, let original = task?.startMinute else { return }
+        self.y = y
+        if abs(y - firstY) > 10 { leftFirstSpot = true }
+        let moved = Timeline.draggedStart(from: original, movedBy: (y + offset - anchor) / Self.pointsPerMinute)
+        guard moved != start else { return }
+        start = moved
+        Haptics.play(.selection)
+    }
+
+    /// Shows an earlier or later part of the day while the finger is near an edge.
+    func scrollNearEdge(height: Double, seconds: Double) {
+        guard isActive, leftFirstSpot else { return }
+        let zone = min(70, height / 4)
+        let speed = 420 * seconds
+        let last = Double(Timeline.minutesPerDay) * Self.pointsPerMinute + 24 - height
+        if y < zone, offset > -24 {
+            offset = max(-24, offset - speed * min(1, (zone - y) / zone))
+        } else if y > height - zone, offset < last {
+            offset = min(last, offset + speed * min(1, (y - height + zone) / zone))
+        } else {
+            return
+        }
+        drag(to: y)
+    }
+
+    /// Hides the hours, but the task can still come back.
+    func leave() { isActive = false }
+
+    func cancel() {
+        isActive = false
+        task = nil
+        anchor = nil
+        leftFirstSpot = false
+    }
+
+    func drop() {
+        if isActive, let task, start != task.startMinute { move = Move(task: task, start: start) }
+        cancel()
+    }
+}
+
+/// Something on the day, drawn to scale while a task is dragged.
+struct DayBlock: Identifiable {
+    let id: String
+    let title: String
+    let color: Color
+    let start: Int
+    let end: Int
+}
+
+extension DayBlock {
+    init?(_ task: PlannerTask) {
+        guard let item = task.timelineItem else { return nil }
+        self.init(
+            id: item.id, title: "\(task.emoji) \(task.title)", color: Color(hex: task.colorHex),
+            start: item.start, end: item.end
+        )
+    }
+
+    init?(_ event: CalendarEntry) {
+        guard let item = event.timelineItem else { return nil }
+        self.init(id: item.id, title: event.title, color: event.color, start: item.start, end: item.end)
+    }
+
+    @MainActor
+    init?(_ tracker: TrackerItem) {
+        guard let item = tracker.timelineItem else { return nil }
+        self.init(
+            id: item.id, title: "\(tracker.emoji) \(tracker.title)", color: Color(hex: tracker.colorHex),
+            start: item.start, end: item.end
+        )
+    }
+}
+
+extension View {
+    /// Makes a task's card something to pick up: by holding it on iPhone and iPad, with the mouse on a Mac.
+    func movesInTime(_ task: PlannerTask) -> some View { modifier(TaskLift(task: task)) }
+
+    /// The area that tasks are dragged over. It saves the new time after a drop.
+    func dropsTasks(_ drag: TaskDrag, on day: DayKey, blocks: [DayBlock]) -> some View {
+        modifier(TaskDropArea(drag: drag, day: day, blocks: blocks))
+    }
+}
+
+private struct TaskLift: ViewModifier {
+    @Environment(TaskDrag.self) private var drag
+    let task: PlannerTask
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        // The system's own drag, because it leaves scrolling and swiping between tabs alone.
+        content.onDrag {
+            drag.lift(task)
+            let provider = NSItemProvider()
+            // Empty, and hidden from other apps: `drag` already knows the task.
+            provider.registerDataRepresentation(for: .data, visibility: .ownProcess) { $0(Data(), nil); return nil }
+            return provider
+        } preview: {
+            Text("\(task.emoji) \(task.title)")
+                .font(.headline)
+                .lineLimit(1)
+                .padding(12)
+                .background(Color("Card"), in: .rect(cornerRadius: 8))
+                .contentShape(.dragPreview, .rect(cornerRadius: 8))
+        }
+        #else
+        content.highPriorityGesture(
+            DragGesture(minimumDistance: 6, coordinateSpace: .named(TaskDropArea.space))
+                .onChanged {
+                    if drag.task !== task {
+                        drag.lift(task)
+                        drag.enter(at: $0.startLocation.y)
+                    }
+                    drag.drag(to: $0.location.y)
+                }
+                .onEnded { _ in drag.drop() }
+        )
+        #endif
+    }
+}
+
+private struct TaskDropArea: ViewModifier {
+    static let space = "day"
+
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
+    let drag: TaskDrag
+    let day: DayKey
+    let blocks: [DayBlock]
+    /// A repeating task waits for an answer first.
+    @State private var question: TaskDrag.Move?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay { if drag.isActive { DragHours(drag: drag, blocks: blocks).transition(.opacity) } }
+            .animation(.easeOut(duration: 0.15), value: drag.isActive)
+            .coordinateSpace(.named(Self.space))
+            #if os(iOS)
+            .onDrop(of: [.data], delegate: TaskDropDelegate(drag: drag))
+            #endif
+            .onChange(of: day) {
+                drag.cancel()
+                drag.openCard = nil
+            }
+            .onChange(of: scenePhase) { if scenePhase == .background { drag.cancel() } }
+            .onChange(of: drag.move) { _, move in
+                guard let move else { return }
+                drag.move = nil
+                if move.task.repeatRule == nil {
+                    save { move.task.startMinute = move.start }
+                } else {
+                    question = move
+                }
+            }
+            // On its own small view, so that an iPad points at the middle of the day.
+            .background {
+                Color.clear.frame(width: 1, height: 1).modifier(MoveDialog(question: $question, onAnswer: answer))
+            }
+    }
+
+    private func answer(_ move: TaskDrag.Move, thisDayOnly: Bool) {
+        save {
+            if thisDayOnly {
+                context.insert(move.task.detachedCopy(on: day, start: move.start))
+            } else {
+                move.task.startMinute = move.start
+            }
+        }
+    }
+
+    private func save(_ change: () -> Void) {
+        withAnimation(.feedback) { change() }
+        Haptics.play(.success)
+        context.saveNow()
+    }
+}
+
+private struct MoveDialog: ViewModifier {
+    @Binding var question: TaskDrag.Move?
+    let onAnswer: (TaskDrag.Move, _ thisDayOnly: Bool) -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            "Move this repeating task?",
+            isPresented: Binding(get: { question != nil }, set: { if !$0 { question = nil } }),
+            titleVisibility: .visible,
+            presenting: question
+        ) { move in
+            Button("This Day Only") { onAnswer(move, true) }
+            Button("All Days") { onAnswer(move, false) }
+        }
+    }
+}
+
+#if os(iOS)
+private struct TaskDropDelegate: DropDelegate {
+    let drag: TaskDrag
+
+    func validateDrop(info: DropInfo) -> Bool { drag.task != nil }
+    func dropEntered(info: DropInfo) { drag.enter(at: info.location.y) }
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        drag.drag(to: info.location.y)
+        return DropProposal(operation: .move)
+    }
+    func dropExited(info: DropInfo) { drag.leave() }
+    func performDrop(info: DropInfo) -> Bool {
+        drag.drop()
+        return true
+    }
+}
+#endif
+
+/// The day to scale, with the dragged task at the time it would get.
+private struct DragHours: View {
+    let drag: TaskDrag
+    let blocks: [DayBlock]
+
+    private let timeWidth = 54.0
+    private let scale = TaskDrag.pointsPerMinute
+
+    var body: some View {
+        GeometryReader { space in
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                ForEach(0...24, id: \.self) { hour in
+                    HStack(spacing: 8) {
+                        time(hour * 60 % Timeline.minutesPerDay).foregroundStyle(Color.muted)
+                        Rectangle().fill(Color("Track")).frame(height: 1)
+                    }
+                    .frame(height: 20)
+                    .offset(y: y(hour * 60) - 10)
+                }
+                ForEach(blocks.filter { $0.id != drag.task?.id.uuidString }) { other in
+                    block(other.title, color: other.color, opacity: 0.3, from: other.start, to: other.end)
+                }
+                if let task = drag.task {
+                    let end = min(drag.start + task.durationMinutes, Timeline.minutesPerDay)
+                    block(
+                        "\(task.emoji) \(task.title)", color: Color(hex: task.colorHex), opacity: 1,
+                        from: drag.start, to: end
+                    )
+                    time(drag.start)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color.brandText)
+                        .frame(height: 24)
+                        .background(Color("Page"))
+                        .offset(y: y(drag.start) - 12)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+            .background(Color("Page"))
+            .clipped()
+            // Also covers the timeline behind the bottom bar.
+            .ignoresSafeArea(edges: .bottom)
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    drag.scrollNearEdge(height: space.size.height, seconds: 0.016)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func y(_ minute: Int) -> Double { Double(minute) * scale - drag.offset }
+
+    private func time(_ minute: Int) -> some View {
+        Text(TimeText.clock(minute))
+            .font(.footnote)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .frame(width: timeWidth, alignment: .trailing)
+    }
+
+    private func block(_ title: String, color: Color, opacity: Double, from start: Int, to end: Int) -> some View {
+        let height = max(20, Double(end - start) * scale)
+        return Text(title)
+            .font(.footnote.weight(.semibold))
+            .lineLimit(1)
+            .foregroundStyle(opacity < 1 ? Color.primary : Color.black)
+            .padding(.horizontal, 8)
+            .padding(.top, 4)
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+            .background(color.opacity(opacity), in: .rect(cornerRadius: 8))
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .padding(.leading, timeWidth + 12)
+            .offset(y: y(start))
+    }
+}

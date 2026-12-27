@@ -2,12 +2,16 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// A task on the timeline. Tapping it marks it as done, and the pencil opens it.
+/// A task on the timeline. Tapping it marks it as done, and swiping it shows the button to edit it.
 struct TaskCard: View {
     @Environment(\.modelContext) private var context
+    @Environment(TaskDrag.self) private var drag
+    @Environment(\.dynamicTypeSize) private var size
     let task: PlannerTask
     let day: DayKey
     let overlapsEarlier: Bool
+    /// Set only while the task is going on.
+    let minutesLeft: Int?
     @Binding var editor: EditorRequest?
     @State private var confirmsDelete = false
 
@@ -15,51 +19,80 @@ struct TaskCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 4) {
                 Button(action: toggle) {
-                    HStack(spacing: 12) {
-                        EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                    HStack(alignment: .top, spacing: 12) {
+                        // Without it, a title in large text has room for its words.
+                        if !size.isAccessibilitySize {
+                            EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                        }
                         details
                         Spacer(minLength: 0)
+                        CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
+                .accessibilityValue(time)
+                .accessibilityAction(named: "Move earlier") { step(later: false) }
+                .accessibilityAction(named: "Move later") { step(later: true) }
+                .accessibilityAction(named: "Edit") { edit() }
+                .accessibilityAction(named: "Delete") { delete() }
 
-                Button { editor = .edit(task, day: day) } label: {
+                #if os(macOS)
+                Button { edit() } label: {
                     Image(systemName: "pencil")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.muted)
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .frame(height: CardLayout.badge)
                 .accessibilityLabel("Edit \(task.title)")
+                #endif
             }
             if !task.checklist.isEmpty { checklist }
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .cardBackground()
+        .contentShape(.rect)
+        .movesInTime(task)
+        #if os(macOS)
         .contextMenu {
-            Button("Edit", systemImage: "pencil") { editor = .edit(task, day: day) }
-            Button("Delete", systemImage: "trash", role: .destructive) {
-                if task.repeatRule == nil { context.remove(task) } else { confirmsDelete = true }
-            }
+            Button("Edit", systemImage: "pencil", action: edit)
+            Button("Delete", systemImage: "trash", role: .destructive, action: delete)
         }
+        #endif
+        .swipesToEdit(task, onEdit: edit, onDelete: delete)
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
     }
 
+    private func edit() { editor = .edit(task, day: day) }
+
+    private func delete() {
+        if task.repeatRule == nil { withAnimation(.snappy) { context.remove(task) } } else { confirmsDelete = true }
+    }
+
     private var details: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(task.title)
                 .font(.headline)
                 .strikethrough(isDone)
-                .foregroundStyle(isDone ? .secondary : .primary)
-            if !task.notes.isEmpty {
-                Text(task.notes).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                .foregroundStyle(isDone ? Color.muted : .primary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let time = task.timelineItem {
+                Text(timeText(time))
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .lineLimit(size.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(Color.muted)
             }
-            HStack(spacing: 6) {
+            if !task.notes.isEmpty {
+                Text(task.notes).font(.footnote).foregroundStyle(Color.muted).lineLimit(2)
+            }
+            HStack(spacing: 8) {
                 if task.isImportant {
                     Image(systemName: "flag.fill").foregroundStyle(.red).accessibilityLabel("Important")
                 }
@@ -74,9 +107,15 @@ struct TaskCard: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.muted)
         }
         .multilineTextAlignment(.leading)
+    }
+
+    private func timeText(_ time: TimelineItem) -> String {
+        let span = "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))"
+        if let minutesLeft, !isDone { return String(localized: "\(span), \(TimeText.duration(minutesLeft)) left") }
+        return "\(span), \(TimeText.duration(time.end - time.start))"
     }
 
     private var checklist: some View {
@@ -88,12 +127,22 @@ struct TaskCard: View {
                 context.saveNow()
             }
         )
-        .padding(.leading, 56)
+        .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
+    }
+
+    private var time: String {
+        task.timelineItem.map { "\(TimeText.clock($0.start)) – \(TimeText.clock($0.end))" } ?? ""
+    }
+
+    private func step(later: Bool) {
+        guard let start = task.startMinute else { return }
+        let moved = Timeline.stepped(start, later: later)
+        if moved != start { drag.move = TaskDrag.Move(task: task, start: moved) }
     }
 
     private func toggle() {
         Haptics.play(isDone ? .selection : .success)
-        withAnimation(.snappy) { task.setCompleted(!isDone, on: day) }
+        withAnimation(.feedback) { task.setCompleted(!isDone, on: day) }
         context.saveNow()
     }
 }
@@ -104,16 +153,8 @@ struct EventCard: View {
 
     var body: some View {
         EventRow(event: event)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .cardBackground()
-    }
-}
-
-extension View {
-    func cardBackground() -> some View {
-        background(Color("Card"), in: .rect(cornerRadius: 12))
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.08)) }
-            .shadow(color: .black.opacity(0.04), radius: 3, y: 1)
     }
 }

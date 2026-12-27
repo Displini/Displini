@@ -32,6 +32,8 @@ public final class PlannerTask {
     public var durationMinutes: Int = 30
     /// Minutes before the start, or nil for no alert.
     public var alertMinutesBefore: Int?
+    /// The `TaskCalendar` it belongs to. A calendar that no longer exists counts as none.
+    public var calendarID: UUID?
     public var createdAt: Date = Date()
     /// When it was done. Repeating tasks use `completedDays`.
     public var completedAt: Date?
@@ -123,6 +125,26 @@ public final class PlannerTask {
     }
 
     // MARK: Planning
+
+    /// Takes one day out of a repeating task, and returns a task for just that day at another time.
+    ///
+    /// The caller inserts the copy.
+    public func detachedCopy(on day: DayKey, start: Int) -> PlannerTask {
+        let copy = PlannerTask(title: title, day: day)
+        copy.emoji = emoji
+        copy.colorHex = colorHex
+        copy.notes = notes
+        copy.isImportant = isImportant
+        copy.startMinute = start
+        copy.durationMinutes = durationMinutes
+        copy.alertMinutesBefore = alertMinutesBefore
+        copy.calendarID = calendarID
+        copy.checklist = checklist
+        for item in checklist where isChecked(item, on: day) { copy.setChecked(true, item, on: day) }
+        copy.setCompleted(isCompleted(on: day), on: day)
+        skippedDays.append(day.string)
+        return copy
+    }
 
     public var timelineItem: TimelineItem? {
         startMinute.map {

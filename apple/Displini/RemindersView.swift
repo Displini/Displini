@@ -27,7 +27,7 @@ struct RemindersView: View {
             .sorted { $0.dayString > $1.dayString }
 
         NavigationStack {
-            List {
+            CardList {
                 Section {
                     HStack {
                         TextField("Add a reminder", text: $newTitle)
@@ -37,7 +37,7 @@ struct RemindersView: View {
                         Button("Add", systemImage: "plus.circle.fill", action: add)
                             .labelStyle(.iconOnly)
                             .buttonStyle(.plain)
-                            .foregroundStyle(Color(hex: "0077B6"))
+                            .foregroundStyle(Color.brandDark)
                             .disabled(trimmedTitle.isEmpty)
                             .accessibilityLabel("Add reminder")
                     }
@@ -66,6 +66,7 @@ struct RemindersView: View {
                     }
                 }
             }
+            .pageLook()
             .scrollDismissesKeyboard(.immediately)
             .clearsBottomBar()
             // Otherwise the keyboard returns when the editor closes, and hides the bottom bar.
@@ -87,7 +88,7 @@ struct RemindersView: View {
             if let day {
                 Text(day.date().formatted(.dateTime.weekday(.wide).day().month()))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
             }
             TaskRow(task: task, day: day, editor: $editor) { moveToToday(task) }
         }
@@ -95,7 +96,7 @@ struct RemindersView: View {
         .swipeActions(edge: .leading) {
             if task.completedAt == nil {
                 Button("Today", systemImage: "calendar.badge.plus") { moveToToday(task) }
-                    .tint(Color(hex: "0077B6"))
+                    .tint(Color.brandDark)
             }
         }
         .swipeActions(edge: .trailing) {

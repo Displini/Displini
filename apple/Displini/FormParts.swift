@@ -16,9 +16,113 @@ struct EmojiPicker: View {
     }
 }
 
+/// All icons at once, for a form that opens them on request.
+struct EmojiGrid: View {
+    let choices: [String]
+    @Binding var selection: String
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
+            // Keeps an icon that is not in the list, so opening an editor never changes it.
+            ForEach(choices.contains(selection) ? choices : [selection] + choices, id: \.self) { emoji in
+                Button {
+                    Haptics.play(.selection)
+                    selection = emoji
+                } label: {
+                    Text(emoji)
+                        .font(.title2)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(emoji == selection ? Color("Track") : .clear, in: .rect(cornerRadius: 8))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(emoji == selection ? .isSelected : [])
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}
+
+/// The name of a field, with its symbol in a column of its own so that all names line up.
+struct FieldLabel: View {
+    private let title: LocalizedStringKey
+    private let symbol: String
+    @ScaledMetric private var symbolWidth = 24.0
+
+    init(_ title: LocalizedStringKey, symbol: String) {
+        self.title = title
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(Color.muted)
+                .frame(width: symbolWidth)
+                .accessibilityHidden(true)
+            Text(title)
+        }
+    }
+}
+
+/// The usual lengths as buttons, and the others in a menu.
+struct DurationPicker: View {
+    private static let usual = [15, 30, 45, 60]
+
+    let choices: [Int]
+    @Binding var selection: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Self.usual, id: \.self) { minutes in
+                Button {
+                    Haptics.play(.selection)
+                    selection = minutes
+                } label: {
+                    chip(Text(TimeText.duration(minutes)), isOn: selection == minutes)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == minutes ? .isSelected : [])
+            }
+            Menu {
+                Picker("Length", selection: $selection) {
+                    ForEach(choices, id: \.self) { Text(TimeText.duration($0)).tag($0) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                chip(
+                    Self.usual.contains(selection) ? Text("More") : Text(TimeText.duration(selection)),
+                    isOn: !Self.usual.contains(selection)
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Other length")
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private func chip(_ text: Text, isOn: Bool) -> some View {
+        text
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(isOn ? Color.black : Color.primary)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isOn ? Color.brand : .clear)
+                    .strokeBorder(isOn ? .clear : Color("Track"))
+            }
+            .padding(.vertical, 4)
+            .contentShape(.rect)
+    }
+}
+
 struct PalettePicker: View {
     private let title: LocalizedStringKey
     @Binding private var selection: String
+    @Environment(\.dynamicTypeSize) private var size
 
     init(_ title: LocalizedStringKey, selection: Binding<String>) {
         self.title = title
@@ -26,25 +130,32 @@ struct PalettePicker: View {
     }
 
     var body: some View {
-        HStack {
+        // Next to large text there is no room for the colors.
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+        layout {
             Text(title)
-            Spacer()
-            ForEach(Color.taskPalette, id: \.self) { hex in
-                Button {
-                    Haptics.play(.selection)
-                    selection = hex
-                } label: {
-                    Circle()
-                        .fill(Color(hex: hex))
-                        .frame(width: 24, height: 24)
-                        .overlay { Circle().stroke(.primary, lineWidth: hex == selection ? 2 : 0).padding(-3) }
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
-                .accessibilityAddTraits(hex == selection ? .isSelected : [])
+            if !size.isAccessibilitySize { Spacer() }
+            HStack { circles }
+        }
+    }
+
+    private var circles: some View {
+        ForEach(Color.taskPalette, id: \.self) { hex in
+            Button {
+                Haptics.play(.selection)
+                selection = hex
+            } label: {
+                Circle()
+                    .fill(Color(hex: hex))
+                    .frame(width: 24, height: 24)
+                    .overlay { Circle().stroke(.primary, lineWidth: hex == selection ? 2 : 0).padding(-4) }
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
+            .accessibilityAddTraits(hex == selection ? .isSelected : [])
         }
     }
 }
@@ -52,11 +163,14 @@ struct PalettePicker: View {
 /// Picks how long before the start an alert comes.
 struct AlertPicker: View {
     @Binding var selection: Int?
+    var symbol: String?
 
     var body: some View {
-        Picker("Alert", selection: $selection) {
+        Picker(selection: $selection) {
             Text("None").tag(Int?.none)
             ForEach(Reminder.leadTimes, id: \.self) { Text(label($0)).tag(Int?.some($0)) }
+        } label: {
+            if let symbol { FieldLabel("Alert", symbol: symbol) } else { Text("Alert") }
         }
     }
 
@@ -86,7 +200,7 @@ struct WeekdayPicker: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(isOn ? Color.black : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 36)
-                        .background(isOn ? Color.accentColor : Color("Track"), in: .circle)
+                        .background(isOn ? Color.brand : Color("Track"), in: .circle)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -183,7 +297,7 @@ struct RemoveButton: View {
         Button("Remove", systemImage: "minus.circle", action: action)
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.muted)
     }
 }
 
@@ -201,15 +315,20 @@ struct AmountField: View {
 
     var body: some View {
         LabeledContent(title) {
-            HStack(spacing: 6) {
-                TextField(title, value: Binding(get: { value }, set: { value = max(0, $0) }), format: .number)
+            HStack(spacing: 8) {
+                // Empty instead of 0, because typing 25 in front of a 0 would make 250.
+                TextField(
+                    title, value: Binding<Int?>(get: { value == 0 ? nil : value }, set: { value = max(0, $0 ?? 0) }),
+                    format: .number, prompt: Text(verbatim: "0")
+                )
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: 90)
                     #if os(iOS)
-                    .keyboardType(.numberPad)
+                    // An iPad closes its number pad at a tap next to it, and that tap is lost: "Add" did nothing.
+                    .keyboardType(UIDevice.current.userInterfaceIdiom == .pad ? .numbersAndPunctuation : .numberPad)
                     #endif
-                Text(unit).foregroundStyle(.secondary)
+                Text(unit).foregroundStyle(Color.muted)
             }
         }
     }
@@ -217,23 +336,33 @@ struct AmountField: View {
 
 /// How far someone is towards a daily goal.
 struct GoalBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: LocalizedStringKey
+    let symbol: String
     let value: Int
     let goal: Int
     let unit: String
-    let color: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .foregroundStyle(Color.brandText)
+                    .symbolEffect(.bounce, value: reduceMotion ? 0 : value)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
                 Text(title)
                 Spacer()
-                Text("\(value) of \(goal) \(unit)").foregroundStyle(.secondary).monospacedDigit()
+                Text("\(value) of \(goal) \(unit)")
+                    .foregroundStyle(Color.muted)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
             }
             .font(.subheadline)
-            ProgressView(value: goal > 0 ? min(1, Double(value) / Double(goal)) : 0).tint(color)
+            ProgressLine(value: value, goal: goal, height: 12)
         }
-        .animation(.snappy, value: value)
+        .padding(.vertical, 4)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
         .accessibilityElement(children: .combine)
     }
 }
@@ -252,6 +381,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
     private let record: Record
     private let canSave: Bool
     private let wantsAlerts: Bool
+    private let onSave: () -> Void
     private let fields: Fields
 
     /// `wantsAlerts` asks for permission when the person saves something that has alerts from the start.
@@ -260,19 +390,21 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
         record: Record,
         canSave: Bool = true,
         wantsAlerts: Bool = false,
+        onSave: @escaping () -> Void = {},
         @ViewBuilder fields: () -> Fields
     ) {
         self.title = title
         self.record = record
         self.canSave = canSave
         self.wantsAlerts = wantsAlerts
+        self.onSave = onSave
         self.fields = fields()
         _isNew = State(initialValue: record.modelContext == nil)
     }
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 fields
                 if !isNew {
                     Button("Delete", role: .destructive) { confirmsDelete = true }
@@ -286,6 +418,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
                 }
             }
             .formStyle(.grouped)
+            .pageLook()
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -300,6 +433,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
                             Haptics.play(.success)
                             context.insert(record)
                         }
+                        onSave()
                         context.saveNow()
                         if isNew && wantsAlerts {
                             Task {

@@ -39,13 +39,16 @@ jobs:
   app:
     name: ${{ matrix.device }}
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         device: ["iPhone 17", "iPad (A16)"]
     steps:
       - uses: actions/checkout@v4
+      # A fresh Mac can take minutes to list its simulators, and xcodebuild gives up after one.
+      - name: Start the simulator
+        run: xcrun simctl bootstatus "${{ matrix.device }}" -b
       - name: Run the app in the simulator
         run: >-
           xcodebuild test -quiet -project Displini.xcodeproj -scheme Displini

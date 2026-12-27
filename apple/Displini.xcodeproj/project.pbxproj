@@ -180,6 +180,7 @@
 		D15B00000000000000000050 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" = "AppIcon-White AppIcon-Blue AppIcon-Gradient AppIcon-Neon AppIcon-Purple AppIcon-Sunset AppIcon-Forest";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -188,6 +189,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
+				INFOPLIST_KEY_NSMotionUsageDescription = "Displini shows how many steps you took.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks.";
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_RESOURCE_ACCESS_CALENDARS = YES;
@@ -211,6 +213,7 @@
 		D15B00000000000000000051 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" = "AppIcon-White AppIcon-Blue AppIcon-Gradient AppIcon-Neon AppIcon-Purple AppIcon-Sunset AppIcon-Forest";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -219,6 +222,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
+				INFOPLIST_KEY_NSMotionUsageDescription = "Displini shows how many steps you took.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks.";
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_RESOURCE_ACCESS_CALENDARS = YES;

@@ -12,7 +12,7 @@ struct WorkView: View {
     @State private var editing: WeeklyBlock?
 
     var body: some View {
-        Form {
+        CardForm {
             BlockList(kind: .work, editing: $editing)
             FocusTimer()
             Section {
@@ -44,7 +44,7 @@ struct SchoolView: View {
     @State private var editing: WeeklyBlock?
 
     var body: some View {
-        Form { BlockList(kind: .school, editing: $editing) }
+        CardForm { BlockList(kind: .school, editing: $editing) }
             .sheet(item: $editing) { BlockEditor(block: $0) }
     }
 }
@@ -58,11 +58,10 @@ struct SportView: View {
         let week = Set(selection.today.week(calendar: .planner).map(\.string))
         let done = workouts.reduce(0) { $0 + $1.doneDays.filter(week.contains).count }
         let planned = workouts.filter(\.isActive).reduce(0) { $0 + $1.weekdays.count }
-        Form {
+        CardForm {
             if !workouts.isEmpty {
                 Section {
-                    GoalBar(title: "Workouts this week", value: done, goal: max(planned, done), unit: "",
-                            color: Feature.sport.color)
+                    GoalBar(title: "Workouts this week", symbol: Feature.sport.symbol, value: done, goal: max(planned, done), unit: "")
                 }
             }
             BlockList(kind: .workout, editing: $editing)
@@ -93,8 +92,7 @@ private struct BlockList: View {
                             context.saveNow()
                         }
                         .labelStyle(.titleOnly)
-                        .buttonStyle(.bordered)
-                        .tint(isDone ? Feature.sport.color : .primary)
+                        .buttonStyle(.quiet)
                         .accessibilityLabel(isDone ? "Mark \(block.name) as not done" : "Mark \(block.name) as done")
                     }
                 }
@@ -115,7 +113,7 @@ private struct BlockList: View {
                     Text(block.isActive ? WeekdayPicker.text(block.weekdays) : String(localized: "Paused"))
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
         }

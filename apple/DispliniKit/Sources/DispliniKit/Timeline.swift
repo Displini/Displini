@@ -10,23 +10,29 @@ public struct TimelineItem: Hashable, Sendable {
     public let createdAt: Date
     /// True for something other things can happen during, such as a work day.
     public let allowsOverlap: Bool
+    /// True for something that belongs to the evening, also when that lasts past midnight.
+    public let runsPastMidnight: Bool
 
     public init(
         id: String,
         start: Int,
         duration: Int,
         createdAt: Date = .distantPast,
-        allowsOverlap: Bool = false
+        allowsOverlap: Bool = false,
+        runsPastMidnight: Bool = false
     ) {
         self.id = id
         self.start = start
         self.duration = max(0, duration)
         self.createdAt = createdAt
         self.allowsOverlap = allowsOverlap
+        self.runsPastMidnight = runsPastMidnight
     }
 
-    /// A task stops at midnight, because a day's timeline does.
-    public var end: Int { min(start + duration, Timeline.minutesPerDay) }
+    /// A task stops at midnight. Only the way to bed goes on.
+    public var end: Int {
+        runsPastMidnight ? start + duration : min(start + duration, Timeline.minutesPerDay)
+    }
 }
 
 public struct TimelineRow: Identifiable, Hashable, Sendable {
@@ -51,6 +57,13 @@ public struct TimelineRow: Identifiable, Hashable, Sendable {
         case .sleep: "sleep"
         }
     }
+}
+
+/// Where an item goes when several share the same time side by side.
+public struct TimelineLane: Hashable, Sendable {
+    public let index: Int
+    /// How many lanes there are at that time.
+    public let count: Int
 }
 
 public enum Timeline {
@@ -118,14 +131,53 @@ public enum Timeline {
         return candidate + duration <= minutesPerDay ? candidate : earliest
     }
 
+    /// Divides items that overlap over lanes, by id. Items that allow overlap lie behind the rest, so they get none.
+    public static func lanes(for items: [TimelineItem]) -> [String: TimelineLane] {
+        var lanes: [String: TimelineLane] = [:]
+        // Items that overlap directly or through another item.
+        var group: [(id: String, lane: Int)] = []
+        var laneEnds: [Int] = []
+
+        func closeGroup() {
+            for member in group { lanes[member.id] = TimelineLane(index: member.lane, count: laneEnds.count) }
+            group = []
+            laneEnds = []
+        }
+
+        let sorted = items.filter { !$0.allowsOverlap }.sorted {
+            ($0.start, $0.createdAt, $0.id) < ($1.start, $1.createdAt, $1.id)
+        }
+        for item in sorted {
+            if laneEnds.allSatisfy({ $0 <= item.start }) { closeGroup() }
+            let lane = laneEnds.firstIndex { $0 <= item.start } ?? laneEnds.count
+            if lane == laneEnds.count { laneEnds.append(item.end) } else { laneEnds[lane] = item.end }
+            group.append((item.id, lane))
+        }
+        closeGroup()
+        return lanes
+    }
+
+    /// Dragging moves a task in steps of this many minutes.
+    public static let dragStep = 15
+
+    /// The start of a task that was dragged `minutes` later, or earlier when negative, on a quarter of an hour.
+    ///
+    /// Close to where it came from it keeps its old time, so a drag can be undone by going back.
+    public static func draggedStart(from original: Int, movedBy minutes: Double) -> Int {
+        guard abs(minutes) >= Double(dragStep) / 2 else { return original }
+        let step = Int(((Double(original) + minutes) / Double(dragStep)).rounded())
+        return min(max(0, step * dragStep), minutesPerDay - dragStep)
+    }
+
+    /// The next or previous quarter of an hour, for someone who can't drag.
+    public static func stepped(_ start: Int, later: Bool) -> Int {
+        let step = later ? start / dragStep + 1 : (start + dragStep - 1) / dragStep - 1
+        return min(max(0, step * dragStep), minutesPerDay - dragStep)
+    }
+
     /// Longer tasks look longer, up to a limit that keeps the day scannable.
     public static func height(forDuration minutes: Int) -> Double {
-        switch minutes {
-        case ...60: 76
-        case ...120: 112
-        case ...180: 144
-        default: 176
-        }
+        min(200, max(76, 40 + Double(minutes) * 0.75))
     }
 
     /// Longer gaps look longer too, but take less room than tasks.
@@ -138,5 +190,37 @@ public enum Timeline {
         guard row.end > row.start else { return minute >= row.start ? 1 : 0 }
         let fraction = Double(minute - row.start) / Double(row.end - row.start)
         return min(1, max(0, fraction))
+    }
+
+    /// How far the day's line has come at `minute`, for all rows together.
+    ///
+    /// Rows can overlap, so several can be going on at once. The line still has one end: everything above it is
+    /// full and everything below it is empty.
+    public static func line(through rows: [TimelineRow], at minute: Int) -> TimelineLine {
+        let isMoving = rows.contains { $0.start <= minute && $0.end > minute }
+        // Waking up and going to bed take no time, so the line can't end there while something is going on.
+        let index = rows.lastIndex { $0.start <= minute && (!isMoving || $0.end > $0.start) }
+        guard let index else { return TimelineLine(index: -1, progress: 0, isMoving: false) }
+        return TimelineLine(index: index, progress: progress(of: rows[index], at: minute), isMoving: isMoving)
+    }
+}
+
+/// Where the filled part of the day's line ends.
+public struct TimelineLine: Hashable, Sendable {
+    /// The row it ends in, or -1 before the first one.
+    public let index: Int
+    /// How much of that row it fills, from 0 to 1.
+    public let progress: Double
+    /// False when nothing is going on, such as at night.
+    public let isMoving: Bool
+
+    public init(index: Int, progress: Double, isMoving: Bool) {
+        self.index = index
+        self.progress = progress
+        self.isMoving = isMoving
+    }
+
+    public func fill(ofRow row: Int) -> Double {
+        row == index ? progress : row < index ? 1 : 0
     }
 }

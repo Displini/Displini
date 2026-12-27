@@ -25,6 +25,8 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - Give feedback through `Haptics.play`, which follows the setting.
 - Email is read over IMAP, straight from the device to the mail server, with an app password from the keychain. The inbox is opened read-only. Nothing from an email reaches a day until the person taps Add, and a date found by the language model counts only if the email itself contains it (`DateMentions`).
 - `-sampleMail` is a launch argument that replaces every mail server with a sample one. Sign in as `sample@example.com` with the password `sample`. It exists only in debug builds.
+- Add `-showsWelcome` to `-resetData` to start with the welcome screens.
+- Connected calendars come from EventKit, which has every account in the device's settings (iCloud, Google, Outlook), so Displini needs no sign-in of its own. Turning one off hides its events everywhere. A `TaskCalendar` is made in Displini and groups tasks; turning it off hides them on the Calendar tab only.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan
@@ -35,7 +37,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 4. **AI**: plans reminders into free time on every device, and chats through Apple's on-device model where Apple Intelligence is available. Built.
 5. **Trackers**: work, school, cycle, medication, water, food, sport, sleep and journal, with statistics and settings. Built.
 6. **Events from email**: suggests appointments, reservations and tickets from iCloud, Gmail and other IMAP inboxes. Built. Outlook needs an app registration at Microsoft first.
-7. **Onboarding and widgets**.
+7. **Widgets**.
 8. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
 9. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
 10. **TestFlight and the App Store.** Needs the same paid account.
@@ -51,9 +53,13 @@ The screens are in the `frontend-todo` branch.
 | Task fields: emoji, color, notes, start, length, alert | Rebuilt in `PlannerTask.swift` |
 | Brand colors and logo | Reused |
 | Repeating tasks, checklists, importance, reminders inbox, month calendar | Rebuilt |
-| Photos, locations, quick add, Google and Microsoft import | Later |
+| Google and Microsoft import | Through the accounts on the device, under Calendars |
+| Photos, locations | Later |
 | Sleep, water, medication, cycle, food, sport, journal, work and school trackers | Rebuilt, on the timeline, calendar and alerts |
 | Statistics, features menu, dark mode, week start, confetti, quote, affirmations | Rebuilt |
+| Steps | New. Reads the iPhone's own count (Motion & Fitness, which needs no paid account), and steps can be added by hand. The Health app would add steps from an Apple Watch |
+| Accent colors, app icons, defaults for new tasks | New, in Settings. Use `Color.brand`, not `accentColor`. An icon needs an `AppIcon-…` and an `Icon-…` in the asset catalog, a case in `AppIcon`, and its name in the build setting for alternate icons |
+| Calendar week and list views, welcome screens | Rebuilt. The day view is the To Do tab. The welcome screens don't ask for gender, birth date, height or weight, because nothing uses them |
 | Profile, language, time zone, metric or imperial settings | The device decides these, or they need an account |
 | Look: bottom bar with +, bar with times and stripes for missed tasks, day progress, sleep markers | Rebuilt |
 | Demo login, canned AI replies, seeded test tasks | Dropped |

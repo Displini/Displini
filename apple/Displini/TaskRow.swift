@@ -12,14 +12,13 @@ struct TaskRow: View {
     var onMoveToToday: (() -> Void)?
     @State private var confirmsDelete = false
 
-    private var color: Color { Color(hex: task.colorHex) }
     private var isDone: Bool { task.isCompleted(on: day) }
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Button { editor = .edit(task, day: day) } label: {
                 HStack(spacing: 12) {
-                    EmojiBadge(emoji: task.emoji, color: color, isDone: isDone)
+                    EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
                     details
                     Spacer(minLength: 0)
                 }
@@ -29,9 +28,7 @@ struct TaskRow: View {
             .accessibilityHint("Opens the task")
 
             Button { toggle() } label: {
-                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(isDone ? AnyShapeStyle(color) : AnyShapeStyle(.secondary))
+                CheckMark(isDone: isDone)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -52,8 +49,8 @@ struct TaskRow: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
                 if let start = task.startMinute, let item = task.timelineItem, day != nil {
                     Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))")
                     if task.alertMinutesBefore != nil {
@@ -69,8 +66,8 @@ struct TaskRow: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
-            HStack(spacing: 6) {
+            .foregroundStyle(Color.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if task.isImportant {
                     Image(systemName: "flag.fill").font(.caption).foregroundStyle(.red)
                         .accessibilityLabel("Important")
@@ -78,10 +75,10 @@ struct TaskRow: View {
                 Text(task.title)
                     .font(.headline)
                     .strikethrough(isDone)
-                    .foregroundStyle(isDone ? .secondary : .primary)
+                    .foregroundStyle(isDone ? Color.muted : .primary)
             }
             if !task.notes.isEmpty {
-                Text(task.notes).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                Text(task.notes).font(.subheadline).foregroundStyle(Color.muted).lineLimit(2)
             }
         }
         .multilineTextAlignment(.leading)
@@ -89,7 +86,7 @@ struct TaskRow: View {
 
     private func toggle() {
         Haptics.play(isDone ? .selection : .success)
-        withAnimation(.snappy) { task.setCompleted(!isDone, on: day) }
+        withAnimation(.feedback) { task.setCompleted(!isDone, on: day) }
         context.saveNow()
     }
 }
@@ -101,17 +98,17 @@ struct EventRow: View {
         HStack(spacing: 12) {
             Image(systemName: "calendar")
                 .foregroundStyle(event.color)
-                .frame(width: 44, height: 44)
-                .background(event.color.opacity(0.15), in: .circle)
+                .frame(width: CardLayout.badge, height: CardLayout.badge)
+                .background(event.color.opacity(0.18), in: .circle)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 if !event.isAllDay {
                     Text("\(TimeText.clock(event.start)) – \(TimeText.clock(event.end))")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.muted)
                 }
                 Text(event.title).font(.headline)
-                Text(event.calendarName).font(.caption).foregroundStyle(.secondary)
+                Text(event.calendarName).font(.caption).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
         }
@@ -128,9 +125,9 @@ struct EmojiBadge: View {
     var body: some View {
         Text(emoji)
             .font(.title2)
-            .frame(width: 44, height: 44)
+            .frame(width: CardLayout.badge, height: CardLayout.badge)
             .background(color, in: .circle)
-            .opacity(isDone ? 0.6 : 1)
+            .opacity(isDone ? 0.45 : 1)
             .accessibilityHidden(true)
     }
 }

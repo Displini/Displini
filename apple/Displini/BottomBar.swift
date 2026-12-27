@@ -22,10 +22,25 @@ enum AppSection: Hashable, CaseIterable {
     }
 }
 
-/// The floating bar with the four sections and the add button in the middle.
+/// The bar at the bottom with the four sections and the add button in the middle.
 struct BottomBar: View {
     @Binding var section: AppSection
     let onAdd: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How often each tab was opened. Its icon bounces when this goes up, so not when the tab is left.
+    @State private var openings: [AppSection: Int] = [:]
+    #if os(iOS)
+    @Environment(\.verticalSizeClass) private var heightClass
+    #endif
+
+    /// Lower, for an iPhone on its side.
+    private var isLow: Bool {
+        #if os(iOS)
+        heightClass == .compact
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -33,11 +48,10 @@ struct BottomBar: View {
             tab(.toDo)
             Button(action: onAdd) {
                 Image(systemName: "plus")
-                    .font(.title2.weight(.semibold))
+                    .font(.title2.weight(.bold))
                     .foregroundStyle(.black)
-                    .frame(width: 52, height: 52)
-                    .background(Color.accentColor, in: .circle)
-                    .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
+                    .frame(width: isLow ? 40 : 52, height: isLow ? 40 : 52)
+                    .background(Color.brand, in: .circle)
             }
             .buttonStyle(.plain)
             .keyboardShortcut("n")
@@ -46,65 +60,68 @@ struct BottomBar: View {
             tab(.calendar)
             tab(.assistant)
         }
+        .onChange(of: section) { if !reduceMotion { openings[section, default: 0] += 1 } }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .floatingBar()
-        .frame(maxWidth: 420)
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
+        .padding(.top, isLow ? 4 : 8)
+        .frame(maxWidth: 480)
+        .frame(maxWidth: .infinity)
+        .background(Color("Page"), ignoresSafeAreaEdges: [.bottom, .horizontal])
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color("Track")).frame(height: 1).ignoresSafeArea(edges: .horizontal)
+        }
     }
 
     private func tab(_ item: AppSection) -> some View {
         let isSelected = item == section
         return Button { section = item } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 4) {
                 Image(systemName: item.symbol)
                     .symbolVariant(isSelected ? .fill : .none)
                     .contentTransition(.symbolEffect(.replace))
-                    .font(.title3)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                    // "calendar" and "sparkles" have no filled version, so on their own they would not change at all.
+                    .symbolEffect(.bounce, value: openings[item, default: 0])
+                    .font(.title3.weight(isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.muted))
                     .frame(height: 24)
-                Text(item.title)
-                    .font(.caption2.weight(isSelected ? .bold : .medium))
-                    .foregroundStyle(isSelected ? .primary : .secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                if !isLow {
+                    Text(item.title)
+                        .font(.caption2.weight(isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? .primary : Color.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: isLow ? 44 : 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(item.title))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
 extension EnvironmentValues {
-    /// The room the floating bar takes, or the keyboard while someone is typing.
+    /// The room the bottom bar takes, or the keyboard while someone is typing.
     @Entry var bottomBarHeight = 0.0
 }
 
 extension View {
-    /// Keeps content clear of the floating bar. Use it inside a `NavigationStack`, which doesn't pass on
+    /// Keeps content clear of the bottom bar. Use it inside a `NavigationStack`, which doesn't pass on
     /// an inset from outside.
     func clearsBottomBar() -> some View { modifier(BottomBarClearance()) }
+}
+
+extension View {
+    /// Looks like the buttons in a navigation bar, for the page without one.
+    @ViewBuilder
+    func navigationBarLook() -> some View {
+        if #available(iOS 26, macOS 26, *) { glassEffect(.regular.interactive(), in: .circle) } else { self }
+    }
 }
 
 private struct BottomBarClearance: ViewModifier {
     @Environment(\.bottomBarHeight) private var height
 
     func body(content: Content) -> some View { content.safeAreaPadding(.bottom, height) }
-}
-
-private extension View {
-    @ViewBuilder
-    func floatingBar() -> some View {
-        if #available(iOS 26, macOS 26, *) {
-            glassEffect(.regular, in: .capsule)
-        } else {
-            background(.ultraThinMaterial, in: .capsule)
-                .overlay { Capsule().strokeBorder(.white.opacity(0.3)) }
-                .shadow(color: .black.opacity(0.15), radius: 16, y: 6)
-        }
-    }
 }

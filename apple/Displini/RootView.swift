@@ -40,6 +40,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = DaySelection()
     @State private var calendar = CalendarStore()
+    @State private var steps = StepCounter()
     @State private var assistant = Assistant()
     @State private var section = AppSection.toDo
     @State private var editor: EditorRequest?
@@ -79,10 +80,17 @@ struct RootView: View {
                 isTyping = false
             }
         #endif
+            // Needs the calendar, so it stays above the environment.
+            .modifier(WelcomeSheet())
             .environment(selection)
             .environment(calendar)
             .checksMail()
+            .environment(steps)
             .sheet(item: $editor) { TaskEditor(request: $0) }
+            .monospacedDigit()
+            .transaction { if reduceMotion { $0.animation = nil } }
+            // The darker shade, because this also colors the text of buttons.
+            .tint(Color.brandText)
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))
             .preferredColorScheme(appearance.colorScheme)
             .onChange(of: scenePhase, initial: true) {
@@ -91,6 +99,7 @@ struct RootView: View {
                 calendar.refresh()
                 // Only the next alerts fit on the device, so opening the app tops them up.
                 Notifications.reschedule(from: context)
+                Task { await steps.refresh(context) }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
                 selection.refreshToday()
@@ -176,7 +185,8 @@ struct RootView: View {
         if section == .reminders {
             editor = .newReminder
         } else {
-            editor = .newTask(day: selection.day, startMinute: context.suggestedStart(on: selection.day))
+            let start = context.suggestedStart(on: selection.day, duration: Setting.newTaskDuration)
+            editor = .newTask(day: selection.day, startMinute: start)
         }
     }
 }

@@ -4,6 +4,9 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(CalendarStore.self) private var calendar
     @AppStorage(Setting.appearance) private var appearance = Appearance.system
     @AppStorage(Setting.firstWeekday) private var firstWeekday = 0
     @AppStorage(Setting.scrollsToNow) private var scrollsToNow = false
@@ -11,38 +14,94 @@ struct SettingsView: View {
     @AppStorage(Setting.haptics) private var haptics = true
     @AppStorage(Setting.showsQuote) private var showsQuote = false
     @AppStorage(Setting.showsAffirmation) private var showsAffirmation = false
+    @AppStorage(Setting.showsWater) private var showsWater = false
+    @AppStorage(Setting.showsFood) private var showsFood = false
+    @AppStorage(Setting.showsSteps) private var showsSteps = false
+    @AppStorage(SleepTimes.isOnKey) private var showsSleep = true
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
+    @AppStorage(Setting.newTaskMinutes) private var newTaskMinutes = PlannerTask.defaultDuration
+    @AppStorage(Setting.newTaskAlert) private var newTaskAlert = -1
+    @AppStorage(Setting.newTaskColor) private var newTaskColor = Color.taskPalette[0]
+    @State private var alertsAreOff = false
+    @State private var confirmsReset = false
     @State private var confirmsDelete = false
     @State private var deleteFailed = false
 
     var body: some View {
-        Form {
-            Section("Look") {
+        CardForm {
+            Section("Colors") {
                 Picker("Appearance", selection: $appearance) {
-                    Text("Same as device").tag(Appearance.system)
+                    Text("Automatic").tag(Appearance.system)
                     Text("Light").tag(Appearance.light)
                     Text("Dark").tag(Appearance.dark)
                 }
+                .pickerStyle(.segmented)
+                AccentPicker()
+            }
+            Section {
+                AppIconPicker()
+            } header: {
+                Text("App icon")
+            } footer: {
+                #if os(macOS)
+                Text("The Dock shows this icon while Displini is open.")
+                #endif
+            }
+            Section("New tasks") {
+                Picker("Duration", selection: $newTaskMinutes) {
+                    ForEach(TaskEditor.durations, id: \.self) { Text(TimeText.duration($0)).tag($0) }
+                }
+                AlertPicker(selection: Binding(
+                    get: { newTaskAlert < 0 ? nil : newTaskAlert }, set: { newTaskAlert = $0 ?? -1 }
+                ))
+                .onChange(of: newTaskAlert) { _, minutes in
+                    guard minutes >= 0 else { return }
+                    Task { alertsAreOff = !(await Notifications.requestPermission()) }
+                }
+                PalettePicker("Color", selection: $newTaskColor)
+            }
+            Section("To Do page") {
+                Toggle("Open today at the current time", isOn: $scrollsToNow)
+                Toggle("Wake and sleep times", isOn: $showsSleep)
+                Toggle("Water", isOn: $showsWater)
+                Toggle("Food", isOn: $showsFood)
+                Toggle("Steps", isOn: $showsSteps)
+                Toggle("Quote of the day", isOn: $showsQuote)
+                Toggle("Daily affirmation", isOn: $showsAffirmation)
+            }
+            Section("Calendar page") {
                 Picker("Week starts on", selection: $firstWeekday) {
                     Text("Same as device").tag(0)
                     ForEach([2, 7, 1], id: \.self) { Text(Calendar.current.weekdaySymbols[$0 - 1]).tag($0) }
                 }
-            }
-            Section("To Do page") {
-                Toggle("Open today at the current time", isOn: $scrollsToNow)
-                Toggle("Quote of the day", isOn: $showsQuote)
-                Toggle("Daily affirmation", isOn: $showsAffirmation)
-                Toggle("Confetti when everything is done", isOn: $confetti)
-                #if os(iOS)
-                Toggle("Vibrate when I finish something", isOn: $haptics)
-                #endif
-            }
-            Section("Calendar page") {
                 Toggle("Show my tasks", isOn: $showsTasks)
                 Toggle("Show my trackers", isOn: $showsTrackers)
+                NavigationLink("Calendars") { CalendarsView() }
+            }
+            Section("Feedback") {
+                Toggle("Confetti when everything is done", isOn: $confetti)
+                #if os(iOS)
+                Toggle("Vibrations", isOn: $haptics)
+                #endif
+            }
+            if alertsAreOff {
+                Section {
+                    Button("Open System Settings", systemImage: "gearshape", action: openSystemSettings).tint(.primary)
+                } footer: {
+                    Text("Alerts are turned off for Displini, so it can't remind you.")
+                }
             }
             Section {
+                Button("Reset Settings") { confirmsReset = true }
+                    .tint(.primary)
+                    .confirmationDialog(
+                        "Put all settings back?", isPresented: $confirmsReset, titleVisibility: .visible
+                    ) {
+                        Button("Reset Settings", action: resetSettings)
+                    } message: {
+                        Text("Your tasks and trackers stay.")
+                    }
                 Button("Delete All Data", role: .destructive) { confirmsDelete = true }
                     .confirmationDialog(
                         "Delete all tasks, trackers and settings?",
@@ -53,6 +112,8 @@ struct SettingsView: View {
                     } message: {
                         Text("This can't be undone.")
                     }
+            } header: {
+                Text("Data")
             } footer: {
                 if deleteFailed {
                     Text("Your data could not be deleted. Please try again.")
@@ -60,9 +121,33 @@ struct SettingsView: View {
                     Text("Everything you enter stays on this device. This also signs out of your email.")
                 }
             }
+            Section {
+                LabeledContent("Version", value: version)
+            }
         }
         .formStyle(.grouped)
+        .pageLook()
         .navigationTitle("Settings")
+        // Also after coming back from the system's settings.
+        .task(id: scenePhase) { alertsAreOff = await Notifications.areRefused() }
+    }
+
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    private func openSystemSettings() {
+        #if os(iOS)
+        let address = UIApplication.openSettingsURLString
+        #else
+        let address = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+        #endif
+        if let url = URL(string: address) { openURL(url) }
+    }
+
+    private func resetSettings() {
+        Haptics.play(.success)
+        Setting.resetLook()
     }
 
     private func deleteAll() {
@@ -70,10 +155,44 @@ struct SettingsView: View {
             try context.deleteEverything()
             Haptics.play(.warning)
             Setting.resetAll()
+            calendar.refresh()
             Notifications.reschedule(from: context)
         } catch {
             context.rollback()
             deleteFailed = true
+        }
+    }
+}
+
+/// Picks the app's accent colour.
+private struct AccentPicker: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Accent color")
+            HStack(spacing: 0) {
+                ForEach(Accent.allCases, id: \.self) { accent in
+                    let isSelected = accent == Theme.shared.accent
+                    Button {
+                        Haptics.play(.selection)
+                        Theme.shared.accent = accent
+                    } label: {
+                        Circle()
+                            .fill(accent.color)
+                            .frame(width: 28, height: 28)
+                            .overlay {
+                                if isSelected {
+                                    Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.black)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(accent.title))
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityIdentifier("accent-\(accent.rawValue)")
+                }
+            }
         }
     }
 }

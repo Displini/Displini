@@ -15,6 +15,7 @@ struct DayView: View {
     @Binding private var editor: EditorRequest?
     @State private var editsSleep = false
     @State private var celebrates = false
+    @State private var drag = TaskDrag()
     private let day: DayKey
 
     init(day: DayKey, editor: Binding<EditorRequest?>) {
@@ -36,7 +37,8 @@ struct DayView: View {
         let done = tasks.filter { $0.isCompleted(on: day) }.count + checkable.filter { $0.isDone(on: day) }.count
         let total = tasks.count + checkable.count
         Group {
-            if tasks.isEmpty && events.isEmpty && items.isEmpty {
+            // With sleep times there is always a day to show, from waking up to going to bed.
+            if tasks.isEmpty && events.isEmpty && items.isEmpty && !showsSleep {
                 VStack(spacing: 0) {
                     DayHeader(day: day).padding([.horizontal, .top], 12)
                     ContentUnavailableView {
@@ -44,9 +46,11 @@ struct DayView: View {
                     } description: {
                         Text("Add a task to start building this day.")
                     } actions: {
-                        Button("Add Task") { editor = .newTask(day: day, startMinute: context.suggestedStart(on: day)) }
-                            .buttonStyle(.borderedProminent)
-                            .foregroundStyle(.black)
+                        Button("Add Task") {
+                            let start = context.suggestedStart(on: day, duration: Setting.newTaskDuration)
+                            editor = .newTask(day: day, startMinute: start)
+                        }
+                        .buttonStyle(.brand)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -55,12 +59,16 @@ struct DayView: View {
                 TimelineView(.everyMinute) { clock in
                     content(
                         tasks: tasks, events: events, items: items,
-                        sleepPlan: showsSleep ? trackers.sleepPlan(on: day) : nil,
-                        done: done, total: total, now: clock.date
+                        sleepPlan: showsSleep ? trackers.sleepPlan(on: day) : nil, now: clock.date
                     )
                 }
             }
         }
+        .dropsTasks(
+            drag, on: day,
+            blocks: tasks.compactMap(DayBlock.init) + events.compactMap(DayBlock.init) + items.compactMap(DayBlock.init)
+        )
+        .environment(drag)
         .overlay { if celebrates { Confetti() } }
         .onChange(of: DoneCount(day: day, count: done)) { old, new in
             guard usesConfetti, !reduceMotion, old.day == new.day, new.count > old.count, done == total else { return }
@@ -76,7 +84,7 @@ struct DayView: View {
 
     private func content(
         tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem],
-        sleepPlan: SleepPlan?, done: Int, total: Int, now: Date
+        sleepPlan: SleepPlan?, now: Date
     ) -> some View {
         let allDayTasks = tasks.filter { $0.startMinute == nil }
         let allDayEvents = events.filter(\.isAllDay)
@@ -90,18 +98,22 @@ struct DayView: View {
             sleep: sleepPlan?.bedtime
         )
         let allDayItems = items.filter { $0.start == nil }
+        let moment = moment(at: now)
+        let line = moment.line(through: rows)
 
         return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     DayHeader(day: day).padding(.bottom, 16)
-                    if total > 0 {
-                        DayProgress(done: done, total: total)
-                            .frame(maxWidth: .infinity)
-                            .padding(.bottom, 20)
+                    if tasks.isEmpty && events.isEmpty && items.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Nothing planned").font(.headline)
+                            Text("Add a task to start building this day.").font(.subheadline).foregroundStyle(Color.muted)
+                        }
+                        .padding(.bottom, 16)
                     }
                     if !allDayTasks.isEmpty || !allDayEvents.isEmpty || !allDayItems.isEmpty {
-                        Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
                         ForEach(allDayEvents) { EventRow(event: $0) }
                         ForEach(allDayItems) { TrackerRow(item: $0, day: day) }
                         ForEach(allDayTasks) { TaskRow(task: $0, day: day, editor: $editor) }
@@ -110,14 +122,21 @@ struct DayView: View {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         TimelineRowView(
                             row: row,
-                            moment: moment(at: now),
+                            progress: line.fill(ofRow: index),
+                            currentMinute: line.isMoving && line.index == index ? moment.minute : nil,
+                            isCurrent: moment.isDuring(row),
                             isFirst: index == 0,
                             isLast: index == rows.count - 1,
-                            // The next row shows the same time when it follows directly.
-                            showsEnd: index == rows.count - 1 || rows[index + 1].start != row.end || rows[index + 1].isGap,
+                            // "Wake up" right above it already shows the time.
+                            showsStart: index == 0 || rows[index - 1].content != .wake
+                                || rows[index - 1].start != row.start,
+                            // The next row shows the same time, or an earlier one when the two overlap.
+                            showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
                             isMissed: isMissed(row, tasksByID: tasksByID, itemsByID: itemsByID, now: now)
                         ) {
-                            rowContent(row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID)
+                            rowContent(
+                                row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID, now: now
+                            )
                         } onEditSleep: {
                             editsSleep = true
                         }
@@ -129,7 +148,7 @@ struct DayView: View {
                 .frame(maxWidth: .infinity)
             }
             .onAppear {
-                guard scrollsToNow, case .today(let minute) = moment(at: now) else { return }
+                guard scrollsToNow, case .today(let minute) = moment else { return }
                 scroll.scrollTo(rows.first { $0.end > minute }?.id, anchor: .center)
             }
         }
@@ -140,33 +159,42 @@ struct DayView: View {
         _ row: TimelineRow,
         tasksByID: [String: PlannerTask],
         eventsByID: [String: CalendarEntry],
-        itemsByID: [String: TrackerItem]
+        itemsByID: [String: TrackerItem],
+        now: Date
     ) -> some View {
         switch row.content {
         case .item(let id, let overlaps):
             if let task = tasksByID[id] {
-                TaskCard(task: task, day: day, overlapsEarlier: overlaps, editor: $editor)
+                TaskCard(
+                    task: task, day: day, overlapsEarlier: overlaps, minutesLeft: minutesLeft(in: row, now: now),
+                    editor: $editor
+                )
             } else if let event = eventsByID[id] {
                 EventCard(event: event)
             } else if let item = itemsByID[id] {
-                TrackerCard(item: item, day: day)
+                TrackerCard(item: item, day: day, overlapsEarlier: overlaps)
             }
         case .freeTime:
-            HStack(spacing: 10) {
-                Text("Free time: \(TimeText.duration(row.end - row.start))")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Text("\(TimeText.duration(row.end - row.start)) free").foregroundStyle(Color.muted)
                 if !isOver(row) {
-                    Button("Add task") { editor = .newTask(day: day, startMinute: freeStart(in: row)) }
-                        .font(.footnote)
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(.primary)
+                    Button("Add task", systemImage: "plus") {
+                        editor = .newTask(day: day, startMinute: freeStart(in: row))
+                    }
+                    .buttonStyle(.quiet)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
             }
+            .font(.footnote)
         case .shortBreak, .wake, .sleep:
             EmptyView()
         }
+    }
+
+    /// Set only while the row is going on.
+    private func minutesLeft(in row: TimelineRow, now: Date) -> Int? {
+        guard case .today(let minute) = moment(at: now), minute >= row.start, minute < row.end else { return nil }
+        return row.end - minute
     }
 
     private func isMissed(
@@ -215,58 +243,47 @@ enum DayMoment: Equatable {
         case .future: 0
         }
     }
+
+    /// Only for today.
+    var minute: Int? {
+        if case .today(let minute) = self { minute } else { nil }
+    }
+
+    func isDuring(_ row: TimelineRow) -> Bool {
+        minute.map { $0 >= row.start && $0 < row.end } ?? false
+    }
+
+    func line(through rows: [TimelineRow]) -> TimelineLine {
+        switch self {
+        case .past: TimelineLine(index: rows.count, progress: 1, isMoving: false)
+        case .today(let minute): Timeline.line(through: rows, at: minute)
+        case .future: TimelineLine(index: -1, progress: 0, isMoving: false)
+        }
+    }
 }
 
 extension TimelineRow {
     var isGap: Bool { content == .freeTime || content == .shortBreak }
 }
 
-/// How many of the day's tasks are done.
-struct DayProgress: View {
-    let done: Int
-    let total: Int
+/// The day on screen, for above the day strip. How far that day is shows as the ring around it in the strip.
+struct DayTitle: View {
+    let day: DayKey
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            number(total - done, "remaining")
-            ZStack(alignment: .bottom) {
-                arc(to: 1).stroke(Color.accentColor.opacity(0.25), style: Self.line)
-                arc(to: total == 0 ? 0 : Double(done) / Double(total)).stroke(Color.accentColor, style: Self.line)
-                number(done, "completed")
-            }
-            .frame(width: 116, height: 62)
-            number(total, "planned")
-        }
-        .animation(.snappy, value: done)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(done) of \(total) tasks completed")
-    }
-
-    private static let line = StrokeStyle(lineWidth: 6, lineCap: .round)
-
-    private func arc(to fraction: Double) -> some Shape {
-        HalfCircle().trim(from: 0, to: fraction)
-    }
-
-    private func number(_ value: Int, _ label: LocalizedStringKey) -> some View {
         VStack(spacing: 0) {
-            Text(value, format: .number).font(.headline).contentTransition(.numericText())
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(day.date().formatted(.dateTime.weekday(.wide))).font(.title3.weight(.semibold))
+            Text(day.date().formatted(.dateTime.day().month(.wide).year()))
+                .font(.footnote)
+                .foregroundStyle(Color.muted)
         }
-        .frame(minWidth: 72)
-    }
-}
-
-private struct HalfCircle: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path {
-            $0.addArc(
-                center: CGPoint(x: rect.midX, y: rect.maxY - 4),
-                radius: min(rect.width / 2, rect.height) - 5,
-                startAngle: .degrees(180),
-                endAngle: .degrees(360),
-                clockwise: false
-            )
-        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .contentTransition(.opacity)
+        .animation(.smooth(duration: 0.2), value: day)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

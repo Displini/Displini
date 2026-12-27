@@ -11,13 +11,14 @@ struct StatisticsView: View {
     @Query private var meals: [Meal]
     @Query private var drinks: [WaterDrink]
     @Query private var entries: [JournalEntry]
+    @Query private var stepDays: [StepDay]
     @AppStorage(Setting.waterUnit) private var unit = WaterUnit.ml
     @State private var monthsBack = 0
 
     var body: some View {
         let month = selection.today.adding(months: -monthsBack)
         let prefix = String(month.string.prefix(7))
-        List {
+        CardList {
             Section {
                 HStack {
                     Button("Previous month", systemImage: "chevron.left") { monthsBack += 1 }
@@ -33,6 +34,7 @@ struct StatisticsView: View {
             taskSection(month: month)
             foodSection(meals.filter { $0.dayString.hasPrefix(prefix) })
             waterSection(drinks.filter { $0.dayString.hasPrefix(prefix) })
+            stepsSection(stepDays.filter { $0.dayString.hasPrefix(prefix) && $0.total > 0 })
             Section("Health and rest") {
                 row("Medication taken", medications.reduce(0) { $0 + $1.taken.filter { $0.hasPrefix(prefix) }.count })
                 row("Workouts done", blocks.filter { $0.kind == .workout }
@@ -40,6 +42,7 @@ struct StatisticsView: View {
                 row("Journal entries", entries.filter { $0.dayString.hasPrefix(prefix) }.count)
             }
         }
+        .pageLook()
         .navigationTitle("Statistics")
     }
 
@@ -79,6 +82,14 @@ struct StatisticsView: View {
             Text("Water")
         } footer: {
             Text("Averages count only the days you logged something.")
+        }
+    }
+
+    private func stepsSection(_ days: [StepDay]) -> some View {
+        let total = days.reduce(0) { $0 + $1.total }
+        return Section("Steps") {
+            row("Total", total)
+            average("Average per day", total: total, days: days.count, unit: String(localized: "steps"))
         }
     }
 

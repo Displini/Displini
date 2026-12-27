@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Everything Displini tracks besides tasks.
 enum Feature: String, CaseIterable, Identifiable {
-    case work, school, cycle, medication, water, food, sport, sleep, journal
+    case work, school, cycle, medication, water, food, sport, steps, sleep, journal
 
     var id: Self { self }
 
@@ -15,6 +15,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .water: "Water"
         case .food: "Food"
         case .sport: "Sport"
+        case .steps: "Steps"
         case .sleep: "Sleep"
         case .journal: "Journal"
         }
@@ -29,6 +30,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .water: "drop.fill"
         case .food: "fork.knife"
         case .sport: "dumbbell.fill"
+        case .steps: "figure.walk"
         case .sleep: "moon.fill"
         case .journal: "book.fill"
         }
@@ -44,6 +46,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .water: "3FD2FF"
         case .food: "F59E0B"
         case .sport: "FF7A1D"
+        case .steps: "8B5CF6"
         case .sleep: "4B1DDB"
         case .journal: "C69C6D"
         }
@@ -56,7 +59,7 @@ enum Feature: String, CaseIterable, Identifiable {
             ("Productivity", [.work, .school]),
             ("Health & Wellness", [.cycle, .medication]),
             ("Food & Hydration", [.water, .food]),
-            ("Sport", [.sport]),
+            ("Sport", [.sport, .steps]),
             ("Rest & Reflect", [.sleep, .journal]),
         ]
     }
@@ -68,7 +71,7 @@ struct FeaturesView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CardList {
                 ForEach(Feature.groups, id: \.features) { group in
                     Section(group.title) {
                         ForEach(group.features) { feature in
@@ -90,6 +93,7 @@ struct FeaturesView: View {
                 }
                 .tint(.primary)
             }
+            .pageLook()
             .navigationTitle("Features")
             .navigationDestination(for: Feature.self) { FeatureScreen(feature: $0) }
             .toolbar {
@@ -107,10 +111,10 @@ struct FeatureIcon: View {
 
     var body: some View {
         Image(systemName: feature.symbol)
-            .font(.footnote)
-            .foregroundStyle(feature.color)
-            .frame(width: 30, height: 30)
-            .background(feature.color.opacity(0.15), in: .circle)
+            .font(.subheadline)
+            .foregroundStyle(.primary)
+            .frame(width: 32, height: 32)
+            .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color("Track")) }
     }
 }
 
@@ -127,11 +131,13 @@ struct FeatureScreen: View {
             case .water: WaterView()
             case .food: FoodView()
             case .sport: SportView()
+            case .steps: StepsView()
             case .sleep: SleepView()
             case .journal: JournalView()
             }
         }
         .formStyle(.grouped)
+        .pageLook()
         .navigationTitle(feature.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -168,14 +174,21 @@ private struct FeaturesMenu: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    Button("Features", systemImage: "line.3.horizontal") {
-                        Haptics.play(.tap)
-                        isPresented = true
-                    }
-                        .accessibilityIdentifier("featuresButton")
-                }
+                ToolbarItem(placement: .navigation) { FeaturesButton(isPresented: $isPresented).tint(.primary) }
             }
             .sheet(isPresented: $isPresented) { FeaturesView() }
+    }
+}
+
+/// Opens the features menu. The view around it shows the menu, because a toolbar can't.
+struct FeaturesButton: View {
+    @Binding var isPresented: Bool
+
+    var body: some View {
+        Button("Features", systemImage: "line.3.horizontal") {
+            Haptics.play(.tap)
+            isPresented = true
+        }
+        .accessibilityIdentifier("featuresButton")
     }
 }

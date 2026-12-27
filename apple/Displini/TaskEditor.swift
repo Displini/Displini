@@ -8,33 +8,42 @@ struct TaskEditor: View {
     @FocusState private var titleFocused: Bool
     @FocusState private var focusedItem: UUID?
 
+    @Query(sort: \SavedTask.createdAt, order: .reverse) private var savedTasks: [SavedTask]
     private let existing: PlannerTask?
     /// The day a repeating task was opened from. Its checklist is ticked for this day.
     private let occurrence: DayKey?
     @State private var draft: Draft
     @State private var alertsAreOff = false
+    /// Whether the icons and colors are open.
+    @State private var picksLook = false
+    /// Whether Save also keeps the task to use again.
+    @State private var keepsForLater = false
     @State private var confirmsDelete = false
 
     /// What is being edited. The task itself changes only on Save.
     private struct Draft {
         var title = ""
         var emoji = "📝"
-        var colorHex = Color.taskPalette[0]
+        var colorHex = UserDefaults.standard.string(forKey: Setting.newTaskColor) ?? Color.taskPalette[0]
         var notes = ""
         var isImportant = false
         var hasDay = true
         var date = Date()
         var isAllDay = false
         var start = TimeText.date(at: TimeText.nextQuarterHour())
-        var duration = PlannerTask.defaultDuration
+        var duration = Setting.newTaskDuration
         var alert: Int?
+        var calendarID: UUID?
         var repeatRule: RepeatRule?
         var checklist: [ChecklistItem] = []
         var checked: Set<UUID> = []
     }
 
-    private static let emojis = ["📝", "💪", "🍽️", "💧", "📚", "💼", "🧘", "🛒", "🧹", "📞", "🚗", "😴"]
-    private static let durations = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240]
+    private static let emojis = [
+        "📝", "💪", "🍽️", "💧", "📚", "💼", "🧘", "🛒", "🧹", "📞", "🚗", "😴",
+        "🏃", "☕️", "🎂", "🎮", "🎵", "✈️", "🐶", "🌱", "💊", "💡", "💰", "❤️"
+    ]
+    static let durations = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240]
 
     init(request: EditorRequest) {
         var draft = Draft()
@@ -44,6 +53,8 @@ struct TaskEditor: View {
             occurrence = nil
             draft.date = day.date()
             draft.start = TimeText.date(at: startMinute)
+            let alert = UserDefaults.standard.integer(forKey: Setting.newTaskAlert)
+            draft.alert = alert < 0 ? nil : alert
         case .newReminder:
             existing = nil
             occurrence = nil
@@ -62,6 +73,7 @@ struct TaskEditor: View {
             if let start = task.startMinute { draft.start = TimeText.date(at: start) }
             draft.duration = task.durationMinutes
             draft.alert = task.alertMinutesBefore
+            draft.calendarID = task.calendarID
             draft.repeatRule = task.repeatRule
             draft.checklist = task.checklist
             draft.checked = Set(task.checklist.filter { task.isChecked($0, on: day) }.map(\.id))
@@ -71,19 +83,27 @@ struct TaskEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 Section {
-                    TextField("What do you need to do?", text: $draft.title)
-                        .focused($titleFocused)
-                        .accessibilityIdentifier("taskTitle")
-                    EmojiPicker(choices: Self.emojis, selection: $draft.emoji)
-                    PalettePicker("Color", selection: $draft.colorHex)
-                    Toggle("Important", isOn: $draft.isImportant)
+                    titleRow
+                    if picksLook {
+                        EmojiGrid(choices: Self.emojis, selection: $draft.emoji)
+                        PalettePicker("Color", selection: $draft.colorHex)
+                    }
                 }
+                if existing == nil { savedSection }
                 scheduleSection
+                CalendarPicker(selection: $draft.calendarID, colorHex: $draft.colorHex)
                 checklistSection
                 Section("Notes") {
-                    TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(3...8).labelsHidden()
+                    TextField("Notes", text: $draft.notes, prompt: Text("Add notes"), axis: .vertical)
+                        .lineLimit(1...8)
+                        .labelsHidden()
+                }
+                Section {
+                    Toggle(isOn: $keepsForLater) { FieldLabel("Save for later use", symbol: "bookmark") }
+                } footer: {
+                    Text("Keeps a copy under Saved tasks, at the top of New Task.")
                 }
                 if let existing {
                     Button("Delete Task", role: .destructive) {
@@ -93,6 +113,7 @@ struct TaskEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .pageLook()
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -121,24 +142,141 @@ struct TaskEditor: View {
         return draft.hasDay ? "New Task" : "New Reminder"
     }
 
+    private var titleRow: some View {
+        HStack(spacing: 12) {
+            Button {
+                Haptics.play(.selection)
+                // The icons need the room that the keyboard takes.
+                if !picksLook { titleFocused = false }
+                withAnimation(.feedback) { picksLook.toggle() }
+            } label: {
+                EmojiBadge(emoji: draft.emoji, color: Color(hex: draft.colorHex))
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: picksLook ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 20, height: 20)
+                            .background(Color("Card"), in: .circle)
+                            .overlay { Circle().strokeBorder(Color("Track")) }
+                            .offset(x: 4, y: 4)
+                    }
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .accessibilityLabel("Icon and color")
+            .accessibilityValue(draft.emoji)
+            .accessibilityIdentifier("iconAndColor")
+
+            TextField("Title", text: $draft.title, prompt: Text(verbatim: ""), axis: .vertical)
+                .lineLimit(1...5)
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .font(.title3.weight(.semibold))
+                .focused($titleFocused)
+                .submitLabel(.done)
+                // Return closes the keyboard, because a title has no line breaks.
+                .onChange(of: draft.title) {
+                    guard draft.title.contains(where: \.isNewline) else { return }
+                    let isTyped = draft.title.last?.isNewline == true
+                    draft.title = draft.title.split(whereSeparator: \.isNewline).joined(separator: " ")
+                    if isTyped { titleFocused = false }
+                }
+                .accessibilityIdentifier("taskTitle")
+                .background(alignment: .leading) {
+                    // The field's own hint is cut off on a small screen. This one gets smaller.
+                    if draft.title.isEmpty {
+                        Text("What do you need to do?")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.4)
+                            .accessibilityHidden(true)
+                    }
+                }
+
+            Button {
+                Haptics.play(.selection)
+                draft.isImportant.toggle()
+            } label: {
+                Image(systemName: draft.isImportant ? "flag.fill" : "flag")
+                    .font(.title3)
+                    .foregroundStyle(draft.isImportant ? .red : Color.muted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, -12)
+            .accessibilityLabel("Important")
+            .accessibilityAddTraits(draft.isImportant ? .isSelected : [])
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var savedSection: some View {
+        Section {
+            if savedTasks.isEmpty {
+                Text("Turn on \u{201C}Save for later use\u{201D} below, and the task shows up here.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.muted)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(savedTasks) { saved in
+                            Button { use(saved) } label: { Text("\(saved.emoji) \(saved.title)") }
+                                .buttonStyle(.quiet)
+                                .accessibilityLabel("Use \(saved.title)")
+                                .contextMenu {
+                                    Button("Remove from Saved Tasks", systemImage: "trash", role: .destructive) {
+                                        Haptics.play(.warning)
+                                        withAnimation { context.delete(saved) }
+                                        context.saveNow()
+                                    }
+                                }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+            }
+        } header: {
+            Text("Saved tasks")
+        } footer: {
+            if !savedTasks.isEmpty { Text("Hold one to remove it.") }
+        }
+    }
+
     private var scheduleSection: some View {
         Section {
-            Toggle("Schedule", isOn: $draft.hasDay.animation())
+            Toggle(isOn: $draft.hasDay.animation()) { FieldLabel("Schedule", symbol: "calendar") }
             if draft.hasDay {
-                DatePicker(draft.repeatRule == nil ? "Date" : "Starts", selection: $draft.date, displayedComponents: .date)
-                Toggle("All day", isOn: $draft.isAllDay.animation())
-                if !draft.isAllDay {
-                    DatePicker("Time", selection: $draft.start, displayedComponents: .hourAndMinute)
-                    Picker("Length", selection: $draft.duration) {
-                        ForEach(durationChoices, id: \.self) { Text(TimeText.duration($0)).tag($0) }
-                    }
-                    AlertPicker(selection: $draft.alert)
+                DatePicker(selection: $draft.date, displayedComponents: .date) {
+                    FieldLabel(draft.repeatRule == nil ? "Date" : "Starts", symbol: "calendar.day.timeline.left")
                 }
-                Picker("Repeat", selection: $draft.repeatRule) {
+                Toggle(isOn: $draft.isAllDay.animation()) { FieldLabel("All day", symbol: "sun.max") }
+                if !draft.isAllDay {
+                    DatePicker(selection: $draft.start, displayedComponents: .hourAndMinute) {
+                        FieldLabel("Time", symbol: "clock")
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            FieldLabel("Length", symbol: "hourglass").lineLimit(1).layoutPriority(1)
+                            Spacer()
+                            Text("Ends \(endTime)").foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.5)
+                        }
+                        DurationPicker(choices: durationChoices, selection: $draft.duration)
+                    }
+                    .padding(.vertical, 4)
+                    AlertPicker(selection: $draft.alert, symbol: "bell")
+                }
+                Picker(selection: $draft.repeatRule) {
                     Text("Never").tag(RepeatRule?.none)
                     ForEach(RepeatRule.allCases, id: \.self) { rule in
                         Text(repeatLabel(rule)).tag(RepeatRule?.some(rule))
                     }
+                } label: {
+                    FieldLabel("Repeat", symbol: "repeat")
                 }
             }
         } footer: {
@@ -161,7 +299,7 @@ struct TaskEditor: View {
                         if isChecked { draft.checked.remove(item.id) } else { draft.checked.insert(item.id) }
                     } label: {
                         Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(isChecked ? .primary : .secondary)
+                            .foregroundStyle(isChecked ? .primary : Color.muted)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(isChecked ? "Uncheck \(item.text)" : "Check \(item.text)")
@@ -173,11 +311,15 @@ struct TaskEditor: View {
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
                 }
             }
             Button("Add Item", systemImage: "plus", action: addItem).tint(.primary)
         }
+    }
+
+    private var endTime: String {
+        TimeText.clock((TimeText.minute(of: draft.start) + draft.duration) % Timeline.minutesPerDay)
     }
 
     /// Keeps a value that is not in the standard list, so opening a task never changes it.
@@ -208,6 +350,39 @@ struct TaskEditor: View {
         focusedItem = item.id
     }
 
+    /// Fills the form, but keeps the day and time that were already picked.
+    private func use(_ saved: SavedTask) {
+        Haptics.play(.selection)
+        titleFocused = false
+        withAnimation(.snappy) {
+            draft.title = saved.title
+            draft.emoji = saved.emoji
+            draft.colorHex = saved.colorHex
+            draft.notes = saved.notes
+            draft.isImportant = saved.isImportant
+            draft.duration = saved.durationMinutes
+            draft.alert = saved.alertMinutesBefore
+            draft.checklist = saved.checklist.map { ChecklistItem(text: $0.text) }
+            draft.checked = []
+        }
+    }
+
+    /// Saving a task with the same title again replaces the old copy.
+    private func keepForLater(_ items: [ChecklistItem]) {
+        let saved = savedTasks.first { $0.title.localizedCaseInsensitiveCompare(trimmedTitle) == .orderedSame }
+            ?? SavedTask(title: trimmedTitle)
+        saved.title = trimmedTitle
+        saved.emoji = draft.emoji
+        saved.colorHex = draft.colorHex
+        saved.notes = draft.notes
+        saved.isImportant = draft.isImportant
+        saved.durationMinutes = draft.duration
+        saved.alertMinutesBefore = draft.alert
+        saved.checklist = items
+        saved.createdAt = Date()
+        if saved.modelContext == nil { context.insert(saved) }
+    }
+
     private func save() {
         let task = existing ?? PlannerTask(title: trimmedTitle)
         task.title = trimmedTitle
@@ -218,6 +393,7 @@ struct TaskEditor: View {
         task.startMinute = draft.hasDay && !draft.isAllDay ? TimeText.minute(of: draft.start) : nil
         task.durationMinutes = draft.duration
         task.alertMinutesBefore = task.startMinute == nil ? nil : draft.alert
+        task.calendarID = draft.calendarID
 
         // The rule changes while the old day is still set when repeating stops, and after
         // the new day is set when it starts, so progress moves to the right day.
@@ -233,6 +409,7 @@ struct TaskEditor: View {
         }
         task.checklist = items
 
+        if keepsForLater { keepForLater(items) }
         if existing == nil { context.insert(task) }
         Haptics.play(.success)
         context.saveNow()

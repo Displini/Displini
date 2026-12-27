@@ -7,7 +7,14 @@ import SwiftUI
 /// Views read them with `@AppStorage`, and everything else through `UserDefaults.standard`,
 /// which knows the starting values once `registerDefaults` has run.
 enum Setting {
+    static let hasSeenWelcome = "hasSeenWelcome"
     static let appearance = "appearance"
+    /// `Accent`. Read it through `Theme`.
+    static let accent = "accent"
+    static let newTaskMinutes = "newTaskMinutes"
+    /// Minutes before the start, or -1 for no alert.
+    static let newTaskAlert = "newTaskAlert"
+    static let newTaskColor = "newTaskColor"
     /// `Calendar.firstWeekday`, or 0 to follow the device.
     static let firstWeekday = "firstWeekday"
     static let confetti = "confetti"
@@ -15,8 +22,11 @@ enum Setting {
     static let scrollsToNow = "scrollsToNow"
     static let showsQuote = "showsQuote"
     static let showsAffirmation = "showsAffirmation"
+    static let calendarMode = "calendarMode"
     static let showsTasksInCalendar = "showsTasksInCalendar"
     static let showsTrackersInCalendar = "showsTrackersInCalendar"
+    /// Identifiers of connected calendars that are turned off. Read them through `CalendarStore`.
+    static let hiddenCalendars = "hiddenCalendars"
 
     static let showsWater = "showsWater"
     static let waterGoalMl = "waterGoalMl"
@@ -29,6 +39,9 @@ enum Setting {
     static let showsFood = "showsFood"
     static let calorieGoal = "calorieGoal"
     static let proteinGoal = "proteinGoal"
+
+    static let showsSteps = "showsSteps"
+    static let stepGoal = "stepGoal"
 
     static let journalReminds = "journalReminds"
     static let journalTimes = "journalTimes"
@@ -44,7 +57,13 @@ enum Setting {
 
     private static var startValues: [String: Any] {
         [
+            hasSeenWelcome: false,
+            calendarMode: CalendarMode.month.rawValue,
             appearance: Appearance.system.rawValue,
+            accent: Accent.blue.rawValue,
+            newTaskMinutes: PlannerTask.defaultDuration,
+            newTaskAlert: -1,
+            newTaskColor: Color.taskPalette[0],
             firstWeekday: 0,
             confetti: true,
             haptics: true,
@@ -53,6 +72,7 @@ enum Setting {
             showsAffirmation: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
+            hiddenCalendars: [String](),
             showsWater: false,
             waterGoalMl: 2000,
             waterUnit: WaterUnit.ml.rawValue,
@@ -62,6 +82,8 @@ enum Setting {
             showsFood: false,
             calorieGoal: 2000,
             proteinGoal: 150,
+            showsSteps: false,
+            stepGoal: 10_000,
             journalReminds: false,
             journalTimes: "1200",
             journalDays: "0,1,2,3,4,5,6",
@@ -80,8 +102,25 @@ enum Setting {
         UserDefaults.standard.register(defaults: startValues)
     }
 
-    static func resetAll() {
-        for key in startValues.keys { UserDefaults.standard.removeObject(forKey: key) }
+    static var newTaskDuration: Int { UserDefaults.standard.integer(forKey: newTaskMinutes) }
+
+    @MainActor
+    static func resetAll() { reset(Array(startValues.keys)) }
+
+    /// Only what the Settings screen shows, so goals, reminder times and paydays stay.
+    @MainActor
+    static func resetLook() {
+        reset([
+            appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
+            scrollsToNow, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps, showsTasksInCalendar,
+            showsTrackersInCalendar, SleepTimes.isOnKey,
+        ])
+    }
+
+    @MainActor
+    private static func reset(_ keys: [String]) {
+        for key in keys { UserDefaults.standard.removeObject(forKey: key) }
+        Theme.shared.reload()
     }
 }
 
