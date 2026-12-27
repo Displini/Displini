@@ -99,6 +99,18 @@ public struct ReadyAnswers {
         return ([title] + open.map(line)).joined(separator: "\n")
     }
 
+    /// What is going on now or comes first after it.
+    public func next(in snapshot: PlannerSnapshot) -> String {
+        for day in snapshot.days where day.day >= now.day {
+            let ahead = day.entries.filter { entry in
+                !entry.isDone && entry.source != .tracker && (entry.span.map { day.day > now.day || $0.end > now.minute } ?? false)
+            }
+            guard let first = ahead.first else { continue }
+            return "\(name(day.day)):\n" + ahead.filter { $0.start == first.start }.map(line).joined(separator: "\n")
+        }
+        return isDutch ? "Er staat de komende dagen niets gepland." : "Nothing is planned for the coming days."
+    }
+
     /// What was not finished on earlier days.
     public func missed(in snapshot: PlannerSnapshot) -> String {
         guard !snapshot.missed.isEmpty else {
