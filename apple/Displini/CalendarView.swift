@@ -207,7 +207,7 @@ struct CalendarView: View {
             EmptyView()
         case .notAsked:
             Section {
-                Button("Show my Apple Calendar events", systemImage: "calendar.badge.plus") { calendar.connect() }
+                Button("Connect Calendars", systemImage: "link") { calendar.connect() }
                     .tint(.primary)
             } footer: {
                 Text("Displini only reads your events. It never changes them.")

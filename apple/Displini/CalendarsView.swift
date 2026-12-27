@@ -131,9 +131,10 @@ private struct CalendarLabel: View {
     let color: Color
 
     var body: some View {
-        HStack(spacing: 12) {
-            Circle().fill(color).frame(width: 12, height: 12).accessibilityHidden(true)
+        Label {
             Text(name)
+        } icon: {
+            Circle().fill(color).frame(width: 12, height: 12).accessibilityHidden(true)
         }
     }
 }
@@ -141,6 +142,8 @@ private struct CalendarLabel: View {
 private struct CalendarEditor: View {
     @Environment(\.modelContext) private var context
     @Bindable var calendar: TaskCalendar
+    /// The tasks that had the calendar's color when it was first changed in this form.
+    @State private var followers: [PlannerTask]?
 
     var body: some View {
         RecordEditor("Calendar", record: calendar, canSave: !calendar.name.isBlank) {
@@ -155,12 +158,14 @@ private struct CalendarEditor: View {
         .onChange(of: calendar.colorHex) { old, new in recolorTasks(from: old, to: new) }
     }
 
-    /// Leaves tasks alone that were given a color of their own.
+    /// Leaves tasks alone that were given a color of their own, also when that color is tried on the way.
     private func recolorTasks(from old: String, to new: String) {
         guard calendar.modelContext != nil else { return }
         let id: UUID? = calendar.id
         let tasks = FetchDescriptor<PlannerTask>(predicate: #Predicate { $0.calendarID == id && $0.colorHex == old })
-        for task in (try? context.fetch(tasks)) ?? [] { task.colorHex = new }
+        let following = followers ?? (try? context.fetch(tasks)) ?? []
+        followers = following
+        for task in following { task.colorHex = new }
     }
 }
 
