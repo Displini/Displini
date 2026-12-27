@@ -60,7 +60,8 @@ struct TaskEditor: View {
             draft.hasDay = false
         case .edit(let task, _), .schedule(let task):
             existing = task
-            if case .edit(_, let day) = request { occurrence = day } else { occurrence = nil }
+            let openedDay: DayKey? = if case .edit(_, let day) = request { day } else { nil }
+            occurrence = openedDay
             draft.title = task.title
             draft.emoji = task.emoji
             draft.colorHex = task.colorHex
@@ -74,7 +75,7 @@ struct TaskEditor: View {
             draft.alert = task.alertMinutesBefore
             draft.repeatRule = task.repeatRule
             draft.checklist = task.checklist
-            draft.checked = Set(task.checklist.filter { task.isChecked($0, on: occurrence) }.map(\.id))
+            draft.checked = Set(task.checklist.filter { task.isChecked($0, on: openedDay) }.map(\.id))
         }
         _draft = State(initialValue: draft)
     }
