@@ -74,6 +74,7 @@ public struct SpokenTime: Hashable, Sendable {
             return
         }
         let moments: [(String, TimeSpan)] = [
+            (#"(?<!\w)(?:early|vroeg)(?!\s+(?:evening|afternoon|in the|in de))(?!\w)"#, TimeSpan(start: 7 * 60, end: 9 * 60)),
             (#"(?<!\w)(?:after|na) (?:work|het werk|school)(?!\w)"#, TimeSpan(start: 17 * 60 + 30, end: 23 * 60)),
             (#"(?<!\w)(?:after|na) (?:dinner|het eten|het avondeten)(?!\w)"#, TimeSpan(start: 19 * 60, end: 23 * 60)),
             (#"(?<!\w)(?:before|voor) (?:work|het werk)(?!\w)"#, TimeSpan(start: 6 * 60, end: 9 * 60)),
@@ -207,7 +208,7 @@ public struct SpokenTime: Hashable, Sendable {
         // "7 in the evening", and "move the gym to 7".
         if let match = text.firstMatch(#"(?<![\w:.])(?:(?:at|to|om|naar)\s+)?(\d{1,2})(?=\s+(?:in the (?:morning|afternoon|evening)|at night)(?!\w))"#)
             ?? text.firstMatch(#"(?<=\w\s)(?:to|naar)\s+(\d{1,2})(?=\s*(?:$|[!?]))"#),
-           text.firstMatch(#"(?:in the|at night)|^(?:can you |could you |please |kun je )?(?:move|change|swap|switch|reschedule|verplaats|verzet|wijzig|verander|schuif)(?!\w)"#) != nil {
+           text.firstMatch(#"(?:in the|at night)|^(?:can you |could you |please |kun je )?(?:move|bring|push|change|swap|switch|reschedule|verplaats|verzet|wijzig|verander|schuif)(?!\w)"#) != nil {
             text.replaceSubrange(match.range, with: "at \(match[1])")
         }
         // "Two hours" is always a length, unlike "twee uur".
