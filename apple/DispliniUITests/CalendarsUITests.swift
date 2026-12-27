@@ -58,7 +58,7 @@ final class CalendarsUITests: XCTestCase {
         let two = expectation(for: NSPredicate(format: "count > 1"), evaluatedWith: confirm)
         wait(for: [two], timeout: 5)
         // The form's own button lies behind the question. Which of the two comes first differs between iOS versions.
-        let onTop = confirm.allElementsBoundByIndex.first(where: \.isHittable)
+        let onTop = confirm.allElementsBoundByIndex.first { $0.isHittable }
         XCTAssertNotNil(onTop)
         if let onTop { tapWhenStill(onTop) }
         XCTAssertTrue(app.buttons["Edit Family"].firstMatch.waitForNonExistence(timeout: 5))
