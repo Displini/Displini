@@ -53,7 +53,7 @@ private struct CardSwipe: ViewModifier {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            button("Edit \(task.title)", symbol: "pencil", color: .black, fill: .brand, action: onEdit)
+            button("Edit \(task.title)", symbol: "pencil", color: .onBrand, fill: .brand, action: onEdit)
             button("Delete \(task.title)", symbol: "trash", color: .red, fill: Color("Card"), action: onDelete)
         }
         .frame(maxHeight: 48)

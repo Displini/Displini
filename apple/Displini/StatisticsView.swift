@@ -28,8 +28,7 @@ struct StatisticsView: View {
                     Button("Next month", systemImage: "chevron.right") { monthsBack -= 1 }.disabled(monthsBack == 0)
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .tint(.primary)
+                .buttonStyle(RoomyButtonStyle())
             }
             taskSection(month: month)
             foodSection(meals.filter { $0.dayString.hasPrefix(prefix) })

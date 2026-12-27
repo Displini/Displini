@@ -338,7 +338,7 @@ private struct DragHours: View {
         return Text(title)
             .font(.footnote.weight(.semibold))
             .lineLimit(1)
-            .foregroundStyle(opacity < 1 ? Color.primary : Color.black)
+            .foregroundStyle(opacity < 1 ? Color.primary : drag.task.map { Color.readable(on: $0.colorHex) } ?? .black)
             .padding(.horizontal, 8)
             .padding(.top, 4)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)

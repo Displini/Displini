@@ -44,6 +44,8 @@ final class Assistant {
     private(set) var messages: [ChatMessage] = []
     private(set) var isThinking = false
     @ObservationIgnored private let model = OnDeviceModel()
+    /// Goes up when the conversation is cleared, so an answer that arrives later is dropped.
+    @ObservationIgnored private var conversation = 0
 
     var availability: OnDeviceModel.Availability { model.availability }
 
@@ -51,11 +53,13 @@ final class Assistant {
         guard !isThinking else { return }
         messages.append(ChatMessage(isFromPerson: true, text: question))
         isThinking = true
+        let asked = conversation
         defer { isThinking = false }
 
         do {
             let situation = Situation(day: day, events: events, context: context)
             let reply = try await model.answer(question, situation: situation.summary)
+            guard asked == conversation else { return }
             messages.append(ChatMessage(
                 isFromPerson: false,
                 text: reply.message,
@@ -63,11 +67,19 @@ final class Assistant {
             ))
         } catch {
             print("The assistant could not answer: \(error)")
+            guard asked == conversation else { return }
             messages.append(ChatMessage(
                 isFromPerson: false,
                 text: String(localized: "I couldn't answer that. Try asking it in a different or shorter way.")
             ))
         }
+    }
+
+    /// Forgets the conversation, on screen and in the model.
+    func clear() {
+        conversation += 1
+        messages = []
+        model.forget()
     }
 
     /// Puts open reminders into the day's free time. Works on every device, because it needs no language model.

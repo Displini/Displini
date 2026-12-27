@@ -24,6 +24,8 @@ final class OnDeviceModel {
         }
     }
 
+    func forget() { session = nil }
+
     func answer(_ question: String, situation: String) async throws -> ModelReply {
         guard #available(iOS 26, macOS 26, *) else { throw CancellationError() }
         let current = (session as? LanguageModelSession) ?? LanguageModelSession(instructions: Self.instructions)
@@ -36,7 +38,7 @@ final class OnDeviceModel {
             return ModelReply(message: answer.message, items: answer.tasks.map(\.item))
         } catch {
             // The conversation may have become too long, so the next question starts a new one.
-            session = nil
+            if session === current { session = nil }
             throw error
         }
     }

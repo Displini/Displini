@@ -39,7 +39,7 @@ struct AgendaItem {
 
 extension AgendaItem: Identifiable {}
 
-/// Seven days next to each other, with the hours from top to bottom.
+/// Days next to each other, with the hours from top to bottom.
 struct WeekGrid: View {
     let days: [DayKey]
     let today: DayKey
@@ -54,11 +54,16 @@ struct WeekGrid: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                Color.clear.frame(width: timeWidth, height: 1)
-                ForEach(days, id: \.self) { dayHeader($0) }
+            if days.count > 1 {
+                HStack(spacing: 0) {
+                    Color.clear.frame(width: timeWidth, height: 1)
+                    ForEach(days, id: \.self) { dayHeader($0) }
+                }
+                .padding(.vertical, 8)
+            } else {
+                // One day has room for the names of what has no time.
+                ForEach(days, id: \.self) { allDayRow($0) }
             }
-            .padding(.vertical, 8)
             Divider()
             ScrollViewReader { scroll in
                 ScrollView {
@@ -83,6 +88,29 @@ struct WeekGrid: View {
     private var firstHour: Int {
         let first = items.values.joined().compactMap(\.start).min() ?? 7 * 60
         return max(0, min(7, first / 60 - 1))
+    }
+
+    private func allDayRow(_ day: DayKey) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach((items[day] ?? []).filter { $0.start == nil }) { item in
+                    Button { open(item, on: day) } label: {
+                        Text("\(item.emoji) \(item.title)")
+                            .font(.footnote.weight(.medium))
+                            .lineLimit(1)
+                            .padding(.horizontal, 8)
+                            .frame(minHeight: 32)
+                            .background(item.color.opacity(0.4), in: .rect(cornerRadius: 8))
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
+        .scrollIndicators(.hidden)
+        .keepsSwipesFromTabs()
     }
 
     private func dayHeader(_ day: DayKey) -> some View {
@@ -185,7 +213,7 @@ struct WeekGrid: View {
         Button { open(item, on: day) } label: {
             // Words don't fit in a narrow block.
             Text(isNarrow && !item.emoji.isEmpty ? item.emoji : "\(item.emoji) \(item.title)")
-                .font(.system(size: 10, weight: .medium))
+                .font(days.count > 1 ? .system(size: 10, weight: .medium) : .footnote.weight(.medium))
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.leading)
                 // Less than elsewhere, because a day is only 48 points wide on an iPhone.

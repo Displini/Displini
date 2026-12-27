@@ -87,21 +87,21 @@ struct FeaturesView: View {
                     }
                 }
                 Section {
-                    NavigationLink { MailView() } label: { Label("Events from Email", systemImage: "envelope") }
-                    NavigationLink { StatisticsView() } label: { Label("Statistics", systemImage: "chart.bar") }
-                    NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
+                    NavigationLink { MailView().closesOnMac(dismiss) } label: { Label("Events from Email", systemImage: "envelope") }
+                    NavigationLink { StatisticsView().closesOnMac(dismiss) } label: { Label("Statistics", systemImage: "chart.bar") }
+                    NavigationLink { SettingsView().closesOnMac(dismiss) } label: { Label("Settings", systemImage: "gearshape") }
                 }
                 .tint(.primary)
             }
             .pageLook()
             .navigationTitle("Features")
-            .navigationDestination(for: Feature.self) { FeatureScreen(feature: $0) }
+            .navigationDestination(for: Feature.self) { FeatureScreen(feature: $0).closesOnMac(dismiss) }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
         #if os(macOS)
-        .frame(width: 520, height: 640)
+        .frame(width: 480, height: 560)
         #endif
     }
 }
@@ -158,7 +158,21 @@ struct FeatureSheet: View {
                 }
         }
         #if os(macOS)
-        .frame(width: 520, height: 640)
+        .frame(width: 480, height: 560)
+        #endif
+    }
+}
+
+private extension View {
+    /// A sheet on a Mac can't be swiped away, so each page in it needs its own way out.
+    @ViewBuilder
+    func closesOnMac(_ dismiss: DismissAction) -> some View {
+        #if os(macOS)
+        toolbar {
+            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+        }
+        #else
+        self
         #endif
     }
 }

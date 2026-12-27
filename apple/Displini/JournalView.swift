@@ -58,7 +58,7 @@ struct JournalView: View {
 
     @ViewBuilder
     private var filters: some View {
-        TextField("Search entries", text: $search)
+        PromptField("Search entries", text: $search)
         Picker("Mood", selection: $mood) {
             Text("All moods").tag(String?.none)
             ForEach(JournalMood.all) { Text("\($0.emoji) \($0.name)").tag(String?.some($0.id)) }
@@ -116,8 +116,10 @@ private struct JournalEditor: View {
     var body: some View {
         RecordEditor("Journal Entry", record: entry, canSave: !(entry.title.isBlank && entry.text.isBlank)) {
             Section {
-                TextField("Title", text: $entry.title).accessibilityIdentifier("journalTitle")
-                TextField("Write your thoughts here", text: $entry.text, axis: .vertical).lineLimit(6...20)
+                PromptField("Title", text: $entry.title).accessibilityIdentifier("journalTitle")
+                PromptField("Write your thoughts here", text: $entry.text, axis: .vertical).lineLimit(6...20)
+            } footer: {
+                if entry.title.isBlank && entry.text.isBlank { Text("Write a title or some text to save this.") }
             }
             if entry.text.isEmpty {
                 Section("Need an idea?") {
@@ -131,7 +133,7 @@ private struct JournalEditor: View {
                     Text("None").tag(String?.none)
                     ForEach(JournalMood.all) { Text("\($0.emoji) \($0.name)").tag(String?.some($0.id)) }
                 }
-                TextField("Tags, with commas between them", text: $tags)
+                PromptField("Tags, with commas between them", text: $tags)
                     .onChange(of: tags) {
                         entry.tags = tags.split(separator: ",")
                             .map { $0.trimmingCharacters(in: .whitespaces) }

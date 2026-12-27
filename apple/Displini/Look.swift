@@ -25,6 +25,8 @@ struct CardForm<Content: View>: View {
 
     var body: some View {
         Form { Group { content }.cardRows() }
+            // The number pad has no key that closes it.
+            .scrollDismissesKeyboard(.immediately)
     }
 }
 
@@ -33,7 +35,15 @@ struct CardList<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
+        #if os(iOS)
         List { Group { content }.cardRows() }
+        #else
+        // A list has no cards on a Mac. In a wide window the rows stay short enough to read across.
+        Form { content }
+            .formStyle(.grouped)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+        #endif
     }
 }
 
@@ -79,6 +89,24 @@ enum CardLayout {
     #else
     static let titleLine = 22.0
     #endif
+}
+
+/// How far something is, as a ring.
+struct ProgressRing: View {
+    let fraction: Double
+    let width: Double
+
+    var body: some View {
+        ZStack {
+            Circle().inset(by: width / 2).stroke(Color("Track"), lineWidth: width)
+            if fraction > 0 {
+                Circle().inset(by: width / 2).trim(from: 0, to: fraction)
+                    .stroke(Color.brand, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+        .accessibilityHidden(true)
+    }
 }
 
 /// How far a goal is. The bar fills up when it comes on screen, and again with each step.

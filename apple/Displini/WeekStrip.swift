@@ -2,18 +2,19 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// Seven days with today in the middle, each with a ring that fills as its tasks are done.
+/// Seven days with the selected one in the middle, each with a ring that fills as its tasks are done.
 struct WeekStrip: View {
     @Query(filter: #Predicate<PlannerTask> { $0.dayString != "" }) private var tasks: [PlannerTask]
     @Trackers() private var trackers
     @Binding var selection: DayKey
     let today: DayKey
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let trackers = trackers
         HStack(spacing: 4) {
             arrow("Previous week", image: "chevron.left", days: -7)
-            ForEach(selection.week(centeredOn: today), id: \.self) { day in
+            ForEach(selection.week(centeredOn: selection), id: \.self) { day in
                 let progress = progress(on: day, trackers: trackers)
                 Button { selection = day } label: { label(for: day, progress: progress) }
                     .buttonStyle(.plain)
@@ -23,6 +24,8 @@ struct WeekStrip: View {
             }
             arrow("Next week", image: "chevron.right", days: 7)
         }
+        // The picked day slides to the middle.
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: selection)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 4)
         .padding(.vertical, 12)
@@ -43,23 +46,12 @@ struct WeekStrip: View {
                 .font(.caption2.weight(isSelected ? .semibold : .regular))
                 .foregroundStyle(isSelected ? .primary : Color.muted)
             Text(day.day, format: .number)
-                .font(.body.weight(isSelected || day == today ? .semibold : .medium))
-                .foregroundStyle(isSelected ? Color("Page") : day == today ? Color.brandText : .primary)
+                .font(isSelected ? .title3.weight(.bold) : .body.weight(day == today ? .semibold : .regular))
+                .foregroundStyle(isSelected ? .primary : day == today ? Color.brandText : Color.muted)
                 .frame(width: 40, height: 40)
                 .background {
-                    if isSelected { Circle().fill(.primary).padding(4) }
-                    if progress.total > 0 {
-                        Circle().inset(by: 1.5).stroke(Color("Track"), lineWidth: 3)
-                        Circle().inset(by: 1.5).trim(from: 0, to: fraction)
-                            .stroke(Color.brand, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                    }
+                    if progress.total > 0 { ProgressRing(fraction: fraction, width: 3) }
                 }
-            if showsMonth {
-                Text(day.month == today.month ? "" : day.date().formatted(.dateTime.month(.abbreviated)))
-                    .font(.system(size: 9))
-                    .foregroundStyle(Color.muted)
-            }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
@@ -67,9 +59,6 @@ struct WeekStrip: View {
         .animation(.feedback, value: fraction)
         .contentShape(Rectangle())
     }
-
-    /// Only when the week reaches into another month.
-    private var showsMonth: Bool { selection.week(centeredOn: today).contains { $0.month != today.month } }
 
     private func arrow(_ title: LocalizedStringKey, image: String, days: Int) -> some View {
         Button {

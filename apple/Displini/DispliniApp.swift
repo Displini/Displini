@@ -6,6 +6,9 @@ import SwiftUI
 struct DispliniApp: App {
     private let container: ModelContainer
     private let notifications = NotificationDelegate()
+    #if os(iOS)
+    private let privacyCover = PrivacyCover()
+    #endif
 
     init() {
         Setting.registerDefaults()
@@ -15,19 +18,23 @@ struct DispliniApp: App {
             fatalError("Could not open the task database: \(error)")
         }
         notifications.register()
+        #if os(iOS)
+        privacyCover.register()
+        #endif
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootView()
                 #if os(macOS)
-                .frame(minWidth: 480, minHeight: 560)
+                .frame(minWidth: 480, minHeight: 600)
                 .onAppear { AppIcon.showInDock() }
                 #endif
         }
         .modelContainer(container)
         #if os(macOS)
         .defaultSize(width: 960, height: 760)
+        .commands { MenuCommands() }
         #endif
     }
 

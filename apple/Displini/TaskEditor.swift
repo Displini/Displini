@@ -13,6 +13,8 @@ struct TaskEditor: View {
     /// The day a repeating task was opened from. Its checklist is ticked for this day.
     private let occurrence: DayKey?
     @State private var draft: Draft
+    /// What the form opened with.
+    @State private var original: Draft
     @State private var alertsAreOff = false
     /// Whether the icons and colors are open.
     @State private var picksLook = false
@@ -21,7 +23,7 @@ struct TaskEditor: View {
     @State private var confirmsDelete = false
 
     /// What is being edited. The task itself changes only on Save.
-    private struct Draft {
+    private struct Draft: Equatable {
         var title = ""
         var emoji = "📝"
         var colorHex = UserDefaults.standard.string(forKey: Setting.newTaskColor) ?? Color.taskPalette[0]
@@ -59,15 +61,16 @@ struct TaskEditor: View {
             existing = nil
             occurrence = nil
             draft.hasDay = false
-        case .edit(let task, let day):
+        case .edit(let task, _), .schedule(let task):
             existing = task
-            occurrence = day
+            let openedDay: DayKey? = if case .edit(_, let day) = request { day } else { nil }
+            occurrence = openedDay
             draft.title = task.title
             draft.emoji = task.emoji
             draft.colorHex = task.colorHex
             draft.notes = task.notes
             draft.isImportant = task.isImportant
-            draft.hasDay = task.day != nil
+            draft.hasDay = task.day != nil || request.isScheduling
             draft.date = (task.day ?? DayKey(Date())).date()
             draft.isAllDay = task.day != nil && task.startMinute == nil
             if let start = task.startMinute { draft.start = TimeText.date(at: start) }
@@ -76,9 +79,10 @@ struct TaskEditor: View {
             draft.calendarID = task.calendarID
             draft.repeatRule = task.repeatRule
             draft.checklist = task.checklist
-            draft.checked = Set(task.checklist.filter { task.isChecked($0, on: day) }.map(\.id))
+            draft.checked = Set(task.checklist.filter { task.isChecked($0, on: openedDay) }.map(\.id))
         }
         _draft = State(initialValue: draft)
+        _original = State(initialValue: draft)
     }
 
     var body: some View {
@@ -88,8 +92,13 @@ struct TaskEditor: View {
                     titleRow
                     if picksLook {
                         EmojiGrid(choices: Self.emojis, selection: $draft.emoji)
+                        NavigationLink("All emojis") {
+                            EmojiLibrary(suggestions: Self.emojis, selection: $draft.emoji)
+                        }
                         PalettePicker("Color", selection: $draft.colorHex)
                     }
+                } footer: {
+                    if trimmedTitle.isEmpty { Text("Fill in a title to save this.") }
                 }
                 if existing == nil { savedSection }
                 scheduleSection
@@ -127,13 +136,16 @@ struct TaskEditor: View {
                 }
             }
         }
+        // A swipe down would throw away what was filled in. Cancel still does, on purpose.
+        .interactiveDismissDisabled(draft != original)
         .onAppear { titleFocused = existing == nil }
+        .task { alertsAreOff = await Notifications.areRefused() }
         .onChange(of: draft.alert) { _, newValue in
             guard newValue != nil else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }
         }
         #if os(macOS)
-        .frame(width: 440, height: 600)
+        .frame(width: 440, height: 560)
         #endif
     }
 
@@ -303,14 +315,14 @@ struct TaskEditor: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(isChecked ? "Uncheck \(item.text)" : "Check \(item.text)")
-                    TextField("Item", text: $item.text)
+                    PromptField("Item", text: $item.text)
                         .focused($focusedItem, equals: item.id)
                         .onSubmit(addItem)
                     Button("Remove item", systemImage: "minus.circle") {
                         draft.checklist.removeAll { $0.id == item.id }
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
+                    .buttonStyle(RoomyButtonStyle())
                     .foregroundStyle(Color.muted)
                 }
             }
