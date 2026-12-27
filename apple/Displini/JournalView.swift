@@ -28,6 +28,10 @@ struct JournalView: View {
                 .tint(.primary)
             }
             if !entries.isEmpty {
+                Section {
+                    LabeledContent("Entries written", value: entries.count.formatted())
+                    LabeledContent("Days in a row", value: daysInARow.formatted())
+                }
                 Section { filters }
                 Section("Entries") {
                     if shown.isEmpty { Text("No entries match.").foregroundStyle(Color.muted) }
@@ -54,6 +58,19 @@ struct JournalView: View {
             Task { alertsAreOff = await !Notifications.requestPermission() }
         }
         .onChange(of: "\(reminds)\(times)\(days)") { Notifications.reschedule(from: context) }
+    }
+
+    /// Up to today, or up to yesterday while nothing is written today.
+    private var daysInARow: Int {
+        let written = Set(entries.map(\.dayString))
+        var day = selection.today
+        if !written.contains(day.string) { day = day.adding(days: -1) }
+        var count = 0
+        while written.contains(day.string) {
+            count += 1
+            day = day.adding(days: -1)
+        }
+        return count
     }
 
     @ViewBuilder
@@ -104,9 +121,14 @@ struct JournalView: View {
     }
 }
 
-private struct JournalEditor: View {
+struct JournalEditor: View {
     @Bindable var entry: JournalEntry
     @State private var tags: String
+
+    private static let usualTags = [
+        String(localized: "Gratitude"), String(localized: "Goals"),
+        String(localized: "Insights"), String(localized: "Learning"),
+    ]
 
     init(entry: JournalEntry) {
         self.entry = entry
@@ -118,6 +140,7 @@ private struct JournalEditor: View {
             Section {
                 PromptField("Title", text: $entry.title).accessibilityIdentifier("journalTitle")
                 PromptField("Write your thoughts here", text: $entry.text, axis: .vertical).lineLimit(6...20)
+                    .accessibilityIdentifier("journalText")
             } footer: {
                 if entry.title.isBlank && entry.text.isBlank { Text("Write a title or some text to save this.") }
             }
@@ -133,6 +156,9 @@ private struct JournalEditor: View {
                     Text("None").tag(String?.none)
                     ForEach(JournalMood.all) { Text("\($0.emoji) \($0.name)").tag(String?.some($0.id)) }
                 }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], alignment: .leading, spacing: 8) {
+                    ForEach(Self.usualTags, id: \.self, content: tagButton)
+                }
                 PromptField("Tags, with commas between them", text: $tags)
                     .onChange(of: tags) {
                         entry.tags = tags.split(separator: ",")
@@ -146,6 +172,29 @@ private struct JournalEditor: View {
                 MinutePicker("Time", minute: $entry.minute)
             }
         }
+    }
+
+    private func tagButton(_ tag: String) -> some View {
+        let isOn = entry.tags.contains(tag)
+        return Button {
+            Haptics.play(.selection)
+            tags = (isOn ? entry.tags.filter { $0 != tag } : entry.tags + [tag]).joined(separator: ", ")
+        } label: {
+            Text(tag)
+                .font(.subheadline)
+                .foregroundStyle(isOn ? Color.onBrand : Color.primary)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(isOn ? Color.brand : .clear)
+                        .strokeBorder(isOn ? .clear : Color("Track"))
+                }
+                .padding(.vertical, 4)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.press)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

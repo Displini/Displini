@@ -23,6 +23,7 @@ enum Setting {
     static let remindersOldestFirst = "remindersOldestFirst"
     static let showsQuote = "showsQuote"
     static let showsAffirmation = "showsAffirmation"
+    static let shortensDailyText = "shortensDailyText"
     static let calendarMode = "calendarMode"
     static let showsTasksInCalendar = "showsTasksInCalendar"
     static let showsTrackersInCalendar = "showsTrackersInCalendar"
@@ -68,8 +69,9 @@ enum Setting {
             haptics: true,
             scrollsToNow: false,
             remindersOldestFirst: false,
-            showsQuote: false,
-            showsAffirmation: false,
+            showsQuote: true,
+            showsAffirmation: true,
+            shortensDailyText: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
             showsWater: false,

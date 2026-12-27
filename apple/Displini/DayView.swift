@@ -41,8 +41,8 @@ struct DayView: View {
             if tasks.isEmpty && events.isEmpty && items.isEmpty && !showsSleep {
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        DayHeader(day: day)
                         AllDayGrid(day: day, tasks: [], events: [], items: [], editor: $editor)
+                        DayHeader(day: day)
                     }
                     .padding([.horizontal, .top], 12)
                     ContentUnavailableView {
@@ -108,10 +108,10 @@ struct DayView: View {
         return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    DayHeader(day: day)
                     AllDayGrid(
                         day: day, tasks: allDayTasks, events: allDayEvents, items: allDayItems, editor: $editor
                     )
+                    DayHeader(day: day)
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         TimelineRowView(
                             row: row,

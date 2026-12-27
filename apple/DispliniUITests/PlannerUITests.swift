@@ -223,6 +223,48 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Wind down as done"].firstMatch.exists)
     }
 
+    func testDailyTextsAreThereAndCanBeShortened() {
+        let app = launchEmpty()
+        let texts = app.buttons["dailyText"].firstMatch
+        XCTAssertTrue(texts.waitForExistence(timeout: 5))
+        capture("46-daily-texts")
+        let height = texts.frame.height
+        tapWhenStill(texts)
+        let isShorter = expectation(for: NSPredicate { _, _ in
+            MainActor.assumeIsolated { texts.frame.height < height }
+        }, evaluatedWith: nil)
+        wait(for: [isShorter], timeout: 5)
+        capture("47-daily-texts-short")
+    }
+
+    func testWindDownNoteIsKeptInTheJournal() {
+        let app = launchEmpty()
+        openFeature("sleep", in: app)
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Wind down'")).firstMatch
+        scroll(to: picker, in: app)
+        tapWhenStill(picker)
+        tapWhenStill(app.buttons["30m"].firstMatch)
+        closeFeature(in: app)
+        let write = app.buttons["windDownNote"].firstMatch
+        scroll(to: write, in: app)
+        tapWhenStill(write)
+        let text = app.descendants(matching: .any).matching(identifier: "journalText").firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.tap()
+        text.typeText("A calm day")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS 'A calm day'")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        capture("48-wind-down-note")
+        // The earlier ones are in the journal.
+        let all = app.buttons["All notes"].firstMatch
+        scroll(to: all, in: app)
+        tapWhenStill(all)
+        XCTAssertTrue(app.navigationBars["Journal"].waitForExistence(timeout: 5))
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+    }
+
     func testWakeUpIconCanBeChanged() {
         let app = launchEmpty()
         let marker = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch

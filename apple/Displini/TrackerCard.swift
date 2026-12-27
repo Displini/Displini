@@ -70,6 +70,10 @@ struct TrackerRow: View {
                 )
                 .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
             }
+            if case .routine(_, .windDown) = item.source {
+                WindDownNote(day: day, minute: item.start ?? 0)
+                    .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
+            }
         }
         .padding(.vertical, 4)
         .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
