@@ -170,6 +170,7 @@ struct DayView: View {
                         editor = .newTask(day: day, startMinute: freeStart(in: row))
                     }
                     .buttonStyle(.quiet)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
             }
             .font(.footnote)

@@ -99,8 +99,8 @@ struct ProgressLine: View {
                 }
             }
             .clipShape(.capsule)
-            .frame(height: 5)
-            .animation(.snappy, value: value)
+            .frame(height: 4)
+            .animation(.feedback, value: value)
             .accessibilityHidden(true)
     }
 }

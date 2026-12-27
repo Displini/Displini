@@ -87,6 +87,7 @@ struct RootView: View {
             .environment(steps)
             .sheet(item: $editor) { TaskEditor(request: $0) }
             .monospacedDigit()
+            .transaction { if reduceMotion { $0.animation = nil } }
             // The darker shade, because this also colors the text of buttons.
             .tint(Color.brandText)
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))

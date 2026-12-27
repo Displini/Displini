@@ -63,7 +63,7 @@ struct BottomBar: View {
         .onChange(of: section) { if !reduceMotion { openings[section, default: 0] += 1 } }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 12)
-        .padding(.top, isLow ? 2 : 8)
+        .padding(.top, isLow ? 4 : 8)
         .frame(maxWidth: 480)
         .frame(maxWidth: .infinity)
         .background(Color("Page"), ignoresSafeAreaEdges: [.bottom, .horizontal])
@@ -75,7 +75,7 @@ struct BottomBar: View {
     private func tab(_ item: AppSection) -> some View {
         let isSelected = item == section
         return Button { section = item } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 4) {
                 Image(systemName: item.symbol)
                     .symbolVariant(isSelected ? .fill : .none)
                     .contentTransition(.symbolEffect(.replace))

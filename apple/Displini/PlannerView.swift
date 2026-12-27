@@ -98,7 +98,7 @@ struct PlannerView: View {
                         .minimumScaleFactor(0.7)
                         .frame(width: 48, height: 44)
                         .contentShape(Rectangle())
-                        .padding(.trailing, 6)
+                        .padding(.trailing, 8)
                 }
             }
             .buttonStyle(.plain)

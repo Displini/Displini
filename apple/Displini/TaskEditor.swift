@@ -145,14 +145,14 @@ struct TaskEditor: View {
                 Haptics.play(.selection)
                 // The icons need the room that the keyboard takes.
                 if !picksLook { titleFocused = false }
-                withAnimation(.snappy) { picksLook.toggle() }
+                withAnimation(.feedback) { picksLook.toggle() }
             } label: {
                 EmojiBadge(emoji: draft.emoji, color: Color(hex: draft.colorHex))
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: picksLook ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(.primary)
-                            .frame(width: 18, height: 18)
+                            .frame(width: 20, height: 20)
                             .background(Color("Card"), in: .circle)
                             .overlay { Circle().strokeBorder(Color("Track")) }
                             .offset(x: 4, y: 4)
@@ -160,17 +160,37 @@ struct TaskEditor: View {
                     .contentShape(.circle)
             }
             .buttonStyle(.plain)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityLabel("Icon and color")
             .accessibilityValue(draft.emoji)
             .accessibilityIdentifier("iconAndColor")
 
-            TextField("Title", text: $draft.title, prompt: Text("What do you need to do?"))
+            TextField("Title", text: $draft.title, prompt: Text(verbatim: ""), axis: .vertical)
+                .lineLimit(1...5)
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .font(.title3.weight(.semibold))
                 .focused($titleFocused)
                 .submitLabel(.done)
+                // Return closes the keyboard, because a title has no line breaks.
+                .onChange(of: draft.title) {
+                    guard draft.title.contains(where: \.isNewline) else { return }
+                    let isTyped = draft.title.last?.isNewline == true
+                    draft.title = draft.title.split(whereSeparator: \.isNewline).joined(separator: " ")
+                    if isTyped { titleFocused = false }
+                }
                 .accessibilityIdentifier("taskTitle")
+                .background(alignment: .leading) {
+                    // The field's own hint is cut off on a small screen. This one gets smaller.
+                    if draft.title.isEmpty {
+                        Text("What do you need to do?")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.4)
+                            .accessibilityHidden(true)
+                    }
+                }
 
             Button {
                 Haptics.play(.selection)
@@ -238,9 +258,9 @@ struct TaskEditor: View {
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            FieldLabel("Length", symbol: "hourglass")
+                            FieldLabel("Length", symbol: "hourglass").lineLimit(1).layoutPriority(1)
                             Spacer()
-                            Text("Ends \(endTime)").foregroundStyle(Color.muted)
+                            Text("Ends \(endTime)").foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.5)
                         }
                         DurationPicker(choices: durationChoices, selection: $draft.duration)
                     }

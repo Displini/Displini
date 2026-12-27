@@ -97,7 +97,7 @@ struct CycleView: View {
     }
 
     private func row(_ day: CycleDay) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(DayKey(day.dayString)?.date().formatted(date: .abbreviated, time: .omitted) ?? day.dayString)
             Text(summary(day)).font(.caption).foregroundStyle(Color.muted)
         }

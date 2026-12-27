@@ -43,7 +43,14 @@ struct SleepView: View {
             }
         }
         .onAppear(perform: startWithOneSchedule)
-        .onDisappear { context.saveNow() }
+        .onDisappear {
+            // Return after the last step leaves an empty one.
+            for schedule in trackers.sleepSchedules {
+                if schedule.startUpSteps.contains(where: \.text.isBlank) { schedule.startUpSteps.removeAll(where: \.text.isBlank) }
+                if schedule.windDownSteps.contains(where: \.text.isBlank) { schedule.windDownSteps.removeAll(where: \.text.isBlank) }
+            }
+            context.saveNow()
+        }
         .sheet(item: $editing) { SleepScheduleEditor(schedule: $0) }
     }
 

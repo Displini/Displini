@@ -85,7 +85,7 @@ struct JournalView: View {
 
     private func row(_ entry: JournalEntry) -> some View {
         let emoji = JournalMood.all.first { $0.id == entry.moodRaw }?.emoji
-        return VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(entry.title.isBlank ? String(localized: "Untitled") : entry.title).font(.headline)
                 Spacer()

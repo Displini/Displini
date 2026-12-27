@@ -15,8 +15,8 @@ extension View {
 
 #if os(iOS)
 private struct CardSwipe: ViewModifier {
-    /// Two buttons, the space between them and the space to the card.
-    private static let openWidth = 48.0 * 2 + 8 * 2
+    /// Two buttons, the space between them, and the space to the text and to the card's edge.
+    private static let openWidth = 48.0 * 2 + 8 * 3
 
     @Environment(TaskDrag.self) private var drag
     let task: PlannerTask
@@ -57,6 +57,7 @@ private struct CardSwipe: ViewModifier {
             button("Delete \(task.title)", symbol: "trash", color: .red, fill: Color("Card"), action: onDelete)
         }
         .frame(maxHeight: 48)
+        .padding(.horizontal, 8)
     }
 
     private func button(
