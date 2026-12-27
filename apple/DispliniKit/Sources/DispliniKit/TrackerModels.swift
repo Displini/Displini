@@ -285,6 +285,7 @@ public enum DispliniSchema {
             JournalEntry.self, CycleDay.self, Meal.self, WaterDrink.self, StepDay.self,
             SavedTask.self,
             TaskCalendar.self,
+            MailAccount.self, EventSuggestion.self,
         ]
     }
 }
