@@ -102,8 +102,23 @@ public enum SpokenGoal: Sendable {
 
     /// "Ik heb de badkamer schoongemaakt", but not "Ik heb een feest gepland" or "Ik heb een gesprek".
     private static func saysItWasDone(_ words: String) -> Bool {
-        guard words.hasPrefix(" ik heb "), let last = words.split(separator: " ").last, last != "gepland" else { return false }
-        return last.count > 5 && last.contains("ge") && !last.hasSuffix("en") && (last.hasSuffix("t") || last.hasSuffix("d"))
+        guard words.hasPrefix(" ik heb "), let last = words.split(separator: " ").last,
+              !["gepland", "gesprekken", "gegevens"].contains(last), !isAhead(words) else { return false }
+        return last.count > 5 && last.contains("ge") && ["t", "d", "en"].contains { last.hasSuffix($0) }
+    }
+
+    /// "I bought the card" or "I called the bank". Only worth something when a task has that name.
+    public static func soundsDone(_ text: String) -> Bool {
+        let words = ProposalMaker.plain(text).split(separator: " ").map(String.init)
+        guard words.count > 2, words[0] == "i", !text.contains("?"), !isAhead(text) else { return false }
+        let verb = ["just", "already"].contains(words[1]) ? words[2] : words[1]
+        let others: Set = ["bought", "made", "wrote", "paid", "sent", "went", "got", "took", "read", "ran", "had", "brought", "cut", "swept"]
+        return others.contains(verb) || (verb.hasSuffix("ed") && !["need", "needed", "wanted", "planned"].contains(verb))
+    }
+
+    private static func isAhead(_ text: String) -> Bool {
+        let today = DayKey(year: 2026, month: 1, day: 1)
+        return SpokenTime(text, today: today).days.contains { $0 > today }
     }
 
     /// Whether a question is about the person's planner, or nil when that is not clear.

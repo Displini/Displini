@@ -15,8 +15,6 @@ final class OnDeviceModel {
         case needsAppleIntelligence
         case downloading
         case unsupported
-        /// The simulator says that the model is available, and then refuses every question.
-        case simulator
     }
 
     enum Reply: Sendable {
@@ -33,6 +31,8 @@ final class OnDeviceModel {
         case declined
         case unsupportedLanguage
         case busy
+        /// Some simulators say that the model is available, and then refuse every question.
+        case simulator
         case other
     }
 
@@ -41,9 +41,6 @@ final class OnDeviceModel {
         // The UI tests need the same answers on every Mac.
         if ProcessInfo.processInfo.arguments.contains("-noLanguageModel") { return .unsupported }
         #endif
-        #if targetEnvironment(simulator)
-        return .simulator
-        #else
         guard #available(iOS 26, macOS 26, *) else { return .unsupported }
         switch SystemLanguageModel.default.availability {
         case .available: return .ready
@@ -51,7 +48,6 @@ final class OnDeviceModel {
         case .unavailable(.modelNotReady): return .downloading
         case .unavailable: return .unsupported
         }
-        #endif
     }
 
     /// What clear words are enough for, also on a device without the model. Nil when it needs to think.
@@ -76,7 +72,8 @@ final class OnDeviceModel {
         case .move: change(.moveTask)
         case .finish: change(.finishTask)
         case .delete: change(.deleteTask)
-        case .remind, .question, .advice, nil: nil
+        case nil: SpokenGoal.soundsDone(question) ? change(.finishTask) : nil
+        case .remind, .question, .advice: nil
         }
     }
 
@@ -342,6 +339,7 @@ final class OnDeviceModel {
 
     @available(iOS 26, macOS 26, *)
     private static func read(_ error: any Error) -> Failure {
+        if "\(error)".contains("Simulator is not supported") { return .simulator }
         #if compiler(>=6.4)
         if #available(iOS 27, macOS 27, *), let error = error as? LanguageModelError {
             switch error {

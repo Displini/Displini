@@ -313,9 +313,15 @@ public struct ProposalMaker {
             }
         }
         proposals.append(AssistantProposal(
-            change: change, title: title, emoji: emoji.first.map(String.init) ?? "📝", day: day, start: start,
+            change: change, title: title, emoji: Self.emoji(emoji), day: day, start: start,
             duration: duration, overlaps: overlaps
         ))
+    }
+
+    private static func emoji(_ text: String) -> String {
+        // Models like warning signs for appointments.
+        guard let first = text.first, !["⚠️", "❗️", "❓", "🚨", "✅", "❌"].contains(first), !first.isLetter, !first.isNumber else { return "📝" }
+        return String(first)
     }
 
     // MARK: Finding

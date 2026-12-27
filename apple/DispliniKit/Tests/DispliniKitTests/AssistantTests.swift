@@ -101,10 +101,17 @@ struct SpokenGoalTests {
         ("Do I still have something important to do?", .priorities), ("When is my dentist appointment?", .time),
         ("Is Thursday busy?", .freeTime), ("Wanneer heb ik vrijdag tijd?", .freeTime),
         ("Do I have time for a two hour walk on Wednesday?", .freeTime), ("Hoeveel stappen heb ik vandaag gezet?", .tracker),
-        ("Ik heb de badkamer schoongemaakt", .finish), ("Ik heb gestofzuigd", .finish),
+        ("Ik heb de badkamer schoongemaakt", .finish), ("Ik heb gestofzuigd", .finish), ("Ik heb de was opgevouwen", .finish),
     ])
     func findsClearGoals(text: String, goal: SpokenGoal) {
         #expect(SpokenGoal(text) == goal)
+    }
+
+    @Test func hearsWhenSomethingIsDone() {
+        #expect(SpokenGoal.soundsDone("I bought the birthday card"))
+        #expect(SpokenGoal.soundsDone("I just called the bank"))
+        #expect(!SpokenGoal.soundsDone("I need to call the bank"))
+        #expect(!SpokenGoal.soundsDone("Did I call the bank?"))
     }
 
     @Test(arguments: ["Dentist tomorrow 14:00", "Thanks!", "Water the plants", "Help me plan my day", "Ik heb vrijdag een feest gepland", "Ik heb morgen een gesprek", "Buy a bottle of wine"])

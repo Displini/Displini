@@ -280,6 +280,7 @@ final class Assistant {
         switch error as? OnDeviceModel.Failure {
         case .declined: String(localized: "I can't help with that. Try asking it in a different way.")
         case .unsupportedLanguage: String(localized: "I don't know this language yet. Try English or Dutch.")
+        case .simulator: String(localized: "Apple's AI doesn't work in this simulator. Try this question on a real device or in the Mac app.")
         case .busy: String(localized: "I'm busy right now. Try again in a moment.")
         case .other, nil: String(localized: "Something went wrong with that answer. Try again, or ask it in a shorter way.")
         }

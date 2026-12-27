@@ -74,8 +74,6 @@ struct AssistantView: View {
             "Type what you want to plan. Turn on Apple Intelligence in Settings to ask me anything."
         case .downloading:
             "Type what you want to plan. Apple Intelligence is still getting ready, and then you can ask me anything."
-        case .simulator:
-            "Type what you want to plan. Free questions don't work in the simulator, only on a real device or in the Mac app."
         case .unsupported:
             "Type what you want to plan. Free questions need a device with Apple Intelligence."
         }
