@@ -20,7 +20,7 @@ struct AllDayGrid: View {
                 Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
                     .accessibilityAddTraits(.isHeader)
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 120 : 68), spacing: 8, alignment: .top)],
+                    columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 68), spacing: 8, alignment: .top)],
                     alignment: .leading, spacing: 12
                 ) {
                     GoalTiles(day: day, showsWater: showsWater, showsFood: showsFood, showsSteps: showsSteps)
@@ -41,6 +41,7 @@ private enum Tile {
 }
 
 private struct TileName: View {
+    @Environment(\.dynamicTypeSize) private var size
     let title: Text
     var detail: Text?
     var isDone = false
@@ -53,7 +54,9 @@ private struct TileName: View {
                 .foregroundStyle(isDone ? Color.muted : .primary)
                 .lineLimit(2)
             if let detail {
-                detail.font(.caption2).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.85)
+                detail
+                    .font(.caption2).foregroundStyle(Color.muted)
+                    .lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.85)
             }
         }
         .multilineTextAlignment(.center)

@@ -190,6 +190,8 @@ private struct AccentPicker: View {
                             .overlay {
                                 if isSelected {
                                     Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.black)
+                                        // It has to stay inside the circle.
+                                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
                                 }
                             }
                             .frame(maxWidth: .infinity, minHeight: 44)

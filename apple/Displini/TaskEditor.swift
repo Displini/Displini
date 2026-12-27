@@ -5,6 +5,7 @@ import SwiftUI
 struct TaskEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     @FocusState private var titleFocused: Bool
     @FocusState private var focusedItem: UUID?
 
@@ -106,7 +107,7 @@ struct TaskEditor: View {
                 CalendarPicker(selection: $draft.calendarID, colorHex: $draft.colorHex)
                 checklistSection
                 Section("Notes") {
-                    TextField("Notes", text: $draft.notes, prompt: Text("Add notes"), axis: .vertical)
+                    TextField("Notes", text: $draft.notes, prompt: Text("Add notes").foregroundStyle(Color.muted), axis: .vertical)
                         .lineLimit(1...8)
                         .labelsHidden()
                 }
@@ -203,13 +204,14 @@ struct TaskEditor: View {
                     draft.title = draft.title.split(whereSeparator: \.isNewline).joined(separator: " ")
                     if isTyped { titleFocused = false }
                 }
+                .accessibilityLabel("Title")
                 .accessibilityIdentifier("taskTitle")
                 .background(alignment: .leading) {
                     // The field's own hint is cut off on a small screen. This one gets smaller.
                     if draft.title.isEmpty {
                         Text("What do you need to do?")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Color.muted)
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
                             .accessibilityHidden(true)
@@ -281,10 +283,15 @@ struct TaskEditor: View {
                         FieldLabel("Time", symbol: "clock")
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            FieldLabel("Length", symbol: "hourglass").lineLimit(1).layoutPriority(1)
-                            Spacer()
-                            Text("Ends \(endTime)").foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.5)
+                        if size.isAccessibilitySize {
+                            FieldLabel("Length", symbol: "hourglass")
+                            Text("Ends \(endTime)").foregroundStyle(Color.muted)
+                        } else {
+                            HStack {
+                                FieldLabel("Length", symbol: "hourglass").lineLimit(1).layoutPriority(1)
+                                Spacer()
+                                Text("Ends \(endTime)").foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.5)
+                            }
                         }
                         DurationPicker(choices: durationChoices, selection: $draft.duration)
                     }

@@ -90,6 +90,8 @@ struct BottomBar: View {
                     .font(.title3.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.muted))
                     .frame(height: 24)
+                    // Its check mark must not count as "selected".
+                    .accessibilityHidden(true)
                 if !isLow {
                     Text(item.title)
                         .font(.caption2.weight(isSelected ? .semibold : .medium))
@@ -106,6 +108,7 @@ struct BottomBar: View {
         .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.symbol) }
         .accessibilityLabel(Text(item.title))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityRemoveTraits(isSelected ? [] : .isSelected)
     }
 }
 

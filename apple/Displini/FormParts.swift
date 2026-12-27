@@ -342,7 +342,7 @@ struct PromptField: View {
     }
 
     var body: some View {
-        TextField(title, text: $text, prompt: Text(title), axis: axis)
+        TextField(title, text: $text, prompt: Text(title).foregroundStyle(Color.muted), axis: axis)
             .labelsHidden()
             .multilineTextAlignment(.leading)
     }
@@ -382,7 +382,7 @@ struct AmountField: View {
                 // Empty instead of 0, because typing 25 in front of a 0 would make 250.
                 TextField(
                     title, value: Binding<Int?>(get: { value == 0 ? nil : value }, set: { value = max(0, $0 ?? 0) }),
-                    format: .number, prompt: Text(verbatim: "0")
+                    format: .number, prompt: Text(verbatim: "0").foregroundStyle(Color.muted)
                 )
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)

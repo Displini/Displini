@@ -74,6 +74,8 @@ struct CheckMark: View {
             }
         }
         .font(.title2)
+        // It has to stay inside the 44 points of its button, clear of what is next to it.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
 

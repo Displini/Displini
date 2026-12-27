@@ -79,7 +79,7 @@ struct FeaturesView: View {
                                 Label {
                                     Text(feature.title)
                                 } icon: {
-                                    FeatureIcon(feature: feature)
+                                    FeatureIcon(symbol: feature.symbol)
                                 }
                             }
                             .accessibilityIdentifier("feature-\(feature.rawValue)")
@@ -87,8 +87,12 @@ struct FeaturesView: View {
                     }
                 }
                 Section {
-                    NavigationLink { StatisticsView().closesOnMac(dismiss) } label: { Label("Statistics", systemImage: "chart.bar") }
-                    NavigationLink { SettingsView().closesOnMac(dismiss) } label: { Label("Settings", systemImage: "gearshape") }
+                    NavigationLink { StatisticsView().closesOnMac(dismiss) } label: {
+                        Label { Text("Statistics") } icon: { FeatureIcon(symbol: "chart.bar") }
+                    }
+                    NavigationLink { SettingsView().closesOnMac(dismiss) } label: {
+                        Label { Text("Settings") } icon: { FeatureIcon(symbol: "gearshape") }
+                    }
                 }
                 .tint(.primary)
             }
@@ -106,11 +110,12 @@ struct FeaturesView: View {
 }
 
 struct FeatureIcon: View {
-    let feature: Feature
+    let symbol: String
 
     var body: some View {
-        Image(systemName: feature.symbol)
+        Image(systemName: symbol)
             .font(.subheadline)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .foregroundStyle(.primary)
             .frame(width: 32, height: 32)
             .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color("Track")) }

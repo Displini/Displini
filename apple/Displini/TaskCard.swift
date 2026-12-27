@@ -110,6 +110,8 @@ struct TaskCard: View {
             }
         }
         .multilineTextAlignment(.leading)
+        // The row grows with large text. Otherwise the time and the notes are cut off.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func timeText(_ time: TimelineItem) -> String {
