@@ -130,7 +130,7 @@ private struct ItemRow: View {
                             .accessibilityLabel("Important")
                     }
                     Text(item.title)
-                        .lineLimit(2)
+                        .lineLimit(3)
                         .strikethrough(isDone)
                         .foregroundStyle(isDone ? Color.muted : .primary)
                         // Hidden while the wrist is down, for someone who set their watch to that.

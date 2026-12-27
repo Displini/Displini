@@ -34,6 +34,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - Connected calendars come from EventKit, which has every account in the device's settings (iCloud, Google, Outlook), so Displini needs no sign-in of its own. Turning one off hides its events everywhere. A `TaskCalendar` is made in Displini and groups tasks; turning it off hides them on the Calendar tab only.
 - The Apple Watch has no store of its own. The iPhone sends it a `WatchPlan` with the coming week, and the watch sends back `WatchTick`s, which `WatchLink` applies like a tap in the app. A tick waits on the watch until a plan comes back that has it, so it also works while the iPhone is away. This needs no paid account, and iCloud sync must leave the watch out.
 - The Watch simulator doesn't support `transferUserInfo`, the queue for when the iPhone is out of reach. Test that on a real watch.
+- With Xcode 27.3 a watch simulator may never reach its iPhone, because the simulators don't start Apple's `appconduitd`. Restarting them doesn't help; turning that service on by hand in both does.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan
