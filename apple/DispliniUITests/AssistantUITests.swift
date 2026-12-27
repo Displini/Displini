@@ -1,0 +1,78 @@
+import XCTest
+
+/// The AI tab on a device without Apple Intelligence, where every answer is always the same.
+@MainActor
+final class AssistantUITests: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+    }
+
+    func testTypedLineBecomesATask() {
+        let app = launchAssistant()
+        capture("50-assistant")
+        send("Dentist tomorrow 14:00", in: app)
+        let add = app.buttons["Add Dentist"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        capture("51-assistant-proposal")
+        tapWhenStill(add)
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5), "The proposal was not accepted")
+
+        // Typing it again on the same day and time tells about the overlap.
+        send("Lunch tomorrow 14:00", in: app)
+        XCTAssertTrue(app.staticTexts["At the same time as Dentist"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testReadyMadeAnswers() {
+        let app = launchAssistant()
+        tapWhenStill(app.buttons["What is left today?"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Nothing is planned for today."].waitForExistence(timeout: 5))
+
+        // Without a day it becomes a reminder, which can then be planned.
+        send("Buy stamps", in: app)
+        tapWhenStill(app.buttons["Add Buy stamps"].firstMatch)
+        XCTAssertTrue(app.buttons["Add Buy stamps"].waitForNonExistence(timeout: 5))
+        tapWhenStill(app.buttons["Catch up on missed tasks"].firstMatch)
+        XCTAssertTrue(starting("You're up to date", in: app).waitForExistence(timeout: 5))
+        send("How are you?", in: app)
+        XCTAssertTrue(starting("I can't answer free questions", in: app).waitForExistence(timeout: 5))
+    }
+
+    private func launchAssistant() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetData", "-noLanguageModel"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Nothing planned"].waitForExistence(timeout: 20))
+        tapWhenStill(app.buttons["AI"].firstMatch)
+        XCTAssertTrue(app.buttons["Plan my reminders"].firstMatch.waitForExistence(timeout: 10))
+        return app
+    }
+
+    private func send(_ text: String, in app: XCUIApplication) {
+        let field = app.descendants(matching: .any)["askAssistant"].firstMatch
+        tapWhenStill(field)
+        field.typeText(text)
+        tapWhenStill(app.buttons["Send"].firstMatch)
+    }
+
+    private func starting(_ text: String, in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+    }
+
+    private func tapWhenStill(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) is missing")
+        var frame = element.frame
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.2)
+            if element.frame == frame, element.isHittable { break }
+            frame = element.frame
+        }
+        element.tap()
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

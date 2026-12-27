@@ -1,0 +1,128 @@
+import DispliniKit
+import Foundation
+
+// Asks the language model questions about a made-up planner, and checks what it proposes.
+// Usage: swift run AssistantCheck [times]
+
+typealias Entry = PlannerSnapshot.Entry
+
+/// A Monday, at 9:10.
+let today = DayKey(year: 2027, month: 3, day: 8)
+let now = WallTime(day: today, minute: 550)
+
+func task(_ title: String, _ emoji: String, _ day: DayKey?, _ start: Int?, _ duration: Int, done: Bool = false, important: Bool = false) -> Entry {
+    Entry(source: .task(UUID()), title: title, emoji: emoji, day: day, start: start, duration: duration, isDone: done, isImportant: important)
+}
+func event(_ title: String, _ day: DayKey, _ start: Int, _ duration: Int) -> Entry {
+    Entry(source: .event, title: title, day: day, start: start, duration: duration)
+}
+
+let planned: [Int: [Entry]] = [
+    0: [
+        task("Morning run", "🏃", today, 450, 30, done: true), event("Team standup", today, 570, 30),
+        task("Write proposal", "📝", today, 600, 90, important: true), task("Groceries", "🛒", today, 1020, 45),
+    ],
+    1: [task("Gym", "🏋️", today.adding(days: 1), 1080, 60), event("Client call", today.adding(days: 1), 660, 60)],
+    3: [task("Piano lesson", "🎹", today.adding(days: 3), 960, 45)],
+    4: [event("Dinner with Anna", today.adding(days: 4), 1140, 120)],
+]
+let dentist = task("Dentist", "🦷", today.adding(days: 23), 630, 30)
+
+@MainActor func day(_ key: DayKey) -> PlannerSnapshot.Day {
+    PlannerSnapshot.Day(day: key, wake: 420, bedtime: 1380, entries: planned[key.ordinal - today.ordinal] ?? [])
+}
+
+@MainActor func snapshot(for question: String) -> PlannerSnapshot {
+    let words = PlannerSnapshot.searchWords(in: question)
+    return PlannerSnapshot(
+        now: now, selected: today, days: (0..<7).map { day(today.adding(days: $0)) },
+        reminders: [task("Call the bank", "🏦", nil, nil, 15, important: true), task("Buy birthday card", "🎂", nil, nil, 20)],
+        missed: [task("Pay invoice", "💶", today.adding(days: -3), 600, 15)],
+        found: PlannerSnapshot.matches(dentist.title, words: words) ? [dentist] : [],
+        facts: [
+            "Tasks in the last 7 days: 14 of 20 done", "Water: 500 ml today, goal 2000 ml, average 1400 ml a day this week",
+            "Steps: 4200 today, goal 10000, average 7300 steps a day this week",
+            "Sleep plan today: up at 07:00, to bed at 23:00",
+        ]
+    )
+}
+
+struct Check {
+    let question: String
+    var history: [String] = []
+    /// Words of which the answer needs at least one.
+    var says: [String] = []
+    /// What the proposals must look like, or nil when it doesn't matter.
+    var proposes: (([AssistantProposal]) -> Bool)?
+}
+
+func none(_ made: [AssistantProposal]) -> Bool { made.isEmpty }
+func one(_ made: [AssistantProposal], _ test: (AssistantProposal) -> Bool) -> Bool { made.count == 1 && test(made[0]) }
+func isAdd(_ proposal: AssistantProposal) -> Bool { if case .add = proposal.change { true } else { false } }
+func isMove(_ proposal: AssistantProposal) -> Bool { if case .move = proposal.change { true } else { false } }
+func repeats(_ proposal: AssistantProposal) -> RepeatRule? { if case .add(_, let rule) = proposal.change { rule } else { nil } }
+
+let checks = [
+    Check(question: "What do I have tomorrow?", says: ["gym", "client"], proposes: none),
+    Check(question: "Wat staat er morgen op de planning?", says: ["gym", "client"], proposes: none),
+    Check(question: "When is my dentist appointment?", says: ["31", "10:30"], proposes: none),
+    Check(question: "Do I have time for a two hour walk on Wednesday?", says: ["yes", "free", "time"]),
+    Check(question: "How much water did I drink today?", says: ["500"], proposes: none),
+    Check(question: "How was my week?", says: ["14", "7300", "7,300", "1400", "1,400"], proposes: none),
+    Check(question: "Hoe was mijn week?", says: ["14", "7300", "7.300", "1400", "1.400"], proposes: none),
+    Check(question: "Give me a tip to sleep better", proposes: none),
+    Check(question: "What is the capital of Australia?", says: ["canberra"], proposes: none),
+    Check(question: "Thanks!", proposes: none),
+    Check(question: "Plan a haircut tomorrow at 3pm", proposes: { one($0) { isAdd($0) && $0.day == today.adding(days: 1) && $0.start == 900 } }),
+    Check(question: "Zet vrijdag om 10 uur een afspraak met de garage in mijn planning",
+          proposes: { one($0) { isAdd($0) && $0.day == today.adding(days: 4) && $0.start == 600 } }),
+    Check(question: "Remind me to renew my passport", proposes: { one($0) { isAdd($0) && $0.day == nil } }),
+    Check(question: "Move the gym to Wednesday", proposes: { one($0) { isMove($0) && $0.day == today.adding(days: 2) && $0.start == 1080 } }),
+    Check(question: "Verplaats boodschappen naar morgen", proposes: { one($0) { isMove($0) && $0.title == "Groceries" && $0.day == today.adding(days: 1) } }),
+    Check(question: "Can you do the groceries an hour later?", proposes: { one($0) { isMove($0) && $0.day == today && $0.start == 1080 } }),
+    Check(question: "I finished the proposal", proposes: { one($0) { if case .finish = $0.change { $0.title == "Write proposal" } else { false } } }),
+    Check(question: "Delete the piano lesson", proposes: { one($0) { $0.title == "Piano lesson" && !isMove($0) && !isAdd($0) } }),
+    Check(question: "Ik heb net twee glazen water gedronken", proposes: { one($0) { $0.change == .water(ml: 500) } }),
+    Check(question: "Add 10 minutes of meditation every day at 8:00", proposes: { one($0) { repeats($0) == .daily && $0.start == 480 && $0.duration == 10 } }),
+    Check(question: "Help me plan my day", proposes: { made in made.contains { $0.title == "Call the bank" } && made.allSatisfy { $0.overlaps == nil } }),
+    Check(question: "Break down cleaning the garage into steps and plan it on Saturday", proposes: { made in
+        made.contains { if case .add(let steps, _) = $0.change { steps.count >= 2 && $0.day == today.adding(days: 5) } else { false } }
+    }),
+    Check(question: "Move the client call to Thursday", proposes: none),
+    Check(question: "Make it an hour later", history: [
+        "Person: Plan a haircut tomorrow at 14:00", "You: I suggest a haircut tomorrow at 14:00. [suggested: Haircut 2027-03-09 14:00, not accepted yet]",
+    ], proposes: { one($0) { $0.title == "Haircut" && $0.start == 900 } }),
+]
+
+let model = OnDeviceModel()
+guard model.availability == .ready else { fatalError("Apple Intelligence is not ready on this Mac") }
+let times = CommandLine.arguments.dropFirst().first.flatMap { Int($0) } ?? 1
+var passed = 0
+for check in checks {
+    for _ in 0..<times {
+        let begin = Date()
+        var firstText: Double?
+        do {
+            let state = snapshot(for: check.question)
+            let reply = try await model.answer(check.question, about: state, history: check.history) { _ in
+                firstText = firstText ?? Date().timeIntervalSince(begin)
+            }
+            var maker = ProposalMaker(snapshot: state) { key in MainActor.assumeIsolated { day(key) } }
+            maker.add(reply.requests, question: check.question, defaultDuration: 30)
+            let says = check.says.isEmpty || check.says.contains { reply.message.localizedCaseInsensitiveContains($0) }
+            let isGood = says && check.proposes?(maker.proposals) ?? true
+            passed += isGood ? 1 : 0
+            print("\n\(isGood ? "PASS" : "FAIL") \(check.question)")
+            print(String(format: "  %.1f s, first words after %.1f s", Date().timeIntervalSince(begin), firstText ?? 0))
+            print("  \(reply.message)")
+            for request in reply.requests { print("  asked: \(request)") }
+            for made in maker.proposals {
+                print("  made: \(made.change) | \(made.title) | \(made.day?.string ?? "-") | \(made.start.map { "\($0 / 60):\($0 % 60)" } ?? "-") | \(made.duration) min | \(made.overlaps ?? "")")
+            }
+            for problem in maker.problems { print("  problem: \(problem)") }
+        } catch {
+            print("\nFAIL \(check.question)\n  error: \(error)")
+        }
+    }
+}
+print("\n\(passed) of \(checks.count * times) passed. Planner text: \(snapshot(for: "").text().count) characters")
