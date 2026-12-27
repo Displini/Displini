@@ -8,6 +8,7 @@ final class PlannerUITests: XCTestCase {
 
     func testAddCompleteAndKeepATask() {
         let app = launchEmpty()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch.exists)
         capture("1-empty")
 
         addTask("Morning run", in: app)
