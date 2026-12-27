@@ -1,101 +1,60 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
-import type { Request, Response } from "express";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { CookieOptions, Request, Response } from "express";
 
-const SESSION_COOKIE = "displini_session";
-/** Browser session (until close) — validated up to 1 day */
+/** Browser session (until close), valid for at most 1 day. */
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
-/** Remember me — 30 days */
+/** Remember me: 30 days. */
 const REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-interface SessionPayload {
+interface Session {
   email: string;
-  exp: number;
+  expiresAt: number;
 }
 
-function getSessionSecret(): string | null {
-  const secret = process.env.SESSION_SECRET?.trim();
-  if (secret && secret.length >= 32) {
-    return secret;
-  }
-  if (process.env.NODE_ENV !== "production") {
-    return "displini-dev-session-secret-change-in-production";
-  }
-  return null;
+/**
+ * Sessions live on the server, so signing out ends one for good. The cookie holds only a random id.
+ * They are kept in memory: a restart signs everyone out. Move them to the database once there is one.
+ */
+const sessions = new Map<string, Session>();
+
+function isProduction(): boolean {
+  return process.env.NODE_ENV === "production";
 }
 
-function sign(value: string, secret: string): string {
-  return createHmac("sha256", secret).update(value).digest("base64url");
+/** Browsers accept the `__Host-` prefix only over HTTPS and only from this exact host. */
+function cookieName(): string {
+  return isProduction() ? "__Host-displini_session" : "displini_session";
 }
 
-function encodeSession(payload: SessionPayload, secret: string): string {
-  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  const signature = sign(body, secret);
-  return `${body}.${signature}`;
+function cookieOptions(): CookieOptions {
+  return {
+    httpOnly: true,
+    secure: isProduction(),
+    sameSite: "strict",
+    path: "/",
+  };
 }
 
-function decodeSession(
-  token: string,
-  secret: string,
-): SessionPayload | null {
-  const [body, signature] = token.split(".");
-  if (!body || !signature) {
-    return null;
-  }
-
-  const expected = sign(body, secret);
-  const sigBuffer = Buffer.from(signature);
-  const expectedBuffer = Buffer.from(expected);
-  if (
-    sigBuffer.length !== expectedBuffer.length ||
-    !timingSafeEqual(sigBuffer, expectedBuffer)
-  ) {
-    return null;
-  }
-
-  try {
-    const payload = JSON.parse(
-      Buffer.from(body, "base64url").toString("utf8"),
-    ) as SessionPayload;
-    if (
-      typeof payload.email !== "string" ||
-      typeof payload.exp !== "number" ||
-      payload.exp <= Date.now()
-    ) {
-      return null;
-    }
-    return payload;
-  } catch {
-    return null;
-  }
+function getSessionId(req: Request): string | null {
+  const prefix = `${cookieName()}=`;
+  const cookie = req.headers.cookie
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(prefix));
+  return cookie?.slice(prefix.length) || null;
 }
 
-function parseCookies(req: Request): Record<string, string> {
-  const header = req.headers.cookie;
-  if (!header) {
-    return {};
-  }
-
-  const cookies: Record<string, string> = {};
-  for (const part of header.split(";")) {
-    const [rawKey, ...rawValue] = part.trim().split("=");
-    if (!rawKey) continue;
-    cookies[rawKey] = decodeURIComponent(rawValue.join("="));
-  }
-  return cookies;
+/** Compares without revealing, through timing, how much of the text or its length was right. */
+function isSameText(given: string, expected: string): boolean {
+  const digest = (text: string) => createHash("sha256").update(text).digest();
+  return timingSafeEqual(digest(given), digest(expected));
 }
 
 export function isDemoAuthEnabled(): boolean {
-  const email = process.env.DEMO_AUTH_EMAIL?.trim();
-  const password = process.env.DEMO_AUTH_PASSWORD;
-  if (!email || !password) {
+  if (!process.env.DEMO_AUTH_EMAIL?.trim() || !process.env.DEMO_AUTH_PASSWORD) {
     return false;
   }
-
-  if (process.env.NODE_ENV === "production") {
-    return process.env.ALLOW_DEMO_AUTH === "true";
-  }
-
-  return true;
+  return !isProduction() || process.env.ALLOW_DEMO_AUTH === "true";
 }
 
 export function validateDemoCredentials(
@@ -107,81 +66,49 @@ export function validateDemoCredentials(
   }
 
   const expectedEmail = process.env.DEMO_AUTH_EMAIL?.trim().toLowerCase() ?? "";
-  const expectedPassword = process.env.DEMO_AUTH_PASSWORD ?? "";
-  const normalizedEmail = email.trim().toLowerCase();
-
-  if (normalizedEmail.length !== expectedEmail.length) {
-    return false;
-  }
-  if (password.length !== expectedPassword.length) {
-    return false;
-  }
-
-  const emailMatch = timingSafeEqual(
-    Buffer.from(normalizedEmail),
-    Buffer.from(expectedEmail),
+  const emailMatch = isSameText(email.trim().toLowerCase(), expectedEmail);
+  const passwordMatch = isSameText(
+    password,
+    process.env.DEMO_AUTH_PASSWORD ?? "",
   );
-
-  const passwordMatch = timingSafeEqual(
-    Buffer.from(password),
-    Buffer.from(expectedPassword),
-  );
-
   return emailMatch && passwordMatch;
 }
 
-export function setSessionCookie(
+/** Starts a session with a new id, and ends the one this browser had. */
+export function startSession(
+  req: Request,
   res: Response,
   email: string,
   remember = false,
-): boolean {
-  const secret = getSessionSecret();
-  if (!secret) {
-    return false;
+): void {
+  const now = Date.now();
+  sessions.forEach((session, id) => {
+    if (session.expiresAt <= now) sessions.delete(id);
+  });
+  const previous = getSessionId(req);
+  if (previous) {
+    sessions.delete(previous);
   }
 
-  const ttlMs = remember ? REMEMBER_TTL_MS : SESSION_TTL_MS;
-
-  const token = encodeSession(
-    { email, exp: Date.now() + ttlMs },
-    secret,
-  );
-
-  res.cookie(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+  const id = randomBytes(32).toString("base64url");
+  const ttl = remember ? REMEMBER_TTL_MS : SESSION_TTL_MS;
+  sessions.set(id, { email, expiresAt: now + ttl });
+  res.cookie(cookieName(), id, {
+    ...cookieOptions(),
     ...(remember ? { maxAge: REMEMBER_TTL_MS } : {}),
-    path: "/",
   });
-
-  return true;
 }
 
-export function clearSessionCookie(res: Response): void {
-  res.clearCookie(SESSION_COOKIE, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-  });
+export function endSession(req: Request, res: Response): void {
+  const id = getSessionId(req);
+  if (id) {
+    sessions.delete(id);
+  }
+  res.clearCookie(cookieName(), cookieOptions());
 }
 
 export function getSessionEmail(req: Request): string | null {
-  const secret = getSessionSecret();
-  if (!secret) {
-    return null;
-  }
-
-  const token = parseCookies(req)[SESSION_COOKIE];
-  if (!token) {
-    return null;
-  }
-
-  const payload = decodeSession(token, secret);
-  return payload?.email ?? null;
-}
-
-export function isAuthConfigured(): boolean {
-  return getSessionSecret() !== null;
+  const id = getSessionId(req);
+  const session = id ? sessions.get(id) : undefined;
+  return session && session.expiresAt > Date.now() ? session.email : null;
 }

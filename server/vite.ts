@@ -1,11 +1,9 @@
 import express, { type Express } from "express";
 import fs from "fs";
 import path from "path";
-import { createServer as createViteServer, createLogger } from "vite";
+import { createServer as createViteServer } from "vite";
 import { type Server } from "http";
 import { nanoid } from "nanoid";
-
-const viteLogger = createLogger();
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
@@ -24,7 +22,6 @@ export async function setupVite(app: Express, server: Server) {
     middlewareMode: true,
     // Use the existing HTTP server for HMR; align clientPort with HTTP port
     hmr: { server, clientPort: httpPort },
-    allowedHosts: true as const,
   } as const;
 
   // Ensure Vite uses the root directory as root regardless of config merging order
@@ -35,13 +32,6 @@ export async function setupVite(app: Express, server: Server) {
   const vite = await createViteServer({
     root: enforcedRoot,
     configFile: path.resolve(enforcedRoot, "vite.config.ts"),
-    customLogger: {
-      ...viteLogger,
-      error: (msg, options) => {
-        viteLogger.error(msg, options);
-        process.exit(1);
-      },
-    },
     server: serverOptions,
     appType: "custom",
   });

@@ -10,6 +10,7 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { RequireAuth, GuestOnly } from "@/components/general/ProtectedRoute";
 import Landing from "@/pages/landing/Landing";
 import BottomNav from "@/components/general/BottomNav";
+import { AnalyticsConsent } from "@/components/general/AnalyticsConsent";
 import PageTransition from "@/components/general/PageTransition";
 import { LoadingScreen } from "@/components/general/LoadingScreen";
 
@@ -153,6 +154,7 @@ function App() {
               <AuthProvider>
                 <Toaster />
                 <Router />
+                <AnalyticsConsent />
               </AuthProvider>
             </BrowserRouter>
           </TooltipProvider>
