@@ -49,6 +49,12 @@ public final class PlannerTask {
     /// See `checkKey`.
     public private(set) var checkedItems: [String] = []
 
+    /// Where it is, see `place`.
+    public var placeName: String = ""
+    public var placeAddress: String = ""
+    public var placeLatitude: Double?
+    public var placeLongitude: Double?
+
     public init(title: String, day: DayKey? = nil) {
         self.title = title
         self.dayString = day?.string ?? ""
@@ -128,7 +134,7 @@ public final class PlannerTask {
 
     /// Takes one day out of a repeating task, and returns a task for just that day at another time.
     ///
-    /// The caller inserts the copy.
+    /// The caller inserts the copy with `ModelContext.insert(_:withPhotosOf:)`.
     public func detachedCopy(on day: DayKey, start: Int) -> PlannerTask {
         let copy = PlannerTask(title: title, day: day)
         copy.emoji = emoji
@@ -139,6 +145,7 @@ public final class PlannerTask {
         copy.durationMinutes = durationMinutes
         copy.alertMinutesBefore = alertMinutesBefore
         copy.calendarID = calendarID
+        copy.place = place
         copy.checklist = checklist
         for item in checklist where isChecked(item, on: day) { copy.setChecked(true, item, on: day) }
         copy.setCompleted(isCompleted(on: day), on: day)

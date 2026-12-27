@@ -26,6 +26,8 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - `-noLanguageModel` is a launch argument that acts like a device without Apple Intelligence, for the UI tests.
 - On iPhone and iPad the four tabs are pages, so all of them stay alive next to each other. Anything that must happen on one tab only can't rely on `onAppear`. They sit in a horizontal `ScrollView`, because a paged `TabView` crashed when an iPad rotated.
 - `Color("AccentText")` is the brand blue for text. The accent color itself is too light to read on a light page.
+- Photos are `TaskPhoto`s that name their task by id. Delete a task with `ModelContext.remove` or `deleteWithPhotos`, and insert a detached copy with `insert(_:withPhotosOf:)`. `PhotoFile.shrunk` makes them smaller and takes out where they were taken.
+- Searching a place sends the typed text to Apple Maps. Nothing asks where the person is.
 - Give feedback through `Haptics.play`, which follows the setting.
 - Email is read over IMAP, straight from the device to the mail server, with an app password from the keychain. The inbox is opened read-only. Nothing from an email reaches a day until the person taps Add, and a date found by the language model counts only if the email itself contains it (`DateMentions`). Without the model, `AppointmentFinder` finds appointments by rules.
 - `-sampleMail` is a launch argument that replaces every mail server with a sample one. Sign in as `sample@example.com` with the password `sample`. It exists only in debug builds.
@@ -58,7 +60,7 @@ The screens are in the `frontend-todo` branch.
 | Brand colors and logo | Reused |
 | Repeating tasks, checklists, importance, reminders inbox, month calendar | Rebuilt |
 | Google and Microsoft import | Through the accounts on the device, under Calendars |
-| Photos, locations | Later |
+| Photos, locations | Rebuilt. Places are searched in Apple Maps or typed, and open in Apple Maps. Photos open full screen |
 | Sleep, water, medication, cycle, food, sport, journal, work and school trackers | Rebuilt, on the timeline, calendar and alerts |
 | Statistics, features menu, dark mode, week start, confetti, quote, affirmations | Rebuilt |
 | Steps | New. Reads the iPhone's own count (Motion & Fitness, which needs no paid account), and steps can be added by hand. The Health app would add steps from an Apple Watch |

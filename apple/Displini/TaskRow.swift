@@ -80,19 +80,18 @@ struct TaskRow: View {
                     Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))")
                         .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
                 }
-                if hasAlert || task.repeatRule != nil || !task.checklist.isEmpty {
-                    HStack(spacing: 8) {
-                        if hasAlert { Image(systemName: "bell.fill").accessibilityLabel("Alert on") }
-                        if task.repeatRule != nil { Image(systemName: "repeat").accessibilityLabel("Repeats") }
-                        if !task.checklist.isEmpty {
-                            let checked = task.checklist.filter { task.isChecked($0, on: day) }.count
-                            // Not a label, which gets a wide column for its icon in a list.
-                            HStack(spacing: 4) {
-                                Image(systemName: "checklist").accessibilityHidden(true)
-                                Text("\(checked) of \(task.checklist.count)").lineLimit(1)
-                            }
+                HStack(spacing: 8) {
+                    if hasAlert { Image(systemName: "bell.fill").accessibilityLabel("Alert on") }
+                    if task.repeatRule != nil { Image(systemName: "repeat").accessibilityLabel("Repeats") }
+                    if !task.checklist.isEmpty {
+                        let checked = task.checklist.filter { task.isChecked($0, on: day) }.count
+                        // Not a label, which gets a wide column for its icon in a list.
+                        HStack(spacing: 4) {
+                            Image(systemName: "checklist").accessibilityHidden(true)
+                            Text("\(checked) of \(task.checklist.count)").lineLimit(1)
                         }
                     }
+                    PhotoCount(taskID: task.id)
                 }
             }
             .font(.caption)
@@ -109,6 +108,15 @@ struct TaskRow: View {
             }
             if !task.notes.isEmpty {
                 Text(task.notes).font(.subheadline).foregroundStyle(Color.muted).lineLimit(2)
+            }
+            if let place = task.place {
+                HStack(spacing: 4) {
+                    Image(systemName: "mappin.and.ellipse").accessibilityHidden(true)
+                    Text(place.name).lineLimit(1)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Color.muted)
+                .accessibilityElement(children: .combine)
             }
         }
         .multilineTextAlignment(.leading)

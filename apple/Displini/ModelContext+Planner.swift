@@ -20,7 +20,7 @@ extension ModelContext {
     @MainActor
     func remove(_ task: PlannerTask) {
         Haptics.play(.warning)
-        delete(task)
+        deleteWithPhotos(task)
         saveNow()
     }
 

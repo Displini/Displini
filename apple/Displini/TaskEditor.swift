@@ -23,6 +23,9 @@ struct TaskEditor: View {
     @State private var keepsForLater = false
     @State private var confirmsDelete = false
     @State private var confirmsDiscard = false
+    /// Whether picked photos are still being read.
+    @State private var loadsPhotos = false
+    @State private var hasReadPhotos = false
 
     /// What is being edited. The task itself changes only on Save.
     private struct Draft: Equatable {
@@ -41,6 +44,8 @@ struct TaskEditor: View {
         var repeatRule: RepeatRule?
         var checklist: [ChecklistItem] = []
         var checked: Set<UUID> = []
+        var place: TaskPlace?
+        var photos: [PhotoDraft] = []
     }
 
     private static let emojis = [
@@ -80,6 +85,7 @@ struct TaskEditor: View {
             draft.alert = task.alertMinutesBefore
             draft.calendarID = task.calendarID
             draft.repeatRule = task.repeatRule
+            draft.place = task.place
             draft.checklist = task.checklist
             draft.checked = Set(task.checklist.filter { task.isChecked($0, on: openedDay) }.map(\.id))
         }
@@ -106,6 +112,8 @@ struct TaskEditor: View {
                 scheduleSection
                 CalendarPicker(selection: $draft.calendarID, colorHex: $draft.colorHex)
                 checklistSection
+                PlaceSection(place: $draft.place)
+                PhotosSection(photos: $draft.photos, isLoading: $loadsPhotos)
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, prompt: Text("Add notes").foregroundStyle(Color.muted), axis: .vertical)
                         .lineLimit(1...8)
@@ -140,13 +148,16 @@ struct TaskEditor: View {
                         }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(trimmedTitle.isEmpty)
+                    Button("Save", action: save).disabled(trimmedTitle.isEmpty || loadsPhotos)
                 }
             }
         }
         // A swipe down would throw away what was filled in. Cancel asks first.
         .interactiveDismissDisabled(draft != original)
-        .onAppear { titleFocused = existing == nil }
+        .onAppear {
+            titleFocused = existing == nil
+            readPhotos()
+        }
         .task { alertsAreOff = await Notifications.areRefused() }
         .onChange(of: draft.alert) { _, newValue in
             guard newValue != nil else { return }
@@ -393,6 +404,7 @@ struct TaskEditor: View {
             draft.alert = saved.alertMinutesBefore
             draft.checklist = saved.checklist.map { ChecklistItem(text: $0.text) }
             draft.checked = []
+            draft.place = saved.place
         }
     }
 
@@ -408,8 +420,29 @@ struct TaskEditor: View {
         saved.durationMinutes = draft.duration
         saved.alertMinutesBefore = draft.alert
         saved.checklist = items
+        saved.place = draft.place
         saved.createdAt = Date()
         if saved.modelContext == nil { context.insert(saved) }
+    }
+
+    /// Once, because the form appears again after the camera covered it.
+    private func readPhotos() {
+        guard let existing, !hasReadPhotos else { return }
+        hasReadPhotos = true
+        draft.photos = context.photos(of: existing.id).map(PhotoDraft.init)
+        original.photos = draft.photos
+    }
+
+    private func savePhotos(of task: PlannerTask) {
+        let stored = context.photos(of: task.id)
+        for photo in stored where !draft.photos.contains(where: { $0.id == photo.id }) { context.delete(photo) }
+        for (index, photo) in draft.photos.enumerated() {
+            if let old = stored.first(where: { $0.id == photo.id }) {
+                if old.position != index { old.position = index }
+            } else {
+                context.insert(TaskPhoto(id: photo.id, taskID: task.id, position: index, data: photo.data))
+            }
+        }
     }
 
     private func save() {
@@ -423,6 +456,7 @@ struct TaskEditor: View {
         task.durationMinutes = draft.duration
         task.alertMinutesBefore = task.startMinute == nil ? nil : draft.alert
         task.calendarID = draft.calendarID
+        task.place = draft.place
 
         // The rule changes while the old day is still set when repeating stops, and after
         // the new day is set when it starts, so progress moves to the right day.
@@ -440,6 +474,7 @@ struct TaskEditor: View {
 
         if keepsForLater { keepForLater(items) }
         if existing == nil { context.insert(task) }
+        savePhotos(of: task)
         Haptics.play(.success)
         context.saveNow()
         dismiss()

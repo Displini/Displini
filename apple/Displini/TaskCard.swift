@@ -36,6 +36,7 @@ struct TaskCard: View {
                 #endif
             }
             if !task.checklist.isEmpty { checklist }
+            TaskExtras(task: task)
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

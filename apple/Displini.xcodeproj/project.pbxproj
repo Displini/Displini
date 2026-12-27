@@ -190,6 +190,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
 				INFOPLIST_KEY_NSMotionUsageDescription = "Displini shows how many steps you took.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Displini puts the photos you take on your task.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks.";
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_RESOURCE_ACCESS_CALENDARS = YES;
@@ -223,6 +224,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
 				INFOPLIST_KEY_NSMotionUsageDescription = "Displini shows how many steps you took.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Displini puts the photos you take on your task.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks.";
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_RESOURCE_ACCESS_CALENDARS = YES;

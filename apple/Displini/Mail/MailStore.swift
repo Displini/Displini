@@ -173,7 +173,8 @@ final class MailStore {
         task.durationMinutes = suggestion.durationMinutes
         task.repeatRule = suggestion.repeatRule
         task.repeatEndString = suggestion.repeatEndString
-        task.notes = [suggestion.callLink, suggestion.location, String(localized: "From an email by \(suggestion.sender): \(suggestion.subject)")]
+        task.place = TaskPlace(name: suggestion.location)
+        task.notes = [suggestion.callLink, String(localized: "From an email by \(suggestion.sender): \(suggestion.subject)")]
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
         context.insert(task)
