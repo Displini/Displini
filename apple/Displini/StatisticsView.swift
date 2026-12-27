@@ -47,9 +47,10 @@ struct StatisticsView: View {
 
     private func taskSection(month: DayKey) -> some View {
         let days = month.monthGrid().filter { $0.month == month.month && $0 <= selection.today }
+        let tasks = TaskIndex(tasks)
         var planned = 0, done = 0
         for day in days {
-            let dayTasks = tasks.filter { $0.occurs(on: day) }
+            let dayTasks = tasks.on(day)
             planned += dayTasks.count
             done += dayTasks.filter { $0.isCompleted(on: day) }.count
         }

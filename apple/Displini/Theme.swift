@@ -157,15 +157,22 @@ private extension Color {
 ///
 /// The system's own turns grey on a Mac when the window is not in front, which makes black text unreadable.
 struct BrandButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .fontWeight(.semibold)
             .foregroundStyle(Color.onBrand)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
+            .frame(minHeight: 36)
             .background(Color.brand, in: .rect(cornerRadius: 8, style: .continuous))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .opacity(isEnabled ? 1 : 0.4)
+            .pressed(configuration.isPressed)
+            // Easy to hit, although it looks lower.
+            .padding(.vertical, 4)
             .contentShape(.rect)
+            .padding(.vertical, -4)
     }
 }
 
@@ -193,6 +200,7 @@ private struct QuietButton: View {
                     .fill(isEnabled && (configuration.isPressed || isHovered) ? Color("Track") : Color("Card"))
                     .strokeBorder(Color("Track"))
             }
+            .pressed(configuration.isPressed, opacity: 1)
             // Easy to hit, although it looks lower.
             .padding(.vertical, 4)
             .contentShape(.rect)
@@ -202,9 +210,68 @@ private struct QuietButton: View {
     }
 }
 
+/// For buttons with a look of their own. They give way a little under a finger.
+struct PressButtonStyle: ButtonStyle {
+    var scale = 0.94
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.pressed(configuration.isPressed, scale: scale)
+    }
+}
+
+private struct Pressed: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let isPressed: Bool
+    let scale: Double
+    let opacity: Double
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isPressed ? opacity : 1)
+            .scaleEffect(isPressed && !reduceMotion ? scale : 1)
+            .animation(.feedback, value: isPressed)
+    }
+}
+
+private extension View {
+    func pressed(_ isPressed: Bool, scale: Double = 0.97, opacity: Double = 0.7) -> some View {
+        modifier(Pressed(isPressed: isPressed, scale: scale, opacity: opacity))
+    }
+}
+
+/// All springs, so that a second tap halfway picks up where the first one was.
 extension Animation {
-    /// For what someone just did: quick, and without a bounce.
-    static var feedback: Animation { .timingCurve(0.25, 0.46, 0.45, 0.94, duration: 0.14) }
+    /// For what someone just did.
+    static var feedback: Animation { .snappy(duration: 0.22) }
+    /// For moving to another day, page or view.
+    static var move: Animation { .smooth(duration: 0.3) }
+    /// For rings and bars that fill up.
+    static var filling: Animation { .smooth(duration: 0.7) }
+}
+
+extension View {
+    /// Stops the app's own animations for someone who turned on Reduce Motion. A sheet doesn't get this from the
+    /// screen below it, so it is part of `pageLook`.
+    func calmsMotion() -> some View { modifier(CalmMotion()) }
+}
+
+private struct CalmMotion: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.transaction {
+            guard reduceMotion else { return }
+            $0.animation = nil
+            // Without this, `animation(_:value:)` further down would bring one back.
+            $0.disablesAnimations = true
+        }
+    }
+}
+
+extension ButtonStyle where Self == PressButtonStyle {
+    static var press: PressButtonStyle { PressButtonStyle() }
+    /// Something large needs less of it.
+    static var pressCard: PressButtonStyle { PressButtonStyle(scale: 0.98) }
 }
 
 extension ButtonStyle where Self == QuietButtonStyle {

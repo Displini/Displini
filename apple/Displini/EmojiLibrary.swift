@@ -131,7 +131,7 @@ struct EmojiLibrary: View {
                 .background(emoji == selection ? Color("Track") : .clear, in: .rect(cornerRadius: 8))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(name)
         .accessibilityAddTraits(emoji == selection ? .isSelected : [])
     }

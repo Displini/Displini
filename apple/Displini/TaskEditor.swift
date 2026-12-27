@@ -21,6 +21,7 @@ struct TaskEditor: View {
     /// Whether Save also keeps the task to use again.
     @State private var keepsForLater = false
     @State private var confirmsDelete = false
+    @State private var confirmsDiscard = false
 
     /// What is being edited. The task itself changes only on Save.
     private struct Draft: Equatable {
@@ -116,7 +117,7 @@ struct TaskEditor: View {
                 }
                 if let existing {
                     Button("Delete Task", role: .destructive) {
-                        if existing.repeatRule == nil { delete() } else { confirmsDelete = true }
+                        confirmsDelete = true
                     }
                     .deleteDialog(for: existing, on: occurrence, isPresented: $confirmsDelete) { dismiss() }
                 }
@@ -129,14 +130,20 @@ struct TaskEditor: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { if draft == original { dismiss() } else { confirmsDiscard = true } }
+                        .confirmationDialog(
+                            existing == nil ? "Discard what you filled in?" : "Discard your changes?",
+                            isPresented: $confirmsDiscard, titleVisibility: .visible
+                        ) {
+                            Button("Discard", role: .destructive) { dismiss() }
+                        }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save).disabled(trimmedTitle.isEmpty)
                 }
             }
         }
-        // A swipe down would throw away what was filled in. Cancel still does, on purpose.
+        // A swipe down would throw away what was filled in. Cancel asks first.
         .interactiveDismissDisabled(draft != original)
         .onAppear { titleFocused = existing == nil }
         .task { alertsAreOff = await Notifications.areRefused() }
@@ -165,7 +172,9 @@ struct TaskEditor: View {
                 EmojiBadge(emoji: draft.emoji, color: Color(hex: draft.colorHex))
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: picksLook ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(.caption2.weight(.semibold))
+                            .imageScale(.small)
+                            .dynamicTypeSize(.large)
                             .foregroundStyle(.primary)
                             .frame(width: 20, height: 20)
                             .background(Color("Card"), in: .circle)
@@ -174,7 +183,7 @@ struct TaskEditor: View {
                     }
                     .contentShape(.circle)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityLabel("Icon and color")
             .accessibilityValue(draft.emoji)
@@ -217,7 +226,7 @@ struct TaskEditor: View {
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .padding(.trailing, -12)
             .accessibilityLabel("Important")
             .accessibilityAddTraits(draft.isImportant ? .isSelected : [])
@@ -241,7 +250,7 @@ struct TaskEditor: View {
                                 .contextMenu {
                                     Button("Remove from Saved Tasks", systemImage: "trash", role: .destructive) {
                                         Haptics.play(.warning)
-                                        withAnimation { context.delete(saved) }
+                                        withAnimation(.feedback) { context.delete(saved) }
                                         context.saveNow()
                                     }
                                 }
@@ -261,12 +270,12 @@ struct TaskEditor: View {
 
     private var scheduleSection: some View {
         Section {
-            Toggle(isOn: $draft.hasDay.animation()) { FieldLabel("Schedule", symbol: "calendar") }
+            Toggle(isOn: $draft.hasDay.animation(.move)) { FieldLabel("Schedule", symbol: "calendar") }
             if draft.hasDay {
                 DatePicker(selection: $draft.date, displayedComponents: .date) {
                     FieldLabel(draft.repeatRule == nil ? "Date" : "Starts", symbol: "calendar.day.timeline.left")
                 }
-                Toggle(isOn: $draft.isAllDay.animation()) { FieldLabel("All day", symbol: "sun.max") }
+                Toggle(isOn: $draft.isAllDay.animation(.move)) { FieldLabel("All day", symbol: "sun.max") }
                 if !draft.isAllDay {
                     DatePicker(selection: $draft.start, displayedComponents: .hourAndMinute) {
                         FieldLabel("Time", symbol: "clock")
@@ -308,12 +317,13 @@ struct TaskEditor: View {
                 let isChecked = draft.checked.contains(item.id)
                 HStack {
                     Button {
+                        Haptics.play(.selection)
                         if isChecked { draft.checked.remove(item.id) } else { draft.checked.insert(item.id) }
                     } label: {
                         Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(isChecked ? .primary : Color.muted)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(RoomyButtonStyle())
                     .accessibilityLabel(isChecked ? "Uncheck \(item.text)" : "Check \(item.text)")
                     PromptField("Item", text: $item.text)
                         .focused($focusedItem, equals: item.id)
@@ -366,7 +376,7 @@ struct TaskEditor: View {
     private func use(_ saved: SavedTask) {
         Haptics.play(.selection)
         titleFocused = false
-        withAnimation(.snappy) {
+        withAnimation(.move) {
             draft.title = saved.title
             draft.emoji = saved.emoji
             draft.colorHex = saved.colorHex
@@ -425,12 +435,6 @@ struct TaskEditor: View {
         if existing == nil { context.insert(task) }
         Haptics.play(.success)
         context.saveNow()
-        dismiss()
-    }
-
-    private func delete() {
-        guard let existing else { return }
-        context.remove(existing)
         dismiss()
     }
 }

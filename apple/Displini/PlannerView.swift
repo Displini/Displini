@@ -34,7 +34,7 @@ struct PlannerView: View {
                         VStack(spacing: 0) {
                             DayTitle(day: selection.day).padding(.vertical, 8)
                             Divider()
-                            DayView(day: selection.day, editor: $editor)
+                            dayPage
                         }
                     }
                 } else {
@@ -42,7 +42,7 @@ struct PlannerView: View {
                         topRow
                         WeekStrip(selection: $selection.day, today: selection.today)
                         Divider()
-                        DayView(day: selection.day, editor: $editor)
+                        dayPage
                     }
                 }
             }
@@ -65,6 +65,16 @@ struct PlannerView: View {
                 }
             }
         }
+    }
+
+    /// A new day fades in from its top. The stack keeps the old one from pushing it aside.
+    private var dayPage: some View {
+        ZStack {
+            DayView(day: selection.day, editor: $editor)
+                .id(selection.day)
+                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+        }
+        .animation(.move, value: selection.day)
     }
 
     @ViewBuilder
@@ -147,6 +157,6 @@ struct PlannerView: View {
     }
 
     private var todayButton: some View {
-        Button("Today") { withAnimation { selection.day = selection.today } }
+        Button("Today") { withAnimation(.move) { selection.day = selection.today } }
     }
 }

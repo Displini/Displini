@@ -77,7 +77,7 @@ private struct CardSwipe: ViewModifier {
                 }
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(label)
     }
 
@@ -101,11 +101,15 @@ private struct CardSwipe: ViewModifier {
         } else if !opens, isOpen {
             drag.openCard = nil
         }
-        settle(at: opens ? (landing < 0 ? -Self.openWidth : Self.openWidth) : 0)
+        settle(at: opens ? (landing < 0 ? -Self.openWidth : Self.openWidth) : 0, velocity: velocity)
     }
 
-    private func settle(at target: Double) {
-        withAnimation(.snappy(duration: 0.25)) { offset = target }
+    /// Goes on at the speed of the finger.
+    private func settle(at target: Double, velocity: Double = 0) {
+        let distance = target - offset
+        // A spring counts its speed in distances per second.
+        let speed = abs(distance) < 1 ? 0 : min(max(velocity / distance, -10), 20)
+        withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: speed)) { offset = target }
     }
 }
 
