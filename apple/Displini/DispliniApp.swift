@@ -39,7 +39,7 @@ struct DispliniApp: App {
     }
 
     private static func makeContainer() throws -> ModelContainer {
-        let container = try DataStore.app.open()
+        let container = try PlannerStore.app.open()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-resetData") {
             try container.mainContext.deleteEverything()
@@ -53,16 +53,16 @@ struct DispliniApp: App {
     }
 }
 
-extension DataStore {
+extension PlannerStore {
     /// The app's own database.
-    static let app: DataStore = {
+    static let app: PlannerStore = {
         let folder = URL.applicationSupportDirectory
         #if DEBUG
         // Tries the two files that sync needs, away from the usual data and without iCloud.
         if ProcessInfo.processInfo.arguments.contains("-splitStore") {
-            return DataStore(folder: folder.appending(path: "SplitStore"), splits: true)
+            return PlannerStore(folder: folder.appending(path: "SplitStore"), splits: true)
         }
         #endif
-        return DataStore(folder: folder, cloudContainer: CloudSync.container)
+        return PlannerStore(folder: folder, cloudContainer: CloudSync.container)
     }()
 }

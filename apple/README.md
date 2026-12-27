@@ -51,7 +51,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 
 `DispliniSchema` says what syncs and what never leaves the device. Health information never does: Apple's App Review Guidelines (5.1.3) don't allow it in iCloud. The mail password stays in the device's keychain, and settings stay with the device.
 
-Without sync, everything is in `default.store`. Sync needs two files, so on the first launch with sync on `DataStore` copies everything to `Synced.store` and `Local.store`, and leaves `default.store` as it was. A new model goes in `DispliniSchema.synced` or `.local`, and a new property in its `copyForMove()`. The tests fail when one is forgotten. `-splitStore` is a launch argument for debug builds that uses the two files without iCloud, apart from the usual data.
+Without sync, everything is in `default.store`. Sync needs two files, so on the first launch with sync on `PlannerStore` copies everything to `Synced.store` and `Local.store`, and leaves `default.store` as it was. A new model goes in `DispliniSchema.synced` or `.local`, and a new property in its `copyForMove()`. The tests fail when one is forgotten. `-splitStore` is a launch argument for debug builds that uses the two files without iCloud, apart from the usual data.
 
 Turning it on, with a paid Apple Developer account:
 

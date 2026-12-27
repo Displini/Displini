@@ -6,7 +6,7 @@ import SwiftData
 /// Without sync everything is in one file, `default.store`. A file goes to iCloud as a whole, so sync
 /// needs two: one with what may leave the device and one with the rest. The first time, everything is
 /// copied into those two and `default.store` stays behind untouched.
-public struct DataStore: Sendable {
+public struct PlannerStore: Sendable {
     let folder: URL
     let cloudContainer: String?
     let splits: Bool

@@ -3,8 +3,8 @@ import SwiftData
 import Testing
 @testable import DispliniKit
 
-struct DataStoreTests {
-    private let folder = URL.temporaryDirectory.appending(path: "DataStoreTests-\(UUID().uuidString)")
+struct PlannerStoreTests {
+    private let folder = URL.temporaryDirectory.appending(path: "PlannerStoreTests-\(UUID().uuidString)")
     private let day = DayKey("2026-12-27")!
     private let date = Date(timeIntervalSince1970: 1_000_000)
 
@@ -58,7 +58,7 @@ struct DataStoreTests {
     }
 
     @Test func withoutSyncEverythingStaysInOneFile() throws {
-        let store = DataStore(folder: folder)
+        let store = PlannerStore(folder: folder)
         defer { try? FileManager.default.removeItem(at: folder) }
         try fill(store.open())
         #expect(try count(PlannerTask.self, in: store.open()) == 1)
@@ -68,7 +68,7 @@ struct DataStoreTests {
 
     @Test func turningSyncOnKeepsEverythingAndTheOriginal() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let before = DataStore(folder: folder), after = DataStore(folder: folder, splits: true)
+        let before = PlannerStore(folder: folder), after = PlannerStore(folder: folder, splits: true)
         try fill(before.open())
 
         // The second time nothing may be copied again.
@@ -88,8 +88,8 @@ struct DataStoreTests {
 
     @Test func healthIsNotInTheFileThatSyncs() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        try fill(DataStore(folder: folder).open())
-        _ = try DataStore(folder: folder, splits: true).open()
+        try fill(PlannerStore(folder: folder).open())
+        _ = try PlannerStore(folder: folder, splits: true).open()
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         func holds(_ text: String, in name: String) throws -> Bool {
             try files.filter { $0.lastPathComponent.hasPrefix(name) }
@@ -102,25 +102,25 @@ struct DataStoreTests {
 
     @Test func changesAfterTheMoveAreKept() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        try fill(DataStore(folder: folder).open())
-        let context = ModelContext(try DataStore(folder: folder, splits: true).open())
+        try fill(PlannerStore(folder: folder).open())
+        let context = ModelContext(try PlannerStore(folder: folder, splits: true).open())
         for task in try context.fetch(FetchDescriptor<PlannerTask>()) { context.delete(task) }
         context.insert(PlannerTask(title: "New"))
         context.insert(WaterDrink(ml: 250, day: day))
         try context.save()
 
         // Also by a build without iCloud: the original is out of date by now.
-        let titles = try ModelContext(DataStore(folder: folder).open()).fetch(FetchDescriptor<PlannerTask>()).map(\.title)
+        let titles = try ModelContext(PlannerStore(folder: folder).open()).fetch(FetchDescriptor<PlannerTask>()).map(\.title)
         #expect(titles == ["New"])
     }
 
     @Test func deletingEverythingAlsoDeletesTheOriginal() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        try fill(DataStore(folder: folder).open())
+        try fill(PlannerStore(folder: folder).open())
         // Still in use, so it stays.
-        try DataStore(folder: folder).removeOriginal()
+        try PlannerStore(folder: folder).removeOriginal()
         #expect(exists("default.store"))
-        let store = DataStore(folder: folder, splits: true)
+        let store = PlannerStore(folder: folder, splits: true)
         _ = try store.open()
         try store.removeOriginal()
         let left = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
@@ -129,7 +129,7 @@ struct DataStoreTests {
 
     @Test func aNewInstallStartsEmpty() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let container = try DataStore(folder: folder, splits: true).open()
+        let container = try PlannerStore(folder: folder, splits: true).open()
         #expect(try count(PlannerTask.self, in: container) == 0)
         #expect(!exists("default.store"))
     }

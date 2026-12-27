@@ -228,7 +228,7 @@ extension ModelContext {
         for account in try fetch(FetchDescriptor<MailAccount>()) { MailPassword.delete(for: account.id) }
         for type in DispliniSchema.models { try deleteAll(type) }
         try save()
-        try DataStore.app.removeOriginal()
+        try PlannerStore.app.removeOriginal()
     }
 }
 
