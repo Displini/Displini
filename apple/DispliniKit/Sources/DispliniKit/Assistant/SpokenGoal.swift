@@ -11,6 +11,10 @@ public enum SpokenGoal: Sendable {
     case freeTime
     /// A number the trackers keep, such as steps.
     case tracker
+    /// What to start with, or what is important.
+    case priorities
+    /// When something is, by its title.
+    case time
     /// About anything, the planner or not.
     case question
     /// How the past days went.
@@ -71,8 +75,14 @@ public enum SpokenGoal: Sendable {
             return
         }
         guard isQuestion, !asksForAction else { return nil }
-        if has("water", "drink", "drank", "drunk", "gedronken", "steps", "stappen", "calories", "kcal", "calorieen", "eaten", "gegeten", "workouts"),
-           has("i", "my", "ik", "mijn"), has("how much", "how many", "hoeveel", "enough", "genoeg", "goal", "doel", "average", "gemiddeld") {
+        defer { if self == .question, starts("when is", "what time is", "wanneer is", "hoe laat is", "when do", "wanneer heb") { self = .time } }
+        if has("should i", "do i", "must i", "can i", "moet ik", "zal ik", "heb ik", "kan ik"),
+           has("first", "eerst", "important", "belangrijk", "belangrijks", "belangrijke", "priority", "prioriteit") {
+            self = .priorities
+            return
+        }
+        if has("water", "drink", "drank", "drunk", "gedronken", "steps", "step", "stappen", "stappendoel", "calories", "kcal", "calorieen", "eaten", "gegeten", "workouts"),
+           has("i", "my", "ik", "mijn"), has("how much", "how many", "hoeveel", "enough", "genoeg", "goal", "doel", "average", "gemiddeld", "gemiddelde") {
             self = .tracker
             return
         }
@@ -106,6 +116,9 @@ public enum SpokenGoal: Sendable {
         ]
         if !words.isDisjoint(with: planner) || ProposalMaker.names(titles, in: text)
             || !SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1)).days.isEmpty { return true }
+        // "How do I boil an egg?" asks how something works.
+        let first = ProposalMaker.plain(text).split(separator: " ").first.map(String.init) ?? ""
+        if ["how", "why", "hoe", "waarom"].contains(first) { return false }
         return words.isDisjoint(with: ["i", "im", "my", "me", "we", "our", "ik", "mijn", "mij", "wij", "ons", "onze"]) ? false : nil
     }
 

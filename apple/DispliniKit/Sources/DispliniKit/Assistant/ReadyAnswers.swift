@@ -59,6 +59,40 @@ public struct ReadyAnswers {
 
     private func inSentence(_ name: String) -> String { ["Today", "Tomorrow"].contains(name) ? name.lowercased() : name }
 
+    // MARK: Tasks
+
+    /// What to start with: what is important first, then what comes next today.
+    public func priorities(in snapshot: PlannerSnapshot) -> String {
+        let today = snapshot.days.first { $0.day == now.day }?.entries ?? []
+        let open = today.filter { !$0.isDone && $0.taskID != nil } + snapshot.missed + snapshot.reminders
+        let important = open.filter(\.isImportant)
+        let chosen = important.isEmpty ? Array(open.prefix(3)) : Array(important.prefix(5))
+        guard !chosen.isEmpty else {
+            return isDutch ? "Er staat vandaag niets meer open." : "Nothing is open for today."
+        }
+        let title = important.isEmpty
+            ? (isDutch ? "Niets is als belangrijk gemarkeerd. Dit staat het eerst open:" : "Nothing is marked as important. These come first:")
+            : (isDutch ? "Begin met wat belangrijk is:" : "Start with what is important:")
+        return ([title] + chosen.map { entry in
+            let when = entry.day.map { day in day == now.day ? nil : name(day) } ?? (isDutch ? "herinnering" : "reminder")
+            let details = [when, entry.start.map(clock)].compactMap { $0 }.joined(separator: ", ")
+            return "• \(entry.title)" + (details.isEmpty ? "" : " (\(details))")
+        }).joined(separator: "\n")
+    }
+
+    /// When things with a title from the question are, or nil when there are none.
+    public func times(of question: String, in snapshot: PlannerSnapshot) -> String? {
+        let all = snapshot.days.filter { $0.day >= now.day }.flatMap(\.entries) + snapshot.found + snapshot.missed
+        let named = all.filter { $0.day != nil && ProposalMaker.names([$0.title], in: question) }
+        guard !named.isEmpty else { return nil }
+        return named.prefix(5).map { entry in
+            let time = entry.start.map { start in
+                ", \(clock(start)) – \(clock(min(start + entry.duration, Timeline.minutesPerDay)))"
+            }
+            return "\(entry.title): \(entry.day.map(name) ?? "")\(time ?? "")"
+        }.joined(separator: "\n")
+    }
+
     // MARK: The week
 
     public struct Week: Hashable, Sendable {
@@ -66,10 +100,12 @@ public struct ReadyAnswers {
             /// A day, over the days with an entry.
             public let average: Int
             public let goal: Int
+            public let today: Int
 
-            public init(average: Int, goal: Int) {
+            public init(average: Int, goal: Int, today: Int) {
                 self.average = average
                 self.goal = goal
+                self.today = today
             }
 
             var share: Double { goal > 0 ? Double(average) / Double(goal) : 1 }
@@ -81,8 +117,38 @@ public struct ReadyAnswers {
         /// In milliliters.
         public var water: Average?
         public var steps: Average?
+        /// In kcal.
+        public var food: Average?
 
         public init() {}
+    }
+
+    /// Today's water, steps, food or workouts, whichever the question is about.
+    public func tracker(_ question: String, _ week: Week, amount: (Int) -> String) -> String {
+        let words = Set(ProposalMaker.plain(question).split(separator: " ").map(String.init))
+        func line(_ value: Week.Average?, _ write: (Int) -> String, _ what: (en: String, nl: String)) -> String {
+            guard let value else {
+                return isDutch ? "Je hebt de afgelopen 7 dagen geen \(what.nl.replacingOccurrences(of: "aan ", with: "")) bijgehouden." : "You haven't tracked any \(what.en.replacingOccurrences(of: "of ", with: "")) in the last 7 days."
+            }
+            let left = value.goal - value.today
+            let start = isDutch
+                ? "Vandaag: \(write(value.today)) \(what.nl), van je doel van \(write(value.goal))."
+                : "Today: \(write(value.today)) \(what.en), of your goal of \(write(value.goal))."
+            let end = left > 0
+                ? (isDutch ? "Nog \(write(left)) te gaan." : "\(write(left)) to go.")
+                : (isDutch ? "Je hebt je doel gehaald!" : "You reached your goal!")
+            let average = isDutch
+                ? "Gemiddeld deze week: \(write(value.average)) per dag." : "Average this week: \(write(value.average)) a day."
+            return "\(start) \(end)\n\(average)"
+        }
+        if !words.isDisjoint(with: ["steps", "step", "stappen", "stappendoel"]) { return line(week.steps, String.init, ("steps", "stappen")) }
+        if !words.isDisjoint(with: ["calories", "kcal", "calorieen", "eaten", "gegeten"]) {
+            return line(week.food, { "\($0) kcal" }, ("of food", "aan eten"))
+        }
+        if words.contains("workouts") {
+            return isDutch ? "Je hebt de afgelopen 7 dagen \(week.workouts)x gesport." : "Workouts in the last 7 days: \(week.workouts)."
+        }
+        return line(week.water, amount, ("of water", "water"))
     }
 
     /// `amount` writes milliliters in the person's own unit.

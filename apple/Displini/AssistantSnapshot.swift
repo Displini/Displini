@@ -149,7 +149,7 @@ final class AssistantSnapshot {
         let days = Set((0..<7).map { today.adding(days: -$0).string })
         func average(_ perDay: [String: Int], goal key: String) -> ReadyAnswers.Week.Average? {
             guard !perDay.isEmpty else { return nil }
-            return .init(average: perDay.values.reduce(0, +) / perDay.count, goal: settings.integer(forKey: key))
+            return .init(average: perDay.values.reduce(0, +) / perDay.count, goal: settings.integer(forKey: key), today: perDay[today.string] ?? 0)
         }
         var week = ReadyAnswers.Week()
         (week.planned, week.done) = weekCounts
@@ -161,6 +161,10 @@ final class AssistantSnapshot {
         week.steps = average(
             total(all(StepDay.self).filter { days.contains($0.dayString) }, day: \.dayString, amount: \.total),
             goal: Setting.stepGoal
+        )
+        week.food = average(
+            total(all(Meal.self).filter { days.contains($0.dayString) }, day: \.dayString, amount: \.calories),
+            goal: Setting.calorieGoal
         )
         return week
     }

@@ -97,7 +97,8 @@ struct SpokenGoalTests {
         ("Ik heb net twee glazen water gedronken", .logWater), ("How much water did I drink today?", .tracker),
         ("How was my week?", .review), ("Hoe was mijn week?", .review), ("Give me a tip to sleep better", .advice),
         ("When did I move the gym?", .question), ("What do I have tomorrow", .agenda),
-        ("Wat staat er morgen op de planning?", .agenda), ("What should I do first today?", .question),
+        ("Wat staat er morgen op de planning?", .agenda), ("What should I do first today?", .priorities), ("Have I reached my step goal?", .tracker),
+        ("Do I still have something important to do?", .priorities), ("When is my dentist appointment?", .time),
         ("Is Thursday busy?", .freeTime), ("Wanneer heb ik vrijdag tijd?", .freeTime),
         ("Do I have time for a two hour walk on Wednesday?", .freeTime), ("Hoeveel stappen heb ik vandaag gezet?", .tracker),
         ("Ik heb de badkamer schoongemaakt", .finish), ("Ik heb gestofzuigd", .finish),
@@ -137,17 +138,35 @@ struct ReadyAnswersTests {
         var week = ReadyAnswers.Week()
         #expect(answers(isDutch: false).review(week) { "\($0) ml" }.hasPrefix("I don't see anything"))
         (week.planned, week.done) = (20, 18)
-        week.water = .init(average: 1000, goal: 2000)
+        week.water = .init(average: 1000, goal: 2000, today: 500)
         let text = answers(isDutch: false).review(week) { "\($0) ml" }
         #expect(text.contains("18 of 20 tasks done"))
         #expect(text.contains("1000 ml of water a day on average"))
         #expect(text.hasSuffix("Tip: have a glass of water with every meal."))
     }
 
+    @Test func tellsHowFarATrackerIs() {
+        var week = ReadyAnswers.Week()
+        week.steps = .init(average: 7300, goal: 10000, today: 4200)
+        #expect(answers(isDutch: false).tracker("Have I reached my step goal?", week) { "\($0) ml" }
+            == "Today: 4200 steps, of your goal of 10000. 5800 to go.\nAverage this week: 7300 a day.")
+        #expect(answers(isDutch: true).tracker("Hoeveel water heb ik gedronken?", week) { "\($0) ml" }
+            == "Je hebt de afgelopen 7 dagen geen water bijgehouden.")
+    }
+
+    @Test func tellsWhatToStartWithAndWhen() {
+        let bank = PlannerSnapshot.Entry(source: .task(UUID()), title: "Call the bank", day: nil, start: nil, duration: 15, isImportant: true)
+        let state = PlannerSnapshot(now: WallTime(day: today, minute: 605), selected: today, days: [gym], reminders: [bank])
+        #expect(answers(isDutch: false).priorities(in: state) == "Start with what is important:\n• Call the bank (reminder)")
+        #expect(answers(isDutch: false).times(of: "What time is the gym?", in: state) == "Gym: Tomorrow, 18:00 – 19:00")
+        #expect(answers(isDutch: false).times(of: "When is the piano lesson?", in: state) == nil)
+    }
+
     @Test func knowsWhenAQuestionIsAboutThePlanner() {
         #expect(SpokenGoal.isAboutPlanner("What is the capital of Australia?", titles: ["Gym"]) == false)
         #expect(SpokenGoal.isAboutPlanner("What time is the gym?", titles: ["Gym"]) == true)
-        #expect(SpokenGoal.isAboutPlanner("How do I learn faster?", titles: ["Gym"]) == nil)
+        #expect(SpokenGoal.isAboutPlanner("How do I learn faster?", titles: ["Gym"]) == false)
+        #expect(SpokenGoal.isAboutPlanner("Did I forget anything?", titles: ["Gym"]) == nil)
     }
 }
 

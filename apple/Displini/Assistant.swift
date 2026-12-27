@@ -65,17 +65,21 @@ final class Assistant {
             let reply = try await model.answer(question, about: snapshot, history: history, pending: pending) { show($0) }
             var maker = ProposalMaker(snapshot: snapshot) { planner.day($0) }
             let isDutch = OnDeviceModel.isDutch(question)
+            let ready = ReadyAnswers(now: snapshot.now, isDutch: isDutch, clock: TimeText.clock)
             switch reply {
             case .text(let text): show(text)
             case .planDay:
                 maker.plan(snapshot.missed + snapshot.reminders, on: max(day, snapshot.now.day), limit: 6)
                 show(AssistantWords.planDay(isEmpty: maker.proposals.isEmpty, isDutch), maker.proposals)
             case .review: show(Self.review(planner, isDutch: isDutch))
+            case .tracker: show(ready.tracker(question, planner.week, amount: Self.water))
+            case .priorities: show(ready.priorities(in: snapshot))
+            case .time: show(ready.times(of: question, in: snapshot) ?? AssistantWords.explain(.nothing, isDutch))
             case .agenda, .freeTime:
                 let spoken = SpokenTime(question, today: snapshot.now.day)
                 var isFreeTime = false
                 if case .freeTime = reply { isFreeTime = true }
-                show(ReadyAnswers(now: snapshot.now, isDutch: isDutch, clock: TimeText.clock).overview(
+                show(ready.overview(
                     (spoken.days.isEmpty ? [day] : spoken.days).map(planner.day),
                     showsFreeTime: isFreeTime, length: spoken.duration
                 ))
@@ -124,9 +128,13 @@ final class Assistant {
     // MARK: Ready-made questions
 
     private static func review(_ planner: AssistantSnapshot, isDutch: Bool) -> String {
+        ReadyAnswers(now: planner.now, isDutch: isDutch, clock: TimeText.clock).review(planner.week, amount: water)
+    }
+
+    /// Milliliters in the person's own unit.
+    private static func water(_ ml: Int) -> String {
         let unit = WaterUnit(rawValue: UserDefaults.standard.string(forKey: Setting.waterUnit) ?? "") ?? .ml
-        return ReadyAnswers(now: planner.now, isDutch: isDutch, clock: TimeText.clock)
-            .review(planner.week) { "\(unit.amount(fromMl: $0)) \(unit.rawValue)" }
+        return "\(unit.amount(fromMl: ml)) \(unit.rawValue)"
     }
 
     func lookBack(calendar: CalendarStore, context: ModelContext) {

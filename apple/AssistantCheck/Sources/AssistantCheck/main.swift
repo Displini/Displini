@@ -51,6 +51,14 @@ let dentist = task("Dentist", "🦷", today.adding(days: 23), 630, 30)
     ReadyAnswers(now: now, isDutch: OnDeviceModel.isDutch(question)) { String(format: "%02d:%02d", $0 / 60, $0 % 60) }
 }
 
+let week: ReadyAnswers.Week = {
+    var week = ReadyAnswers.Week()
+    (week.planned, week.done) = (20, 14)
+    week.steps = .init(average: 7300, goal: 10000, today: 4200)
+    week.water = .init(average: 1400, goal: 2000, today: 500)
+    return week
+}()
+
 struct Check {
     let question: String
     var history: [String] = []
@@ -110,7 +118,7 @@ let checks = [
     Check(question: "Vergeet niet de planten water te geven", proposes: { one($0) { isAdd($0) } }),
     Check(question: "Ik voel me gestrest, heb je een tip?", proposes: none),
     Check(question: "Hoeveel stappen heb ik vandaag gezet?", says: ["4200", "4.200"], proposes: none),
-    Check(question: "What's the difference between a virus and a bacterium?", says: ["cell"], proposes: none),
+    Check(question: "What's the difference between a virus and a bacterium?", says: ["cell", "living"], proposes: none),
     Check(question: "Cancel my yoga class", proposes: none),
     Check(question: "Ik heb de badkamer schoongemaakt", proposes: none),
     Check(question: "Afspraak kapper volgende week dinsdag 11:00", proposes: { one($0) { $0.start == 660 && $0.day == today.adding(days: 8) } }),
@@ -122,6 +130,9 @@ let checks = [
     Check(question: "Met wie eet ik vrijdag?", says: ["Anna"], proposes: none),
     Check(question: "Do I still have something important to do?", says: ["proposal", "bank"], proposes: none),
     Check(question: "Have I reached my step goal?", says: ["4200", "4,200", "10000", "10,000"], proposes: none),
+    Check(question: "Ik heb de was opgevouwen", proposes: none),
+    Check(question: "I bought the birthday card", proposes: { one($0) { if case .finish = $0.change { $0.title == "Buy birthday card" } else { false } } }),
+    Check(question: "Wat is een gezond ontbijt?", proposes: none),
     Check(question: "Can you move my run to tonight?", proposes: none),
 ]
 
@@ -145,12 +156,10 @@ for check in checks {
             case .text(let text):
                 message = text
                 isRightLanguage = OnDeviceModel.isDutch(text) == OnDeviceModel.isDutch(check.question)
-            case .review:
-                var week = ReadyAnswers.Week()
-                (week.planned, week.done) = (20, 14)
-                week.steps = .init(average: 7300, goal: 10000)
-                week.water = .init(average: 1400, goal: 2000)
-                message = ready(check.question).review(week) { "\($0) ml" }
+            case .review: message = ready(check.question).review(week) { "\($0) ml" }
+            case .tracker: message = ready(check.question).tracker(check.question, week) { "\($0) ml" }
+            case .priorities: message = ready(check.question).priorities(in: state)
+            case .time: message = ready(check.question).times(of: check.question, in: state) ?? ""
             case .agenda, .freeTime:
                 let spoken = SpokenTime(check.question, today: today)
                 var isFreeTime = false

@@ -142,9 +142,9 @@ public struct PlannerSnapshot: Sendable {
     }
 
     private static func describe(_ entry: Entry, showsAllDay: Bool = true) -> String {
-        var text = entry.span.map { "\(clock($0.start))-\(clock($0.end)) " } ?? (showsAllDay ? "all day " : "")
         // One entry must stay one line, and can't be long enough to push out the rest.
-        text += entry.title.split(whereSeparator: \.isNewline).joined(separator: " ").prefix(60)
+        var text = String(entry.title.split(whereSeparator: \.isNewline).joined(separator: " ").prefix(60))
+        text += entry.span.map { ", from \(clock($0.start)) to \(clock($0.end))" } ?? (showsAllDay ? ", all day" : "")
         if entry.isImportant { text += " (important)" }
         if entry.repeats { text += " (repeats)" }
         if entry.source == .event { text += " (calendar event)" }
