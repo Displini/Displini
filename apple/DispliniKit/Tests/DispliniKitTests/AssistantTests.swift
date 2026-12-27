@@ -316,6 +316,18 @@ struct ProposalTests {
         #expect(made.map(\.start) == [1080, 1140, 1200])
     }
 
+    @Test func neverPlansTwoIdeasAtOnce() {
+        let late = PlannerSnapshot(now: WallTime(day: today, minute: 1220), selected: today, days: [day(today)])
+        var maker = ProposalMaker(snapshot: late, load: day)
+        let requests = ["Study", "Laundry", "Cook", "Read"].map { AssistantRequest(kind: .addTask, title: $0, minutes: 60) }
+        maker.add(requests, question: "I need to study, do laundry, cook and read tonight", defaultDuration: 30)
+        // From 20:30 until bed at 23:00.
+        #expect(maker.proposals.map(\.start) == [1230, 1290, 1350])
+        #expect(maker.proposals.map(\.duration) == [60, 60, 30])
+        #expect(maker.proposals.allSatisfy { $0.overlaps == nil })
+        #expect(maker.problems == [.noRoom("Read")])
+    }
+
     @Test func tellsWhenATaskIsAlreadyDone() {
         let run = Entry(source: .task(UUID()), title: "Morning run", day: today, start: 450, duration: 30, isDone: true)
         let state = PlannerSnapshot(now: WallTime(day: today, minute: 605), selected: today, days: [

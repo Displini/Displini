@@ -78,6 +78,8 @@ public struct ProposalMaker {
         /// A move without a day or time to move to.
         case needsTime(String)
         case alreadyDone(String)
+        /// The day is full.
+        case noRoom(String)
         /// It is not clear what the request is about.
         case nothing
         /// Someone finished something that is not in the planner.
@@ -166,7 +168,16 @@ public struct ProposalMaker {
         if let spoken = spoken.duration, isOnly { duration = spoken } else if let reminder { duration = reminder.duration }
         // A model often makes things take hours, and an evening is short.
         if spoken.part != nil, spoken.duration == nil, reminder == nil { duration = min(duration, 60) }
-        let start = place(on: target, wanted: time, duration: duration, isFixed: isFixed, notBefore: spoken.part?.start ?? 0)
+        let notBefore = spoken.part?.start ?? 0
+        if !isFixed {
+            // A length that the person didn't name can be shorter, but two things at once is no plan.
+            let lengths = spoken.duration == nil && reminder == nil ? [duration, 45, 30].filter { $0 <= duration } : [duration]
+            guard let fitting = lengths.first(where: { freeStart(on: target, from: notBefore, duration: $0) != nil }) else {
+                return problems.append(.noRoom(title))
+            }
+            duration = fitting
+        }
+        let start = place(on: target, wanted: time, duration: duration, isFixed: isFixed, notBefore: notBefore)
         if let reminder, let id = reminder.taskID, spoken.repeats == nil {
             propose(.schedule(id), title: reminder.title, emoji: reminder.emoji, day: target, start: start, duration: duration)
         } else {
