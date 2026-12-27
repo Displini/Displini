@@ -63,13 +63,37 @@ struct EmojiLibrary: View {
         }
         // Starts at the top again. Someone who had scrolled down would look below the few that were found.
         .id(search.isBlank)
+        // Not the system's search field, which stays hidden in a sheet on some iPads.
+        .safeAreaInset(edge: .top, spacing: 0) { searchField }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .pageLook()
-        .searchable(text: $search, prompt: "Search or type an emoji")
         .navigationTitle("Icon")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.muted).accessibilityHidden(true)
+            TextField("Search or type an emoji", text: $search)
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("emojiSearch")
+            if !search.isEmpty {
+                Button("Clear", systemImage: "xmark.circle.fill") { search = "" }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(RoomyButtonStyle())
+                    .foregroundStyle(Color.muted)
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 40)
+        .background(Color("Card"), in: .rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color("Track")) }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(Color("Page"))
     }
 
     private var typed: [String] {

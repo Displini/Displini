@@ -59,7 +59,7 @@ final class PlannerUITests: XCTestCase {
         field.typeText("Call mom")
         tapWhenStill(app.buttons["iconAndColor"].firstMatch)
         tapWhenStill(app.buttons["All emojis"].firstMatch)
-        let search = app.searchFields.firstMatch
+        let search = app.textFields["emojiSearch"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("lobster")
@@ -345,9 +345,10 @@ final class PlannerUITests: XCTestCase {
         name.typeText("Vitamin D")
         // Early in the morning the dose of 8:00 still has to come, so there is nothing to ask.
         let taken = app.switches["Already taken today"].firstMatch
+        // On an iPad it is behind the keyboard, and does not exist until the form scrolls.
+        scroll(to: taken, in: app)
         if taken.exists {
             XCTAssertEqual(taken.value as? String, "1", "New medication should start as taken")
-            scroll(to: taken, in: app)
             turnOn(taken)
             XCTAssertEqual(taken.value as? String, "0")
         }
