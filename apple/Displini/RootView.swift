@@ -85,6 +85,7 @@ struct RootView: View {
             .environment(selection)
             .environment(calendar)
             .environment(steps)
+            .environment(assistant)
             .sheet(item: $editor) { TaskEditor(request: $0) }
             .monospacedDigit()
             .transaction { if reduceMotion { $0.animation = nil } }
