@@ -49,7 +49,8 @@ final class AssistantUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-resetData", "-noLanguageModel"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Nothing planned"].waitForExistence(timeout: 20))
+        let wakeUp = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
+        XCTAssertTrue(wakeUp.waitForExistence(timeout: 20))
         tapWhenStill(app.buttons["AI"].firstMatch)
         XCTAssertTrue(app.buttons["Plan my reminders"].firstMatch.waitForExistence(timeout: 10))
         return app
