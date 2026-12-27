@@ -70,6 +70,7 @@ final class Assistant {
             switch reply {
             case .text(let text): show(text)
             case .left: show((spokenDays.isEmpty ? [day] : spokenDays).map { ready.left(on: planner.day($0)) }.joined(separator: "\n\n"))
+            case .missed: show(ready.missed(in: snapshot))
             case .wasDone: show(ready.wasDone(question, in: snapshot) ?? AssistantWords.explain(.nothing, isDutch))
             case .quietestDay, .busiestDay:
                 var isQuietest = false

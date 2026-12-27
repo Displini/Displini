@@ -99,6 +99,17 @@ public struct ReadyAnswers {
         return ([title] + open.map(line)).joined(separator: "\n")
     }
 
+    /// What was not finished on earlier days.
+    public func missed(in snapshot: PlannerSnapshot) -> String {
+        guard !snapshot.missed.isEmpty else {
+            return isDutch ? "Je bent bij. Er is niets blijven liggen." : "You're up to date. Nothing is left from earlier days."
+        }
+        let title = isDutch ? "Dit is blijven liggen:" : "This is left from earlier days:"
+        return ([title] + snapshot.missed.prefix(8).map { entry in
+            "• \(entry.title)" + (entry.day.map { " (\(name($0)))" } ?? "")
+        }).joined(separator: "\n")
+    }
+
     private func on(_ day: DayKey) -> String {
         let name = inSentence(name(day))
         return ["today", "tomorrow"].contains(name) ? name : "on \(name)"

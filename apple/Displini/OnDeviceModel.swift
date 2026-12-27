@@ -24,7 +24,7 @@ final class OnDeviceModel {
         case planDay, review, agenda, freeTime, tracker, priorities
         /// The answer to "When is…?", for a title from the planner.
         case time
-        case left, wasDone, quietestDay, busiestDay, makeRoom, help
+        case left, missed, wasDone, quietestDay, busiestDay, makeRoom, help
         /// The person answered the suggestions with "yes" or "no".
         case accept, dismiss
     }
@@ -81,6 +81,7 @@ final class OnDeviceModel {
         case .time: ReadyAnswers(now: snapshot.now, isDutch: false) { _ in "" }.times(of: question, in: snapshot) == nil ? nil : .time
         case .planDay: .planDay
         case .left: .left
+        case .missed: .missed
         case .wasDone: ReadyAnswers(now: snapshot.now, isDutch: false) { _ in "" }.wasDone(question, in: snapshot) == nil ? nil : .wasDone
         case .quietestDay: .quietestDay
         case .busiestDay: .busiestDay
@@ -145,7 +146,7 @@ final class OnDeviceModel {
             default: break
             }
         // The rest never gets here, because `clearReply` has it.
-        case nil, .review, .agenda, .freeTime, .tracker, .priorities, .planDay, .left, .quietestDay, .busiestDay, .makeRoom, .help: break
+        case nil, .review, .agenda, .freeTime, .tracker, .priorities, .planDay, .left, .missed, .quietestDay, .busiestDay, .makeRoom, .help: break
         }
         let goal = try await sort(question, history: history)
         let isQuestion = spoken == .question || spoken == .time

@@ -65,6 +65,8 @@ struct SpokenTimeTests {
         ("Kapper half een", 750), ("Meeting at half past 10", 630), ("Trein om 10 over 3", 910), ("Overleg 5 voor half 4", 925),
         ("Dinner with my parents on Sunday at 6", 1080), ("Eten met Sam vanavond om 8 uur", 1200), ("Gym tomorrow at five", 1020),
         ("Wekker om 5 uur 's ochtends", 300), ("Breakfast at 8", 480), ("Uit eten om half 7", 1110),
+        ("Drinks with colleagues on Thursday, 8ish", 1200), ("Lunch around 1", 780), ("Borrel rond een uur of 9", 1260),
+        ("Swap the gym to 7 in the evening", 1140),
     ])
     func readsTimesTheWayPeopleSayThem(text: String, minute: Int) {
         #expect(read(text).times == [minute])
@@ -86,6 +88,14 @@ struct SpokenTimeTests {
         #expect(read("Hardlopen 3x per week").perWeek == 3)
         #expect(read("Hardlopen 3x per week").repeats == .weekly)
         #expect(read("I want to start running, can you put it in my week?").perWeek == 3)
+    }
+
+    @Test func readsShiftedDays() {
+        #expect(read("Kan de pianoles een dag later?").dayShift == 1)
+        #expect(read("Two weeks earlier").dayShift == -14)
+        #expect(read("Pack the evening before Saturday").days.map(\.string) == ["2027-01-01"])
+        #expect(read("Block two hours for deep work").duration == 120)
+        #expect(!read("Elke werkdag om 7 uur opstaan").isVague)
     }
 
     @Test func readsMomentsOfTheDay() {
@@ -154,6 +164,10 @@ struct SpokenGoalTests {
         ("Paid the invoice!", .finish), ("Bank gebeld", .finish), ("Tick off groceries", .finish), ("Zet 750 ml water erbij", .logWater),
         ("Translate good luck to Dutch", .advice), ("Schrijf een kort berichtje dat ik later kom", .advice),
         ("Ben ik goed bezig met drinken?", .tracker), ("What can I cook with eggs and spinach?", .question),
+        ("Can I squeeze in a nap this afternoon?", .freeTime), ("Zijn er nog dingen van vorige week blijven liggen?", .missed),
+        ("What did I miss?", .missed), ("How long is the gym going to take?", .time), ("Swap the gym to 7 in the evening", .move),
+        ("Kan de pianoles een dag later?", .move), ("Groceries can wait until Wednesday", .move), ("Give me three ideas for a rainy Sunday", .advice),
+        ("Haal de verjaardagskaart maar van de lijst", .delete),
     ])
     func findsMoreGoals(text: String, goal: SpokenGoal) {
         #expect(SpokenGoal(text) == goal)
@@ -365,6 +379,8 @@ struct ProposalTests {
         #expect(moved("Move the gym from 9:00 to 11:00")?.start == 660)
         #expect(moved("Move the gym from tomorrow to friday")?.day?.string == "2027-01-01")
         #expect(moved("Move the gym") == nil)
+        #expect(moved("Can the gym be a day later?")?.day == tomorrow.adding(days: 1))
+        #expect(moved("Can the gym be a day later?")?.start == 540)
         #expect(make(AssistantRequest(kind: .moveTask, title: "Gym"), question: "Move the gym").problems == [.needsTime("Gym")])
     }
 
@@ -399,6 +415,14 @@ struct ProposalTests {
         let run = make(AssistantRequest(kind: .addTask, title: "run", minutes: 30), question: "I want to start running, can you put it in my week?").proposals
         #expect(run.map(\.day) == [1, 3, 5].map { today.adding(days: $0) })
         #expect(run.first?.title == "Run")
+    }
+
+    @Test func gettingUpIsInTheMorning() {
+        let made = make(AssistantRequest(kind: .addTask, title: "Opstaan", minutes: 30), question: "Elke werkdag om 7 uur opstaan").proposals
+        #expect(made.first?.start == 420)
+        let work = make(AssistantRequest(kind: .addTask, title: "Deep work", minutes: 120), question: "Block two hours for deep work on Wednesday morning").proposals
+        #expect(work.first?.duration == 120)
+        #expect(work.first?.start == 480)
     }
 
     @Test func plansRightBeforeBed() {

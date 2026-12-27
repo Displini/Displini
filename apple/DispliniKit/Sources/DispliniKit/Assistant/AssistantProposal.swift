@@ -193,7 +193,7 @@ public struct ProposalMaker {
         var duration = request.minutes > 0 ? min(max(request.minutes, 10), 2 * 60) : defaultDuration
         if let spoken = spoken.duration, isOnly { duration = spoken } else if let reminder { duration = reminder.duration }
         // A model often makes things take hours, and an evening is short.
-        if spoken.part != nil, spoken.duration == nil, reminder == nil { duration = min(duration, 60) }
+        if spoken.part.map({ $0.start >= 17 * 60 }) ?? false, spoken.duration == nil, reminder == nil { duration = min(duration, 60) }
         let notBefore = spoken.part?.start ?? 0
         if !isFixed {
             // A length that the person didn't name can be shorter, but two things at once is no plan.
@@ -258,6 +258,10 @@ public struct ProposalMaker {
         if let range = spoken.range, range.start == start { time = range.end }
         if time == nil, let shift = spoken.shift, let start {
             time = min(max(start + shift, 0), Timeline.minutesPerDay - 5)
+        }
+        if let shift = spoken.dayShift, spoken.days.isEmpty {
+            let target = max((day ?? snapshot.now.day).adding(days: shift), snapshot.now.day)
+            return (target, time ?? start)
         }
         guard time != nil || !spoken.days.isEmpty || spoken.part != nil else { return nil }
         let target = max(spoken.days.last ?? day ?? snapshot.selected, snapshot.now.day)

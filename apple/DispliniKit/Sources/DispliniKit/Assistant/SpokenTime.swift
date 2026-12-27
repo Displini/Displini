@@ -13,6 +13,8 @@ public struct SpokenTime: Hashable, Sendable {
     public private(set) var range: TimeSpan?
     /// Minutes, for "an hour later". Negative for earlier.
     public private(set) var shift: Int?
+    /// Days, for "a day later". Negative for earlier.
+    public private(set) var dayShift: Int?
     public private(set) var repeats: RepeatRule?
     /// The morning, afternoon or evening, when no exact time was named.
     public private(set) var part: TimeSpan?
@@ -38,6 +40,8 @@ public struct SpokenTime: Hashable, Sendable {
         readDuration(&left)
         readTimes(&left)
         readDays(&left, today: today)
+        // Nobody gets up at 7 in the evening, and what repeats has no "still today".
+        if repeats != nil || text.firstMatch(#"(?<!\w)(?:breakfast|ontbijt\w*|wake|waking|get up|opstaan|sta op|wekker|alarm)(?!\w)"#) != nil { isVague = false }
         rest = Self.tidy(left)
     }
 
@@ -91,6 +95,14 @@ public struct SpokenTime: Hashable, Sendable {
 
     private mutating func readShift(_ text: inout String) {
         let direction = #"\s*(later|earlier|eerder|vroeger)(?!\w)"#
+        if let match = text.firstMatch(#"(?<!\w)(a|one|een|\d{1,2}|two|twee|three|drie)\s+(day|days|dag|dagen|week|weeks|weken)"# + direction) {
+            let counts = ["two": 2, "twee": 2, "three": 3, "drie": 3]
+            let count = Int(match[1]) ?? counts[match[1].lowercased()] ?? 1
+            let days = count * (match[2].lowercased().hasPrefix("w") ? 7 : 1)
+            dayShift = match[3].lowercased() == "later" ? days : -days
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
         let amounts: [(String, (Match) -> Int?)] = [
             (#"(?<!\w)(?:half an hour|een half uur|halfuur|half uur)()"#, { _ in 30 }),
             (#"(?<!\w)(?:an hour|one hour|een uur|een uurtje)()"#, { _ in 60 }),
@@ -185,6 +197,22 @@ public struct SpokenTime: Hashable, Sendable {
         }
         replace(#"(?<=\b(?:at|om)\s)"# + few + #"\s+(past|to|over|voor)\s+"# + hour) {
             number($0[3]) * 60 + (["to", "voor"].contains($0[2].lowercased()) ? -1 : 1) * number($0[1])
+        }
+        // "8ish", "around 8" and "rond een uur of 8".
+        while let match = text.firstMatch(#"(?<![\w:.])(?:(?:at|om|around|about|rond|tegen)\s+)?(\d{1,2})[-\s]?ish(?!\w)"#)
+            ?? text.firstMatch(#"(?<!\w)(?:(?:om|rond|tegen)\s+)?een uur of (\d{1,2})(?![\w:.]*\d)(?!\w)"#)
+            ?? text.firstMatch(#"(?<!\w)(?:around|rond|tegen)\s+(\d{1,2})(?=\s*(?:$|[,!?;]|\.(?!\d)))"#) {
+            text.replaceSubrange(match.range, with: "at \(match[1])")
+        }
+        // "7 in the evening", and "move the gym to 7".
+        if let match = text.firstMatch(#"(?<![\w:.])(?:(?:at|to|om|naar)\s+)?(\d{1,2})(?=\s+(?:in the (?:morning|afternoon|evening)|at night)(?!\w))"#)
+            ?? text.firstMatch(#"(?<=\w\s)(?:to|naar)\s+(\d{1,2})(?=\s*(?:$|[!?]))"#),
+           text.firstMatch(#"(?:in the|at night)|^(?:can you |could you |please |kun je )?(?:move|change|swap|switch|reschedule|verplaats|verzet|wijzig|verander|schuif)(?!\w)"#) != nil {
+            text.replaceSubrange(match.range, with: "at \(match[1])")
+        }
+        // "Two hours" is always a length, unlike "twee uur".
+        while let match = text.firstMatch(#"(?<!\w)("# + word + #")(?=\s+(?:hours?|minutes?|minuten|uurtjes|uur lang)(?!\w))"#) {
+            text.replaceSubrange(match.range, with: String(number(match[1])))
         }
         // "At one shop" is no time, so what comes next has to fit.
         let next = #"(?=\s*(?:$|[,.!?;]|(?:uur|o'clock|am|pm|on|op|tomorrow|today|tonight|morgen|vandaag|vanavond|for|voor|with|met)\b))"#
@@ -334,6 +362,12 @@ public struct SpokenTime: Hashable, Sendable {
         }
         take(#"(?<!\w)(?:in|over)\s+(\d{1,2})\s+(days?|dagen|weeks?|weken)(?!\w)"#) { match in
             Int(match[1]).map { today.adding(days: match[2].lowercased().hasPrefix("w") ? $0 * 7 : $0) }
+        }
+        // "The evening before Saturday" is on Friday.
+        for (index, names) in Self.weekdays.enumerated() {
+            take(#"(?<!\w)(?:(?:on|op)\s+)?(?:(?:the|de)\s+)?(?:day|evening|night|dag|avond)\s+(?:before|voor)\s+(?:"# + names.joined(separator: "|") + #")(?!\w)"#) { _ in
+                today.adding(days: (index - today.weekdayIndex + 6) % 7)
+            }
         }
         // "Tuesday next week" names one day, not two.
         for (index, names) in Self.weekdays.enumerated() {

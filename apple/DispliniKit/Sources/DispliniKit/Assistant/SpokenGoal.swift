@@ -25,6 +25,8 @@ public enum SpokenGoal: Sendable {
     case planDay
     /// What still has to be done on a day.
     case left
+    /// What was not finished on earlier days.
+    case missed
     /// Whether something was done.
     case wasDone
     case quietestDay, busiestDay
@@ -51,6 +53,16 @@ public enum SpokenGoal: Sendable {
             self = .makeRoom
             return
         }
+        if has("did i miss", "have i missed", "heb ik gemist", "gemiste taken", "missed tasks", "overdue", "achterstallig", "achterstallige", "blijven liggen",
+               "left over from", "left from", "nog over van")
+            || (has("last week", "yesterday", "vorige week", "gisteren") && has("left", "unfinished", "nog open", "niet af", "niet gedaan", "still open")) {
+            self = .missed
+            return
+        }
+        if starts("give me", "geef me", "geef mij"), has("idea", "ideas", "idee", "ideeen", "recipe", "recept", "suggestions", "suggesties") {
+            self = .advice
+            return
+        }
         let isQuestion = text.contains("?") || starts(
             "what", "whats", "when", "how", "where", "which", "who", "why", "is", "are", "do", "does", "did", "am", "should",
             "wat", "wanneer", "hoe", "waar", "welke", "wie", "waarom", "hoeveel", "heb", "ben", "moet"
@@ -59,7 +71,9 @@ public enum SpokenGoal: Sendable {
         let asksForAction = !isQuestion || starts("can", "could", "would", "will", "please", "kan", "kun", "kunnen", "wil", "zou")
             || starts("move", "delete", "remove", "cancel", "reschedule", "verplaats", "verzet", "verwijder", "schrap", "annuleer")
 
-        if asksForAction || SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1)).shift != nil {
+        let moment = SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1))
+        let isShifted = moment.shift != nil || moment.dayShift != nil
+        if asksForAction || isShifted {
             if has("remind me", "remind us", "dont forget", "dont let me forget", "do not forget", "herinner me", "vergeet niet", "niet vergeten") {
                 self = .remind
                 return
@@ -67,6 +81,7 @@ public enum SpokenGoal: Sendable {
             if starts("delete", "remove", "cancel", "verwijder", "schrap", "annuleer", "wis")
                 || has("you delete", "you remove", "you cancel", "please delete", "please remove", "please cancel")
                 || (starts("kan", "kun", "wil", "haal") && has("verwijderen", "schrappen", "annuleren", "weg", "weghalen"))
+                || (starts("haal", "take", "strike", "gooi") && has("van de lijst", "van mijn lijst", "eraf", "uit mijn agenda", "uit de planning", "uit mijn planning", "off my list", "off the list", "off my planner"))
                 || has("get rid of", "gaat niet door", "is cancelled", "is canceled", "is afgezegd", "no longer need", "no longer have")
                 || (has("anymore", "any more") && has("dont need", "dont have", "dont want", "do not need"))
                 || (has("niet meer", "geen") && has("hoef", "hoeft")) {
@@ -75,7 +90,8 @@ public enum SpokenGoal: Sendable {
             }
             if starts("move", "reschedule", "postpone", "shift", "verplaats", "verzet", "verschuif")
                 || has("you move", "you reschedule", "please move", "please reschedule", "verplaatsen", "verzetten", "verschuiven", "uitstellen")
-                || SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1)).shift != nil {
+                || isShifted || (has("can wait", "kan wachten", "kunnen wachten") && !moment.days.isEmpty)
+                || (starts("change", "switch", "swap", "wijzig", "verander", "wissel") && has("to", "naar") && !(moment.days.isEmpty && moment.times.isEmpty)) {
                 self = .move
                 return
             }
@@ -138,12 +154,16 @@ public enum SpokenGoal: Sendable {
         }
         let spoken = SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1))
         let namesDay = !spoken.days.isEmpty
+        if namesDay, isQuestion, has("squeeze in", "fit in", "room for", "ruimte voor", "plek voor", "past er") || (has("fit") && has("can i")) {
+            self = .freeTime
+            return
+        }
         if namesDay, starts("anything", "iets", "nog iets"), !words.contains(" for ") {
             self = .agenda
             return
         }
         guard isQuestion, !asksForAction else { return nil }
-        defer { if self == .question, starts("when is", "what time is", "wanneer is", "hoe laat is", "when do", "wanneer heb") { self = .time } }
+        defer { if self == .question, starts("when is", "what time is", "wanneer is", "hoe laat is", "when do", "wanneer heb", "how long is", "how long does", "how long will", "hoe lang duurt", "until what time", "till what time", "tot hoe laat") { self = .time } }
         if has("should i", "do i", "must i", "can i", "moet ik", "zal ik", "heb ik", "kan ik"),
            has("first", "eerst", "important", "belangrijk", "belangrijks", "belangrijke", "priority", "prioriteit") {
             self = .priorities
@@ -225,7 +245,7 @@ public enum SpokenGoal: Sendable {
         if yes.contains(whole) { return .yes }
         if no.contains(whole) { return .no }
         let spoken = SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1))
-        guard !spoken.days.isEmpty || !spoken.times.isEmpty || spoken.shift != nil || spoken.part != nil || spoken.duration != nil,
+        guard !spoken.days.isEmpty || !spoken.times.isEmpty || spoken.shift != nil || spoken.dayShift != nil || spoken.part != nil || spoken.duration != nil,
               spoken.repeats == nil else { return nil }
         // Nothing but a moment and small words, so it can't be a new task.
         let small: Set<String> = [
