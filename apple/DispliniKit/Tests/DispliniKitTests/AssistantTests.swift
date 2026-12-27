@@ -557,6 +557,20 @@ struct ProposalTests {
         #expect(maker.proposals.first?.change == .move(report, from: today.adding(days: -2)))
     }
 
+    @Test func plansTomorrowWhenTodayIsFull() {
+        let late = PlannerSnapshot(now: WallTime(day: today, minute: 1370), selected: today, days: [day(today), day(tomorrow)])
+        var maker = ProposalMaker(snapshot: late, load: day)
+        #expect(maker.planSoon(snapshot().reminders, on: today, limit: 5) == tomorrow)
+        #expect(maker.proposals.map(\.day) == [tomorrow])
+        func added(_ question: String) -> ProposalMaker {
+            var maker = ProposalMaker(snapshot: late, load: day)
+            maker.add([AssistantRequest(kind: .addTask, title: "Read", minutes: 30)], question: question, defaultDuration: 30)
+            return maker
+        }
+        #expect(added("I want to read").proposals.map(\.day) == [tomorrow])
+        #expect(added("I want to read today").problems == [.noRoom("Read")])
+    }
+
     @Test func readsATypedTask() {
         var maker = ProposalMaker(snapshot: snapshot(), load: day)
         maker.addTyped("Dentist tomorrow 14:00", defaultDuration: 30)
