@@ -7,10 +7,15 @@ struct AssistantView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
     @Environment(CalendarStore.self) private var calendar
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let assistant: Assistant
+    @AppStorage(Setting.waterUnit) private var unit = WaterUnit.ml
     @State private var question = ""
+    @State private var controlsHeight = 0.0
     @FocusState private var isAsking: Bool
+
+    private static let end = "end"
 
     private var isReady: Bool { assistant.availability == .ready }
 
@@ -26,28 +31,35 @@ struct AssistantView: View {
                                 .id(message.id)
                                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
-                        if assistant.isThinking {
+                        if assistant.isThinking && assistant.messages.last?.isFromPerson != false {
                             ProgressView().padding(.leading, 12).accessibilityLabel("Thinking").transition(.opacity)
                         }
                     }
-                    .animation(.smooth(duration: 0.3), value: assistant.messages.count)
-                    .animation(.smooth(duration: 0.3), value: assistant.isThinking)
+                    .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id(Self.end) }
+                    .animation(.move, value: assistant.messages.count)
+                    .animation(.move, value: assistant.isThinking)
                     .padding()
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
                 }
-                .onChange(of: assistant.messages.count) {
-                    withAnimation { scroll.scrollTo(assistant.messages.last?.id, anchor: .bottom) }
-                }
+                .onChange(of: assistant.messages.count) { scrollToEnd(scroll) }
+                // The answer grows while it is written, and the suggestions come last.
+                .onChange(of: assistant.isThinking) { scrollToEnd(scroll) }
+                // A long question makes the field grow over the last message.
+                .onChange(of: controlsHeight) { scrollToEnd(scroll) }
+                .onChange(of: isAsking) { if isAsking { scrollToEnd(scroll) } }
             }
             .scrollDismissesKeyboard(.immediately)
-            .safeAreaInset(edge: .bottom, spacing: 0) { controls }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                controls.onGeometryChange(for: Double.self) { $0.size.height } action: { controlsHeight = $0 }
+            }
             .clearsBottomBar()
             .pageLook()
             .navigationTitle("AI Assistant")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .featuresMenu()
         }
     }
 
@@ -61,16 +73,25 @@ struct AssistantView: View {
         .cardBackground()
     }
 
+    private func scrollToEnd(_ scroll: ScrollViewProxy) {
+        withAnimation(.move) { scroll.scrollTo(Self.end, anchor: .bottom) }
+        // Once more when the keyboard or a growing field has settled, because only then the room is known.
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            withAnimation(.move) { scroll.scrollTo(Self.end, anchor: .bottom) }
+        }
+    }
+
     private var status: LocalizedStringKey {
         switch assistant.availability {
         case .ready:
-            "Tell me what you want to do and I'll suggest times. Everything stays on this device."
+            "Ask about your week, or tell me what to plan, move or finish. Everything stays on this device."
         case .needsAppleIntelligence:
-            "Turn on Apple Intelligence in Settings to chat with me. I can already plan your reminders without it."
+            "Type what you want to plan. Turn on Apple Intelligence in Settings to ask me anything."
         case .downloading:
-            "Apple Intelligence is still getting ready on this device. I can already plan your reminders."
+            "Type what you want to plan. Apple Intelligence is still getting ready, and then you can ask me anything."
         case .unsupported:
-            "Chatting needs a device with Apple Intelligence. I can plan your reminders on this one."
+            "Type what you want to plan. Free questions need a device with Apple Intelligence."
         }
     }
 
@@ -78,37 +99,52 @@ struct AssistantView: View {
         VStack(spacing: 12) {
             ScrollView(.horizontal) {
                 HStack {
-                    chip("Plan my reminders", symbol: "bell") {
-                        assistant.planReminders(on: selection.day, events: events, context: context)
+                    chip("What is left today?") {
+                        assistant.tellWhatIsLeft(calendar: calendar, context: context)
                     }
-                    if isReady {
-                        chip("Help me plan my day", symbol: "calendar") { ask(String(localized: "Help me plan my day")) }
-                        chip("What is left today?", symbol: "checklist") { ask(String(localized: "What is left today?")) }
-                        chip("Plan a workout", symbol: "figure.run") { ask(String(localized: "Plan a workout")) }
+                    chip("Plan my reminders") {
+                        assistant.planReminders(on: selection.day, calendar: calendar, context: context)
+                    }
+                    chip("Catch up on missed tasks") {
+                        assistant.planMissed(calendar: calendar, context: context)
+                    }
+                    chip("When am I free?") {
+                        assistant.tellFreeTime(on: selection.day, calendar: calendar, context: context)
+                    }
+                    chip("Help me plan my day") {
+                        assistant.planDay(selection.day, calendar: calendar, context: context)
+                    }
+                    chip("How was my week?") {
+                        assistant.lookBack(calendar: calendar, context: context)
                     }
                 }
                 .padding(.horizontal)
             }
             .scrollIndicators(.hidden)
-            if isReady {
-                HStack {
-                    TextField("Ask me anything", text: $question, axis: .vertical)
-                        .lineLimit(1...4)
-                        .textFieldStyle(.plain)
-                        .focused($isAsking)
-                        .onSubmit(send)
-                        .padding(12)
-                        .background(Color("Card"), in: .rect(cornerRadius: 12))
-                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color("Track")) }
-                    Button("Send", systemImage: "arrow.up.circle.fill", action: send)
-                        .labelStyle(.iconOnly)
-                        .font(.title)
-                        .buttonStyle(.plain)
-                        .foregroundStyle(canSend ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.tertiary))
-                        .disabled(!canSend)
-                }
-                .padding(.horizontal)
+            HStack {
+                TextField(
+                    "Message", text: $question,
+                    prompt: Text(isReady ? "Ask or plan anything" : "Plan something, like Lunch at 12:30").foregroundStyle(Color.muted),
+                    axis: .vertical
+                )
+                .lineLimit(1...4)
+                .textFieldStyle(.plain)
+                .focused($isAsking)
+                .accessibilityIdentifier("askAssistant")
+                .onSubmit(send)
+                .padding(12)
+                .background(Color("Card"), in: .rect(cornerRadius: 12))
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color("Track")) }
+                Button("Send", systemImage: "arrow.up.circle.fill", action: send)
+                    .labelStyle(.iconOnly)
+                    .font(.title)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+                    .buttonStyle(.press)
+                    .foregroundStyle(canSend ? AnyShapeStyle(Color.brandText) : AnyShapeStyle(.tertiary))
+                    .disabled(!canSend)
             }
+            .padding(.horizontal)
         }
         .frame(maxWidth: 640)
         .padding(.vertical, 12)
@@ -116,8 +152,8 @@ struct AssistantView: View {
         .background(Color("Page"))
     }
 
-    private func chip(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol, action: action)
+    private func chip(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
             .buttonStyle(.quiet)
             .disabled(assistant.isThinking)
     }
@@ -125,7 +161,7 @@ struct AssistantView: View {
     @ViewBuilder
     private func bubble(_ message: ChatMessage) -> some View {
         VStack(alignment: message.isFromPerson ? .trailing : .leading, spacing: 8) {
-            Text(message.text)
+            MessageText(text: message.text)
                 .foregroundStyle(message.isFromPerson ? Color.onBrand : Color.primary)
                 .padding(12)
                 .background(
@@ -133,42 +169,105 @@ struct AssistantView: View {
                     in: .rect(cornerRadius: 12, style: .continuous)
                 )
                 .textSelection(.enabled)
-            ForEach(message.suggestions) { suggestionCard($0) }
+            ForEach(message.proposals) { proposalCard($0, isAccepted: message.accepted.contains($0.id)) }
+            let open = message.proposals.filter { !message.accepted.contains($0.id) && !$0.isDelete }
+            if open.count > 1 {
+                Button("Accept all \(open.count)") {
+                    withAnimation(.move) { for proposal in open { assistant.accept(proposal, context: context) } }
+                }
+                .buttonStyle(.quiet)
+            }
         }
         .frame(maxWidth: .infinity, alignment: message.isFromPerson ? .trailing : .leading)
     }
 
-    private func suggestionCard(_ suggestion: TaskSuggestion) -> some View {
+    private func proposalCard(_ proposal: AssistantProposal, isAccepted: Bool) -> some View {
         HStack(spacing: 12) {
-            EmojiBadge(emoji: suggestion.emoji, color: .brand)
+            EmojiBadge(emoji: proposal.emoji, color: .brand)
             VStack(alignment: .leading, spacing: 4) {
-                Text(suggestion.title).font(.headline)
-                Text(when(suggestion)).font(.caption).foregroundStyle(Color.muted)
-                ForEach(Array(suggestion.steps.enumerated()), id: \.offset) { _, step in
-                    Text("• \(step)").font(.footnote).foregroundStyle(Color.muted)
+                Text(title(proposal)).font(.headline)
+                Text(when(proposal)).font(.caption).foregroundStyle(Color.muted)
+                if let other = proposal.overlaps {
+                    Label("At the same time as \(other)", systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(Color.muted)
+                }
+                if case .add(let steps, _) = proposal.change {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+                        Text("• \(step)").font(.footnote).foregroundStyle(Color.muted)
+                    }
                 }
             }
             Spacer(minLength: 0)
-            if suggestion.isAdded {
-                Label("Added", systemImage: "checkmark").font(.footnote).foregroundStyle(Color.muted)
+            let label = words(proposal)
+            if isAccepted {
+                Label(label.done, systemImage: "checkmark").font(.footnote).foregroundStyle(Color.muted)
+            } else if proposal.isDelete {
+                Button(role: .destructive) { accept(proposal) } label: {
+                    Text(label.button).foregroundStyle(Color.red.mix(with: .black, by: colorScheme == .dark ? 0 : 0.2))
+                }
+                    .buttonStyle(.quiet)
+                    .accessibilityLabel("\(label.button) \(title(proposal))")
             } else {
-                Button("Add") { withAnimation { assistant.add(suggestion, context: context) } }
+                Button(label.button) { accept(proposal) }
                     .buttonStyle(.brand)
-                    .accessibilityLabel("Add \(suggestion.title)")
+                    .accessibilityLabel("\(label.button) \(title(proposal))")
             }
         }
         .padding(12)
         .cardBackground()
     }
 
-    private func when(_ suggestion: TaskSuggestion) -> String {
-        let end = min(suggestion.start + suggestion.duration, Timeline.minutesPerDay)
-        let time = "\(TimeText.clock(suggestion.start)) – \(TimeText.clock(end))"
-        guard suggestion.day != selection.today else { return time }
-        return "\(suggestion.day.date().formatted(.dateTime.weekday(.wide).day().month())), \(time)"
+    private func accept(_ proposal: AssistantProposal) {
+        withAnimation(.move) { assistant.accept(proposal, context: context) }
     }
 
-    private var events: [CalendarEntry] { calendar.entries(on: selection.day) }
+    private func words(_ proposal: AssistantProposal) -> (button: String, done: String) {
+        switch proposal.change {
+        case .add, .schedule: (String(localized: "Add"), String(localized: "Added"))
+        case .move: (String(localized: "Move"), String(localized: "Moved"))
+        case .finish: (String(localized: "Done"), String(localized: "Done"))
+        case .delete: (String(localized: "Delete"), String(localized: "Deleted"))
+        case .water: (String(localized: "Log"), String(localized: "Logged"))
+        }
+    }
+
+    private func title(_ proposal: AssistantProposal) -> String {
+        guard case .water(let ml) = proposal.change else { return proposal.title }
+        return String(localized: "\(unit.amount(fromMl: ml)) \(unit.rawValue) of water")
+    }
+
+    private func when(_ proposal: AssistantProposal) -> String {
+        guard let day = proposal.day else { return String(localized: "Reminder") }
+        var parts: [String] = []
+        if case .move(_, let from) = proposal.change, from != day {
+            parts.append(String(localized: "From \(name(from)) to \(name(day))"))
+        } else {
+            parts.append(name(day))
+        }
+        if let start = proposal.start {
+            let end = min(start + proposal.duration, Timeline.minutesPerDay)
+            parts.append("\(TimeText.clock(start)) – \(TimeText.clock(end))")
+        }
+        if case .add(_, let repeats?) = proposal.change { parts.append(Self.name(repeats)) }
+        return parts.joined(separator: ", ")
+    }
+
+    private func name(_ day: DayKey) -> String {
+        day == selection.today
+            ? String(localized: "Today") : day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    private static func name(_ rule: RepeatRule) -> String {
+        switch rule {
+        case .daily: String(localized: "every day")
+        case .weekdays: String(localized: "every weekday")
+        case .weekly: String(localized: "every week")
+        case .monthly: String(localized: "every month")
+        case .yearly: String(localized: "every year")
+        }
+    }
+
     private var canSend: Bool {
         !assistant.isThinking && !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -182,7 +281,29 @@ struct AssistantView: View {
     }
 
     private func ask(_ text: String) {
-        let day = selection.day, events = events
-        Task { await assistant.ask(text, on: day, events: events, context: context) }
+        let day = selection.day
+        Task { await assistant.ask(text, on: day, calendar: calendar, context: context) }
+    }
+}
+
+/// Text in which the lines of a list wrap next to their bullet, not under it.
+private struct MessageText: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
+                if line.hasPrefix("• ") {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("•").accessibilityHidden(true)
+                        Text(line.dropFirst(2))
+                    }
+                } else if !line.isEmpty {
+                    Text(line)
+                } else {
+                    Color.clear.frame(width: 1, height: 4)
+                }
+            }
+        }
     }
 }
