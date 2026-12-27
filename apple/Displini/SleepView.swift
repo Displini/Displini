@@ -9,11 +9,20 @@ struct SleepView: View {
     @AppStorage(SleepTimes.wakeKey) private var wake = SleepTimes.defaultWake
     @AppStorage(SleepTimes.sleepKey) private var bedtime = SleepTimes.defaultSleep
     @State private var editing: SleepSchedule?
+    /// In the welcome screens, which leave out what can wait.
+    var isWelcome = false
 
     var body: some View {
         let schedules = trackers.sleepSchedules
         let coveredDays = Set(schedules.filter(\.isActive).flatMap(\.weekdays))
         CardForm {
+            if isWelcome {
+                Section {} header: {
+                    Text("When does your day start and end?")
+                } footer: {
+                    Text("Your timeline runs between these times. Start up and wind down are optional.")
+                }
+            }
             // Most people have one, which needs no list and no extra screen.
             if schedules.count == 1, let schedule = schedules.first {
                 SleepScheduleFields(schedule: schedule, isOnlyOne: true)
@@ -36,10 +45,12 @@ struct SleepView: View {
                     MinutePicker("Bedtime", minute: $bedtime)
                 }
             }
-            Section {
-                Toggle("Show on the timeline", isOn: $isOn)
-            } footer: {
-                Text("Displini doesn't wake you. Set an alarm in the Clock app for that.")
+            if !isWelcome {
+                Section {
+                    Toggle("Show on the timeline", isOn: $isOn)
+                } footer: {
+                    Text("Displini doesn't wake you. Set an alarm in the Clock app for that.")
+                }
             }
         }
         .onAppear(perform: startWithOneSchedule)
@@ -54,7 +65,7 @@ struct SleepView: View {
         .sheet(item: $editing) { SleepScheduleEditor(schedule: $0) }
     }
 
-    /// Turns the times from the welcome screens into a schedule, so its days and routines can be set right here.
+    /// Turns the usual times into a schedule, so its days and routines can be set right here.
     private func startWithOneSchedule() {
         guard trackers.sleepSchedules.isEmpty else { return }
         let schedule = SleepSchedule()
@@ -140,7 +151,7 @@ private struct SleepScheduleFields: View {
         // A new one takes its days when it is saved.
         .onChange(of: schedule.weekdays) { if schedule.modelContext != nil { schedule.takeDays(in: context) } }
         .onChange(of: schedule.isActive) { if schedule.modelContext != nil { schedule.takeDays(in: context) } }
-        routine("Start up", symbol: "sunrise", footer: "Right after you wake up.", minutes: $schedule.startUp,
+        routine("Start up", symbol: "sunrise", footer: "Time to get ready, right after you wake up.", minutes: $schedule.startUp,
                 color: $schedule.startUpColorHex, steps: $schedule.startUpSteps)
         routine("Wind down", symbol: "moon", footer: "Right before you go to bed.", minutes: $schedule.windDown,
                 color: $schedule.windDownColorHex, steps: $schedule.windDownSteps)

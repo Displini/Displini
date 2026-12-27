@@ -22,8 +22,6 @@ private struct WelcomeView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(CalendarStore.self) private var calendar
-    @AppStorage(SleepTimes.wakeKey) private var wake = SleepTimes.defaultWake
-    @AppStorage(SleepTimes.sleepKey) private var bedtime = SleepTimes.defaultSleep
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.showsFood) private var showsFood = false
     @AppStorage(Setting.showsQuote) private var showsQuote = false
@@ -33,7 +31,16 @@ private struct WelcomeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 8) {
+                if step != .hello {
+                    Button("Back", systemImage: "chevron.left") { go(to: step.rawValue - 1) }
+                        .labelStyle(.iconOnly)
+                        .font(.body.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                        .buttonStyle(.plain)
+                        .padding(.leading, -16)
+                }
                 dots
                 Spacer()
                 if step != .extras { Button("Skip", action: onFinish).tint(.primary) }
@@ -44,7 +51,7 @@ private struct WelcomeView: View {
 
             switch step {
             case .hello: hello
-            case .sleep: sleep
+            case .sleep: SleepView(isWelcome: true).formStyle(.grouped).scrollContentBackground(.hidden)
             case .extras: extras
             }
 
@@ -105,21 +112,6 @@ private struct WelcomeView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var sleep: some View {
-        CardForm {
-            Section {
-                MinutePicker("Wake up", minute: $wake)
-                MinutePicker("Sleep", minute: $bedtime)
-            } header: {
-                Text("When does your day start and end?")
-            } footer: {
-                Text("Your timeline runs between these times. You can set different ones for the weekend under Sleep.")
-            }
-        }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-    }
-
     private var extras: some View {
         CardForm {
             Section("Show on my day") {
@@ -151,11 +143,16 @@ private struct WelcomeView: View {
 
     private func next() {
         Haptics.play(.tap)
-        guard let following = Step(rawValue: step.rawValue + 1) else {
+        guard step != .extras else {
             Notifications.reschedule(from: context)
             onFinish()
             return
         }
-        withAnimation(reduceMotion ? nil : .smooth) { step = following }
+        go(to: step.rawValue + 1)
+    }
+
+    private func go(to number: Int) {
+        guard let target = Step(rawValue: number) else { return }
+        withAnimation(reduceMotion ? nil : .smooth) { step = target }
     }
 }
