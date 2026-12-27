@@ -233,7 +233,8 @@ final class PlannerUITests: XCTestCase {
         // Just after midnight a new task is at the top of the day, with only the header above it.
         var distance = distance
         if element.frame.midY < 420 { distance.dy = abs(distance.dy) }
-        from.press(forDuration: 0.8, thenDragTo: from.withOffset(distance), withVelocity: .slow, thenHoldForDuration: 0.5)
+        // Long enough for a slow simulator to lift the card before it moves, and to follow it before it drops.
+        from.press(forDuration: 2, thenDragTo: from.withOffset(distance), withVelocity: .slow, thenHoldForDuration: 1.5)
     }
 
     private func waitForValue(of element: XCUIElement, toDifferFrom old: String?) -> Bool {
