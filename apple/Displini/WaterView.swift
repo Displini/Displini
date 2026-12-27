@@ -20,9 +20,9 @@ struct WaterView: View {
         CardForm {
             Section {
                 GoalBar(
-                    title: "Today",
+                    title: "Today", symbol: Feature.water.symbol,
                     value: unit.amount(fromMl: today.reduce(0) { $0 + $1.ml }),
-                    goal: unit.amount(fromMl: goalMl), unit: unit.rawValue, color: .brand
+                    goal: unit.amount(fromMl: goalMl), unit: unit.rawValue
                 )
                 HStack {
                     ForEach(unit.quickAmounts, id: \.self) { amount in

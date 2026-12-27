@@ -19,8 +19,8 @@ struct StepsView: View {
         CardForm {
             Section {
                 GoalBar(
-                    title: "Today", value: steps[selection.today.string] ?? 0, goal: goal,
-                    unit: String(localized: "steps"), color: .brand
+                    title: "Today", symbol: Feature.steps.symbol, value: steps[selection.today.string] ?? 0, goal: goal,
+                    unit: String(localized: "steps")
                 )
                 if counter.access == .notAsked {
                     Button("Count my steps", systemImage: "figure.walk") {

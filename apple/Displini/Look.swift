@@ -81,11 +81,15 @@ enum CardLayout {
     #endif
 }
 
-/// How far a goal is.
+/// How far a goal is. The bar fills up when it comes on screen, and again with each step.
 struct ProgressLine: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let value: Int
     let goal: Int
-    let color: Color
+    var height = 8.0
+    @State private var isShown = false
+
+    private var fraction: Double { goal > 0 ? min(1, max(0, Double(value) / Double(goal))) : 0 }
 
     var body: some View {
         Capsule()
@@ -94,13 +98,16 @@ struct ProgressLine: View {
             .overlay(alignment: .leading) {
                 GeometryReader { space in
                     Capsule()
-                        .fill(color)
-                        .frame(width: space.size.width * (goal > 0 ? min(1, Double(value) / Double(goal)) : 0))
+                        .fill(Color.brand)
+                        // Never narrower than high, so that the ends stay round.
+                        .frame(width: isShown && fraction > 0 ? max(height, space.size.width * fraction) : 0)
                 }
             }
             .clipShape(.capsule)
-            .frame(height: 4)
-            .animation(.feedback, value: value)
+            .frame(height: height)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.8), value: isShown)
+            .onAppear { isShown = true }
             .accessibilityHidden(true)
     }
 }

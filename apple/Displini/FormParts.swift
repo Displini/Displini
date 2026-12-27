@@ -336,23 +336,33 @@ struct AmountField: View {
 
 /// How far someone is towards a daily goal.
 struct GoalBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: LocalizedStringKey
+    let symbol: String
     let value: Int
     let goal: Int
     let unit: String
-    let color: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .foregroundStyle(Color.brandText)
+                    .symbolEffect(.bounce, value: reduceMotion ? 0 : value)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
                 Text(title)
                 Spacer()
-                Text("\(value) of \(goal) \(unit)").foregroundStyle(Color.muted).monospacedDigit()
+                Text("\(value) of \(goal) \(unit)")
+                    .foregroundStyle(Color.muted)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
             }
             .font(.subheadline)
-            ProgressLine(value: value, goal: goal, color: color)
+            ProgressLine(value: value, goal: goal, height: 12)
         }
-        .animation(.feedback, value: value)
+        .padding(.vertical, 4)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
         .accessibilityElement(children: .combine)
     }
 }

@@ -37,7 +37,8 @@ struct DayView: View {
         let done = tasks.filter { $0.isCompleted(on: day) }.count + checkable.filter { $0.isDone(on: day) }.count
         let total = tasks.count + checkable.count
         Group {
-            if tasks.isEmpty && events.isEmpty && items.isEmpty {
+            // With sleep times there is always a day to show, from waking up to going to bed.
+            if tasks.isEmpty && events.isEmpty && items.isEmpty && !showsSleep {
                 VStack(spacing: 0) {
                     DayHeader(day: day).padding([.horizontal, .top], 12)
                     ContentUnavailableView {
@@ -102,6 +103,13 @@ struct DayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     DayHeader(day: day).padding(.bottom, 16)
+                    if tasks.isEmpty && events.isEmpty && items.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Nothing planned").font(.headline)
+                            Text("Add a task to start building this day.").font(.subheadline).foregroundStyle(Color.muted)
+                        }
+                        .padding(.bottom, 16)
+                    }
                     if !allDayTasks.isEmpty || !allDayEvents.isEmpty || !allDayItems.isEmpty {
                         Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
                         ForEach(allDayEvents) { EventRow(event: $0) }
