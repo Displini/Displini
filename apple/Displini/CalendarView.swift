@@ -166,7 +166,7 @@ struct CalendarView: View {
                     Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                     if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Color.muted) }
                 }
-                .contentTransition(.opacity)
+                .contentTransition(.identity)
             }
             .accessibilityIdentifier("month")
             Spacer()
@@ -175,6 +175,8 @@ struct CalendarView: View {
         }
         .labelStyle(.iconOnly)
         .buttonStyle(RoomyButtonStyle())
+        // The month and year stay readable between the arrows.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private var title: String {

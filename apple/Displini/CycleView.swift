@@ -159,7 +159,7 @@ private struct CycleDayEditor: View {
                 }
             }
             Section("Notes") {
-                TextField("Notes", text: $entry.notes, prompt: Text("Add notes"), axis: .vertical).lineLimit(2...6).labelsHidden()
+                TextField("Notes", text: $entry.notes, prompt: Text("Add notes").foregroundStyle(Color.muted), axis: .vertical).lineLimit(2...6).labelsHidden()
             }
         }
     }

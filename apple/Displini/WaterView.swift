@@ -53,12 +53,16 @@ struct WaterView: View {
                             Text(drink.createdAt.formatted(date: .omitted, time: .shortened))
                             Spacer()
                             Text("\(unit.amount(fromMl: drink.ml)) \(unit.rawValue)").foregroundStyle(Color.muted)
+                                .layoutPriority(-1)
                             RemoveButton {
                                 Haptics.play(.warning)
                                 context.delete(drink)
                                 context.saveNow()
                             }
                         }
+                        // A time that breaks in two can't be read.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     }
                 }
             }

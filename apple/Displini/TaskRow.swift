@@ -16,6 +16,7 @@ struct TaskRow: View {
     @Environment(\.dynamicTypeSize) private var size
 
     private var isDone: Bool { task.isCompleted(on: day) }
+    private var hasAlert: Bool { task.startMinute != nil && day != nil && task.alertMinutesBefore != nil }
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -71,22 +72,26 @@ struct TaskRow: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
+            // In large text, the time gets a line of its own.
+            let line = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+            line {
                 if let start = task.startMinute, let item = task.timelineItem, day != nil {
-                    Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))").lineLimit(1).layoutPriority(1)
-                    if task.alertMinutesBefore != nil {
-                        Image(systemName: "bell.fill").accessibilityLabel("Alert on")
-                    }
+                    Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))")
+                        .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
                 }
-                if task.repeatRule != nil {
-                    Image(systemName: "repeat").accessibilityLabel("Repeats")
-                }
-                if !task.checklist.isEmpty {
-                    let checked = task.checklist.filter { task.isChecked($0, on: day) }.count
-                    // Not a label, which gets a wide column for its icon in a list.
-                    HStack(spacing: 4) {
-                        Image(systemName: "checklist").accessibilityHidden(true)
-                        Text("\(checked) of \(task.checklist.count)").lineLimit(1)
+                if hasAlert || task.repeatRule != nil || !task.checklist.isEmpty {
+                    HStack(spacing: 8) {
+                        if hasAlert { Image(systemName: "bell.fill").accessibilityLabel("Alert on") }
+                        if task.repeatRule != nil { Image(systemName: "repeat").accessibilityLabel("Repeats") }
+                        if !task.checklist.isEmpty {
+                            let checked = task.checklist.filter { task.isChecked($0, on: day) }.count
+                            // Not a label, which gets a wide column for its icon in a list.
+                            HStack(spacing: 4) {
+                                Image(systemName: "checklist").accessibilityHidden(true)
+                                Text("\(checked) of \(task.checklist.count)").lineLimit(1)
+                            }
+                        }
                     }
                 }
             }
