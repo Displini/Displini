@@ -30,8 +30,8 @@ struct AssistantView: View {
                             ProgressView().padding(.leading, 12).accessibilityLabel("Thinking").transition(.opacity)
                         }
                     }
-                    .animation(.smooth(duration: 0.3), value: assistant.messages.count)
-                    .animation(.smooth(duration: 0.3), value: assistant.isThinking)
+                    .animation(.move, value: assistant.messages.count)
+                    .animation(.move, value: assistant.isThinking)
                     .padding()
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
@@ -63,7 +63,7 @@ struct AssistantView: View {
     }
 
     private func scrollToEnd(_ scroll: ScrollViewProxy) {
-        withAnimation { scroll.scrollTo(assistant.messages.last?.id, anchor: .bottom) }
+        withAnimation(.move) { scroll.scrollTo(assistant.messages.last?.id, anchor: .bottom) }
     }
 
     private var status: LocalizedStringKey {
@@ -120,8 +120,10 @@ struct AssistantView: View {
                 Button("Send", systemImage: "arrow.up.circle.fill", action: send)
                     .labelStyle(.iconOnly)
                     .font(.title)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(canSend ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.tertiary))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+                    .buttonStyle(.press)
+                    .foregroundStyle(canSend ? AnyShapeStyle(Color.brandText) : AnyShapeStyle(.tertiary))
                     .disabled(!canSend)
             }
             .padding(.horizontal)
@@ -153,7 +155,7 @@ struct AssistantView: View {
             let open = message.proposals.filter { !message.accepted.contains($0.id) && !$0.isDelete }
             if open.count > 1 {
                 Button("Accept all \(open.count)") {
-                    withAnimation { for proposal in open { assistant.accept(proposal, context: context) } }
+                    withAnimation(.move) { for proposal in open { assistant.accept(proposal, context: context) } }
                 }
                 .buttonStyle(.quiet)
             }
@@ -197,7 +199,7 @@ struct AssistantView: View {
     }
 
     private func accept(_ proposal: AssistantProposal) {
-        withAnimation { assistant.accept(proposal, context: context) }
+        withAnimation(.move) { assistant.accept(proposal, context: context) }
     }
 
     private func words(_ proposal: AssistantProposal) -> (button: String, done: String) {
