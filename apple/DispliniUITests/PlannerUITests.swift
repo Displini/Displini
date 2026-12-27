@@ -143,6 +143,10 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(app.buttons["Day"].firstMatch)
         XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForExistence(timeout: 5))
         capture("31-calendar-day")
+        openTab("To Do", in: app)
+        tapWhenStill(app.buttons["Mark Dentist as done"].firstMatch)
+        openTab("Calendar", in: app)
+        XCTAssertTrue((app.buttons["Dentist"].firstMatch.value as? String ?? "").contains("Done"))
         app.buttons["Next day"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForNonExistence(timeout: 5))
         app.buttons["Previous day"].firstMatch.tap()
@@ -584,7 +588,10 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
         var last = CGRect.null
         let deadline = Date(timeIntervalSinceNow: 5)
-        while element.frame != last, Date() < deadline {
+        // Twice, because a busy simulator can pause halfway.
+        var timesStill = 0
+        while timesStill < 2, Date() < deadline {
+            timesStill = element.frame == last ? timesStill + 1 : 0
             last = element.frame
             Thread.sleep(forTimeInterval: 0.25)
         }
