@@ -25,7 +25,7 @@ struct TaskEditor: View {
     @State private var confirmsDiscard = false
     /// Whether picked photos are still being read.
     @State private var loadsPhotos = false
-    @State private var hasReadPhotos = false
+    @State private var hasOpened = false
 
     /// What is being edited. The task itself changes only on Save.
     private struct Draft: Equatable {
@@ -155,6 +155,10 @@ struct TaskEditor: View {
         // A swipe down would throw away what was filled in. Cancel asks first.
         .interactiveDismissDisabled(draft != original)
         .onAppear {
+            // Only once: the form appears again when the photo picker or the camera closes, and the title would
+            // then take the person back to the top.
+            guard !hasOpened else { return }
+            hasOpened = true
             titleFocused = existing == nil
             readPhotos()
         }
@@ -425,10 +429,8 @@ struct TaskEditor: View {
         if saved.modelContext == nil { context.insert(saved) }
     }
 
-    /// Once, because the form appears again after the camera covered it.
     private func readPhotos() {
-        guard let existing, !hasReadPhotos else { return }
-        hasReadPhotos = true
+        guard let existing else { return }
         draft.photos = context.photos(of: existing.id).map(PhotoDraft.init)
         original.photos = draft.photos
     }

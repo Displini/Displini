@@ -214,7 +214,9 @@ final class PlannerUITests: XCTestCase {
             photos.element(boundBy: 0).tap()
             photos.element(boundBy: 1).tap()
             self.tapWhenStill(app.buttons["Add"].firstMatch)
-            XCTAssertTrue(app.buttons["Remove photo 2"].firstMatch.waitForExistence(timeout: 30))
+            let second = app.buttons["Remove photo 2"].firstMatch
+            XCTAssertTrue(second.waitForExistence(timeout: 30))
+            XCTAssertTrue(second.isHittable, "The form jumped away from the photos")
             self.capture("42-editor-photos")
         }
         XCTAssertTrue(app.buttons["Photo 2 of 2"].firstMatch.waitForExistence(timeout: 5))
@@ -226,10 +228,16 @@ final class PlannerUITests: XCTestCase {
         let first = app.buttons["Photo 1 of 2"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 20))
         tapWhenStill(first)
-        let done = app.buttons["Done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 10), "The photo did not open")
+        // The viewer has "Done" on older systems and a cross on newer ones.
+        let close = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'QLOverlayDoneButton' OR label == 'Done'")
+        ).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 20), "The photo did not open")
+        // Its buttons are there before the photo is, and then don't respond yet.
+        Thread.sleep(forTimeInterval: 5)
         capture("44-photo-open")
-        done.tap()
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), "The photo did not close")
 
         openEditor(of: "Fix bike", in: app)
         let remove = app.buttons["Remove photo 1"].firstMatch

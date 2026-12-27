@@ -11,15 +11,10 @@ struct PlaceSection: View {
             NavigationLink {
                 PlaceSearch(selection: $place)
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let place {
-                        FieldLabel("\(place.name)", symbol: "mappin.and.ellipse")
-                        if !place.address.isEmpty {
-                            Text(place.address).font(.footnote).foregroundStyle(Color.muted)
-                        }
-                    } else {
-                        FieldLabel("Add Location", symbol: "mappin.and.ellipse")
-                    }
+                if let place {
+                    FieldLabel("\(place.name)", symbol: "mappin.and.ellipse", detail: place.address)
+                } else {
+                    FieldLabel("Add Location", symbol: "mappin.and.ellipse")
                 }
             }
             .accessibilityIdentifier("location")
@@ -29,9 +24,11 @@ struct PlaceSection: View {
                         // Otherwise the map stays at the place that was picked before.
                         .id(place)
                 }
-                Button("Remove Location", systemImage: "minus.circle") {
+                Button {
                     Haptics.play(.selection)
                     withAnimation(.move) { self.place = nil }
+                } label: {
+                    FieldLabel("Remove Location", symbol: "minus.circle")
                 }
                 .tint(.primary)
             }

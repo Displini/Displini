@@ -29,7 +29,7 @@ struct PhotosSection: View {
                 }
             } else if room > 0 {
                 PhotosPicker(selection: $picked, maxSelectionCount: room, matching: .images) {
-                    Label("Choose Photos", systemImage: "photo.on.rectangle")
+                    FieldLabel("Choose Photos", symbol: "photo.on.rectangle")
                 }
                 .tint(.primary)
                 .accessibilityIdentifier("choosePhotos")
@@ -54,7 +54,7 @@ struct PhotosSection: View {
     }
 
     private var grid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 8)], alignment: .leading, spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 80, maximum: 80), spacing: 8)], alignment: .leading, spacing: 8) {
             ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                 Button {
                     Haptics.play(.tap)
@@ -75,7 +75,8 @@ struct PhotosSection: View {
                             .dynamicTypeSize(.large)
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, .black.opacity(0.6))
-                            .frame(width: 36, height: 36)
+                            .padding(4)
+                            .frame(width: 44, height: 44, alignment: .topTrailing)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.press)
@@ -108,7 +109,7 @@ struct PhotosSection: View {
 
     #if os(iOS)
     private var cameraButton: some View {
-        Button("Take Photo", systemImage: "camera") {
+        Button {
             Task {
                 // The camera would open black without access.
                 if await AVCaptureDevice.requestAccess(for: .video) {
@@ -118,6 +119,8 @@ struct PhotosSection: View {
                     problem = "Displini can't use the camera. You can allow it in the Settings app."
                 }
             }
+        } label: {
+            FieldLabel("Take Photo", symbol: "camera")
         }
         .tint(.primary)
         .fullScreenCover(isPresented: $showsCamera) {
