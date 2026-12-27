@@ -213,11 +213,7 @@ final class PlannerUITests: XCTestCase {
         capture("33-sleep-schedules")
         closeFeature(in: app)
         // The new schedule is for the weekend, so only a weekday surely has the routines.
-        let day = nextWeekday()
-        openTab("Calendar", in: app)
-        let cell = app.buttons[day.formatted(date: .complete, time: .omitted)].firstMatch
-        if !cell.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
-        tapWhenStill(cell)
+        select(nextWeekday(), in: app)
         openTab("To Do", in: app)
         XCTAssertTrue(app.buttons["Mark Start up as done"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Mark Wind down as done"].firstMatch.exists)
@@ -246,6 +242,13 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(changed.waitForExistence(timeout: 5))
     }
 
+    private func select(_ day: Date, in app: XCUIApplication) {
+        openTab("Calendar", in: app)
+        let cell = app.buttons[day.formatted(date: .complete, time: .omitted)].firstMatch
+        if !cell.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        tapWhenStill(cell)
+    }
+
     private func nextWeekday() -> Date {
         (0..<7).lazy.map { Calendar.current.date(byAdding: .day, value: $0, to: Date())! }
             .first { !Calendar.current.isDateInWeekend($0) }!
@@ -258,6 +261,8 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("Call the bank\n")
+        // Late in the evening, today has no room left before bedtime.
+        select(Calendar.current.date(byAdding: .day, value: 1, to: Date())!, in: app)
         openTab("AI", in: app)
         tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
         let add = app.buttons["Add Call the bank"].firstMatch
