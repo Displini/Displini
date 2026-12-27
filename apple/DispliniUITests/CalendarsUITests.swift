@@ -57,7 +57,10 @@ final class CalendarsUITests: XCTestCase {
         let confirm = app.buttons.matching(identifier: "Delete")
         let two = expectation(for: NSPredicate(format: "count > 1"), evaluatedWith: confirm)
         wait(for: [two], timeout: 5)
-        tapWhenStill(confirm.element(boundBy: confirm.count - 1))
+        // The form's own button lies behind the question. Which of the two comes first differs between iOS versions.
+        let onTop = confirm.allElementsBoundByIndex.first(where: \.isHittable)
+        XCTAssertNotNil(onTop)
+        if let onTop { tapWhenStill(onTop) }
         XCTAssertTrue(app.buttons["Edit Family"].firstMatch.waitForNonExistence(timeout: 5))
         closeCalendars(in: app)
         XCTAssertTrue(dinner.waitForExistence(timeout: 5))
