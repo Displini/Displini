@@ -265,6 +265,28 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5))
     }
 
+    func testWindDownActivityShowsOnTheDay() {
+        let app = launchEmpty()
+        openFeature("sleep", in: app)
+        let add = app.buttons["addActivity-windDown"].firstMatch
+        scroll(to: add, in: app)
+        tapWhenStill(add)
+        let name = app.textFields["activityName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Read a book")
+        capture("49-activity")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Read a book"].firstMatch.waitForExistence(timeout: 5)
+            || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Read a book'")).firstMatch.exists)
+        closeFeature(in: app)
+        let mark = app.buttons["Mark Read a book as done"].firstMatch
+        scroll(to: mark, in: app)
+        tapWhenStill(mark)
+        XCTAssertTrue(app.buttons["Mark Read a book as not done"].firstMatch.waitForExistence(timeout: 5))
+        capture("50-activity-on-the-day")
+    }
+
     func testWakeUpIconCanBeChanged() {
         let app = launchEmpty()
         let marker = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch

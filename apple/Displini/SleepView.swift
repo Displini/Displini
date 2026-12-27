@@ -9,6 +9,7 @@ struct SleepView: View {
     @AppStorage(SleepTimes.wakeKey) private var wake = SleepTimes.defaultWake
     @AppStorage(SleepTimes.sleepKey) private var bedtime = SleepTimes.defaultSleep
     @State private var editing: SleepSchedule?
+    @State private var activity: ActivityRequest?
     /// In the welcome screens, which leave out what can wait.
     var isWelcome = false
 
@@ -25,7 +26,7 @@ struct SleepView: View {
             }
             // Most people have one, which needs no list and no extra screen.
             if schedules.count == 1, let schedule = schedules.first {
-                SleepScheduleFields(schedule: schedule, isOnlyOne: true, showsIcons: !isWelcome)
+                SleepScheduleFields(schedule: schedule, isOnlyOne: true, isWelcome: isWelcome, activity: $activity)
             }
             Section {
                 if schedules.count > 1 {
@@ -64,6 +65,7 @@ struct SleepView: View {
             context.saveNow()
         }
         .sheet(item: $editing) { SleepScheduleEditor(schedule: $0) }
+        .sheet(item: $activity) { ActivityEditor(request: $0) }
     }
 
     /// Turns the usual times into a schedule, so its days and routines can be set right here.
@@ -106,11 +108,13 @@ struct SleepView: View {
 private struct SleepScheduleEditor: View {
     @Environment(\.modelContext) private var context
     let schedule: SleepSchedule
+    @State private var activity: ActivityRequest?
 
     var body: some View {
         RecordEditor("Sleep Schedule", record: schedule, onSave: { schedule.takeDays(in: context) }) {
-            SleepScheduleFields(schedule: schedule, isOnlyOne: false)
+            SleepScheduleFields(schedule: schedule, isOnlyOne: false, activity: $activity)
         }
+        .sheet(item: $activity) { ActivityEditor(request: $0) }
     }
 }
 
@@ -146,7 +150,9 @@ private struct SleepScheduleFields: View {
     @Environment(\.modelContext) private var context
     @Bindable var schedule: SleepSchedule
     let isOnlyOne: Bool
-    var showsIcons = false
+    /// In the welcome screens, which leave out what can wait.
+    var isWelcome = false
+    @Binding var activity: ActivityRequest?
     @State private var alertsAreOff = false
 
     var body: some View {
@@ -176,20 +182,28 @@ private struct SleepScheduleFields: View {
         // A new one takes its days when it is saved.
         .onChange(of: schedule.weekdays) { if schedule.modelContext != nil { schedule.takeDays(in: context) } }
         .onChange(of: schedule.isActive) { if schedule.modelContext != nil { schedule.takeDays(in: context) } }
-        if showsIcons { SleepIcons() }
-        routine("Start up", symbol: "sunrise", footer: "Time to get ready, right after you wake up.", minutes: $schedule.startUp,
-                color: $schedule.startUpColorHex, steps: $schedule.startUpSteps)
-        routine("Wind down", symbol: "moon", footer: "Right before you go to bed.", minutes: $schedule.windDown,
-                color: $schedule.windDownColorHex, steps: $schedule.windDownSteps)
+        if isOnlyOne && !isWelcome { SleepIcons() }
+        routine(
+            .startUp, "Start up", symbol: "sunrise", footer: "Time to get ready, right after you wake up.",
+            minutes: $schedule.startUp, color: $schedule.startUpColorHex, steps: $schedule.startUpSteps,
+            activities: $schedule.startUpActivities
+        )
+        routine(
+            .windDown, "Wind down", symbol: "moon", footer: "Right before you go to bed.",
+            minutes: $schedule.windDown, color: $schedule.windDownColorHex, steps: $schedule.windDownSteps,
+            activities: $schedule.windDownActivities
+        )
     }
 
     private func routine(
+        _ kind: SleepSchedule.Routine,
         _ title: LocalizedStringKey,
         symbol: String,
         footer: LocalizedStringKey,
         minutes: Binding<Int>,
         color: Binding<String>,
-        steps: Binding<[ChecklistItem]>
+        steps: Binding<[ChecklistItem]>,
+        activities: Binding<[RoutineActivity]>
     ) -> some View {
         Section {
             Picker(selection: minutes) {
@@ -202,8 +216,33 @@ private struct SleepScheduleFields: View {
                 PalettePicker("Color", selection: color)
                 StepsEditor(steps: steps)
             }
+            if !isWelcome {
+                ForEach(activities.wrappedValue) { item in
+                    Button { activity = ActivityRequest(activity: item, routine: kind, schedule: schedule) } label: {
+                        activityRow(item)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .onMove { activities.wrappedValue.move(fromOffsets: $0, toOffset: $1) }
+                Button("Add Activity", systemImage: "plus") {
+                    let new = RoutineActivity(colorHex: color.wrappedValue)
+                    activity = ActivityRequest(activity: new, routine: kind, schedule: schedule)
+                }
+                .tint(.primary)
+                .accessibilityIdentifier("addActivity-\(kind.rawValue)")
+            }
         } footer: {
             Text(footer)
         }
+    }
+
+    private func activityRow(_ item: RoutineActivity) -> some View {
+        HStack(spacing: 12) {
+            Text(item.emoji).accessibilityHidden(true)
+            Text(item.name).frame(maxWidth: .infinity, alignment: .leading)
+            Text(item.isActive ? TimeText.duration(item.minutes) : String(localized: "Paused"))
+                .foregroundStyle(Color.muted)
+        }
+        .contentShape(.rect)
     }
 }

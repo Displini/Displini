@@ -429,4 +429,22 @@ struct TrackerTests {
         #expect(WaterUnit.oz.amount(fromMl: 237) == 8)
         #expect(WaterUnit.ml.amount(fromMl: 250) == 250)
     }
+
+    @Test func activitiesMakeTheWindDownLonger() {
+        let schedule = SleepSchedule()
+        schedule.windDown = 30
+        #expect(schedule.plan.windDownStart == 1350)
+        var reading = RoutineActivity(colorHex: "4B1DDB")
+        reading.minutes = 10
+        var paused = RoutineActivity(colorHex: "4B1DDB")
+        paused.isActive = false
+        schedule.windDownActivities = [reading, paused]
+        #expect(schedule.plan.windDownStart == 1340)
+
+        let today = day("2026-12-26")
+        schedule.setDone(true, reading, on: today)
+        #expect(schedule.isDone(reading, on: today))
+        #expect(!schedule.isDone(.windDown, on: today))
+        #expect(!schedule.isDone(reading, on: today.adding(days: 1)))
+    }
 }

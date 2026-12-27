@@ -182,7 +182,7 @@ extension TrackerData {
                     ),
                     startMinute: schedule.plan.windDownStart, minutesBefore: 0, doneDays: []
                 ),
-                title: schedule.windDown > 0
+                title: schedule.plan.windDown > 0
                     ? String(localized: "🌙 Time to wind down")
                     : String(localized: "🌙 Time for bed"),
                 body: String(localized: "Your bedtime is \(TimeText.clock(schedule.bedtime)).")
