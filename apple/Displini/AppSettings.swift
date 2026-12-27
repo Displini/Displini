@@ -94,6 +94,8 @@ enum Setting {
             SleepTimes.isOnKey: true,
             SleepTimes.wakeKey: SleepTimes.defaultWake,
             SleepTimes.sleepKey: SleepTimes.defaultSleep,
+            SleepTimes.wakeEmojiKey: SleepTimes.defaultWakeEmoji,
+            SleepTimes.sleepEmojiKey: SleepTimes.defaultSleepEmoji,
         ]
     }
 
@@ -178,4 +180,8 @@ enum SleepTimes {
     static let sleepKey = "sleepMinute"
     static let defaultWake = 7 * 60
     static let defaultSleep = 23 * 60
+    static let wakeEmojiKey = "wakeEmoji"
+    static let sleepEmojiKey = "sleepEmoji"
+    static let defaultWakeEmoji = "☀️"
+    static let defaultSleepEmoji = "🌙"
 }

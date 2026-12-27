@@ -20,6 +20,9 @@ struct TimelineRowView<Content: View>: View {
     let isMissed: Bool
     @ViewBuilder let content: Content
     let onEditSleep: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    @AppStorage(SleepTimes.wakeEmojiKey) private var wakeEmoji = SleepTimes.defaultWakeEmoji
+    @AppStorage(SleepTimes.sleepEmojiKey) private var sleepEmoji = SleepTimes.defaultSleepEmoji
 
     private let timeWidth = 54.0
     private let barWidth = 5.0
@@ -27,8 +30,8 @@ struct TimelineRowView<Content: View>: View {
 
     var body: some View {
         switch row.content {
-        case .wake: marker("Wake up")
-        case .sleep: marker("Sleep")
+        case .wake: marker("Wake up", emoji: wakeEmoji)
+        case .sleep: marker("Sleep", emoji: sleepEmoji)
         case .item: stretch(minHeight: Timeline.height(forDuration: row.end - row.start))
         case .freeTime, .shortBreak: stretch(minHeight: Timeline.height(forGap: row.end - row.start))
         }
@@ -136,7 +139,7 @@ struct TimelineRowView<Content: View>: View {
         Text(TimeText.clock(minute)).font(.footnote).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
     }
 
-    private func marker(_ title: LocalizedStringKey) -> some View {
+    private func marker(_ title: LocalizedStringKey, emoji: String) -> some View {
         Button(action: onEditSleep) {
             HStack(spacing: 0) {
                 label(row.start)
@@ -148,14 +151,21 @@ struct TimelineRowView<Content: View>: View {
                     .frame(height: 40, alignment: isFirst ? .bottom : .top)
                     .overlay { if isFirst || isLast { endDot(isReached: progress >= 1) } }
                     .padding(.leading, 8)
-                Text(title).font(.subheadline).padding(.leading, 20)
+                HStack(spacing: 12) {
+                    // In the same column as the icons of the tasks, which also leave out theirs at the largest sizes.
+                    if !size.isAccessibilitySize {
+                        Text(emoji).font(.title2).frame(width: CardLayout.badge).accessibilityHidden(true)
+                    }
+                    Text(title).font(.subheadline)
+                }
+                .padding(.leading, 20)
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Changes your sleep times")
+        .accessibilityHint("Changes your sleep times and icons")
     }
 }
 

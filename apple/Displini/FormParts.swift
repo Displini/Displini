@@ -6,6 +6,7 @@ import SwiftUI
 
 /// The icon of something, which opens all emojis.
 struct EmojiPicker: View {
+    var title: LocalizedStringKey = "Icon"
     /// The ones that fit best, shown first.
     let choices: [String]
     @Binding var selection: String
@@ -14,7 +15,7 @@ struct EmojiPicker: View {
         NavigationLink {
             EmojiLibrary(suggestions: choices, selection: $selection)
         } label: {
-            LabeledContent("Icon") { Text(selection).font(.title3) }
+            LabeledContent(title) { Text(selection).font(.title3) }
         }
         .accessibilityIdentifier("icon")
     }
