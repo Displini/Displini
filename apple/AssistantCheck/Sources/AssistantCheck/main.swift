@@ -50,6 +50,7 @@ let dentist = task("Dentist", "🦷", today.adding(days: 23), 630, 30)
 struct Check {
     let question: String
     var history: [String] = []
+    var pending: [AssistantProposal] = []
     /// Words of which the answer needs at least one.
     var says: [String] = []
     /// What the proposals must look like, or nil when it doesn't matter.
@@ -90,8 +91,21 @@ let checks = [
     }),
     Check(question: "Move the client call to Thursday", proposes: none),
     Check(question: "Make it an hour later", history: [
-        "Person: Plan a haircut tomorrow at 14:00", "You: I suggest a haircut tomorrow at 14:00. [suggested: Haircut 2027-03-09 14:00, not accepted yet]",
-    ], proposes: { one($0) { $0.title == "Haircut" && $0.start == 900 } }),
+        "Person: Plan a haircut tomorrow at 14:00", "You: Shall I plan this? [suggested: Haircut 2027-03-09 14:00, not accepted yet]",
+    ], pending: [
+        AssistantProposal(change: .add(steps: [], repeats: nil), title: "Haircut", emoji: "💇", day: today.adding(days: 1), start: 840, duration: 45),
+    ], proposes: { one($0) { $0.title == "Haircut" && $0.start == 900 && $0.day == today.adding(days: 1) } }),
+    // Not in the examples of the prompt, to see whether it also works for other words.
+    Check(question: "I need to study, do laundry and cook tonight", proposes: { $0.count == 3 && $0.allSatisfy { $0.day == today } }),
+    Check(question: "Schrap de pianoles maar", proposes: { one($0) { $0.title == "Piano lesson" && !isMove($0) && !isAdd($0) } }),
+    Check(question: "Is Thursday busy?", says: ["piano"], proposes: none),
+    Check(question: "What should I do first today?", says: ["proposal"], proposes: none),
+    Check(question: "Wanneer heb ik vrijdag tijd?", says: ["19:00", "21:00"], proposes: none),
+    Check(question: "Ik ben klaar met de boodschappen", proposes: { one($0) { if case .finish = $0.change { $0.title == "Groceries" } else { false } } }),
+    Check(question: "Coffee with Tom next week Tuesday 10am", proposes: { one($0) { isAdd($0) && $0.start == 600 } }),
+    Check(question: "Vergeet niet de planten water te geven", proposes: { one($0) { isAdd($0) } }),
+    Check(question: "Ik voel me gestrest, heb je een tip?", proposes: none),
+    Check(question: "Can you move my run to tonight?", proposes: { $0.allSatisfy { !isAdd($0) } }),
 ]
 
 let model = OnDeviceModel()
@@ -104,18 +118,27 @@ for check in checks {
         var firstText: Double?
         do {
             let state = snapshot(for: check.question)
-            let reply = try await model.answer(check.question, about: state, history: check.history) { _ in
+            let reply = try await model.answer(check.question, about: state, history: check.history, pending: check.pending) { _ in
                 firstText = firstText ?? Date().timeIntervalSince(begin)
             }
             var maker = ProposalMaker(snapshot: state) { key in MainActor.assumeIsolated { day(key) } }
-            maker.add(reply.requests, question: check.question, defaultDuration: 30)
-            let says = check.says.isEmpty || check.says.contains { reply.message.localizedCaseInsensitiveContains($0) }
+            var message = "(\(reply))"
+            var isRightLanguage = true
+            switch reply {
+            case .text(let text):
+                message = text
+                isRightLanguage = OnDeviceModel.isDutch(text) == OnDeviceModel.isDutch(check.question)
+            case .planDay: maker.plan(state.missed + state.reminders, on: today, limit: 6)
+            case .changes(let requests):
+                maker.add(requests, question: check.question, defaultDuration: 30, pending: check.pending)
+            }
+            let says = isRightLanguage
+                && (check.says.isEmpty || check.says.contains { message.localizedCaseInsensitiveContains($0) })
             let isGood = says && check.proposes?(maker.proposals) ?? true
             passed += isGood ? 1 : 0
             print("\n\(isGood ? "PASS" : "FAIL") \(check.question)")
             print(String(format: "  %.1f s, first words after %.1f s", Date().timeIntervalSince(begin), firstText ?? 0))
-            print("  \(reply.message)")
-            for request in reply.requests { print("  asked: \(request)") }
+            print("  \(message)")
             for made in maker.proposals {
                 print("  made: \(made.change) | \(made.title) | \(made.day?.string ?? "-") | \(made.start.map { "\($0 / 60):\($0 % 60)" } ?? "-") | \(made.duration) min | \(made.overlaps ?? "")")
             }

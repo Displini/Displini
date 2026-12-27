@@ -39,6 +39,7 @@ final class Assistant {
         let history = messages.suffix(6).map(Self.remember)
         let planner = AssistantSnapshot(calendar: calendar, context: context)
         let snapshot = planner.read(question: question, selected: day)
+        let pending = messages.last.map { message in message.proposals.filter { !message.accepted.contains($0.id) } } ?? []
         messages.append(ChatMessage(isFromPerson: true, text: question))
         guard availability == .ready else { return addTyped(question, snapshot: snapshot, planner: planner) }
 
@@ -60,13 +61,31 @@ final class Assistant {
         }
 
         do {
-            let reply = try await model.answer(question, about: snapshot, history: history) { show($0) }
+            let reply = try await model.answer(question, about: snapshot, history: history, pending: pending) { show($0) }
             var maker = ProposalMaker(snapshot: snapshot) { planner.day($0) }
-            maker.add(reply.requests, question: question, defaultDuration: Setting.newTaskDuration)
-            show(([reply.message] + maker.problems.map(Self.explain)).joined(separator: "\n\n"), maker.proposals)
+            let isDutch = OnDeviceModel.isDutch(question)
+            switch reply {
+            case .text(let text): show(text)
+            case .planDay:
+                maker.plan(snapshot.missed + snapshot.reminders, on: max(day, snapshot.now.day), limit: 6)
+                show(AssistantWords.planDay(isEmpty: maker.proposals.isEmpty, isDutch), maker.proposals)
+            case .changes(let requests):
+                maker.add(requests, question: question, defaultDuration: Setting.newTaskDuration, pending: pending)
+                if asked == conversation { withdraw(pending, replacedBy: maker.proposals) }
+                let problems = maker.problems.map { AssistantWords.explain($0, isDutch) }
+                let intro = AssistantWords.intro(maker.proposals, isDutch)
+                show(([intro].compactMap { $0 } + problems).joined(separator: "\n\n"), maker.proposals)
+            }
         } catch {
             show(Self.explain(error))
         }
+    }
+
+    /// Takes an earlier proposal away when a changed one comes in its place, so it can't be accepted twice.
+    private func withdraw(_ pending: [AssistantProposal], replacedBy new: [AssistantProposal]) {
+        let old = pending.filter { earlier in new.contains { $0.title == earlier.title && $0.change == earlier.change } }
+        guard !old.isEmpty else { return }
+        for index in messages.indices { messages[index].proposals.removeAll(where: old.contains) }
     }
 
     /// Without a model, a line such as "Dentist tomorrow 14:00" can still become a task.
@@ -217,15 +236,6 @@ final class Assistant {
 
     private func answer(_ text: String, _ proposals: [AssistantProposal] = []) {
         messages.append(ChatMessage(isFromPerson: false, text: text, proposals: proposals))
-    }
-
-    private static func explain(_ problem: ProposalMaker.Problem) -> String {
-        switch problem {
-        case .notFound(let title): String(localized: "I couldn't find \u{201C}\(title)\u{201D} in your planner.")
-        case .isEvent(let title):
-            String(localized: "\u{201C}\(title)\u{201D} comes from a connected calendar, so change it in that calendar's own app.")
-        case .alreadyPlanned(let title): String(localized: "\u{201C}\(title)\u{201D} is already in your planner.")
-        }
     }
 
     private static func explain(_ error: any Error) -> String {

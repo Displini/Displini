@@ -105,7 +105,8 @@ public struct PlannerSnapshot: Sendable {
     // MARK: For the model
 
     /// `isShort` is for when the full text did not fit.
-    public func text(isShort: Bool = false) -> String {
+    /// With `only`, the coming week is left out except for those days.
+    public func text(isShort: Bool = false, only wanted: [DayKey] = []) -> String {
         let perDay = isShort ? 6 : 12
         var lines = ["Now: \(Self.name(now.day)) \(now.day.string), \(Self.clock(now.minute))."]
         lines.append("Dates: " + (0..<(isShort ? 8 : 14)).map { offset in
@@ -114,7 +115,7 @@ public struct PlannerSnapshot: Sendable {
         }.joined(separator: ", ") + ".")
         if selected != now.day { lines.append("The person is looking at \(selected.string).") }
 
-        for day in days {
+        for day in days where wanted.isEmpty || wanted.contains(day.day) {
             // Past the coming days, only a day that has something is worth its room.
             if isShort, day.day != now.day, day.day != selected, day.entries.isEmpty { continue }
             let label = day.day == now.day ? ", today" : day.day == now.day.adding(days: 1) ? ", tomorrow" : ""
@@ -135,10 +136,12 @@ public struct PlannerSnapshot: Sendable {
                 "- \(withDay ? entry.day.map { "\($0.string) " } ?? "" : "")\(Self.describe(entry, showsAllDay: withDay))"
             }
         }
-        list("Reminders without a day", reminders, withDay: false)
-        list("Not finished on earlier days", missed, withDay: true)
+        if wanted.isEmpty {
+            list("Reminders without a day", reminders, withDay: false)
+            list("Not finished on earlier days", missed, withDay: true)
+        }
         list("Also in the planner", found, withDay: true)
-        if !facts.isEmpty { lines += ["\nTrackers:"] + facts.map { "- \($0)" } }
+        if !facts.isEmpty, wanted.isEmpty || wanted.contains(now.day) { lines += ["\nTrackers:"] + facts.map { "- \($0)" } }
         return lines.joined(separator: "\n")
     }
 

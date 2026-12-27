@@ -66,6 +66,20 @@ struct SpokenTimeTests {
         #expect(read("Call mom on Friday").rest == "Call mom")
     }
 
+    @Test(arguments: [
+        ("Meditate every day at 8:00", RepeatRule.daily), ("Elke maandag voetbal", .weekly), ("Pay rent monthly", .monthly),
+        ("Stand-up every weekday", .weekdays), ("Dagelijks lezen", .daily),
+    ])
+    func findsRepeats(text: String, rule: RepeatRule) {
+        #expect(read(text).repeats == rule)
+    }
+
+    @Test func findsWeekendsAndWeeks() {
+        #expect(read("Hike next weekend").days.map(\.string) == ["2027-01-09"])
+        #expect(read("Clean this weekend").days.map(\.string) == ["2027-01-02"])
+        #expect(read("Start volgende week").days.map(\.string) == ["2026-12-28"])
+    }
+
     @Test func keepsTheOrderOfDays() {
         #expect(read("Move gym from tomorrow to friday").days.map(\.string) == ["2026-12-28", "2027-01-01"])
     }
@@ -119,7 +133,7 @@ struct ProposalTests {
         let made = make(
             AssistantRequest(kind: .addTask, title: "Read", day: tomorrow.string, time: "09:00", minutes: 30),
             AssistantRequest(kind: .addTask, title: "Walk", day: tomorrow.string, time: "09:00", minutes: 30),
-            question: "Plan reading and a walk"
+            question: "Plan reading and a walk tomorrow"
         ).proposals
         #expect(made.map(\.start) == [600, 630])
         #expect(made.allSatisfy { $0.overlaps == nil })
@@ -139,14 +153,14 @@ struct ProposalTests {
 
     @Test func movesATask() {
         let friday = "2027-01-01"
-        let made = make(AssistantRequest(kind: .moveTask, title: "gym", day: friday), question: "Move the gym to friday").proposals
+        let made = make(AssistantRequest(kind: .moveTask, title: "gym"), question: "Move the gym to friday").proposals
         #expect(made.first?.change == .move(gym, from: tomorrow))
         #expect(made.first?.day?.string == friday)
         #expect(made.first?.start == 540)
     }
 
     @Test func movesATaskWithinItsDay() {
-        let made = make(AssistantRequest(kind: .moveTask, title: "Gym", time: "15:00"), question: "Gym at 15:00 instead").proposals
+        let made = make(AssistantRequest(kind: .moveTask, title: "Gym"), question: "Gym at 15:00 instead").proposals
         #expect(made.first?.day == tomorrow)
         #expect(made.first?.start == 900)
     }
@@ -158,9 +172,49 @@ struct ProposalTests {
         #expect(made.map(\.change) == [.finish(report), .delete(gym)])
     }
 
+    private func moved(_ question: String) -> AssistantProposal? {
+        make(AssistantRequest(kind: .moveTask, title: "Gym"), question: question).proposals.first
+    }
+
+    @Test func readsWhereATaskGoes() {
+        #expect(moved("Gym an hour later")?.start == 600)
+        #expect(moved("Sporten een half uur eerder")?.start == 510)
+        #expect(moved("Move the gym from 9:00 to 11:00")?.start == 660)
+        #expect(moved("Move the gym from tomorrow to friday")?.day?.string == "2027-01-01")
+        #expect(moved("Move the gym") == nil)
+        #expect(make(AssistantRequest(kind: .moveTask, title: "Gym"), question: "Move the gym").problems == [.needsTime("Gym")])
+    }
+
+    @Test func movesAProposalThatWasNotAcceptedYet() {
+        let earlier = AssistantProposal(change: .add(steps: [], repeats: nil), title: "Haircut", emoji: "💇", day: tomorrow, start: 840, duration: 45)
+        var maker = ProposalMaker(snapshot: snapshot(), load: day)
+        maker.add([AssistantRequest(kind: .moveTask, title: "Haircut")], question: "Make it an hour later", defaultDuration: 30, pending: [earlier])
+        #expect(maker.proposals.map(\.start) == [900])
+        #expect(maker.proposals.first?.change == earlier.change)
+    }
+
+    @Test func aReminderWithATimeIsATask() {
+        let made = make(AssistantRequest(kind: .addReminder, title: "Call mom"), question: "Remind me to call mom tomorrow at 5").proposals
+        #expect(made.first?.day == tomorrow)
+        #expect(made.first?.start == 1020)
+        #expect(make(AssistantRequest(kind: .addReminder, title: "Call mom"), question: "Remind me to call mom").proposals.first?.day == nil)
+    }
+
+    @Test func offersTheTitlesThatWereNamed() {
+        #expect(ProposalMaker.candidates(in: snapshot(), for: "Move the gym to friday") == ["Gym"])
+        #expect(ProposalMaker.candidates(in: snapshot(), for: "Verplaats sporten") == ["Team call", "Gym", "Write report", "Buy milk"])
+    }
+
+    @Test func readsWater() {
+        for (text, ml) in [("Ik heb twee glazen water gedronken", 500), ("I drank 0.5 liter", 500), ("a glass", 250), ("300ml", 300), ("Een halve liter", 500)] {
+            #expect(SpokenWater.milliliters(in: text) == ml, "\(text)")
+        }
+        #expect(SpokenWater.milliliters(in: "I drank water") == nil)
+    }
+
     @Test func explainsWhatItCannotChange() {
         let made = make(
-            AssistantRequest(kind: .moveTask, title: "Team call", day: today.string),
+            AssistantRequest(kind: .moveTask, title: "Team call"),
             AssistantRequest(kind: .deleteTask, title: "Piano"),
             AssistantRequest(kind: .addReminder, title: "Buy milk")
         )

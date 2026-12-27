@@ -9,11 +9,18 @@ public struct SpokenTime: Hashable, Sendable {
     public var times: [Int] = []
     /// In minutes.
     public var duration: Int?
+    /// A start and an end that were named together.
+    public private(set) var range: TimeSpan?
+    /// Minutes, for "an hour later". Negative for earlier.
+    public private(set) var shift: Int?
+    public private(set) var repeats: RepeatRule?
     /// The text without the words above.
     public private(set) var rest = ""
 
     public init(_ text: String, today: DayKey) {
         var left = text
+        readShift(&left)
+        readRepeats(&left)
         readRange(&left)
         readDuration(&left)
         readTimes(&left)
@@ -23,6 +30,49 @@ public struct SpokenTime: Hashable, Sendable {
 
     public func mentions(time: Int) -> Bool {
         times.contains { abs($0 - time) % (12 * 60) == 0 }
+    }
+
+    // MARK: Changes and repeats
+
+    private mutating func readShift(_ text: inout String) {
+        let direction = #"\s*(later|earlier|eerder|vroeger)(?!\w)"#
+        let amounts: [(String, (Match) -> Int?)] = [
+            (#"(?<!\w)(?:half an hour|een half uur|halfuur|half uur)()"#, { _ in 30 }),
+            (#"(?<!\w)(?:an hour|one hour|een uur|een uurtje)()"#, { _ in 60 }),
+            (#"(?<!\w)(\d{1,2})\s*(?:hours?|uur)"#, { Int($0[1]).map { $0 * 60 } }),
+            (#"(?<!\w)(\d{1,3})\s*(?:minutes?|minuten|min)"#, { Int($0[1]) }),
+        ]
+        for (pattern, read) in amounts {
+            guard let match = text.firstMatch(pattern + direction), let minutes = read(match) else { continue }
+            shift = match[2].lowercased() == "later" ? minutes : -minutes
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
+    }
+
+    private mutating func readRepeats(_ text: inout String) {
+        let every = #"(?<!\w)(?:every|each|elke|iedere)\s+"#
+        let rules: [(String, RepeatRule)] = [
+            (every + #"(?:weekday|workday|werkdag|doordeweekse dag)(?!\w)"#, .weekdays),
+            (every + #"(?:day|dag|morning|ochtend|evening|avond|night)(?!\w)"#, .daily),
+            (#"(?<!\w)(?:daily|dagelijks)(?!\w)"#, .daily),
+            (every + #"week(?!\w)"#, .weekly),
+            (#"(?<!\w)(?:weekly|wekelijks)(?!\w)"#, .weekly),
+            (every + #"(?:month|maand)(?!\w)|(?<!\w)(?:monthly|maandelijks)(?!\w)"#, .monthly),
+            (every + #"(?:year|jaar)(?!\w)|(?<!\w)(?:yearly|jaarlijks)(?!\w)"#, .yearly),
+        ]
+        for (pattern, rule) in rules {
+            guard let match = text.firstMatch(pattern) else { continue }
+            repeats = rule
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
+        // "Every Monday" also names the day, so only the first word goes.
+        let names = Self.weekdays.joined().joined(separator: "|")
+        if let match = text.firstMatch(every + "(?=" + names + ")") {
+            repeats = .weekly
+            text.replaceSubrange(match.range, with: " ")
+        }
     }
 
     // MARK: Times
@@ -45,6 +95,7 @@ public struct SpokenTime: Hashable, Sendable {
         guard end > start else { return }
         times = [start]
         duration = end - start
+        range = TimeSpan(start: start, end: end)
         text.replaceSubrange(match.range, with: " ")
     }
 
@@ -170,6 +221,11 @@ public struct SpokenTime: Hashable, Sendable {
                 return today.adding(days: isPast ? (ahead == 7 ? -7 : ahead - 7) : ahead)
             }
         }
+        take(#"(?<!\w)(?:this|dit|in het|at the|on the|next|volgend)\s+(?:weekend)(?!\w)"#) { match in
+            let saturday = today.adding(days: (5 - today.weekdayIndex + 7) % 7)
+            return match.isNext ? saturday.adding(days: 7) : saturday
+        }
+        take(#"(?<!\w)(?:next week|volgende week)(?!\w)"#) { _ in today.adding(days: 7 - today.weekdayIndex) }
         for item in found.sorted(by: { $0.position < $1.position }) where !days.contains(item.day) {
             days.append(item.day)
         }
@@ -198,7 +254,9 @@ public struct SpokenTime: Hashable, Sendable {
 
 private struct Match {
     let range: Range<String.Index>
+    let text: String
     let groups: [String]
+    var isNext: Bool { ["next", "volgend"].contains { text.lowercased().hasPrefix($0) } }
     subscript(index: Int) -> String { groups.indices.contains(index) ? groups[index] : "" }
 }
 
@@ -211,6 +269,32 @@ private extension String {
         guard let result = expression.firstMatch(in: self, range: NSRange(startIndex..., in: self)),
               let range = Range(result.range, in: self) else { return nil }
         let groups = (0..<result.numberOfRanges).map { Range(result.range(at: $0), in: self).map { String(self[$0]) } ?? "" }
-        return Match(range: range, groups: groups)
+        return Match(range: range, text: String(self[range]), groups: groups)
+    }
+}
+
+/// Reads how much someone drank, such as "two glasses" or "0.5 liter".
+public enum SpokenWater {
+    public static let glass = 250
+
+    /// Nil when no amount was named.
+    public static func milliliters(in text: String) -> Int? {
+        let numbers = [
+            "a": 1, "an": 1, "een": 1, "one": 1, "two": 2, "twee": 2, "three": 3, "drie": 3, "four": 4, "vier": 4,
+            "five": 5, "vijf": 5, "half a": 0.5, "een halve": 0.5, "halve": 0.5,
+        ]
+        let words = numbers.keys.sorted { $0.count > $1.count }.joined(separator: "|")
+        let units: [(String, Double)] = [
+            ("glass(?:es)?|glazen|glas|glaasje|glaasjes|cups?|koppen|kop", Double(glass)),
+            ("bottles?|fles|flessen|flesje|flesjes", 500), ("milliliters?|ml", 1), ("cl", 10),
+            ("lit(?:er|re)s?|l", 1000), ("ounces?|oz", 29.5735),
+        ]
+        for (unit, size) in units {
+            let pattern = #"(?<![\w.,])(\d+(?:[.,]\d+)?|"# + words + #")\s*(?:big |small |grote? |kleine? )?(?:"# + unit + #")(?!\w)"#
+            guard let match = text.firstMatch(pattern) else { continue }
+            let amount = numbers[match[1].lowercased()] ?? Double(match[1].replacingOccurrences(of: ",", with: "."))
+            if let amount { return Int((amount * size).rounded()) }
+        }
+        return nil
     }
 }

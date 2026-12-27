@@ -15,12 +15,10 @@ public struct AssistantRequest: Hashable, Sendable {
     public var time: String
     public var minutes: Int
     public var steps: [String]
-    public var repeats: RepeatRule?
-    public var milliliters: Int
 
     public init(
         kind: Kind, title: String = "", emoji: String = "", day: String = "", time: String = "", minutes: Int = 0,
-        steps: [String] = [], repeats: RepeatRule? = nil, milliliters: Int = 0
+        steps: [String] = []
     ) {
         self.kind = kind
         self.title = title
@@ -29,8 +27,6 @@ public struct AssistantRequest: Hashable, Sendable {
         self.time = time
         self.minutes = minutes
         self.steps = steps
-        self.repeats = repeats
-        self.milliliters = milliliters
     }
 }
 
@@ -79,6 +75,10 @@ public struct ProposalMaker {
         case notFound(String)
         case isEvent(String)
         case alreadyPlanned(String)
+        /// A move without a day or time to move to.
+        case needsTime(String)
+        /// It is not clear what the request is about.
+        case nothing
     }
 
     public let snapshot: PlannerSnapshot
@@ -94,84 +94,125 @@ public struct ProposalMaker {
 
     // MARK: From a model
 
-    public mutating func add(_ requests: [AssistantRequest], question: String, defaultDuration: Int) {
+    /// The model decides what the person means. Days, times, lengths, repeats and amounts come from the person's own
+    /// words, because a small model gets those wrong. `pending` are earlier proposals that were not accepted yet.
+    public mutating func add(
+        _ requests: [AssistantRequest], question: String, defaultDuration: Int, pending: [AssistantProposal] = []
+    ) {
         let spoken = SpokenTime(question, today: snapshot.now.day)
-        let adds = requests.filter { $0.kind == .addTask }.count
-        for var request in requests.prefix(8) {
-            // A model can get the day or time wrong that the person typed. With one of each there is no doubt.
-            if request.kind == .addTask {
-                if spoken.days.count == 1 { request.day = spoken.days[0].string }
-                if spoken.times.count == 1, adds == 1 { request.time = PlannerSnapshot.clock(spoken.times[0]) }
-                if let duration = spoken.duration, adds == 1 { request.minutes = duration }
+        let adds = requests.filter { $0.kind == .addTask || $0.kind == .addReminder }.count
+        for (index, request) in requests.prefix(8).enumerated() {
+            let title = request.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard request.kind == .logWater || !title.isEmpty else { continue }
+            switch request.kind {
+            case .logWater:
+                let ml = min(SpokenWater.milliliters(in: question) ?? SpokenWater.glass, 5000)
+                guard ml > 0 else { continue }
+                propose(.water(ml: ml), title: "", emoji: "💧", day: snapshot.now.day, start: nil, duration: 0)
+            case .addTask, .addReminder:
+                addNew(request, title: title, index: index, isOnly: adds == 1, spoken: spoken, defaultDuration: defaultDuration)
+            case .moveTask:
+                move(title, spoken: spoken, pending: pending)
+            case .finishTask, .deleteTask:
+                change(title, isDelete: request.kind == .deleteTask, spoken: spoken)
             }
-            add(request, spoken: spoken, defaultDuration: defaultDuration)
         }
+        if proposals.isEmpty, problems.isEmpty { problems.append(.nothing) }
     }
 
-    private mutating func add(_ request: AssistantRequest, spoken: SpokenTime, defaultDuration: Int) {
-        let title = request.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let day = DayKey(request.day)
-        let time = Self.minute(request.time)
-        guard request.kind == .logWater || !title.isEmpty else { return }
-
-        switch request.kind {
-        case .logWater:
-            guard (1...5000).contains(request.milliliters) else { return }
-            propose(.water(ml: request.milliliters), title: "", emoji: "💧", day: snapshot.now.day, start: nil, duration: 0)
-
-        case .addReminder:
+    private mutating func addNew(
+        _ request: AssistantRequest, title: String, index: Int, isOnly: Bool, spoken: SpokenTime, defaultDuration: Int
+    ) {
+        let hasMoment = !spoken.days.isEmpty || !spoken.times.isEmpty || spoken.repeats != nil
+        // "Remind me to call mom at 5" is a task, because it has a time.
+        if request.kind == .addReminder, !hasMoment {
             guard !snapshot.reminders.contains(where: { Self.isSame($0.title, title) }) else {
                 return problems.append(.alreadyPlanned(title))
             }
-            propose(.add(steps: Self.clean(request.steps), repeats: nil), title: title, emoji: request.emoji,
-                    day: nil, start: nil, duration: defaultDuration)
+            return propose(.add(steps: Self.clean(request.steps), repeats: nil), title: title, emoji: request.emoji,
+                           day: nil, start: nil, duration: defaultDuration)
+        }
 
-        case .addTask:
-            let target = max(day ?? snapshot.selected, snapshot.now.day)
-            let reminder = snapshot.reminders.first { Self.isSame($0.title, title) }
-            let isPlanned = load(target).entries.contains { Self.isSame($0.title, title) && !$0.isDone }
-                || proposals.contains { $0.day == target && Self.isSame($0.title, title) }
-            guard !isPlanned || time.map(spoken.mentions) == true else { return problems.append(.alreadyPlanned(title)) }
-            var duration = request.minutes > 0 ? min(max(request.minutes, 5), 12 * 60) : defaultDuration
-            if let reminder, spoken.duration == nil { duration = reminder.duration }
-            let start = place(on: target, wanted: time, duration: duration, isFixed: time.map(spoken.mentions) ?? false)
-            if let id = reminder?.taskID, request.repeats == nil {
-                propose(.schedule(id), title: reminder!.title, emoji: reminder!.emoji, day: target, start: start, duration: duration)
-            } else {
-                propose(.add(steps: Self.clean(request.steps), repeats: request.repeats), title: title,
-                        emoji: request.emoji, day: target, start: start, duration: duration)
-            }
+        var time = Self.minute(request.time)
+        var isFixed = false
+        if spoken.times.count == 1, isOnly {
+            time = spoken.times[0]
+            isFixed = true
+        } else if let suggested = time {
+            isFixed = spoken.mentions(time: suggested)
+        }
+        var target = snapshot.selected
+        if spoken.days.count == 1 {
+            target = spoken.days[0]
+        } else if spoken.days.count > 1 {
+            target = DayKey(request.day).flatMap { spoken.days.contains($0) ? $0 : nil } ?? spoken.days[min(index, spoken.days.count - 1)]
+        } else if isFixed, let time, snapshot.selected <= snapshot.now.day, time <= snapshot.now.minute {
+            // "At 8" said in the evening is about tomorrow.
+            target = snapshot.now.day.adding(days: 1)
+        }
+        target = max(target, snapshot.now.day)
 
-        case .moveTask, .finishTask, .deleteTask:
-            change(request.kind, title: title, day: day, time: time, spoken: spoken)
+        let reminder = snapshot.reminders.first { Self.isSame($0.title, title) }
+        let isPlanned = load(target).entries.contains { Self.isSame($0.title, title) && !$0.isDone }
+            || proposals.contains { $0.day == target && Self.isSame($0.title, title) }
+        guard !isPlanned || isFixed else { return problems.append(.alreadyPlanned(title)) }
+
+        var duration = request.minutes > 0 ? min(max(request.minutes, 5), 12 * 60) : defaultDuration
+        if let spoken = spoken.duration, isOnly { duration = spoken } else if let reminder { duration = reminder.duration }
+        let start = place(on: target, wanted: time, duration: duration, isFixed: isFixed)
+        if let reminder, let id = reminder.taskID, spoken.repeats == nil {
+            propose(.schedule(id), title: reminder.title, emoji: reminder.emoji, day: target, start: start, duration: duration)
+        } else {
+            propose(.add(steps: Self.clean(request.steps), repeats: spoken.repeats), title: title,
+                    emoji: request.emoji, day: target, start: start, duration: duration)
         }
     }
 
-    private mutating func change(_ kind: AssistantRequest.Kind, title: String, day: DayKey?, time: Int?, spoken: SpokenTime) {
-        guard let entry = find(title, near: kind == .moveTask ? spoken.days : spoken.days + [day].compactMap { $0 },
-                               skipsDone: kind != .deleteTask) else {
+    private mutating func change(_ title: String, isDelete: Bool, spoken: SpokenTime) {
+        guard let entry = find(title, near: spoken.days, skipsDone: !isDelete), let id = entry.taskID else {
             return problems.append(isEvent(title) ? .isEvent(title) : .notFound(title))
         }
-        guard let id = entry.taskID, !proposals.contains(where: { $0.taskID == id && $0.day == entry.day }) else { return }
-        switch kind {
-        case .finishTask:
-            propose(.finish(id), title: entry.title, emoji: entry.emoji, day: entry.day, start: entry.start, duration: entry.duration)
-        case .deleteTask:
-            propose(.delete(id), title: entry.title, emoji: entry.emoji, day: entry.day, start: entry.start, duration: entry.duration)
-        default:
-            let target = max(day ?? entry.day ?? snapshot.selected, snapshot.now.day)
-            // Only another day: the task keeps its time, or stays all day.
-            var start = entry.start
-            if let time {
-                start = place(on: target, wanted: time, duration: entry.duration,
-                              isFixed: spoken.mentions(time: time) || time == entry.start, ignoring: id)
-            } else if entry.day == nil || (target == snapshot.now.day && (start ?? .max) <= snapshot.now.minute) {
-                start = place(on: target, wanted: nil, duration: entry.duration, isFixed: false, ignoring: id)
-            }
-            guard target != entry.day || start != entry.start else { return }
-            propose(entry.day.map { .move(id, from: $0) } ?? .schedule(id), title: entry.title, emoji: entry.emoji,
-                    day: target, start: start, duration: entry.duration)
+        guard !proposals.contains(where: { $0.taskID == id && $0.day == entry.day }) else { return }
+        propose(isDelete ? .delete(id) : .finish(id), title: entry.title, emoji: entry.emoji, day: entry.day,
+                start: entry.start, duration: entry.duration)
+    }
+
+    private mutating func move(_ title: String, spoken: SpokenTime, pending: [AssistantProposal]) {
+        if let earlier = pending.last(where: { Self.isSame($0.title, title) }), let day = earlier.day {
+            guard let goal = goal(from: day, start: earlier.start, duration: earlier.duration, id: earlier.taskID, spoken: spoken)
+            else { return problems.append(.needsTime(title)) }
+            return propose(earlier.change, title: earlier.title, emoji: earlier.emoji, day: goal.day, start: goal.start,
+                           duration: earlier.duration)
         }
+        // With two days, the first one says which task is meant.
+        guard let entry = find(title, near: spoken.days, skipsDone: true), let id = entry.taskID else {
+            return problems.append(isEvent(title) ? .isEvent(title) : .notFound(title))
+        }
+        guard !proposals.contains(where: { $0.taskID == id }) else { return }
+        guard let goal = goal(from: entry.day, start: entry.start, duration: entry.duration, id: id, spoken: spoken),
+              goal.day != entry.day || goal.start != entry.start
+        else { return problems.append(.needsTime(entry.title)) }
+        propose(entry.day.map { .move(id, from: $0) } ?? .schedule(id), title: entry.title, emoji: entry.emoji,
+                day: goal.day, start: goal.start, duration: entry.duration)
+    }
+
+    /// Where the person wants something to go, or nil when they didn't say.
+    private func goal(
+        from day: DayKey?, start: Int?, duration: Int, id: UUID?, spoken: SpokenTime
+    ) -> (day: DayKey, start: Int?)? {
+        var time = spoken.times.last
+        // "From 14:00 to 16:00" names where it was and where it goes.
+        if let range = spoken.range, range.start == start { time = range.end }
+        if time == nil, let shift = spoken.shift, let start {
+            time = min(max(start + shift, 0), Timeline.minutesPerDay - 5)
+        }
+        guard time != nil || !spoken.days.isEmpty else { return nil }
+        let target = max(spoken.days.last ?? day ?? snapshot.selected, snapshot.now.day)
+        if let time { return (target, time) }
+        // Only another day: the task keeps its time, or stays all day.
+        if day != nil, start == nil { return (target, nil) }
+        if let start, target > snapshot.now.day || start > snapshot.now.minute { return (target, start) }
+        return (target, place(on: target, wanted: nil, duration: duration, isFixed: false, ignoring: id))
     }
 
     // MARK: Without a model
@@ -201,8 +242,9 @@ public struct ProposalMaker {
         if day == nil, let time {
             day = time > snapshot.now.minute ? snapshot.now.day : snapshot.now.day.adding(days: 1)
         }
+        if day == nil, spoken.repeats != nil { day = snapshot.now.day }
         let start = day.flatMap { place(on: $0, wanted: time, duration: duration, isFixed: time != nil) }
-        propose(.add(steps: [], repeats: nil), title: title, emoji: "📝", day: day, start: start, duration: duration)
+        propose(.add(steps: [], repeats: spoken.repeats), title: title, emoji: "📝", day: day, start: start, duration: duration)
     }
 
     // MARK: Placing
@@ -271,6 +313,30 @@ public struct ProposalMaker {
         return Self.best(title, in: Array(all))
     }
 
+    /// The titles that a request to change something can be about, most likely first.
+    ///
+    /// When the person used words from a title, only those are left.
+    public static func candidates(in snapshot: PlannerSnapshot, for question: String, pending: [AssistantProposal] = []) -> [String] {
+        let ahead = snapshot.days.filter { $0.day >= snapshot.now.day }.flatMap(\.entries).filter { $0.source != .tracker }
+        let all = pending.map(\.title) + (ahead + snapshot.missed + snapshot.reminders + snapshot.found).filter { !$0.isDone }.map(\.title)
+        var seen: Set<String> = []
+        let titles = all.filter { !plain($0).isEmpty && seen.insert(plain($0)).inserted }
+        let named = titles.filter { isNamed($0, in: question) }
+        return Array((named.isEmpty ? titles : named).prefix(40))
+    }
+
+    /// Whether the question has a word from one of these titles.
+    public static func names(_ titles: [String], in question: String) -> Bool {
+        titles.contains { isNamed($0, in: question) }
+    }
+
+    private static func isNamed(_ title: String, in question: String) -> Bool {
+        let words = Set(plain(question).split(separator: " ").map(String.init))
+        return plain(title).split(separator: " ").map(String.init).contains { word in
+            word.count > 2 && words.contains(word) && !PlannerSnapshot.isCommon(word)
+        }
+    }
+
     private func isEvent(_ title: String) -> Bool {
         let all = snapshot.days.flatMap(\.entries) + snapshot.found
         return Self.best(title, in: all.filter { $0.source == .event }) != nil
@@ -325,7 +391,11 @@ extension PlannerSnapshot {
         return words.contains { word in name.contains { $0.hasPrefix(word) || ($0.count >= 4 && word.hasPrefix($0)) } }
     }
 
+    static func isCommon(_ word: String) -> Bool { common.contains(word) }
+
     private static let common: Set<String> = [
+        "the", "and", "for", "het", "een", "met", "van", "can", "you", "did", "done", "finished", "klaar", "gedaan",
+        "naar", "add", "zet", "remove", "schrap", "later", "earlier", "eerder", "call", "days", "dagen",
         "what", "when", "where", "which", "have", "does", "with", "that", "this", "from", "about", "tomorrow", "today",
         "week", "next", "plan", "planned", "task", "tasks", "time", "free", "move", "delete", "help", "make", "need",
         "want", "please", "could", "should", "would", "wanneer", "welke", "waar", "hebben", "heeft", "voor", "naar",
