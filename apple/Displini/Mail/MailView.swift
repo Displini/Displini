@@ -105,7 +105,12 @@ struct MailView: View {
                 } else if suggestions.isEmpty, !mail.isChecking {
                     Text("Nothing new to add.")
                 }
-                if !MailReader.hasModel {
+                if mail.modelFails {
+                    Text("""
+                        Apple Intelligence did not answer, so only invitations, online meetings, and clear appointments \
+                        with a date and time were found.
+                        """)
+                } else if !MailReader.hasModel {
                     Text("""
                         Without Apple Intelligence, Displini finds invitations, online meetings, and clear appointments \
                         with a date and time. Turn it on to find more in ordinary emails.

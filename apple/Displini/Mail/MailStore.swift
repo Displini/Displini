@@ -12,6 +12,8 @@ final class MailStore {
     private(set) var progress: (done: Int, total: Int)?
     /// How many emails the last check read.
     private(set) var lastCount: Int?
+    /// Whether the device says it has a model that then doesn't answer.
+    private(set) var modelFails = false
 
     /// How far back a new account is read.
     private static let daysBack = 30
@@ -97,9 +99,10 @@ final class MailStore {
 
     private func readNewMessages(_ client: IMAPClient, accountID: UUID, context: ModelContext) async throws {
         let inbox = try await client.openInbox()
+        let hasModel = await MailReader.modelAnswers()
+        modelFails = MailReader.hasModel && !hasModel
         // The account can be removed during every wait, so it is looked up again after each one.
         guard let account = Self.account(accountID, in: context) else { return }
-        let hasModel = MailReader.hasModel
         if account.inboxValidity != inbox.validity || (hasModel && !account.usedModel) {
             account.inboxValidity = inbox.validity
             account.lastMessageID = 0
@@ -113,7 +116,9 @@ final class MailStore {
             progress = (index, newest.count)
             let message = try await client.message(id)
             var events: [MailEvent] = []
-            if let message { events = await MailReader.events(in: message.content, received: message.received) }
+            if let message {
+                events = await MailReader.events(in: message.content, received: message.received, usesModel: hasModel)
+            }
             guard let account = Self.account(accountID, in: context) else { return }
             if let message { keep(events, from: message.content, accountID: accountID, context: context) }
             // Saved after each message, so that closing the app loses nothing.

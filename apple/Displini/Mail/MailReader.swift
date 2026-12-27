@@ -9,14 +9,26 @@ enum MailReader {
         return SystemLanguageModel.default.isAvailable
     }
 
-    static func events(in message: MailMessage, received: Date) async -> [MailEvent] {
+    /// Asks the model one small thing. A simulator can say that it has a model and then refuse every question.
+    static func modelAnswers() async -> Bool {
+        guard #available(iOS 26, macOS 26, *), hasModel else { return false }
+        do {
+            _ = try await LanguageModelSession().respond(to: "Reply with the word yes.")
+            return true
+        } catch {
+            print("The model does not answer: \(error)")
+            return false
+        }
+    }
+
+    static func events(in message: MailMessage, received: Date, usesModel: Bool) async -> [MailEvent] {
         let stated = message.statedEvents()
         guard stated.isEmpty else { return stated }
 
         let text = "\(message.subject)\n\(message.text.prefix(Self.textLimit))"
         let mentions = DateMentions(text: text, sent: DayKey(received))
         guard message.mayHoldEvent(mentions) else { return [] }
-        guard #available(iOS 26, macOS 26, *), hasModel else { return message.likelyEvents(mentions) }
+        guard #available(iOS 26, macOS 26, *), usesModel else { return message.likelyEvents(mentions) }
         do {
             let found = try await read(text, sender: message.sender, received: received)
             return message.withCall(found.compactMap { $0.confirmed(by: mentions) })
