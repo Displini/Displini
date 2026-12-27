@@ -38,14 +38,6 @@ export default function SignUp() {
     setEmailError('');
     setPasswordError('');
 
-    // Check if email is already in use
-    const existingEmail = 'soulaimanmeskini@gmail.com';
-    if (email.trim().toLowerCase() === existingEmail.toLowerCase()) {
-      setEmailError('This email address is already in use. Please use a different email.');
-      setIsLoading(false);
-      return;
-    }
-
     // Check if passwords match
     if (password !== confirmPassword) {
       setPasswordError('Passwords do not match. Please try again.');

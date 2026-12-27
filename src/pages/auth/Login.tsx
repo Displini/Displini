@@ -8,8 +8,6 @@ import { Logo } from '@/components/general/Logo';
 import { GradientText } from '@/components/general/GradientText';
 import { SEO } from '@/components/general/SEO';
 import { animations } from '@/lib/designSystem';
-import { handleApiError, handleSuccess } from '@/lib/errorHandling';
-import { useAuth } from '@/hooks/useAuth';
 
 /**
  * Login Page Component
@@ -23,7 +21,6 @@ import { useAuth } from '@/hooks/useAuth';
  */
 export default function Login() {
   const navigate = useNavigate();
-  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -37,26 +34,9 @@ export default function Login() {
     setError('');
     setHasAttempted(true);
 
-    // Hardcoded login validation
-    const validEmail = 'soulaimanmeskini@gmail.com';
-    const validPassword = 'appeltaart';
-
-    if (email.trim() !== validEmail || password !== validPassword) {
-      setError('Invalid email or password. Please check your credentials and try again.');
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      await login(email, password);
-      handleSuccess('Login successful!');
-      // Force a page reload to ensure auth state is properly recognized by Router
-      window.location.href = '/app/todo';
-    } catch (error) {
-      handleApiError(error, { title: 'Login Failed' });
-      setError('Login failed. Please try again.');
-      setIsLoading(false);
-    }
+    // This branch has no server to check a password. The sign-in that does is in `frontend-todo`.
+    setError('Sign-in is not available yet. Please try again later.');
+    setIsLoading(false);
   };
 
   return (
