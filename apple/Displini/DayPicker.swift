@@ -33,7 +33,7 @@ struct DayPickerButton<Title: View>: View {
                 .datePickerStyle(.graphical)
                 .labelsHidden()
                 // The selected day has white text, which the accent colors are too light for.
-                .tint(Color.brandDark)
+                .tint(Color.brandCalendar)
                 if day != today {
                     Button("Today") {
                         day = today

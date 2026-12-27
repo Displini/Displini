@@ -61,6 +61,8 @@ struct EmojiLibrary: View {
                 ContentUnavailableView.search(text: search)
             }
         }
+        // Starts at the top again. Someone who had scrolled down would look below the few that were found.
+        .id(search.isBlank)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .pageLook()
         .searchable(text: $search, prompt: "Search or type an emoji")

@@ -33,6 +33,8 @@ struct TaskRow: View {
                 Button(action: onSchedule) {
                     Image(systemName: "calendar.badge.plus")
                         .font(.title3)
+                        // The room it has does not grow with the text.
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .foregroundStyle(Color.muted)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())

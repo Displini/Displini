@@ -25,7 +25,7 @@ enum Accent: String, CaseIterable {
     /// Dark enough for small text on a light page, and for white text on top of it.
     var dark: Color { Color(hex: hexes.dark) }
 
-    private var hexes: (color: String, dark: String) {
+    fileprivate var hexes: (color: String, dark: String) {
         switch self {
         case .blue: ("30C4FF", "006AA3")
         case .teal: ("2DD4BF", "187065")
@@ -49,23 +49,41 @@ struct AccentColors {
     let text: Color
     /// Behind white text.
     let dark: Color
+    /// The system's calendar, which uses one colour behind white text and for today's number.
+    let calendar: Color
+
+    private static let nightCard = RGB(hex: "161719") ?? .black
+
+    private static func calendar(_ dark: RGB) -> Color {
+        Color(light: Color(dark), dark: Color(dark.adjusted(towards: .white, contrast: 4, on: nightCard)))
+    }
 
     init(_ accent: Accent) {
         (fill, onFill, dark) = (accent.color, .black, accent.dark)
         text = Color(light: accent.dark, dark: accent.color)
+        calendar = Self.calendar(RGB(hex: accent.hexes.dark) ?? .black)
     }
 
     /// Any colour someone picks. It changes only where it could not be seen or read otherwise.
     init(custom: RGB) {
-        let page = RGB(hex: "F7F7F9") ?? .white, nightCard = RGB(hex: "161719") ?? .black
-        let light = custom.adjusted(towards: .black, contrast: 1.3, on: page)
-        let night = custom.adjusted(towards: .white, contrast: 1.3, on: nightCard)
+        let page = RGB(hex: "F7F7F9") ?? .white, nightCard = Self.nightCard
+        // The empty part of a line or ring is a grey, so a colour that is almost one has to differ more.
+        let light = custom.adjusted(towards: .black, contrast: custom.isGray ? 2.2 : 1.3, on: page)
+        let night = custom.adjusted(towards: .white, contrast: 2.2, on: nightCard)
         let dark = custom.adjusted(towards: .black, contrast: 4.5, on: page)
         fill = Color(light: Color(light), dark: Color(night))
         onFill = Color(light: Color(light.text), dark: Color(night.text))
-        text = Color(light: Color(dark), dark: Color(custom.adjusted(towards: .white, contrast: 4.5, on: nightCard)))
+        // Also the colour of a switch, whose knob is white.
+        let nightText = custom.adjusted(towards: .white, contrast: 4.5, on: nightCard)
+            .adjusted(towards: .black, contrast: 1.4, on: .white)
+        text = Color(light: Color(dark), dark: Color(nightText))
         self.dark = Color(dark)
+        calendar = Self.calendar(dark)
     }
+}
+
+private extension RGB {
+    var isGray: Bool { max(red, green, blue) - min(red, green, blue) < 0.25 }
 }
 
 /// Holds the picked colour. Any view that uses `Color.brand` while it draws follows a change by itself.
@@ -115,6 +133,8 @@ extension Color {
     static var muted: Color { Color("Muted") }
     /// The accent colour behind white text.
     static var brandDark: Color { Theme.shared.colors.dark }
+    /// The accent colour in the system's calendar.
+    static var brandCalendar: Color { Theme.shared.colors.calendar }
 }
 
 extension Color {
