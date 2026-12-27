@@ -10,6 +10,8 @@ struct TaskRow: View {
     @Binding var editor: EditorRequest?
     /// Adds "Move to Today" to the menu.
     var onMoveToToday: (() -> Void)?
+    /// Shows a button to give it a day.
+    var onSchedule: (() -> Void)?
     @State private var confirmsDelete = false
 
     private var isDone: Bool { task.isCompleted(on: day) }
@@ -26,6 +28,19 @@ struct TaskRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Opens the task")
+
+            if let onSchedule, !isDone {
+                Button(action: onSchedule) {
+                    Image(systemName: "calendar.badge.plus")
+                        .font(.title3)
+                        .foregroundStyle(Color.muted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, -12)
+                .accessibilityLabel("Schedule \(task.title)")
+            }
 
             Button { toggle() } label: {
                 CheckMark(isDone: isDone)

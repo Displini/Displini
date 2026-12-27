@@ -81,6 +81,24 @@ enum CardLayout {
     #endif
 }
 
+/// How far something is, as a ring.
+struct ProgressRing: View {
+    let fraction: Double
+    let width: Double
+
+    var body: some View {
+        ZStack {
+            Circle().inset(by: width / 2).stroke(Color("Track"), lineWidth: width)
+            if fraction > 0 {
+                Circle().inset(by: width / 2).trim(from: 0, to: fraction)
+                    .stroke(Color.brand, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// How far a goal is. The bar fills up when it comes on screen, and again with each step.
 struct ProgressLine: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -1,8 +1,10 @@
+import DispliniKit
 import SwiftUI
 
 /// The colour of buttons, rings and the timeline, picked in Settings.
 ///
-/// Black text has to stay readable on each of them, because buttons use it.
+/// Black text has to stay readable on each of these, because buttons use it. Someone can also pick a colour of
+/// their own, see `AccentColors`.
 enum Accent: String, CaseIterable {
     case blue, teal, green, yellow, orange, red, pink, purple
 
@@ -37,38 +39,86 @@ enum Accent: String, CaseIterable {
     }
 }
 
+/// The accent colour in each place it is used.
+struct AccentColors {
+    /// Buttons, rings and the timeline.
+    let fill: Color
+    /// Text and symbols on `fill`.
+    let onFill: Color
+    /// Text on a page or card.
+    let text: Color
+    /// Behind white text.
+    let dark: Color
+
+    init(_ accent: Accent) {
+        (fill, onFill, dark) = (accent.color, .black, accent.dark)
+        text = Color(light: accent.dark, dark: accent.color)
+    }
+
+    /// Any colour someone picks. It changes only where it could not be seen or read otherwise.
+    init(custom: RGB) {
+        let page = RGB(hex: "F7F7F9") ?? .white, nightCard = RGB(hex: "161719") ?? .black
+        let light = custom.adjusted(towards: .black, contrast: 1.3, on: page)
+        let night = custom.adjusted(towards: .white, contrast: 1.3, on: nightCard)
+        let dark = custom.adjusted(towards: .black, contrast: 4.5, on: page)
+        fill = Color(light: Color(light), dark: Color(night))
+        onFill = Color(light: Color(light.text), dark: Color(night.text))
+        text = Color(light: Color(dark), dark: Color(custom.adjusted(towards: .white, contrast: 4.5, on: nightCard)))
+        self.dark = Color(dark)
+    }
+}
+
 /// Holds the picked colour. Any view that uses `Color.brand` while it draws follows a change by itself.
 @MainActor
 @Observable
 final class Theme {
     static let shared = Theme()
 
-    var accent = Accent.blue {
-        didSet { UserDefaults.standard.set(accent.rawValue, forKey: Setting.accent) }
-    }
+    /// The name of an `Accent`, or the six digits of someone's own colour.
+    private(set) var choice = Accent.blue.rawValue
+    private(set) var colors = AccentColors(.blue)
+
+    /// Set only for someone's own colour.
+    var customHex: String? { Accent(rawValue: choice) == nil ? choice : nil }
 
     private init() { reload() }
 
+    func pick(_ accent: Accent) { save(accent.rawValue) }
+    func pick(customHex: String) { save(customHex) }
+
+    private func save(_ new: String) {
+        UserDefaults.standard.set(new, forKey: Setting.accent)
+        reload()
+    }
+
     /// Reads the setting again, after the settings were reset.
     func reload() {
-        let saved = Accent(rawValue: UserDefaults.standard.string(forKey: Setting.accent) ?? "") ?? .blue
-        if saved != accent { accent = saved }
+        let saved = UserDefaults.standard.string(forKey: Setting.accent) ?? ""
+        if let custom = RGB(hex: saved) {
+            (choice, colors) = (saved, AccentColors(custom: custom))
+        } else {
+            let accent = Accent(rawValue: saved) ?? .blue
+            (choice, colors) = (accent.rawValue, AccentColors(accent))
+        }
     }
 }
 
 @MainActor
 extension Color {
     /// The picked accent colour. Use it instead of `accentColor`, which is always the app's own blue.
-    static var brand: Color { Theme.shared.accent.color }
+    static var brand: Color { Theme.shared.colors.fill }
+    /// Text and symbols on `brand`.
+    static var onBrand: Color { Theme.shared.colors.onFill }
     /// The accent colour for text on a page or card.
-    static var brandText: Color {
-        let accent = Theme.shared.accent
-        return Color(light: accent.dark, dark: accent.color)
-    }
+    static var brandText: Color { Theme.shared.colors.text }
     /// For less important text. The system's own grey is only 3.4 to 1 on a white card.
     static var muted: Color { Color("Muted") }
     /// The accent colour behind white text.
-    static var brandDark: Color { Theme.shared.accent.dark }
+    static var brandDark: Color { Theme.shared.colors.dark }
+}
+
+extension Color {
+    init(_ rgb: RGB) { self.init(red: rgb.red, green: rgb.green, blue: rgb.blue) }
 }
 
 private extension Color {
@@ -90,7 +140,7 @@ struct BrandButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .fontWeight(.semibold)
-            .foregroundStyle(.black)
+            .foregroundStyle(Color.onBrand)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(Color.brand, in: .rect(cornerRadius: 8, style: .continuous))

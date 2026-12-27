@@ -40,7 +40,11 @@ struct DayView: View {
             // With sleep times there is always a day to show, from waking up to going to bed.
             if tasks.isEmpty && events.isEmpty && items.isEmpty && !showsSleep {
                 VStack(spacing: 0) {
-                    DayHeader(day: day).padding([.horizontal, .top], 12)
+                    VStack(alignment: .leading, spacing: 0) {
+                        DayHeader(day: day)
+                        AllDayGrid(day: day, tasks: [], events: [], items: [], editor: $editor)
+                    }
+                    .padding([.horizontal, .top], 12)
                     ContentUnavailableView {
                         Label("Nothing planned", systemImage: "checklist")
                     } description: {
@@ -104,7 +108,7 @@ struct DayView: View {
         return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    DayHeader(day: day).padding(.bottom, 16)
+                    DayHeader(day: day)
                     if tasks.isEmpty && events.isEmpty && items.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Nothing planned").font(.headline)
@@ -112,13 +116,9 @@ struct DayView: View {
                         }
                         .padding(.bottom, 16)
                     }
-                    if !allDayTasks.isEmpty || !allDayEvents.isEmpty || !allDayItems.isEmpty {
-                        Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
-                        ForEach(allDayEvents) { EventRow(event: $0) }
-                        ForEach(allDayItems) { TrackerRow(item: $0, day: day) }
-                        ForEach(allDayTasks) { TaskRow(task: $0, day: day, editor: $editor) }
-                        Divider().padding(.vertical, 16)
-                    }
+                    AllDayGrid(
+                        day: day, tasks: allDayTasks, events: allDayEvents, items: allDayItems, editor: $editor
+                    )
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         TimelineRowView(
                             row: row,
@@ -281,7 +281,7 @@ struct DayTitle: View {
         .minimumScaleFactor(0.7)
         .contentTransition(.opacity)
         .animation(.smooth(duration: 0.2), value: day)
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .frame(minHeight: 44)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)

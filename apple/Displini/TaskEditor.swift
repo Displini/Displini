@@ -58,15 +58,15 @@ struct TaskEditor: View {
             existing = nil
             occurrence = nil
             draft.hasDay = false
-        case .edit(let task, let day):
+        case .edit(let task, _), .schedule(let task):
             existing = task
-            occurrence = day
+            if case .edit(_, let day) = request { occurrence = day } else { occurrence = nil }
             draft.title = task.title
             draft.emoji = task.emoji
             draft.colorHex = task.colorHex
             draft.notes = task.notes
             draft.isImportant = task.isImportant
-            draft.hasDay = task.day != nil
+            draft.hasDay = task.day != nil || request.isScheduling
             draft.date = (task.day ?? DayKey(Date())).date()
             draft.isAllDay = task.day != nil && task.startMinute == nil
             if let start = task.startMinute { draft.start = TimeText.date(at: start) }
@@ -74,7 +74,7 @@ struct TaskEditor: View {
             draft.alert = task.alertMinutesBefore
             draft.repeatRule = task.repeatRule
             draft.checklist = task.checklist
-            draft.checked = Set(task.checklist.filter { task.isChecked($0, on: day) }.map(\.id))
+            draft.checked = Set(task.checklist.filter { task.isChecked($0, on: occurrence) }.map(\.id))
         }
         _draft = State(initialValue: draft)
     }
@@ -86,6 +86,9 @@ struct TaskEditor: View {
                     titleRow
                     if picksLook {
                         EmojiGrid(choices: Self.emojis, selection: $draft.emoji)
+                        NavigationLink("All emojis") {
+                            EmojiLibrary(suggestions: Self.emojis, selection: $draft.emoji)
+                        }
                         PalettePicker("Color", selection: $draft.colorHex)
                     }
                 }

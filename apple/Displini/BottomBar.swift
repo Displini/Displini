@@ -49,7 +49,7 @@ struct BottomBar: View {
             Button(action: onAdd) {
                 Image(systemName: "plus")
                     .font(.title2.weight(.bold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Color.onBrand)
                     .frame(width: isLow ? 40 : 52, height: isLow ? 40 : 52)
                     .background(Color.brand, in: .circle)
             }

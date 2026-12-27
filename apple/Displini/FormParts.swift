@@ -4,19 +4,23 @@ import SwiftUI
 
 // Form fields that the task editor and the trackers share.
 
+/// The icon of something, which opens all emojis.
 struct EmojiPicker: View {
+    /// The ones that fit best, shown first.
     let choices: [String]
     @Binding var selection: String
 
     var body: some View {
-        Picker("Icon", selection: $selection) {
-            // Keeps an icon that is not in the list, so opening an editor never changes it.
-            ForEach(choices.contains(selection) ? choices : [selection] + choices, id: \.self) { Text($0).tag($0) }
+        NavigationLink {
+            EmojiLibrary(suggestions: choices, selection: $selection)
+        } label: {
+            LabeledContent("Icon") { Text(selection).font(.title3) }
         }
+        .accessibilityIdentifier("icon")
     }
 }
 
-/// All icons at once, for a form that opens them on request.
+/// The icons that are used most, for a form that opens them on request.
 struct EmojiGrid: View {
     let choices: [String]
     @Binding var selection: String
@@ -106,7 +110,7 @@ struct DurationPicker: View {
             .font(.subheadline.weight(.medium))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .foregroundStyle(isOn ? Color.black : Color.primary)
+            .foregroundStyle(isOn ? Color.onBrand : Color.primary)
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, minHeight: 36)
             .background {
@@ -122,7 +126,6 @@ struct DurationPicker: View {
 struct PalettePicker: View {
     private let title: LocalizedStringKey
     @Binding private var selection: String
-    @Environment(\.dynamicTypeSize) private var size
 
     init(_ title: LocalizedStringKey, selection: Binding<String>) {
         self.title = title
@@ -130,13 +133,13 @@ struct PalettePicker: View {
     }
 
     var body: some View {
-        // Next to large text there is no room for the colors.
-        let layout = size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
-        layout {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title)
-            if !size.isAccessibilitySize { Spacer() }
-            HStack { circles }
+            HStack(spacing: 0) {
+                circles
+                OwnColorWell(hex: $selection, isSelected: !Color.taskPalette.contains(selection))
+                    .frame(maxWidth: .infinity)
+            }
         }
     }
 
@@ -150,13 +153,36 @@ struct PalettePicker: View {
                     .fill(Color(hex: hex))
                     .frame(width: 24, height: 24)
                     .overlay { Circle().stroke(.primary, lineWidth: hex == selection ? 2 : 0).padding(-4) }
-                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
             .accessibilityAddTraits(hex == selection ? .isSelected : [])
         }
+    }
+}
+
+/// Opens the system's colour wheel, for any colour that is not in the row before it.
+struct OwnColorWell: View {
+    @Environment(\.self) private var environment
+    @Binding var hex: String
+    let isSelected: Bool
+
+    var body: some View {
+        ColorPicker("Own color", selection: Binding(
+            get: { Color(hex: hex) },
+            set: { new in
+                let color = new.resolve(in: environment)
+                hex = RGB(red: Double(color.red), green: Double(color.green), blue: Double(color.blue)).hex
+            }
+        ), supportsOpacity: false)
+        .labelsHidden()
+        .overlay {
+            Circle().stroke(.primary, lineWidth: isSelected ? 2 : 0).padding(-3).allowsHitTesting(false)
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("ownColor")
     }
 }
 
@@ -198,7 +224,7 @@ struct WeekdayPicker: View {
                 } label: {
                     Text(day.date().formatted(.dateTime.weekday(.narrow)))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isOn ? Color.black : Color.primary)
+                        .foregroundStyle(isOn ? Color.onBrand : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background(isOn ? Color.brand : Color("Track"), in: .circle)
                         .contentShape(Rectangle())

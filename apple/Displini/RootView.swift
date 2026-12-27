@@ -9,12 +9,18 @@ enum EditorRequest: Identifiable {
     case newReminder
     /// `day` is the day a repeating task was opened from.
     case edit(PlannerTask, day: DayKey?)
+    /// Opens a reminder to give it a day.
+    case schedule(PlannerTask)
+
+    var isScheduling: Bool {
+        if case .schedule = self { true } else { false }
+    }
 
     var id: String {
         switch self {
         case .newTask: "task"
         case .newReminder: "reminder"
-        case .edit(let task, _): task.id.uuidString
+        case .edit(let task, _), .schedule(let task): task.id.uuidString
         }
     }
 }

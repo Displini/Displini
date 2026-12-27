@@ -109,11 +109,25 @@ private struct MedicationEditor: View {
     }
 
     @Bindable var medication: Medication
+    @Environment(DaySelection.self) private var selection
     @State private var alertsAreOff = false
+    /// Someone who adds their medication has mostly taken it already that day.
+    @State private var isTakenToday = true
+
+    /// What new medication should have been taken by now. Later doses stay open, because they still have to come.
+    private var dueDoses: [Int?] {
+        guard medication.modelContext == nil else { return [] }
+        let now = TimeText.minute(of: Date())
+        return medication.doses(on: selection.today).filter { ($0 ?? 0) <= now }
+    }
 
     var body: some View {
+        let due = dueDoses
         RecordEditor("Medication", record: medication, canSave: !medication.name.isBlank,
                      wantsAlerts: medication.hasAlerts && !medication.times.isEmpty) {
+            guard isTakenToday else { return }
+            for dose in due { medication.setTaken(true, dose, on: selection.today) }
+        } fields: {
             Section {
                 TextField("Name, such as Vitamin D", text: $medication.name)
                     .accessibilityIdentifier("medicationName")
@@ -138,6 +152,7 @@ private struct MedicationEditor: View {
                     Toggle("Alerts", isOn: $medication.hasAlerts)
                 }
                 Toggle("Active", isOn: $medication.isActive)
+                if !due.isEmpty { Toggle("Already taken today", isOn: $isTakenToday) }
             } footer: {
                 if alertsAreOff && medication.hasAlerts { AlertsOffNote() }
             }

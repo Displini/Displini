@@ -37,7 +37,7 @@ final class PlannerUITests: XCTestCase {
         capture("4-reminders")
 
         // Opens the row, not its tick box.
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Buy milk' AND NOT label BEGINSWITH 'Mark'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Buy milk' AND NOT label BEGINSWITH 'Mark' AND NOT label BEGINSWITH 'Schedule'")).firstMatch.tap()
         let schedule = app.switches["Schedule"].firstMatch
         XCTAssertTrue(schedule.waitForExistence(timeout: 5))
         turnOn(schedule)
@@ -48,6 +48,69 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForNonExistence(timeout: 5))
         openTab("To Do", in: app)
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
+    }
+
+    func testAllDayTaskIsTickedOffByItsIcon() {
+        let app = launchEmpty()
+        app.buttons["addButton"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Call mom")
+        tapWhenStill(app.buttons["iconAndColor"].firstMatch)
+        tapWhenStill(app.buttons["All emojis"].firstMatch)
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("lobster")
+        tapWhenStill(app.buttons["lobster"].firstMatch)
+        XCTAssertTrue(app.buttons["iconAndColor"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["iconAndColor"].firstMatch.value as? String, "🦞")
+        app.buttons["iconAndColor"].firstMatch.tap()
+        let allDay = app.switches["All day"].firstMatch
+        scroll(to: allDay, in: app)
+        turnOn(allDay)
+        app.buttons["Save"].firstMatch.tap()
+
+        let icon = app.buttons["Mark Call mom as done"].firstMatch
+        XCTAssertTrue(icon.waitForExistence(timeout: 5))
+        capture("29-all-day")
+        icon.tap()
+        XCTAssertTrue(app.buttons["Mark Call mom as not done"].firstMatch.waitForExistence(timeout: 5))
+        // The name below the icon opens it.
+        app.buttons["Edit Call mom"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 5))
+    }
+
+    func testReminderIsScheduledFromItsButton() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Book hotel\n")
+        tapWhenStill(app.buttons["Schedule Book hotel"].firstMatch)
+        let schedule = app.switches["Schedule"].firstMatch
+        XCTAssertTrue(schedule.waitForExistence(timeout: 5))
+        XCTAssertEqual(schedule.value as? String, "1")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark Book hotel as done"].waitForNonExistence(timeout: 5))
+        tapWhenStill(app.buttons["Scheduled (1)"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Book hotel as done"].waitForExistence(timeout: 5))
+        capture("30-scheduled")
+    }
+
+    func testCalendarShowsOneDay() {
+        let app = launchEmpty()
+        addTask("Dentist", in: app)
+        openTab("Calendar", in: app)
+        tapWhenStill(app.buttons["Day"].firstMatch)
+        XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForExistence(timeout: 5))
+        capture("31-calendar-day")
+        app.buttons["Next day"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Previous day"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testNewTaskKeepsItsIconFlagAndLength() {
@@ -280,6 +343,14 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Vitamin D")
+        // Early in the morning the dose of 8:00 still has to come, so there is nothing to ask.
+        let taken = app.switches["Already taken today"].firstMatch
+        if taken.exists {
+            XCTAssertEqual(taken.value as? String, "1", "New medication should start as taken")
+            scroll(to: taken, in: app)
+            turnOn(taken)
+            XCTAssertEqual(taken.value as? String, "0")
+        }
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.switches.matching(NSPredicate(format: "label CONTAINS 'Vitamin D'")).firstMatch
             .waitForExistence(timeout: 5))

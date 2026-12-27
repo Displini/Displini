@@ -31,7 +31,7 @@ struct SettingsView: View {
 
     var body: some View {
         CardForm {
-            Section("Colors") {
+            Section {
                 Picker("Appearance", selection: $appearance) {
                     Text("Automatic").tag(Appearance.system)
                     Text("Light").tag(Appearance.light)
@@ -39,6 +39,10 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 AccentPicker()
+            } header: {
+                Text("Colors")
+            } footer: {
+                Text("The accent color is used for the timeline, the + button and the rings. The last circle opens all colors.")
             }
             Section {
                 AppIconPicker()
@@ -173,17 +177,18 @@ struct SettingsView: View {
     }
 }
 
-/// Picks the app's accent colour.
+/// Picks the app's accent colour: one of the ready-made ones, or any other from the colour wheel.
 private struct AccentPicker: View {
     var body: some View {
+        let theme = Theme.shared
         VStack(alignment: .leading, spacing: 4) {
             Text("Accent color")
             HStack(spacing: 0) {
                 ForEach(Accent.allCases, id: \.self) { accent in
-                    let isSelected = accent == Theme.shared.accent
+                    let isSelected = accent.rawValue == theme.choice
                     Button {
                         Haptics.play(.selection)
-                        Theme.shared.accent = accent
+                        theme.pick(accent)
                     } label: {
                         Circle()
                             .fill(accent.color)
@@ -201,6 +206,11 @@ private struct AccentPicker: View {
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                     .accessibilityIdentifier("accent-\(accent.rawValue)")
                 }
+                OwnColorWell(
+                    hex: Binding(get: { theme.customHex ?? "30C4FF" }, set: { theme.pick(customHex: $0) }),
+                    isSelected: theme.customHex != nil
+                )
+                .frame(maxWidth: .infinity, minHeight: 44)
             }
         }
     }

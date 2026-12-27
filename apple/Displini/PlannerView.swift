@@ -78,7 +78,9 @@ struct PlannerView: View {
 
     /// The menu, the day and the way back to today in one row.
     private var topRow: some View {
-        DayTitle(day: selection.day)
+        DayPickerButton(day: Bindable(selection).day, today: selection.today) { DayTitle(day: selection.day) }
+            .accessibilityIdentifier("dayTitle")
+            .frame(maxWidth: .infinity)
             // Clear of the buttons on both sides.
             .padding(.horizontal, 60)
             .overlay(alignment: .topLeading) {
