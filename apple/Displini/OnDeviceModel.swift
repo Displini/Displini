@@ -24,7 +24,7 @@ final class OnDeviceModel {
         case planDay, review, agenda, freeTime, tracker, priorities
         /// The answer to "When is…?", for a title from the planner.
         case time
-        case left, missed, wasDone, quietestDay, busiestDay, makeRoom, help
+        case left, next, missed, wasDone, quietestDay, busiestDay, makeRoom, help
         /// The person answered the suggestions with "yes" or "no".
         case accept, dismiss
     }
@@ -84,6 +84,7 @@ final class OnDeviceModel {
         case .time: ReadyAnswers(now: snapshot.now, isDutch: false) { _ in "" }.times(of: question, in: snapshot) == nil ? nil : .time
         case .planDay: .planDay
         case .left: .left
+        case .next: .next
         case .missed: .missed
         case .wasDone: ReadyAnswers(now: snapshot.now, isDutch: false) { _ in "" }.wasDone(question, in: snapshot) == nil ? nil : .wasDone
         case .quietestDay: .quietestDay
@@ -149,9 +150,11 @@ final class OnDeviceModel {
             default: break
             }
         // The rest never gets here, because `clearReply` has it.
-        case nil, .review, .agenda, .freeTime, .tracker, .priorities, .planDay, .left, .missed, .quietestDay, .busiestDay, .makeRoom, .help: break
+        case nil, .review, .agenda, .freeTime, .tracker, .priorities, .planDay, .left, .next, .missed, .quietestDay, .busiestDay, .makeRoom, .help: break
         }
-        let goal = try await sort(question, history: history)
+        var goal = try await sort(question, history: history)
+        // "Groceries: check!" is no question, so telling what is planned is no answer.
+        if goal == .askAboutPlanner, !SpokenGoal.isQuestion(question) { goal = try await sortStatement(question) }
         let isQuestion = spoken == .question || spoken == .time
         switch goal {
         case .logWater where isQuestion: return .askAboutPlanner
@@ -192,6 +195,34 @@ final class OnDeviceModel {
         return try await session.respond(
             to: prompt, generating: GeneratedGoal.self, options: GenerationOptions(temperature: 0)
         ).content.goal
+    }
+
+    @available(iOS 26, macOS 26, *)
+    private func sortStatement(_ text: String) async throws -> Goal {
+        let session = LanguageModelSession(instructions: """
+            Someone tells their day planner app something. Choose what the app should do. Examples:
+            "Dad's birthday 3 June" addTask
+            "Ik wil meer lezen" addTask
+            "The report is finally sent" finishTask
+            "Was: gedaan!" finishTask
+            "Heb met de huisarts gebeld" finishTask
+            "We are not going to the museum" deleteTask
+            "Het feest gaat niet door" deleteTask
+            "The museum is better on Sunday" moveTask
+            "I'm so tired" chat
+            "Tell me about my week" showPlanner
+            """)
+        let goal = try await session.respond(
+            to: "They say: \"\(text)\"", generating: GeneratedStatement.self, options: GenerationOptions(temperature: 0)
+        ).content.goal
+        return switch goal {
+        case .addTask: .addTask
+        case .finishTask: .finishTask
+        case .deleteTask: .deleteTask
+        case .moveTask: .moveTask
+        case .chat: .chat
+        case .showPlanner: .askAboutPlanner
+        }
     }
 
     // MARK: Answers
@@ -244,8 +275,9 @@ final class OnDeviceModel {
         var parts: [String] = []
         if let planner { parts.append("Their planner:\n\(planner)") }
         if !history.isEmpty { parts.append("Earlier in this conversation:\n\(history.joined(separator: "\n"))") }
-        // Without a planner the message goes in as it is, or the model translates "They say" as well.
-        parts.append(planner == nil ? question : "They say: \"\(question)\"\n\nAnswer in \(language).")
+        // Otherwise the model translates "They say" as well.
+        let isTranslation = ["translate", "vertaal"].contains { question.lowercased().hasPrefix($0) }
+        parts.append(isTranslation ? question : "They say: \"\(question)\"\n\nAnswer in \(language).")
 
         var text = ""
         let options = GenerationOptions(temperature: 0.3, maximumResponseTokens: 400)
@@ -408,6 +440,18 @@ private enum Goal {
 @Generable
 private struct GeneratedGoal {
     var goal: Goal
+}
+
+@available(iOS 26, macOS 26, *)
+@Generable
+private enum StatementGoal {
+    case addTask, finishTask, deleteTask, moveTask, chat, showPlanner
+}
+
+@available(iOS 26, macOS 26, *)
+@Generable
+private struct GeneratedStatement {
+    var goal: StatementGoal
 }
 
 @available(iOS 26, macOS 26, *)

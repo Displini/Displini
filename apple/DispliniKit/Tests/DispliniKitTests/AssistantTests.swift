@@ -66,7 +66,7 @@ struct SpokenTimeTests {
         ("Dinner with my parents on Sunday at 6", 1080), ("Eten met Sam vanavond om 8 uur", 1200), ("Gym tomorrow at five", 1020),
         ("Wekker om 5 uur 's ochtends", 300), ("Breakfast at 8", 480), ("Uit eten om half 7", 1110),
         ("Drinks with colleagues on Thursday, 8ish", 1200), ("Lunch around 1", 780), ("Borrel rond een uur of 9", 1260),
-        ("Swap the gym to 7 in the evening", 1140),
+        ("Swap the gym to 7 in the evening", 1140), ("Bring the groceries forward to 3", 900),
     ])
     func readsTimesTheWayPeopleSayThem(text: String, minute: Int) {
         #expect(read(text).times == [minute])
@@ -167,7 +167,11 @@ struct SpokenGoalTests {
         ("Can I squeeze in a nap this afternoon?", .freeTime), ("Zijn er nog dingen van vorige week blijven liggen?", .missed),
         ("What did I miss?", .missed), ("How long is the gym going to take?", .time), ("Swap the gym to 7 in the evening", .move),
         ("Kan de pianoles een dag later?", .move), ("Groceries can wait until Wednesday", .move), ("Give me three ideas for a rainy Sunday", .advice),
-        ("Haal de verjaardagskaart maar van de lijst", .delete),
+        ("Haal de verjaardagskaart maar van de lijst", .delete), ("Hoe ziet mijn dag eruit?", .agenda), ("What's next?", .next),
+        ("Wat stond er nog open van vrijdag?", .missed), ("How many steps to go?", .tracker), ("Bring the groceries forward to 3", .move),
+        ("Every other thing aside, I want to read 20 minutes daily", .add), ("Skip piano this week", .delete),
+        ("Ik ga morgen toch niet sporten", .delete), ("Groceries: check!", .finish), ("Heb de bank gesproken", .finish),
+        ("Kan ik vanavond nog ergens een uurtje studeren kwijt?", .freeTime), ("Run me through my Friday", .agenda),
     ])
     func findsMoreGoals(text: String, goal: SpokenGoal) {
         #expect(SpokenGoal(text) == goal)
@@ -241,6 +245,11 @@ struct ReadyAnswersTests {
         #expect(answers(isDutch: false).wasDone("Did I call mom?", in: state) == nil)
     }
 
+    @Test func tellsWhatIsNext() {
+        let state = PlannerSnapshot(now: WallTime(day: today, minute: 605), selected: today, days: [empty, gym])
+        #expect(answers(isDutch: false).next(in: state) == "Tomorrow:\n• 18:00  Gym")
+    }
+
     @Test func findsTheQuietestDay() {
         #expect(answers(isDutch: false).compare([gym, empty], quietest: true) == "You have nothing planned yet on:\n• Wednesday 30 December")
         #expect(answers(isDutch: true).compare([gym, empty], quietest: false) == "Morgen is de drukste van de komende 7 dagen:\n• 18:00  Gym")
@@ -278,6 +287,7 @@ struct ReadyAnswersTests {
         #expect(SpokenGoal.isAboutPlanner("What is the capital of Australia?", titles: ["Gym"]) == false)
         #expect(SpokenGoal.isAboutPlanner("What time is the gym?", titles: ["Gym"]) == true)
         #expect(SpokenGoal.isAboutPlanner("How do I learn faster?", titles: ["Gym"]) == false)
+        #expect(SpokenGoal.isAboutPlanner("What should I wear to a job interview?", titles: ["Gym"]) == false)
         #expect(SpokenGoal.isAboutPlanner("Did I forget anything?", titles: ["Gym"]) == nil)
     }
 }
