@@ -18,14 +18,24 @@ enum Haptics {
         case warning
     }
 
+    #if os(iOS)
+    // Kept, because a new one still has to wake up the motor, and then comes too late.
+    private static let selection = UISelectionFeedbackGenerator()
+    private static let impact = UIImpactFeedbackGenerator(style: .light)
+    private static let notification = UINotificationFeedbackGenerator()
+    #endif
+
     static func play(_ feedback: Feedback) {
         #if os(iOS)
         guard UserDefaults.standard.bool(forKey: Setting.haptics) else { return }
         switch feedback {
-        case .selection: UISelectionFeedbackGenerator().selectionChanged()
-        case .tap: UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
-        case .warning: UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        case .selection:
+            selection.selectionChanged()
+            // More often comes right after, such as while dragging a task.
+            selection.prepare()
+        case .tap: impact.impactOccurred()
+        case .success: notification.notificationOccurred(.success)
+        case .warning: notification.notificationOccurred(.warning)
         }
         #endif
     }

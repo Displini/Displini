@@ -104,7 +104,7 @@ struct RootView: View {
                 add: add,
                 show: { animatedSection.wrappedValue = $0 },
                 moveDay: { days in
-                    withAnimation(.smooth(duration: 0.25)) {
+                    withAnimation(.move) {
                         selection.day = days.map { selection.day.adding(days: $0) } ?? selection.today
                     }
                 },
@@ -112,7 +112,7 @@ struct RootView: View {
             ))
         #endif
             .monospacedDigit()
-            .transaction { if reduceMotion { $0.animation = nil } }
+            .calmsMotion()
             // The darker shade, because this also colors the text of buttons.
             .tint(Color.brandText)
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))
@@ -162,7 +162,7 @@ struct RootView: View {
         }
         .onChange(of: section) {
             guard !isSwiping else { return }
-            withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { pagePosition.scrollTo(id: section) }
+            withAnimation(reduceMotion ? nil : .move) { pagePosition.scrollTo(id: section) }
         }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { _ in pagePosition.scrollTo(id: section) }
         #else
@@ -183,7 +183,7 @@ struct RootView: View {
     }
 
     private var animatedSection: Binding<AppSection> {
-        $section.animation(reduceMotion ? nil : .smooth(duration: 0.35))
+        $section.animation(reduceMotion ? nil : .move)
     }
 
     private func hideKeyboard() {

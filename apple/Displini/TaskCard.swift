@@ -20,25 +20,7 @@ struct TaskCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 4) {
-                Button(action: toggle) {
-                    HStack(alignment: .top, spacing: 12) {
-                        // Without it, a title in large text has room for its words.
-                        if !size.isAccessibilitySize {
-                            EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
-                        }
-                        details
-                        Spacer(minLength: 0)
-                        CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
-                .accessibilityValue(time)
-                .accessibilityAction(named: "Move earlier") { step(later: false) }
-                .accessibilityAction(named: "Move later") { step(later: true) }
-                .accessibilityAction(named: "Edit") { edit() }
-                .accessibilityAction(named: "Delete") { delete() }
+                doneButton
 
                 #if os(macOS)
                 Button { edit() } label: {
@@ -69,10 +51,33 @@ struct TaskCard: View {
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
     }
 
+    private var doneButton: some View {
+        Button(action: toggle) {
+            HStack(alignment: .top, spacing: 12) {
+                // Without it, a title in large text has room for its words.
+                if !size.isAccessibilitySize {
+                    EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                }
+                details
+                Spacer(minLength: 0)
+                CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressCard)
+        .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
+        .accessibilityValue(time)
+        .modifier(SpokenDetails(facts: facts, notes: task.notes))
+        .accessibilityAction(named: "Move earlier") { step(later: false) }
+        .accessibilityAction(named: "Move later") { step(later: true) }
+        .accessibilityAction(named: "Edit") { edit() }
+        .accessibilityAction(named: "Delete") { delete() }
+    }
+
     private func edit() { editor = .edit(task, day: day) }
 
     private func delete() {
-        if task.repeatRule == nil { withAnimation(.snappy) { context.remove(task) } } else { confirmsDelete = true }
+        if task.repeatRule == nil { withAnimation(.feedback) { context.remove(task) } } else { confirmsDelete = true }
     }
 
     private var details: some View {
@@ -93,22 +98,16 @@ struct TaskCard: View {
             if !task.notes.isEmpty {
                 Text(task.notes).font(.footnote).foregroundStyle(Color.muted).lineLimit(2)
             }
-            HStack(spacing: 8) {
-                if task.isImportant {
-                    Image(systemName: "flag.fill").foregroundStyle(.red).accessibilityLabel("Important")
+            if !facts.isEmpty {
+                HStack(spacing: 8) {
+                    if task.isImportant { Image(systemName: "flag.fill").foregroundStyle(.red) }
+                    if task.alertMinutesBefore != nil { Image(systemName: "bell.fill") }
+                    if task.repeatRule != nil { Image(systemName: "repeat") }
+                    if overlapsEarlier { Label("Overlaps", systemImage: "exclamationmark.triangle") }
                 }
-                if task.alertMinutesBefore != nil {
-                    Image(systemName: "bell.fill").accessibilityLabel("Alert on")
-                }
-                if task.repeatRule != nil {
-                    Image(systemName: "repeat").accessibilityLabel("Repeats")
-                }
-                if overlapsEarlier {
-                    Label("Overlaps", systemImage: "exclamationmark.triangle")
-                }
+                .font(.caption)
+                .foregroundStyle(Color.muted)
             }
-            .font(.caption)
-            .foregroundStyle(Color.muted)
         }
         .multilineTextAlignment(.leading)
     }
@@ -131,6 +130,16 @@ struct TaskCard: View {
         .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
     }
 
+    /// What the small symbols say, for VoiceOver.
+    private var facts: String {
+        var facts: [String] = []
+        if task.isImportant { facts.append(String(localized: "Important")) }
+        if task.alertMinutesBefore != nil { facts.append(String(localized: "Alert on")) }
+        if task.repeatRule != nil { facts.append(String(localized: "Repeats")) }
+        if overlapsEarlier { facts.append(String(localized: "Overlaps")) }
+        return facts.joined(separator: ", ")
+    }
+
     private var time: String {
         task.timelineItem.map { "\(TimeText.clock($0.start)) – \(TimeText.clock($0.end))" } ?? ""
     }
@@ -145,6 +154,20 @@ struct TaskCard: View {
         Haptics.play(isDone ? .selection : .success)
         withAnimation(.feedback) { task.setCompleted(!isDone, on: day) }
         context.saveNow()
+    }
+}
+
+/// What VoiceOver says about a task when someone asks for more.
+private struct SpokenDetails: ViewModifier {
+    let facts: String
+    let notes: String
+
+    func body(content: Content) -> some View {
+        let details: Text? = facts.isEmpty ? nil : Text(facts)
+        let notes: Text? = notes.isEmpty ? nil : Text(notes)
+        content
+            .accessibilityCustomContent(AccessibilityCustomContentKey("Details"), details)
+            .accessibilityCustomContent(AccessibilityCustomContentKey("Notes"), notes)
     }
 }
 

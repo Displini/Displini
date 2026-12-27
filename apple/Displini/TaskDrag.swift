@@ -189,7 +189,7 @@ private struct TaskDropArea: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay { if drag.isActive { DragHours(drag: drag, blocks: blocks).transition(.opacity) } }
-            .animation(.easeOut(duration: 0.15), value: drag.isActive)
+            .animation(.feedback, value: drag.isActive)
             .coordinateSpace(.named(Self.space))
             #if os(iOS)
             .onDrop(of: [.data], delegate: TaskDropDelegate(drag: drag))
@@ -311,9 +311,14 @@ private struct DragHours: View {
             // Also covers the timeline behind the bottom bar.
             .ignoresSafeArea(edges: .bottom)
             .task {
+                let clock = ContinuousClock()
+                var last = clock.now
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(16))
-                    drag.scrollNearEdge(height: space.size.height, seconds: 0.016)
+                    try? await Task.sleep(for: .milliseconds(8))
+                    // The real time, so that a busy moment doesn't slow the scrolling down.
+                    let now = clock.now
+                    drag.scrollNearEdge(height: space.size.height, seconds: min(0.05, (now - last) / .seconds(1)))
+                    last = now
                 }
             }
         }

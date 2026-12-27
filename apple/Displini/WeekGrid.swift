@@ -101,13 +101,14 @@ struct WeekGrid: View {
                             .padding(.horizontal, 8)
                             .frame(minHeight: 32)
                             .background(item.color.opacity(0.4), in: .rect(cornerRadius: 8))
+                            .padding(.vertical, 6)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                 }
             }
             .padding(.horizontal)
-            .padding(.vertical, 8)
+            .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
         .keepsSwipesFromTabs()
@@ -134,7 +135,7 @@ struct WeekGrid: View {
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
         .accessibilityValue("\((items[day] ?? []).count) planned")
         .accessibilityHint("Opens the day")
@@ -213,7 +214,7 @@ struct WeekGrid: View {
         Button { open(item, on: day) } label: {
             // Words don't fit in a narrow block.
             Text(isNarrow && !item.emoji.isEmpty ? item.emoji : "\(item.emoji) \(item.title)")
-                .font(days.count > 1 ? .system(size: 10, weight: .medium) : .footnote.weight(.medium))
+                .font(days.count > 1 ? .caption2.weight(.medium) : .footnote.weight(.medium))
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.leading)
                 // Less than elsewhere, because a day is only 48 points wide on an iPhone.
@@ -224,7 +225,7 @@ struct WeekGrid: View {
                 .clipped()
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(item.title)
         .accessibilityValue(item.start.map(TimeText.clock) ?? "")
     }

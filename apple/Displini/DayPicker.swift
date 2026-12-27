@@ -19,7 +19,7 @@ struct DayPickerButton<Title: View>: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityHint("Opens a calendar to pick a day")
         .popover(isPresented: $isOpen) {
             VStack(spacing: 0) {

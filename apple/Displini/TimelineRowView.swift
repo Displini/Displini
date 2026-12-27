@@ -113,9 +113,12 @@ struct TimelineRowView<Content: View>: View {
                 // The current time takes the place of a label it would cover.
                 if showsStart, nowTop.map({ $0 >= startTop + 18 }) ?? true {
                     label(row.start).foregroundStyle(Color.muted).frame(height: 18).offset(y: startTop)
+                        // VoiceOver already hears the time from the card.
+                        .accessibilityHidden(true)
                 }
                 if showsEnd, row.end > row.start, nowTop.map({ $0 <= height - 36 }) ?? true {
                     label(row.end).foregroundStyle(Color.muted).frame(height: 18).offset(y: height - 18)
+                        .accessibilityHidden(true)
                 }
             }
             if let currentMinute, let nowTop {
@@ -123,7 +126,6 @@ struct TimelineRowView<Content: View>: View {
                     .fontWeight(.semibold)
                     .frame(height: 18)
                     .offset(y: nowTop)
-                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Now \(TimeText.clock(currentMinute))")
             }
         }

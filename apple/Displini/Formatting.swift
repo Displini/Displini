@@ -49,6 +49,12 @@ extension Color {
     /// Colours carried over from the web app's design system.
     static let taskPalette = ["30C4FF", "DB1DD8", "00CC7A", "FF7A1D", "FF3B5F", "FFD400", "4B1DDB", "C69C6D"]
 
+    /// For VoiceOver.
+    static let taskPaletteNames = [
+        "30C4FF": "Light blue", "DB1DD8": "Magenta", "00CC7A": "Green", "FF7A1D": "Orange",
+        "FF3B5F": "Red", "FFD400": "Yellow", "4B1DDB": "Indigo", "C69C6D": "Brown",
+    ]
+
     init(hex: String) {
         let value = UInt32(hex, radix: 16) ?? 0x30C4FF
         self.init(

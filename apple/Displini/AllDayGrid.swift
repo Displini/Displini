@@ -18,6 +18,7 @@ struct AllDayGrid: View {
         if showsWater || showsFood || showsSteps || !tasks.isEmpty || !events.isEmpty || !items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
+                    .accessibilityAddTraits(.isHeader)
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 120 : 68), spacing: 8, alignment: .top)],
                     alignment: .leading, spacing: 12
@@ -52,11 +53,12 @@ private struct TileName: View {
                 .foregroundStyle(isDone ? Color.muted : .primary)
                 .lineLimit(2)
             if let detail {
-                detail.font(.caption2).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
+                detail.font(.caption2).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.85)
             }
         }
         .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
+        // A name of one line is still high enough to tap.
+        .frame(maxWidth: .infinity, minHeight: 32, alignment: .top)
     }
 }
 
@@ -100,24 +102,24 @@ private struct TaskTile: View {
                 TileIcon(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
                     .overlay(alignment: .topTrailing) {
                         if task.isImportant {
-                            Image(systemName: "flag.fill").font(.system(size: 12)).foregroundStyle(.red)
+                            Image(systemName: "flag.fill").font(.caption).dynamicTypeSize(.large).foregroundStyle(.red)
                         }
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
             .accessibilityValue(task.isImportant ? Text("Important") : Text(verbatim: ""))
 
             Button(action: edit) {
                 TileName(title: Text(task.title), detail: progress, isDone: isDone).contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel("Edit \(task.title)")
         }
         .contextMenu {
             Button("Edit", systemImage: "pencil", action: edit)
             Button("Delete", systemImage: "trash", role: .destructive) {
-                if task.repeatRule == nil { withAnimation(.snappy) { context.remove(task) } } else { confirmsDelete = true }
+                if task.repeatRule == nil { withAnimation(.feedback) { context.remove(task) } } else { confirmsDelete = true }
             }
         }
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
@@ -153,7 +155,7 @@ private struct TrackerTile: View {
             } label: {
                 TileIcon(emoji: item.emoji, color: Color(hex: item.colorHex), isDone: isDone)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(label)
 
             Button { opensFeature = true } label: {
@@ -162,7 +164,7 @@ private struct TrackerTile: View {
                 )
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(Text("Open \(Text(item.feature.title))"))
         }
         .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
@@ -274,9 +276,9 @@ private struct GoalTile: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.8), value: isShown)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
+        .buttonStyle(.press)
+        .animation(.filling, value: isShown)
+        .animation(.filling, value: value)
         .onAppear { isShown = true }
         .accessibilityLabel(Text(feature.title))
         .accessibilityValue("\(value) of \(goal) \(unit)")
