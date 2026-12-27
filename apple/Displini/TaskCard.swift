@@ -20,29 +20,7 @@ struct TaskCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 4) {
-                Button(action: toggle) {
-                    HStack(alignment: .top, spacing: 12) {
-                        // Without it, a title in large text has room for its words.
-                        if !size.isAccessibilitySize {
-                            EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
-                        }
-                        details
-                        Spacer(minLength: 0)
-                        CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.pressCard)
-                .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
-                .accessibilityValue(time)
-                .accessibilityCustomContent(AccessibilityCustomContentKey("Details"), facts.isEmpty ? nil : Text(facts))
-                .accessibilityCustomContent(
-                    AccessibilityCustomContentKey("Notes"), task.notes.isEmpty ? nil : Text(task.notes)
-                )
-                .accessibilityAction(named: "Move earlier") { step(later: false) }
-                .accessibilityAction(named: "Move later") { step(later: true) }
-                .accessibilityAction(named: "Edit") { edit() }
-                .accessibilityAction(named: "Delete") { delete() }
+                doneButton
 
                 #if os(macOS)
                 Button { edit() } label: {
@@ -71,6 +49,29 @@ struct TaskCard: View {
         #endif
         .swipesToEdit(task, onEdit: edit, onDelete: delete)
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
+    }
+
+    private var doneButton: some View {
+        Button(action: toggle) {
+            HStack(alignment: .top, spacing: 12) {
+                // Without it, a title in large text has room for its words.
+                if !size.isAccessibilitySize {
+                    EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                }
+                details
+                Spacer(minLength: 0)
+                CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressCard)
+        .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
+        .accessibilityValue(time)
+        .modifier(SpokenDetails(facts: facts, notes: task.notes))
+        .accessibilityAction(named: "Move earlier") { step(later: false) }
+        .accessibilityAction(named: "Move later") { step(later: true) }
+        .accessibilityAction(named: "Edit") { edit() }
+        .accessibilityAction(named: "Delete") { delete() }
     }
 
     private func edit() { editor = .edit(task, day: day) }
@@ -131,12 +132,12 @@ struct TaskCard: View {
 
     /// What the small symbols say, for VoiceOver.
     private var facts: String {
-        [
-            task.isImportant ? String(localized: "Important") : nil,
-            task.alertMinutesBefore != nil ? String(localized: "Alert on") : nil,
-            task.repeatRule != nil ? String(localized: "Repeats") : nil,
-            overlapsEarlier ? String(localized: "Overlaps") : nil,
-        ].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
+        var facts: [String] = []
+        if task.isImportant { facts.append(String(localized: "Important")) }
+        if task.alertMinutesBefore != nil { facts.append(String(localized: "Alert on")) }
+        if task.repeatRule != nil { facts.append(String(localized: "Repeats")) }
+        if overlapsEarlier { facts.append(String(localized: "Overlaps")) }
+        return facts.joined(separator: ", ")
     }
 
     private var time: String {
@@ -153,6 +154,20 @@ struct TaskCard: View {
         Haptics.play(isDone ? .selection : .success)
         withAnimation(.feedback) { task.setCompleted(!isDone, on: day) }
         context.saveNow()
+    }
+}
+
+/// What VoiceOver says about a task when someone asks for more.
+private struct SpokenDetails: ViewModifier {
+    let facts: String
+    let notes: String
+
+    func body(content: Content) -> some View {
+        let details: Text? = facts.isEmpty ? nil : Text(facts)
+        let notes: Text? = notes.isEmpty ? nil : Text(notes)
+        content
+            .accessibilityCustomContent(AccessibilityCustomContentKey("Details"), details)
+            .accessibilityCustomContent(AccessibilityCustomContentKey("Notes"), notes)
     }
 }
 
