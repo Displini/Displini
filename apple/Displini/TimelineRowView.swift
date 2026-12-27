@@ -48,6 +48,9 @@ struct TimelineRowView<Content: View>: View {
             GeometryReader { space in
                 let height = space.size.height
                 bar(height: height).offset(x: timeWidth + 8)
+                let endX = timeWidth + 8 + barWidth / 2 - endDotSize / 2
+                if isFirst { endDot(isReached: progress > 0).offset(x: endX) }
+                if isLast { endDot(isReached: progress >= 1).offset(x: endX, y: height - endDotSize) }
                 if currentMinute != nil {
                     nowDot.offset(
                         x: timeWidth + 8 + barWidth / 2 - nowDotSize / 2,
@@ -60,6 +63,15 @@ struct TimelineRowView<Content: View>: View {
     }
 
     private let nowDotSize = 14.0
+    private let endDotSize = 13.0
+
+    /// Closes the bar at the start and at the end of the day.
+    private func endDot(isReached: Bool) -> some View {
+        Circle()
+            .fill(isReached ? Color.brand : Color("Track"))
+            .frame(width: endDotSize, height: endDotSize)
+            .accessibilityHidden(true)
+    }
 
     /// Marks the current time on the bar.
     private var nowDot: some View {
@@ -132,7 +144,11 @@ struct TimelineRowView<Content: View>: View {
                     .foregroundStyle(Color.muted)
                     .frame(width: timeWidth, alignment: .trailing)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                bar(height: 40).padding(.leading, 8)
+                // The day's first and last line start and stop at their dot.
+                bar(height: isFirst || isLast ? 20 : 40)
+                    .frame(height: 40, alignment: isFirst ? .bottom : .top)
+                    .overlay { if isFirst || isLast { endDot(isReached: progress >= 1) } }
+                    .padding(.leading, 8)
                 Text(title).font(.subheadline).padding(.leading, 20)
                 Spacer(minLength: 0)
             }
