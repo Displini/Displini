@@ -50,6 +50,7 @@ struct RootView: View {
     @State private var assistant = Assistant()
     @State private var section = AppSection.toDo
     @State private var editor: EditorRequest?
+    @State private var opensWater = false
     @State private var isTyping = false
     @State private var barHeight = 0.0
     @State private var keyboardHeight = 0.0
@@ -91,6 +92,7 @@ struct RootView: View {
         #endif
             // Sheets stay above the environment. One below it would not get the day or the calendar, and crash.
             .sheet(item: $editor) { TaskEditor(request: $0) }
+            .sheet(isPresented: $opensWater) { FeatureSheet(feature: .water).presentationDetents([.medium, .large]) }
         #if os(macOS)
             .sheet(isPresented: $showsSettings) { SettingsSheet() }
         #endif
@@ -118,8 +120,13 @@ struct RootView: View {
             .tint(Color.brandText)
             .environment(\.calendar, .planner(firstWeekday: firstWeekday))
             .preferredColorScheme(appearance.colorScheme)
+            .onOpenURL(perform: open)
             .onChange(of: scenePhase, initial: true) {
+                // Also brings settings to the widgets, such as the accent colour and the water goal.
+                if scenePhase == .background { WidgetUpdates.write(from: context) }
                 guard scenePhase == .active else { return }
+                WidgetUpdates.carryOutChanges(in: context)
+                WidgetUpdates.write(from: context)
                 selection.refreshToday()
                 calendar.refresh()
                 // Only the next alerts fit on the device, so opening the app tops them up.
@@ -131,6 +138,7 @@ struct RootView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in
                 calendar.refresh()
+                WidgetUpdates.write(from: context)
             }
     }
 
@@ -204,6 +212,20 @@ struct RootView: View {
         return max(0, window.bounds.maxY - top - window.safeAreaInsets.bottom)
     }
     #endif
+
+    /// Comes from a tap on a widget.
+    private func open(_ url: URL) {
+        // What someone is typing stays open.
+        guard let link = WidgetLink(url), editor == nil, !opensWater else { return }
+        section = .toDo
+        selection.refreshToday()
+        selection.day = selection.today
+        switch link {
+        case .today: break
+        case .add: add()
+        case .water: opensWater = true
+        }
+    }
 
     private func add() {
         Haptics.play(.tap)

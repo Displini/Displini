@@ -17,6 +17,9 @@ struct DispliniApp: App {
         } catch {
             fatalError("Could not open the task database: \(error)")
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-resetData") { WidgetUpdates.clear() }
+        #endif
         notifications.register()
         #if os(iOS)
         privacyCover.register()
