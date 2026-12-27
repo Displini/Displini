@@ -420,6 +420,9 @@ struct ProposalTests {
     @Test func gettingUpIsInTheMorning() {
         let made = make(AssistantRequest(kind: .addTask, title: "Opstaan", minutes: 30), question: "Elke werkdag om 7 uur opstaan").proposals
         #expect(made.first?.start == 420)
+        let meditation = make(AssistantRequest(kind: .addTask, title: "Meditation"), question: "Meditate at 8:00").proposals
+        #expect(meditation.first?.start == 480)
+        #expect(meditation.first?.day == tomorrow)
         let work = make(AssistantRequest(kind: .addTask, title: "Deep work", minutes: 120), question: "Block two hours for deep work on Wednesday morning").proposals
         #expect(work.first?.duration == 120)
         #expect(work.first?.start == 480)

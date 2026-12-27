@@ -52,7 +52,7 @@ public struct SpokenTime: Hashable, Sendable {
     // MARK: Changes and repeats
 
     /// Dinner at 7 is in the evening.
-    private var isEveningThing = false
+    private(set) var isEveningThing = false
 
     private mutating func readPart(_ text: inout String) {
         isEveningThing = text.firstMatch(
@@ -279,7 +279,7 @@ public struct SpokenTime: Hashable, Sendable {
             while let match = text.firstMatch(pattern) {
                 if let minute = minute(match[1], match[2], match[3]) {
                     times.append(minute)
-                    isVague = times.count == 1 && match[1].count == 1 && match[3].lowercased() != "am" && (6 * 60..<9 * 60).contains(minute)
+                    isVague = times.count == 1 && match[1].count == 1 && match[2].isEmpty && match[3].lowercased() != "am" && (6 * 60..<9 * 60).contains(minute)
                 }
                 text.replaceSubrange(match.range, with: " ")
             }

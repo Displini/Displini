@@ -72,6 +72,9 @@ final class OnDeviceModel {
             case nil: break
             }
         }
+        if ["ok", "okay", "oké", "oke"].contains(question.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))) {
+            return .text(question.lowercased().hasPrefix("ok\u{E9}") || question.lowercased().hasPrefix("oke") ? "Oké!" : "Okay!")
+        }
         return switch SpokenGoal(question) {
         case .review: .review
         case .agenda: .agenda
@@ -241,7 +244,8 @@ final class OnDeviceModel {
         var parts: [String] = []
         if let planner { parts.append("Their planner:\n\(planner)") }
         if !history.isEmpty { parts.append("Earlier in this conversation:\n\(history.joined(separator: "\n"))") }
-        parts.append("They say: \"\(question)\"\n\nAnswer in \(language).")
+        // Without a planner the message goes in as it is, or the model translates "They say" as well.
+        parts.append(planner == nil ? question : "They say: \"\(question)\"\n\nAnswer in \(language).")
 
         var text = ""
         let options = GenerationOptions(temperature: 0.3, maximumResponseTokens: 400)

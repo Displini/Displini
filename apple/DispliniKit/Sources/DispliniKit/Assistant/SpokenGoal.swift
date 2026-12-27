@@ -42,7 +42,7 @@ public enum SpokenGoal: Sendable {
         func starts(_ phrases: String...) -> Bool { phrases.contains { words.hasPrefix(" \($0) ") } }
 
         let whole = words.trimmingCharacters(in: .whitespaces)
-        if ["help", "what can you do", "what can you do for me", "what do you do", "what can i ask", "what can i ask you", "how can you help me",
+        if ["help", "who are you", "what are you", "wie ben je", "wie ben jij", "wat ben je", "wat ben jij", "what can you do", "what can you do for me", "what do you do", "what can i ask", "what can i ask you", "how can you help me",
             "wat kun je", "wat kan je", "wat kun jij", "wat kan jij", "wat kun je allemaal", "wat kan je allemaal", "wat kan jij allemaal",
             "wat kun je doen", "wat kan je doen", "wat kun je voor me doen", "wat kan je voor me doen", "wat kan ik vragen",
             "wat kan ik je vragen"].contains(whole) {

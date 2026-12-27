@@ -191,6 +191,7 @@ public struct ProposalMaker {
 
         // A model's guess, so nothing extreme.
         var duration = request.minutes > 0 ? min(max(request.minutes, 10), 2 * 60) : defaultDuration
+        if spoken.isEveningThing { duration = max(duration, 60) }
         if let spoken = spoken.duration, isOnly { duration = spoken } else if let reminder { duration = reminder.duration }
         // A model often makes things take hours, and an evening is short.
         if spoken.part.map({ $0.start >= 17 * 60 }) ?? false, spoken.duration == nil, reminder == nil { duration = min(duration, 60) }

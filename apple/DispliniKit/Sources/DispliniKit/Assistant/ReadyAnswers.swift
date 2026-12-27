@@ -129,7 +129,7 @@ public struct ReadyAnswers {
 
     public var abilities: String {
         isDutch ? """
-            Dit kan ik voor je doen:
+            Ik ben de assistent van Displini. Dit kan ik voor je doen:
             • Plannen: \u{201C}Tandarts dinsdag om 14:00\u{201D}
             • Verplaatsen, afvinken of verwijderen: \u{201C}Verplaats sporten naar vrijdag\u{201D}
             • Vertellen wat er is: \u{201C}Wat heb ik morgen?\u{201D} of \u{201C}Wanneer ben ik vrij?\u{201D}
@@ -137,7 +137,7 @@ public struct ReadyAnswers {
             • Water noteren en terugkijken: \u{201C}Hoe was mijn week?\u{201D}
             Ik verander pas iets als jij het goedkeurt.
             """ : """
-            Here is what I can do:
+            I'm the assistant in Displini. Here is what I can do:
             • Plan things: \u{201C}Dentist Tuesday at 14:00\u{201D}
             • Move, finish or delete: \u{201C}Move the gym to Friday\u{201D}
             • Tell you what's on: \u{201C}What do I have tomorrow?\u{201D} or \u{201C}When am I free?\u{201D}
