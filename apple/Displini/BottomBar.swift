@@ -49,12 +49,15 @@ struct BottomBar: View {
             Button(action: onAdd) {
                 Image(systemName: "plus")
                     .font(.title2.weight(.bold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Color.onBrand)
                     .frame(width: isLow ? 40 : 52, height: isLow ? 40 : 52)
                     .background(Color.brand, in: .circle)
             }
             .buttonStyle(.plain)
+            #if os(iOS)
+            // On a Mac this is in the menu bar.
             .keyboardShortcut("n")
+            #endif
             .accessibilityLabel(section == .reminders ? "Add reminder" : "Add task")
             .accessibilityIdentifier("addButton")
             tab(.calendar)

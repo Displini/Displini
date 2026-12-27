@@ -20,6 +20,11 @@ enum Notifications {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
+    /// Alerts that already went off stay in Notification Center, with the names of tasks and medication.
+    static func removeDelivered() {
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+
     /// Replaces all waiting alerts with the soonest ones, since the device holds a limited number.
     static func reschedule(from context: ModelContext) {
         let center = UNUserNotificationCenter.current()

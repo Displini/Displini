@@ -25,7 +25,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Test the planner logic
         run: swift test --package-path DispliniKit
       - name: Build the shared code for Apple Watch
@@ -45,7 +45,7 @@ jobs:
       matrix:
         device: ["iPhone 17", "iPad (A16)"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # A fresh Mac can take minutes to list its simulators, and xcodebuild gives up after one.
       - name: Start the simulator
         run: xcrun simctl bootstatus "${{ matrix.device }}" -b
@@ -68,10 +68,10 @@ jobs:
             | "\(.exportedFileName) \($test)"' screenshots/manifest.json |
           while read -r file test; do
             echo "::group::Screen at the end of $test"
-            grep -E "Button|StaticText|TextField|Switch|Sheet|Alert|NavigationBar" "screenshots/$file" | cut -c1-220 | head -150
+            grep -E "Button|StaticText|TextField|Switch|Sheet|Alert|NavigationBar" "screenshots/$file" | cut -c1-160 | sed -n 1,250p
             echo "::endgroup::"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
           name: screenshots ${{ matrix.device }}

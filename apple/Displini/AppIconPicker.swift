@@ -82,7 +82,11 @@ struct AppIconPicker: View {
                 .background {
                     if icon == selected { RoundedRectangle(cornerRadius: 16).stroke(Color.brand, lineWidth: 2) }
                 }
-            Text(icon.title).font(.caption).foregroundStyle(icon == selected ? .primary : Color.muted)
+            Text(icon.title)
+                .font(.caption)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(icon == selected ? .primary : Color.muted)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())

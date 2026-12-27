@@ -84,10 +84,16 @@ struct SleepView: View {
 
     private func row(_ schedule: SleepSchedule) -> some View {
         let days = schedule.weekdays.isEmpty ? String(localized: "No days") : WeekdayPicker.text(schedule.weekdays)
-        let status = schedule.isActive ? days : String(localized: "Paused")
+        let times = "\(TimeText.clock(schedule.bedtime)) – \(TimeText.clock(schedule.wake))"
+        // Without a name the days are the title already.
+        let status: String? = if !schedule.isActive {
+            String(localized: "Paused")
+        } else {
+            schedule.name.isBlank ? nil : days
+        }
         return VStack(alignment: .leading, spacing: 4) {
             Text(schedule.name.isBlank ? days : schedule.name)
-            Text("\(TimeText.clock(schedule.bedtime)) – \(TimeText.clock(schedule.wake)) · \(status)")
+            Text([times, status].compactMap(\.self).joined(separator: " · "))
                 .font(.caption)
                 .foregroundStyle(Color.muted)
         }
@@ -127,7 +133,7 @@ private struct SleepScheduleFields: View {
     var body: some View {
         Section {
             if !isOnlyOne {
-                TextField("Name (optional)", text: $schedule.name).accessibilityIdentifier("sleepName")
+                PromptField("Name (optional)", text: $schedule.name).accessibilityIdentifier("sleepName")
             }
             WeekdayPicker(selection: $schedule.weekdays)
             MinutePicker("Wake up", minute: $schedule.wake)

@@ -132,21 +132,31 @@ private struct BlockEditor: View {
     var body: some View {
         RecordEditor(block.kind.title, record: block, canSave: !block.name.isBlank && !block.weekdays.isEmpty) {
             Section {
-                TextField(block.kind.namePrompt, text: $block.name).accessibilityIdentifier("blockName")
+                PromptField(block.kind.namePrompt, text: $block.name).accessibilityIdentifier("blockName")
                 if block.kind == .school {
-                    TextField("Semester, such as Spring 2027", text: $block.detail)
+                    PromptField("Semester, such as Spring 2027", text: $block.detail)
                 } else {
-                    TextField("Notes", text: $block.detail)
+                    PromptField("Notes", text: $block.detail)
                 }
                 EmojiPicker(choices: block.kind.emojis, selection: $block.emoji)
                 PalettePicker("Color", selection: $block.colorHex)
+            } footer: {
+                if block.name.isBlank { Text("Fill in a name to save this.") }
             }
-            Section("Days and times") {
+            Section {
                 WeekdayPicker(selection: $block.weekdays)
                 MinutePicker("Starts", minute: $block.start)
                 MinutePicker("Ends", minute: $block.end)
                 AlertPicker(selection: $block.alertMinutesBefore)
                 Toggle("Active", isOn: $block.isActive)
+            } header: {
+                Text("Days and times")
+            } footer: {
+                if block.weekdays.isEmpty {
+                    Text("Pick at least one day to save this.")
+                } else if alertsAreOff && block.alertMinutesBefore != nil {
+                    AlertsOffNote()
+                }
             }
             if block.kind != .workout { breaks }
             if block.kind == .work {
@@ -156,11 +166,12 @@ private struct BlockEditor: View {
                 } header: {
                     Text("Reminders during work")
                 } footer: {
-                    if alertsAreOff && wantsAlerts { AlertsOffNote() }
+                    if alertsAreOff && (block.remindsToStand || block.remindsToRestEyes) { AlertsOffNote() }
                 }
             }
             Section(block.kind == .workout ? "Exercises" : "Checklist") { StepsEditor(steps: $block.checklist) }
         }
+        .task { alertsAreOff = await Notifications.areRefused() }
         .onChange(of: wantsAlerts) { _, new in
             guard new else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }
