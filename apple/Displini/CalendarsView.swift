@@ -74,7 +74,7 @@ struct CalendarsView: View {
                 Button("Open System Settings", systemImage: "gearshape", action: openSystemSettings).tint(.primary)
             }
         } header: {
-            Text("Calendars on this device")
+            Text("Connection")
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 if store.access == .refused {

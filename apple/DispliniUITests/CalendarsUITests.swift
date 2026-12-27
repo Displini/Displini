@@ -31,7 +31,11 @@ final class CalendarsUITests: XCTestCase {
         title.tap()
         title.typeText("Dinner")
         let picker = app.descendants(matching: .any)["taskCalendar"].firstMatch
-        for _ in 0..<5 where !(picker.exists && picker.isHittable) { app.swipeUp() }
+        for _ in 0..<5 where !(picker.exists && picker.isHittable) {
+            app.swipeUp()
+            // While the form still moves, the row can go away between the two checks, which fails the test.
+            Thread.sleep(forTimeInterval: 1)
+        }
         tapWhenStill(picker)
         tapWhenStill(app.buttons["Family"].firstMatch)
         capture("42-task-in-calendar")
