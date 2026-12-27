@@ -43,6 +43,8 @@ enum AssistantWords {
             isDutch
                 ? "Waar wil je \u{201C}\(title)\u{201D} naartoe verplaatsen? Noem de titel met een dag of tijd."
                 : "Where do you want to move \u{201C}\(title)\u{201D}? Name the title with a day or time."
+        case .alreadyDone(let title):
+            isDutch ? "\u{201C}\(title)\u{201D} is al klaar." : "\u{201C}\(title)\u{201D} is already done."
         case .nothing:
             isDutch
                 ? "Ik weet niet welke taak je bedoelt. Noem de titel, dan regel ik het."

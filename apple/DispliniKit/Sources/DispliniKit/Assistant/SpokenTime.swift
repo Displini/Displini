@@ -14,11 +14,14 @@ public struct SpokenTime: Hashable, Sendable {
     /// Minutes, for "an hour later". Negative for earlier.
     public private(set) var shift: Int?
     public private(set) var repeats: RepeatRule?
+    /// The morning, afternoon or evening, when no exact time was named.
+    public private(set) var part: TimeSpan?
     /// The text without the words above.
     public private(set) var rest = ""
 
     public init(_ text: String, today: DayKey) {
         var left = text
+        readPart(text)
         readShift(&left)
         readRepeats(&left)
         readRange(&left)
@@ -33,6 +36,15 @@ public struct SpokenTime: Hashable, Sendable {
     }
 
     // MARK: Changes and repeats
+
+    private mutating func readPart(_ text: String) {
+        let parts: [(String, TimeSpan)] = [
+            (#"(?:tonight|evening|vanavond|avond)(?!\w)"#, TimeSpan(start: 18 * 60, end: 23 * 60)),
+            (#"(?:afternoon|middag)(?!\w)"#, TimeSpan(start: 13 * 60, end: 18 * 60)),
+            (#"(?<!good )(?:morning|ochtend|vanmorgen|dagmorgen|morgenmorgen)(?!\w)"#, TimeSpan(start: 8 * 60, end: 12 * 60)),
+        ]
+        part = parts.first { text.firstMatch($0.0) != nil }?.1
+    }
 
     private mutating func readShift(_ text: inout String) {
         let direction = #"\s*(later|earlier|eerder|vroeger)(?!\w)"#
@@ -212,6 +224,14 @@ public struct SpokenTime: Hashable, Sendable {
         }
         take(#"(?<!\w)(?:in|over)\s+(\d{1,2})\s+(days?|dagen|weeks?|weken)(?!\w)"#) { match in
             Int(match[1]).map { today.adding(days: match[2].lowercased().hasPrefix("w") ? $0 * 7 : $0) }
+        }
+        // "Tuesday next week" names one day, not two.
+        for (index, names) in Self.weekdays.enumerated() {
+            let name = "(?:" + names.joined(separator: "|") + ")" + Self.part
+            let week = "(?:next week|volgende week)"
+            take(#"(?<!\w)(?:(?:on|op)\s+)?(?:"# + week + #"\s+(?:on\s+|op\s+)?"# + name + "|" + name + #"\s+(?:in\s+)?"# + week + #")(?!\w)"#) { _ in
+                today.adding(days: 7 - today.weekdayIndex + index)
+            }
         }
         for (index, names) in Self.weekdays.enumerated() {
             take(#"(?<!\w)(?:(?:on|op)\s+)?(?:(last|past|afgelopen|vorige|next|this|volgende|komende|deze|aanstaande)\s+)?(?:"#

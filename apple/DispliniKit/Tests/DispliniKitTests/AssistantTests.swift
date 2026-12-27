@@ -75,6 +75,8 @@ struct SpokenTimeTests {
     }
 
     @Test func findsWeekendsAndWeeks() {
+        #expect(read("Coffee next week Tuesday 10am").days.map(\.string) == ["2026-12-29"])
+        #expect(read("Kapper dinsdag volgende week").days.map(\.string) == ["2026-12-29"])
         #expect(read("Hike next weekend").days.map(\.string) == ["2027-01-09"])
         #expect(read("Clean this weekend").days.map(\.string) == ["2027-01-02"])
         #expect(read("Start volgende week").days.map(\.string) == ["2026-12-28"])
@@ -82,6 +84,27 @@ struct SpokenTimeTests {
 
     @Test func keepsTheOrderOfDays() {
         #expect(read("Move gym from tomorrow to friday").days.map(\.string) == ["2026-12-28", "2027-01-01"])
+    }
+}
+
+struct SpokenGoalTests {
+    @Test(arguments: [
+        ("Verplaats boodschappen naar morgen", SpokenGoal.move), ("Can you do the groceries an hour later?", .move),
+        ("Make it an hour later", .move), ("Can you move my run to tonight?", .move), ("Schrap de pianoles maar", .delete),
+        ("Delete the piano lesson", .delete), ("Kun je de vergadering verwijderen?", .delete),
+        ("Ik ben klaar met de boodschappen", .finish), ("I finished the proposal", .finish), ("I'm done with the laundry", .finish),
+        ("Vergeet niet de planten water te geven", .remind), ("Remind me to cancel the gym", .remind),
+        ("Ik heb net twee glazen water gedronken", .logWater), ("How much water did I drink today?", .question),
+        ("How was my week?", .review), ("Hoe was mijn week?", .review), ("Give me a tip to sleep better", .advice),
+        ("When did I move the gym?", .question), ("What do I have tomorrow", .question),
+    ])
+    func findsClearGoals(text: String, goal: SpokenGoal) {
+        #expect(SpokenGoal(text) == goal)
+    }
+
+    @Test(arguments: ["Dentist tomorrow 14:00", "Thanks!", "Water the plants", "Help me plan my day", "Ik heb gestofzuigd", "Buy a bottle of wine"])
+    func leavesTheRestToTheModel(text: String) {
+        #expect(SpokenGoal(text) == nil)
     }
 }
 
@@ -202,7 +225,29 @@ struct ProposalTests {
 
     @Test func offersTheTitlesThatWereNamed() {
         #expect(ProposalMaker.candidates(in: snapshot(), for: "Move the gym to friday") == ["Gym"])
+        #expect(ProposalMaker.candidates(in: snapshot(), for: "Schrap het reportage") == ["Write report"])
         #expect(ProposalMaker.candidates(in: snapshot(), for: "Verplaats sporten") == ["Team call", "Gym", "Write report", "Buy milk"])
+    }
+
+    @Test func staysInTheNamedPartOfTheDay() {
+        let made = make(
+            AssistantRequest(kind: .addTask, title: "Study", time: "09:00"), AssistantRequest(kind: .addTask, title: "Cook", time: "18:00"),
+            question: "I need to study and cook tonight"
+        ).proposals
+        #expect(made.map(\.day) == [today, today])
+        #expect(made.map(\.start) == [1080, 1110])
+        #expect(moved("Move the gym to friday afternoon")?.start == 780)
+    }
+
+    @Test func tellsWhenATaskIsAlreadyDone() {
+        let run = Entry(source: .task(UUID()), title: "Morning run", day: today, start: 450, duration: 30, isDone: true)
+        let state = PlannerSnapshot(now: WallTime(day: today, minute: 605), selected: today, days: [
+            PlannerSnapshot.Day(day: today, wake: 420, bedtime: 1380, entries: [run]), day(tomorrow),
+        ])
+        #expect(ProposalMaker.candidates(in: state, for: "Move my run to tonight") == ["Morning run"])
+        var maker = ProposalMaker(snapshot: state) { key in state.days.first { $0.day == key } ?? self.day(key) }
+        maker.add([AssistantRequest(kind: .moveTask, title: "Morning run")], question: "Move my run to tonight", defaultDuration: 30)
+        #expect(maker.problems == [.alreadyDone("Morning run")])
     }
 
     @Test func readsWater() {

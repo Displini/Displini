@@ -77,6 +77,7 @@ public struct ProposalMaker {
         case alreadyPlanned(String)
         /// A move without a day or time to move to.
         case needsTime(String)
+        case alreadyDone(String)
         /// It is not clear what the request is about.
         case nothing
     }
@@ -141,6 +142,7 @@ public struct ProposalMaker {
         } else if let suggested = time {
             isFixed = spoken.mentions(time: suggested)
         }
+        if !isFixed { time = Self.within(spoken.part, time) }
         var target = snapshot.selected
         if spoken.days.count == 1 {
             target = spoken.days[0]
@@ -168,9 +170,15 @@ public struct ProposalMaker {
         }
     }
 
+    /// Keeps a suggested time inside the part of the day that was named.
+    private static func within(_ part: TimeSpan?, _ time: Int?) -> Int? {
+        guard let part else { return time }
+        return time.flatMap { $0 >= part.start && $0 < part.end ? $0 : nil } ?? part.start
+    }
+
     private mutating func change(_ title: String, isDelete: Bool, spoken: SpokenTime) {
         guard let entry = find(title, near: spoken.days, skipsDone: !isDelete), let id = entry.taskID else {
-            return problems.append(isEvent(title) ? .isEvent(title) : .notFound(title))
+            return problems.append(whyNotFound(title))
         }
         guard !proposals.contains(where: { $0.taskID == id && $0.day == entry.day }) else { return }
         propose(isDelete ? .delete(id) : .finish(id), title: entry.title, emoji: entry.emoji, day: entry.day,
@@ -186,7 +194,7 @@ public struct ProposalMaker {
         }
         // With two days, the first one says which task is meant.
         guard let entry = find(title, near: spoken.days, skipsDone: true), let id = entry.taskID else {
-            return problems.append(isEvent(title) ? .isEvent(title) : .notFound(title))
+            return problems.append(whyNotFound(title))
         }
         guard !proposals.contains(where: { $0.taskID == id }) else { return }
         guard let goal = goal(from: entry.day, start: entry.start, duration: entry.duration, id: id, spoken: spoken),
@@ -209,6 +217,9 @@ public struct ProposalMaker {
         guard time != nil || !spoken.days.isEmpty else { return nil }
         let target = max(spoken.days.last ?? day ?? snapshot.selected, snapshot.now.day)
         if let time { return (target, time) }
+        if let part = spoken.part {
+            return (target, place(on: target, wanted: part.start, duration: duration, isFixed: false, ignoring: id))
+        }
         // Only another day: the task keeps its time, or stays all day.
         if day != nil, start == nil { return (target, nil) }
         if let start, target > snapshot.now.day || start > snapshot.now.minute { return (target, start) }
@@ -318,10 +329,14 @@ public struct ProposalMaker {
     /// When the person used words from a title, only those are left.
     public static func candidates(in snapshot: PlannerSnapshot, for question: String, pending: [AssistantProposal] = []) -> [String] {
         let ahead = snapshot.days.filter { $0.day >= snapshot.now.day }.flatMap(\.entries).filter { $0.source != .tracker }
-        let all = pending.map(\.title) + (ahead + snapshot.missed + snapshot.reminders + snapshot.found).filter { !$0.isDone }.map(\.title)
-        var seen: Set<String> = []
-        let titles = all.filter { !plain($0).isEmpty && seen.insert(plain($0)).inserted }
-        let named = titles.filter { isNamed($0, in: question) }
+        let entries = ahead + snapshot.missed + snapshot.reminders + snapshot.found
+        func unique(_ titles: [String]) -> [String] {
+            var seen: Set<String> = []
+            return titles.filter { !plain($0).isEmpty && seen.insert(plain($0)).inserted }
+        }
+        let titles = unique(pending.map(\.title) + entries.filter { !$0.isDone }.map(\.title))
+        // Someone can also name a task that is done already, and then no other task will do.
+        let named = unique(pending.map(\.title) + entries.map(\.title)).filter { isNamed($0, in: question) }
         return Array((named.isEmpty ? titles : named).prefix(40))
     }
 
@@ -331,10 +346,16 @@ public struct ProposalMaker {
     }
 
     private static func isNamed(_ title: String, in question: String) -> Bool {
-        let words = Set(plain(question).split(separator: " ").map(String.init))
+        let words = plain(question).split(separator: " ").map(String.init).filter { $0.count > 2 && !PlannerSnapshot.isCommon($0) }
         return plain(title).split(separator: " ").map(String.init).contains { word in
-            word.count > 2 && words.contains(word) && !PlannerSnapshot.isCommon(word)
+            // "Pianoles" is about "Piano lesson", and "workouts" about "Workout".
+            words.contains { $0 == word || (min($0.count, word.count) >= 5 && ($0.hasPrefix(word) || word.hasPrefix($0))) }
         }
+    }
+
+    private func whyNotFound(_ title: String) -> Problem {
+        if isEvent(title) { return .isEvent(title) }
+        return find(title, near: [], skipsDone: false).map { .alreadyDone($0.title) } ?? .notFound(title)
     }
 
     private func isEvent(_ title: String) -> Bool {

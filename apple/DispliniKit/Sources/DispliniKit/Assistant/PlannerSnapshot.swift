@@ -106,25 +106,21 @@ public struct PlannerSnapshot: Sendable {
 
     /// `isShort` is for when the full text did not fit.
     /// With `only`, the coming week is left out except for those days.
-    public func text(isShort: Bool = false, only wanted: [DayKey] = []) -> String {
+    public func text(isShort: Bool = false, only wanted: [DayKey] = [], showsFreeTime: Bool = true) -> String {
         let perDay = isShort ? 6 : 12
-        var lines = ["Now: \(Self.name(now.day)) \(now.day.string), \(Self.clock(now.minute))."]
-        lines.append("Dates: " + (0..<(isShort ? 8 : 14)).map { offset in
-            let day = now.day.adding(days: offset)
-            return "\(Self.name(day)) \(day.string)\(offset == 0 ? " (today)" : offset == 1 ? " (tomorrow)" : "")"
-        }.joined(separator: ", ") + ".")
-        if selected != now.day { lines.append("The person is looking at \(selected.string).") }
+        var lines = ["Now: \(Self.name(now.day)), \(Self.clock(now.minute))."]
+        if selected != now.day { lines.append("The person is looking at \(Self.name(selected)).") }
 
         for day in days where wanted.isEmpty || wanted.contains(day.day) {
             // Past the coming days, only a day that has something is worth its room.
             if isShort, day.day != now.day, day.day != selected, day.entries.isEmpty { continue }
             let label = day.day == now.day ? ", today" : day.day == now.day.adding(days: 1) ? ", tomorrow" : ""
-            lines.append("\n\(Self.name(day.day)) \(day.day.string)\(label):")
+            lines.append("\n\(Self.name(day.day))\(label):")
             lines += day.entries.prefix(perDay).map { "- \(Self.describe($0))" }
             if day.entries.isEmpty { lines.append("- nothing planned") }
             if day.entries.count > perDay { lines.append("- and \(day.entries.count - perDay) more") }
             let free = day.freeTime(now: now, minimum: 30)
-            if day.day >= now.day {
+            if showsFreeTime, day.day >= now.day {
                 lines.append("Free: " + (free.isEmpty ? "none" : free.map { "\(Self.clock($0.start))-\(Self.clock($0.end))" }
                     .joined(separator: ", ")))
             }
@@ -133,7 +129,7 @@ public struct PlannerSnapshot: Sendable {
             guard !entries.isEmpty else { return }
             lines.append("\n\(title):")
             lines += entries.prefix(isShort ? 5 : 10).map { entry in
-                "- \(withDay ? entry.day.map { "\($0.string) " } ?? "" : "")\(Self.describe(entry, showsAllDay: withDay))"
+                "- \(withDay ? entry.day.map { "\(Self.name($0)), " } ?? "" : "")\(Self.describe(entry, showsAllDay: withDay))"
             }
         }
         if wanted.isEmpty {
@@ -156,8 +152,14 @@ public struct PlannerSnapshot: Sendable {
         return text
     }
 
+    /// Written out, because the model copies what it reads into its answer.
     private static func name(_ day: DayKey) -> String {
-        ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][day.weekdayIndex]
+        let weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][day.weekdayIndex]
+        let month = [
+            "January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+            "November", "December",
+        ][day.month - 1]
+        return "\(weekday) \(day.day) \(month)"
     }
 
     /// Always 24-hour, so the model reads one format.
