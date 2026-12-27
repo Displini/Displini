@@ -20,6 +20,10 @@ struct WeekStrip: View {
                     .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
                     .accessibilityValue(progress.total == 0 ? "" : "\(progress.done) of \(progress.total) tasks completed")
                     .accessibilityAddTraits(day == selection ? .isSelected : [])
+                    // Otherwise the tapped day moves with its press effect, and slides over the day next to it.
+                    .geometryGroup()
+                    // A day that leaves is gone at once, so the others don't slide through it.
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
             arrow("Next week", image: "chevron.right", days: 7)
         }

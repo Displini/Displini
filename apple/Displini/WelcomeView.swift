@@ -104,6 +104,8 @@ private struct WelcomeView: View {
         HStack(alignment: .top, spacing: 16) {
             Image(systemName: symbol)
                 .font(.title2)
+                // The room it has does not grow with the text.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(Color.brandText)
                 .frame(width: 32)
                 .accessibilityHidden(true)

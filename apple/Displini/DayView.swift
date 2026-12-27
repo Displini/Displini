@@ -283,8 +283,8 @@ struct DayTitle: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .contentTransition(.opacity)
-        .animation(.move, value: day)
+        // Two names that fade into each other can't be read.
+        .contentTransition(.identity)
         .frame(minHeight: 44)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine)

@@ -52,12 +52,13 @@ enum AppIcon: String, CaseIterable {
 
 /// Shows all icons. Tapping one uses it right away.
 struct AppIconPicker: View {
+    @Environment(\.dynamicTypeSize) private var size
     @State private var selected = AppIcon.current
     @State private var failed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 120 : 68), spacing: 8)], spacing: 12) {
                 ForEach(AppIcon.allCases, id: \.self) { icon in
                     Button { pick(icon) } label: { label(for: icon) }
                         .buttonStyle(.press)
@@ -86,6 +87,7 @@ struct AppIconPicker: View {
                 .font(.caption)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .foregroundStyle(icon == selected ? .primary : Color.muted)
         }
         .frame(maxWidth: .infinity)
