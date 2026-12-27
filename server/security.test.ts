@@ -236,7 +236,7 @@ test("answers carry security headers", async () => {
 });
 
 test("pages on Vercel get the same security headers", async () => {
-  const { headers } = await (await start())("/");
+  const { headers } = await (await start())("/api/auth/me");
   const file = new URL("../vercel.json", import.meta.url);
   const [everywhere] = JSON.parse(readFileSync(file, "utf8")).headers;
   assert.equal(everywhere.headers.length, 9);
