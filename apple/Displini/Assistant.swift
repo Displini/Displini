@@ -157,7 +157,9 @@ final class Assistant {
         plan(planner.reminders, on: day, planner: planner, question: String(localized: "Plan my reminders"),
              none: String(localized: "There is nothing to plan. You have no open reminders."),
              full: String(localized: "This day has no room left for your reminders."),
-             some: String(localized: "Your reminders fit into your free time like this. Important ones go first."))
+             some: planner.reminders.contains(where: \.isImportant)
+                ? String(localized: "Your reminders fit into your free time like this. Important ones go first.")
+                : String(localized: "Your reminders fit into your free time like this."))
     }
 
     /// Moves unfinished tasks from earlier days to today.

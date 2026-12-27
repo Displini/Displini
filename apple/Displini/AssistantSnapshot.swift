@@ -169,10 +169,13 @@ final class AssistantSnapshot {
         return week
     }
 
-    /// Tasks planned and done today and on the six days before.
+    /// Tasks planned and done today and on the six days before. A task that still has to start doesn't count yet.
     private var weekCounts: (planned: Int, done: Int) {
         (0..<7).map { today.adding(days: -$0) }.reduce(into: (planned: 0, done: 0)) { counts, day in
-            let onDay = tasks.filter { $0.occurs(on: day) }
+            let onDay = tasks.filter { task in
+                task.occurs(on: day) && (day < today || task.isCompleted(on: day)
+                    || task.startMinute.map { $0 + task.durationMinutes <= now.minute } ?? false)
+            }
             counts.planned += onDay.count
             counts.done += onDay.filter { $0.isCompleted(on: day) }.count
         }

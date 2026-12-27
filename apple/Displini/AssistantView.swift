@@ -11,6 +11,7 @@ struct AssistantView: View {
     let assistant: Assistant
     @AppStorage(Setting.waterUnit) private var unit = WaterUnit.ml
     @State private var question = ""
+    @State private var controlsHeight = 0.0
     @FocusState private var isAsking: Bool
 
     private var isReady: Bool { assistant.availability == .ready }
@@ -39,9 +40,13 @@ struct AssistantView: View {
                 .onChange(of: assistant.messages.count) { scrollToEnd(scroll) }
                 // The answer grows while it is written, and the suggestions come last.
                 .onChange(of: assistant.isThinking) { scrollToEnd(scroll) }
+                // A long question makes the field grow over the last message.
+                .onChange(of: controlsHeight) { scrollToEnd(scroll) }
             }
             .scrollDismissesKeyboard(.immediately)
-            .safeAreaInset(edge: .bottom, spacing: 0) { controls }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                controls.onGeometryChange(for: Double.self) { $0.size.height } action: { controlsHeight = $0 }
+            }
             .clearsBottomBar()
             .pageLook()
             .navigationTitle("AI Assistant")
@@ -83,22 +88,22 @@ struct AssistantView: View {
         VStack(spacing: 12) {
             ScrollView(.horizontal) {
                 HStack {
-                    chip("What is left today?", symbol: "checklist") {
+                    chip("What is left today?") {
                         assistant.tellWhatIsLeft(calendar: calendar, context: context)
                     }
-                    chip("Plan my reminders", symbol: "bell") {
+                    chip("Plan my reminders") {
                         assistant.planReminders(on: selection.day, calendar: calendar, context: context)
                     }
-                    chip("Catch up on missed tasks", symbol: "arrow.uturn.forward") {
+                    chip("Catch up on missed tasks") {
                         assistant.planMissed(calendar: calendar, context: context)
                     }
-                    chip("When am I free?", symbol: "clock") {
+                    chip("When am I free?") {
                         assistant.tellFreeTime(on: selection.day, calendar: calendar, context: context)
                     }
-                    chip("Help me plan my day", symbol: "calendar") {
+                    chip("Help me plan my day") {
                         assistant.planDay(selection.day, calendar: calendar, context: context)
                     }
-                    chip("How was my week?", symbol: "chart.bar") {
+                    chip("How was my week?") {
                         assistant.lookBack(calendar: calendar, context: context)
                     }
                 }
@@ -107,7 +112,9 @@ struct AssistantView: View {
             .scrollIndicators(.hidden)
             HStack {
                 TextField(
-                    isReady ? "Ask or plan anything" : "Dentist tomorrow 14:00", text: $question, axis: .vertical
+                    "Message", text: $question,
+                    prompt: Text(isReady ? "Ask or plan anything" : "Plan something, like Lunch at 12:30").foregroundStyle(Color.muted),
+                    axis: .vertical
                 )
                 .lineLimit(1...4)
                 .textFieldStyle(.plain)
@@ -134,8 +141,8 @@ struct AssistantView: View {
         .background(Color("Page"))
     }
 
-    private func chip(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol, action: action)
+    private func chip(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
             .buttonStyle(.quiet)
             .disabled(assistant.isThinking)
     }
@@ -143,7 +150,7 @@ struct AssistantView: View {
     @ViewBuilder
     private func bubble(_ message: ChatMessage) -> some View {
         VStack(alignment: message.isFromPerson ? .trailing : .leading, spacing: 8) {
-            Text(message.text)
+            MessageText(text: message.text)
                 .foregroundStyle(message.isFromPerson ? Color.onBrand : Color.primary)
                 .padding(12)
                 .background(
@@ -185,7 +192,9 @@ struct AssistantView: View {
             if isAccepted {
                 Label(label.done, systemImage: "checkmark").font(.footnote).foregroundStyle(Color.muted)
             } else if proposal.isDelete {
-                Button(label.button, role: .destructive) { accept(proposal) }
+                Button(role: .destructive) { accept(proposal) } label: {
+                    Text(label.button).foregroundStyle(.red)
+                }
                     .buttonStyle(.quiet)
                     .accessibilityLabel("\(label.button) \(title(proposal))")
             } else {
@@ -263,5 +272,27 @@ struct AssistantView: View {
     private func ask(_ text: String) {
         let day = selection.day
         Task { await assistant.ask(text, on: day, calendar: calendar, context: context) }
+    }
+}
+
+/// Text in which the lines of a list wrap next to their bullet, not under it.
+private struct MessageText: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
+                if line.hasPrefix("• ") {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("•").accessibilityHidden(true)
+                        Text(line.dropFirst(2))
+                    }
+                } else if !line.isEmpty {
+                    Text(line)
+                } else {
+                    Color.clear.frame(width: 1, height: 4)
+                }
+            }
+        }
     }
 }
