@@ -32,9 +32,13 @@ struct TaskCard: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressCard)
                 .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
                 .accessibilityValue(time)
+                .accessibilityCustomContent(AccessibilityCustomContentKey("Details"), facts.isEmpty ? nil : Text(facts))
+                .accessibilityCustomContent(
+                    AccessibilityCustomContentKey("Notes"), task.notes.isEmpty ? nil : Text(task.notes)
+                )
                 .accessibilityAction(named: "Move earlier") { step(later: false) }
                 .accessibilityAction(named: "Move later") { step(later: true) }
                 .accessibilityAction(named: "Edit") { edit() }
@@ -72,7 +76,7 @@ struct TaskCard: View {
     private func edit() { editor = .edit(task, day: day) }
 
     private func delete() {
-        if task.repeatRule == nil { withAnimation(.snappy) { context.remove(task) } } else { confirmsDelete = true }
+        if task.repeatRule == nil { withAnimation(.feedback) { context.remove(task) } } else { confirmsDelete = true }
     }
 
     private var details: some View {
@@ -93,22 +97,16 @@ struct TaskCard: View {
             if !task.notes.isEmpty {
                 Text(task.notes).font(.footnote).foregroundStyle(Color.muted).lineLimit(2)
             }
-            HStack(spacing: 8) {
-                if task.isImportant {
-                    Image(systemName: "flag.fill").foregroundStyle(.red).accessibilityLabel("Important")
+            if !facts.isEmpty {
+                HStack(spacing: 8) {
+                    if task.isImportant { Image(systemName: "flag.fill").foregroundStyle(.red) }
+                    if task.alertMinutesBefore != nil { Image(systemName: "bell.fill") }
+                    if task.repeatRule != nil { Image(systemName: "repeat") }
+                    if overlapsEarlier { Label("Overlaps", systemImage: "exclamationmark.triangle") }
                 }
-                if task.alertMinutesBefore != nil {
-                    Image(systemName: "bell.fill").accessibilityLabel("Alert on")
-                }
-                if task.repeatRule != nil {
-                    Image(systemName: "repeat").accessibilityLabel("Repeats")
-                }
-                if overlapsEarlier {
-                    Label("Overlaps", systemImage: "exclamationmark.triangle")
-                }
+                .font(.caption)
+                .foregroundStyle(Color.muted)
             }
-            .font(.caption)
-            .foregroundStyle(Color.muted)
         }
         .multilineTextAlignment(.leading)
     }
@@ -129,6 +127,16 @@ struct TaskCard: View {
             }
         )
         .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
+    }
+
+    /// What the small symbols say, for VoiceOver.
+    private var facts: String {
+        [
+            task.isImportant ? String(localized: "Important") : nil,
+            task.alertMinutesBefore != nil ? String(localized: "Alert on") : nil,
+            task.repeatRule != nil ? String(localized: "Repeats") : nil,
+            overlapsEarlier ? String(localized: "Overlaps") : nil,
+        ].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
     }
 
     private var time: String {

@@ -100,6 +100,35 @@ final class PlannerUITests: XCTestCase {
         capture("30-scheduled")
     }
 
+    func testCancelAsksBeforeItThrowsAwayANewTask() {
+        let app = launchEmpty()
+        app.buttons["addButton"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Half a task")
+        app.buttons["Cancel"].firstMatch.tap()
+        let discard = app.buttons["Discard"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.exists)
+        tapWhenStill(discard)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Mark Half a task as done"].exists)
+    }
+
+    #if os(iOS)
+    /// Xcode's own check for names that VoiceOver can read and buttons that are large enough.
+    func testTabsPassTheAccessibilityAudit() throws {
+        let app = launchEmpty()
+        addTask("Dentist", in: app)
+        for tab in ["To Do", "Reminders", "Calendar", "AI"] {
+            openTab(tab, in: app)
+            tapWhenStill(app.buttons[tab].firstMatch)
+            try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait])
+        }
+    }
+    #endif
+
     func testCalendarShowsOneDay() {
         let app = launchEmpty()
         addTask("Dentist", in: app)

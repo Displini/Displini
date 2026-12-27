@@ -44,8 +44,9 @@ struct TrackerRow: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressCard)
                 .accessibilityLabel(label)
+                .accessibilityValue([time, item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
 
                 Button { opensFeature = true } label: {
                     Image(systemName: "chevron.right")
@@ -79,6 +80,12 @@ struct TrackerRow: View {
         return isDone ? Text("Mark \(item.title) as not done") : Text("Mark \(item.title) as done")
     }
 
+    private var time: String {
+        guard let time = item.timelineItem else { return "" }
+        return item.duration > 5
+            ? "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))" : TimeText.clock(time.start)
+    }
+
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.title)
@@ -89,8 +96,8 @@ struct TrackerRow: View {
             if !item.detail.isEmpty {
                 Text(item.detail).font(.footnote).foregroundStyle(Color.muted)
             }
-            if let time = item.timelineItem {
-                Text(item.duration > 5 ? "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))" : TimeText.clock(time.start))
+            if !time.isEmpty {
+                Text(time)
                     .font(.caption)
                     .foregroundStyle(Color.muted)
             }
@@ -117,7 +124,7 @@ struct ChecklistView: View {
     let setChecked: (ChecklistItem, Bool) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(items) { item in
                 let isOn = isChecked(item)
                 Button {
@@ -126,7 +133,7 @@ struct ChecklistView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: isOn ? "checkmark.circle" : "circle")
-                            .foregroundStyle(isOn ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color.muted))
+                            .foregroundStyle(isOn ? AnyShapeStyle(Color.brandText) : AnyShapeStyle(Color.muted))
                         Text(item.text)
                             .font(.subheadline)
                             .strikethrough(isOn)
@@ -134,10 +141,10 @@ struct ChecklistView: View {
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                     }
-                    .frame(minHeight: 32)
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressCard)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }

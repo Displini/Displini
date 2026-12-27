@@ -60,7 +60,7 @@ struct AppIconPicker: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 12) {
                 ForEach(AppIcon.allCases, id: \.self) { icon in
                     Button { pick(icon) } label: { label(for: icon) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .accessibilityLabel(Text(icon.title))
                         .accessibilityAddTraits(icon == selected ? .isSelected : [])
                         .accessibilityIdentifier("icon-\(icon.rawValue)")

@@ -32,7 +32,7 @@ struct MonthGrid: View {
                     ForEach(days[week..<min(week + 7, days.count)], id: \.self) { day in
                         let marks = marks?(day)
                         Button { onSelect(day) } label: { cell(day, dots: marks?.dots) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.press)
                             .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
                             .accessibilityValue(marks.map { "\($0.count) planned" } ?? "")
                             .accessibilityAddTraits(day == selected ? .isSelected : [])

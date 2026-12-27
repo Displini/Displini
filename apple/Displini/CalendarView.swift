@@ -43,7 +43,7 @@ struct CalendarView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(.smooth(duration: 0.25), value: mode)
+                .animation(.move, value: mode)
             }
             .pageLook()
             .navigationTitle("Calendar")
@@ -62,18 +62,18 @@ struct CalendarView: View {
     }
 
     private func show(_ day: DayKey) {
-        withAnimation(.smooth(duration: 0.25)) { selection.day = day }
+        withAnimation(.move) { selection.day = day }
     }
 
     private var month: some View {
-        let days = selection.day.monthGrid(calendar: weekCalendar)
+        let days = selection.day.monthGrid(calendar: weekCalendar), tasks = TaskIndex(tasks)
         let events = calendar.entries(on: days)
         return CardList {
             Section {
                 header("Previous month", "Next month") { show(selection.day.adding(months: $0)) }
                 // The stack keeps this one row, so what is below it stays in place.
                 ZStack {
-                    monthGrid(days: days, events: events)
+                    monthGrid(days: days, events: events, tasks: tasks)
                         // A new month fades in as a whole. Otherwise the days that both months show would fly around.
                         .id(days.first)
                         .transition(.opacity)
@@ -81,20 +81,25 @@ struct CalendarView: View {
             }
             .listRowSeparator(.hidden)
             calendarAccess
-            agenda(on: selection.day, events: events[selection.day] ?? [], opensDay: true)
+            agenda(
+                on: selection.day, opensDay: true,
+                items: agendaItems(on: selection.day, events: events[selection.day] ?? [], tasks: tasks)
+            )
         }
         .clearsBottomBar()
     }
 
     private var week: some View {
-        let days = selection.day.week(calendar: weekCalendar)
+        let days = selection.day.week(calendar: weekCalendar), tasks = TaskIndex(tasks)
         let events = calendar.entries(on: days)
         return VStack(spacing: 0) {
             header("Previous week", "Next week") { show(selection.day.adding(days: $0 * 7)) }
                 .padding(.horizontal)
             WeekGrid(
                 days: days, today: selection.today, selected: selection.day,
-                items: Dictionary(uniqueKeysWithValues: days.map { ($0, agendaItems(on: $0, events: events[$0] ?? [])) }),
+                items: Dictionary(uniqueKeysWithValues: days.map {
+                    ($0, agendaItems(on: $0, events: events[$0] ?? [], tasks: tasks))
+                }),
                 onSelectDay: { day in
                     selection.day = day
                     onOpenDay()
@@ -109,7 +114,7 @@ struct CalendarView: View {
     /// One day by the hour.
     private var dayHours: some View {
         let day = selection.day
-        let items = agendaItems(on: day, events: calendar.entries(on: [day])[day] ?? [])
+        let items = agendaItems(on: day, events: calendar.entries(on: [day])[day] ?? [], tasks: TaskIndex(tasks))
         return VStack(spacing: 0) {
             header("Previous day", "Next day") { show(day.adding(days: $0)) }.padding(.horizontal)
             WeekGrid(
@@ -124,13 +129,14 @@ struct CalendarView: View {
 
     /// The coming four weeks, without the empty days.
     private var list: some View {
-        let days = (0..<28).map { selection.day.adding(days: $0) }
+        let days = (0..<28).map { selection.day.adding(days: $0) }, tasks = TaskIndex(tasks)
         let events = calendar.entries(on: days)
-        let busyDays = days.filter { $0 == selection.day || !agendaItems(on: $0, events: events[$0] ?? []).isEmpty }
+        let agendas = days.map { (day: $0, items: agendaItems(on: $0, events: events[$0] ?? [], tasks: tasks)) }
+            .filter { $0.day == selection.day || !$0.items.isEmpty }
         return CardList {
             Section { header("Four weeks earlier", "Four weeks later") { show(selection.day.adding(days: $0 * 28)) } }
             calendarAccess
-            ForEach(busyDays, id: \.self) { agenda(on: $0, events: events[$0] ?? [], opensDay: false) }
+            ForEach(agendas, id: \.day) { agenda(on: $0.day, opensDay: false, items: $0.items) }
         }
         .clearsBottomBar()
     }
@@ -174,10 +180,10 @@ struct CalendarView: View {
         }
     }
 
-    private func monthGrid(days: [DayKey], events: [DayKey: [CalendarEntry]]) -> some View {
-        let tasks = tasks, trackers = trackers
+    private func monthGrid(days: [DayKey], events: [DayKey: [CalendarEntry]], tasks: TaskIndex) -> some View {
+        let trackers = trackers
         return MonthGrid(days: days, selected: selection.day, today: selection.today, onSelect: show) { day in
-            let dayTasks = tasks.filter { $0.occurs(on: day) }
+            let dayTasks = tasks.on(day)
             let dayEvents = events[day] ?? []
             let items = showsTrackers ? trackers.items(on: day) : []
             return DayMarks(
@@ -213,16 +219,15 @@ struct CalendarView: View {
     }
 
     /// All-day items come first, then everything by time.
-    private func agendaItems(on day: DayKey, events: [CalendarEntry]) -> [AgendaItem] {
+    private func agendaItems(on day: DayKey, events: [CalendarEntry], tasks: TaskIndex) -> [AgendaItem] {
         let contents: [AgendaItem.Content] = events.map { .event($0) }
-            + tasks.filter { $0.occurs(on: day) }.map { .task($0) }
+            + tasks.on(day).map { .task($0) }
             + (showsTrackers ? trackers.items(on: day) : []).map { .tracker($0) }
         return contents.map(AgendaItem.init).sorted { ($0.start ?? -1, $0.id) < ($1.start ?? -1, $1.id) }
     }
 
-    private func agenda(on day: DayKey, events: [CalendarEntry], opensDay: Bool) -> some View {
-        let items = agendaItems(on: day, events: events)
-        return Section {
+    private func agenda(on day: DayKey, opensDay: Bool, items: [AgendaItem]) -> some View {
+        Section {
             if items.isEmpty {
                 Text("Nothing planned").foregroundStyle(Color.muted)
             }

@@ -284,7 +284,7 @@ struct DayTitle: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .contentTransition(.opacity)
-        .animation(.smooth(duration: 0.2), value: day)
+        .animation(.move, value: day)
         .frame(minHeight: 44)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine)
