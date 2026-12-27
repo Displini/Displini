@@ -35,7 +35,15 @@ struct CardList<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
+        #if os(iOS)
         List { Group { content }.cardRows() }
+        #else
+        // A list has no cards on a Mac. In a wide window the rows stay short enough to read across.
+        Form { content }
+            .formStyle(.grouped)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+        #endif
     }
 }
 

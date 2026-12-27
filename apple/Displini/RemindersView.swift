@@ -131,7 +131,7 @@ struct RemindersView: View {
     private func toSchedule(open: [PlannerTask], missed: [PlannerTask], done: [PlannerTask]) -> some View {
         Section {
             HStack {
-                TextField("Add a reminder", text: $newTitle)
+                PromptField("Add a reminder", text: $newTitle)
                     .focused($addFocused)
                     .onSubmit(add)
                     .accessibilityIdentifier("newReminder")

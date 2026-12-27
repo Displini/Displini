@@ -176,62 +176,21 @@ struct CalendarView: View {
 
     private func monthGrid(days: [DayKey], events: [DayKey: [CalendarEntry]]) -> some View {
         let tasks = tasks, trackers = trackers
-        // Not lazy: that guesses its height during a fade, and what is below it would jump.
-        return Grid(horizontalSpacing: 4, verticalSpacing: 4) {
-            GridRow {
-                ForEach(days.prefix(7), id: \.self) { day in
-                    Text(day.date().formatted(.dateTime.weekday(.short)))
-                        .font(.caption2)
-                        .foregroundStyle(Color.muted)
-                        .accessibilityHidden(true)
-                }
-            }
-            ForEach(Array(stride(from: 0, to: days.count, by: 7)), id: \.self) { week in
-                GridRow {
-                    ForEach(days[week..<min(week + 7, days.count)], id: \.self) { day in
-                        let dayTasks = tasks.filter { $0.occurs(on: day) }
-                        let dayEvents = events[day] ?? []
-                        let items = showsTrackers ? trackers.items(on: day) : []
-                        Button { show(day) } label: {
-                            dayCell(day, dots: dots(tasks: dayTasks, events: dayEvents, items: items))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
-                        .accessibilityValue("\(dayTasks.count + dayEvents.count + items.count) planned")
-                        .accessibilityAddTraits(day == selection.day ? .isSelected : [])
-                    }
-                }
-            }
+        return MonthGrid(days: days, selected: selection.day, today: selection.today, onSelect: show) { day in
+            let dayTasks = tasks.filter { $0.occurs(on: day) }
+            let dayEvents = events[day] ?? []
+            let items = showsTrackers ? trackers.items(on: day) : []
+            return DayMarks(
+                dots: dots(tasks: dayTasks, events: dayEvents, items: items),
+                count: dayTasks.count + dayEvents.count + items.count
+            )
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     /// One for each task and event, and one for each tracker.
     private func dots(tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem]) -> [Color] {
         let features = Feature.allCases.filter { feature in items.contains { $0.feature == feature } }
         return tasks.map { Color(hex: $0.colorHex) } + events.map(\.color) + features.map(\.color)
-    }
-
-    private func dayCell(_ day: DayKey, dots: [Color]) -> some View {
-        let isSelected = day == selection.day
-        return VStack(spacing: 4) {
-            Text(day.day, format: .number)
-                .font(.body.weight(day == selection.today ? .semibold : .regular))
-                .foregroundStyle(isSelected ? Color("Page") : day.month == selection.day.month ? .primary : .muted)
-                .frame(width: 32, height: 32)
-                .background {
-                    Circle().fill(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear))
-                    Circle().strokeBorder(day == selection.today && !isSelected ? Color.brand : .clear, lineWidth: 2)
-                }
-            HStack(spacing: 4) {
-                ForEach(Array(dots.prefix(3).enumerated()), id: \.offset) { _, color in
-                    Circle().fill(color).frame(width: 4, height: 4)
-                }
-            }
-            .frame(height: 4)
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
     }
 
     @ViewBuilder

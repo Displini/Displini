@@ -132,11 +132,11 @@ private struct BlockEditor: View {
     var body: some View {
         RecordEditor(block.kind.title, record: block, canSave: !block.name.isBlank && !block.weekdays.isEmpty) {
             Section {
-                TextField(block.kind.namePrompt, text: $block.name).accessibilityIdentifier("blockName")
+                PromptField(block.kind.namePrompt, text: $block.name).accessibilityIdentifier("blockName")
                 if block.kind == .school {
-                    TextField("Semester, such as Spring 2027", text: $block.detail)
+                    PromptField("Semester, such as Spring 2027", text: $block.detail)
                 } else {
-                    TextField("Notes", text: $block.detail)
+                    PromptField("Notes", text: $block.detail)
                 }
                 EmojiPicker(choices: block.kind.emojis, selection: $block.emoji)
                 PalettePicker("Color", selection: $block.colorHex)

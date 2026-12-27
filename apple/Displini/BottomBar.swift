@@ -54,7 +54,10 @@ struct BottomBar: View {
                     .background(Color.brand, in: .circle)
             }
             .buttonStyle(.plain)
+            #if os(iOS)
+            // On a Mac this is in the menu bar.
             .keyboardShortcut("n")
+            #endif
             .accessibilityLabel(section == .reminders ? "Add reminder" : "Add task")
             .accessibilityIdentifier("addButton")
             tab(.calendar)

@@ -129,9 +129,9 @@ private struct MedicationEditor: View {
             for dose in due { medication.setTaken(true, dose, on: selection.today) }
         } fields: {
             Section {
-                TextField("Name, such as Vitamin D", text: $medication.name)
+                PromptField("Name, such as Vitamin D", text: $medication.name)
                     .accessibilityIdentifier("medicationName")
-                TextField("Dosage, such as 1000 IU", text: $medication.dosage)
+                PromptField("Dosage, such as 1000 IU", text: $medication.dosage)
                 EmojiPicker(choices: ["💊", "💉", "🧴", "🫁", "🩹", "🍵"], selection: $medication.emoji)
                 PalettePicker("Color", selection: $medication.colorHex)
             } footer: {

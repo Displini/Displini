@@ -133,7 +133,7 @@ private struct SleepScheduleFields: View {
     var body: some View {
         Section {
             if !isOnlyOne {
-                TextField("Name (optional)", text: $schedule.name).accessibilityIdentifier("sleepName")
+                PromptField("Name (optional)", text: $schedule.name).accessibilityIdentifier("sleepName")
             }
             WeekdayPicker(selection: $schedule.weekdays)
             MinutePicker("Wake up", minute: $schedule.wake)

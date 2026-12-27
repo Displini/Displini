@@ -296,7 +296,7 @@ struct StepsEditor: View {
     var body: some View {
         ForEach($steps) { $step in
             HStack {
-                TextField("Item", text: $step.text)
+                PromptField("Item", text: $step.text)
                     .focused($focused, equals: step.id)
                     .onSubmit(add)
                 RemoveButton { steps.removeAll { $0.id == step.id } }
@@ -325,6 +325,25 @@ struct RemoveButton: View {
             .labelStyle(.iconOnly)
             .buttonStyle(RoomyButtonStyle())
             .foregroundStyle(Color.muted)
+    }
+}
+
+/// A text field that shows what to fill in inside the field. A form on a Mac puts that in front of it, like a name.
+struct PromptField: View {
+    let title: LocalizedStringKey
+    @Binding var text: String
+    var axis = Axis.horizontal
+
+    init(_ title: LocalizedStringKey, text: Binding<String>, axis: Axis = .horizontal) {
+        self.title = title
+        _text = text
+        self.axis = axis
+    }
+
+    var body: some View {
+        TextField(title, text: $text, prompt: Text(title), axis: axis)
+            .labelsHidden()
+            .multilineTextAlignment(.leading)
     }
 }
 
@@ -504,7 +523,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
             context.saveNow()
         }
         #if os(macOS)
-        .frame(width: 460, height: 600)
+        .frame(width: 460, height: 560)
         #endif
     }
 }

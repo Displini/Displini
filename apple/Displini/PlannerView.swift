@@ -7,6 +7,9 @@ struct PlannerView: View {
     @Environment(DaySelection.self) private var selection
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
+    #else
+    @Environment(\.calendar) private var weekCalendar
+    @State private var width = 960.0
     #endif
     @Binding var editor: EditorRequest?
     @State private var showsFeatures = false
@@ -15,7 +18,8 @@ struct PlannerView: View {
         #if os(iOS)
         sizeClass == .regular
         #else
-        true
+        // In a small window the month would leave no room for the day.
+        width >= 760
         #endif
     }
 
@@ -42,6 +46,10 @@ struct PlannerView: View {
                     }
                 }
             }
+            #if os(macOS)
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+            #endif
             .clearsBottomBar()
             .pageLook()
             .navigationTitle("To Do")
@@ -59,7 +67,29 @@ struct PlannerView: View {
         }
     }
 
+    @ViewBuilder
     private var sidebar: some View {
+        #if os(macOS)
+        // The system's month is tiny on a Mac.
+        VStack(spacing: 12) {
+            HStack {
+                Text(selection.day.date().formatted(.dateTime.month(.wide).year())).font(.headline)
+                Spacer()
+                Button("Previous month", systemImage: "chevron.left") { selection.day = selection.day.adding(months: -1) }
+                Button("Next month", systemImage: "chevron.right") { selection.day = selection.day.adding(months: 1) }
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(RoomyButtonStyle())
+            .padding(.leading, 8)
+            MonthGrid(
+                days: selection.day.monthGrid(calendar: weekCalendar), selected: selection.day, today: selection.today,
+                onSelect: { selection.day = $0 }
+            )
+            Spacer()
+        }
+        .padding()
+        .frame(width: 320)
+        #else
         VStack {
             DatePicker(
                 "Day",
@@ -74,13 +104,20 @@ struct PlannerView: View {
         }
         .padding()
         .frame(width: 320)
+        #endif
     }
 
     /// The menu, the day and the way back to today in one row.
+    @ViewBuilder
     private var topRow: some View {
-        DayPickerButton(day: Bindable(selection).day, today: selection.today) { DayTitle(day: selection.day) }
+        let title = DayPickerButton(day: Bindable(selection).day, today: selection.today) { DayTitle(day: selection.day) }
             .accessibilityIdentifier("dayTitle")
             .frame(maxWidth: .infinity)
+        #if os(macOS)
+        // Its buttons are in the title bar.
+        title.padding(.top, 8)
+        #else
+        title
             // Clear of the buttons on both sides.
             .padding(.horizontal, 60)
             .overlay(alignment: .topLeading) {
@@ -106,6 +143,7 @@ struct PlannerView: View {
             .buttonStyle(.plain)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .sheet(isPresented: $showsFeatures) { FeaturesView() }
+        #endif
     }
 
     private var todayButton: some View {

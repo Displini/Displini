@@ -53,6 +53,9 @@ struct RootView: View {
     @State private var isTyping = false
     @State private var barHeight = 0.0
     @State private var keyboardHeight = 0.0
+    #if os(macOS)
+    @State private var showsSettings = false
+    #endif
     #if os(iOS)
     @State private var pagePosition = ScrollPosition(id: AppSection.toDo)
     @State private var isSwiping = false
@@ -86,13 +89,28 @@ struct RootView: View {
                 isTyping = false
             }
         #endif
-            // Needs the calendar, so it stays above the environment.
+            // Sheets stay above the environment. One below it would not get the day or the calendar, and crash.
+            .sheet(item: $editor) { TaskEditor(request: $0) }
+        #if os(macOS)
+            .sheet(isPresented: $showsSettings) { SettingsSheet() }
+        #endif
             .modifier(WelcomeSheet())
             .environment(selection)
             .environment(calendar)
             .environment(steps)
             .environment(assistant)
-            .sheet(item: $editor) { TaskEditor(request: $0) }
+        #if os(macOS)
+            .focusedSceneValue(\.menuActions, MenuActions(
+                add: add,
+                show: { animatedSection.wrappedValue = $0 },
+                moveDay: { days in
+                    withAnimation(.smooth(duration: 0.25)) {
+                        selection.day = days.map { selection.day.adding(days: $0) } ?? selection.today
+                    }
+                },
+                openSettings: { showsSettings = true }
+            ))
+        #endif
             .monospacedDigit()
             .transaction { if reduceMotion { $0.animation = nil } }
             // The darker shade, because this also colors the text of buttons.

@@ -87,7 +87,7 @@ private struct MealEditor: View {
     var body: some View {
         RecordEditor("Meal", record: meal, canSave: !meal.name.isBlank) {
             Section {
-                TextField("What did you eat?", text: $meal.name).accessibilityIdentifier("mealName")
+                PromptField("What did you eat?", text: $meal.name).accessibilityIdentifier("mealName")
                 Picker("Meal", selection: $meal.kindRaw) {
                     ForEach(Meal.Kind.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
                 }

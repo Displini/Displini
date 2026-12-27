@@ -142,7 +142,7 @@ struct TaskEditor: View {
             Task { alertsAreOff = await !Notifications.requestPermission() }
         }
         #if os(macOS)
-        .frame(width: 440, height: 600)
+        .frame(width: 440, height: 560)
         #endif
     }
 
@@ -312,14 +312,14 @@ struct TaskEditor: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(isChecked ? "Uncheck \(item.text)" : "Check \(item.text)")
-                    TextField("Item", text: $item.text)
+                    PromptField("Item", text: $item.text)
                         .focused($focusedItem, equals: item.id)
                         .onSubmit(addItem)
                     Button("Remove item", systemImage: "minus.circle") {
                         draft.checklist.removeAll { $0.id == item.id }
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
+                    .buttonStyle(RoomyButtonStyle())
                     .foregroundStyle(Color.muted)
                 }
             }

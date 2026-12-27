@@ -226,3 +226,19 @@ extension ModelContext {
         try save()
     }
 }
+
+#if os(macOS)
+/// The settings by themselves, for the menu bar.
+struct SettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            SettingsView().toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .frame(width: 480, height: 560)
+    }
+}
+#endif
