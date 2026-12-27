@@ -20,25 +20,7 @@ struct TaskCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 4) {
-                Button(action: toggle) {
-                    HStack(alignment: .top, spacing: 12) {
-                        // Without it, a title in large text has room for its words.
-                        if !size.isAccessibilitySize {
-                            EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
-                        }
-                        details
-                        Spacer(minLength: 0)
-                        CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
-                .accessibilityValue(time)
-                .accessibilityAction(named: "Move earlier") { step(later: false) }
-                .accessibilityAction(named: "Move later") { step(later: true) }
-                .accessibilityAction(named: "Edit") { edit() }
-                .accessibilityAction(named: "Delete") { delete() }
+                doneButton
 
                 #if os(macOS)
                 Button { edit() } label: {
@@ -67,6 +49,29 @@ struct TaskCard: View {
         #endif
         .swipesToEdit(task, onEdit: edit, onDelete: delete)
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
+    }
+
+    /// Apart from `body`, which would otherwise take the compiler too long.
+    private var doneButton: some View {
+        Button(action: toggle) {
+            HStack(alignment: .top, spacing: 12) {
+                // Without it, a title in large text has room for its words.
+                if !size.isAccessibilitySize {
+                    EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                }
+                details
+                Spacer(minLength: 0)
+                CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
+        .accessibilityValue(time)
+        .accessibilityAction(named: "Move earlier") { step(later: false) }
+        .accessibilityAction(named: "Move later") { step(later: true) }
+        .accessibilityAction(named: "Edit") { edit() }
+        .accessibilityAction(named: "Delete") { delete() }
     }
 
     private func edit() { editor = .edit(task, day: day) }
