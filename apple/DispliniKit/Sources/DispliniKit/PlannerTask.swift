@@ -39,7 +39,7 @@ public final class PlannerTask {
     public var completedAt: Date?
 
     /// A `RepeatRule`, or nil for a task that happens once.
-    public private(set) var repeatRaw: String?
+    public internal(set) var repeatRaw: String?
     /// The last day of a repeating task, or empty for no end.
     public var repeatEndString: String = ""
     public var completedDays: [String] = []
@@ -47,7 +47,7 @@ public final class PlannerTask {
 
     public var checklist: [ChecklistItem] = []
     /// See `checkKey`.
-    public private(set) var checkedItems: [String] = []
+    public internal(set) var checkedItems: [String] = []
 
     public init(title: String, day: DayKey? = nil) {
         self.title = title

@@ -7,8 +7,17 @@ final class CalendarsUITests: XCTestCase {
     }
 
     func testOwnCalendarGroupsAndHidesTasks() {
+        groupsAndHidesTasks(arguments: [])
+    }
+
+    /// Sync needs tasks and trackers in two files. The screens must not notice.
+    func testScreensWorkWithTheFilesForSync() {
+        groupsAndHidesTasks(arguments: ["-splitStore"])
+    }
+
+    private func groupsAndHidesTasks(arguments: [String]) {
         let app = XCUIApplication()
-        app.launchArguments = ["-resetData"]
+        app.launchArguments = ["-resetData"] + arguments
         app.launch()
         let wakeUp = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
         XCTAssertTrue(wakeUp.waitForExistence(timeout: 20))

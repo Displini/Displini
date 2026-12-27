@@ -98,6 +98,7 @@ struct RootView: View {
             .environment(selection)
             .environment(calendar)
             .checksMail()
+            .followsCloudSync()
             .environment(steps)
             .environment(assistant)
         #if os(macOS)

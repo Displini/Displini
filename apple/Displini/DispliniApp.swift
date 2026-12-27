@@ -39,14 +39,7 @@ struct DispliniApp: App {
     }
 
     private static func makeContainer() throws -> ModelContainer {
-        // The place is spelled out, because SwiftData otherwise moves to an empty store in the app group
-        // as soon as the app has one, and to iCloud as soon as the app has that.
-        let folder = URL.applicationSupportDirectory
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let schema = Schema(DispliniSchema.models)
-        let container = try ModelContainer(for: schema, configurations: ModelConfiguration(
-            schema: schema, url: folder.appending(path: "default.store"), cloudKitDatabase: .none
-        ))
+        let container = try DataStore.app.open()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-resetData") {
             try container.mainContext.deleteEverything()
@@ -58,4 +51,18 @@ struct DispliniApp: App {
         #endif
         return container
     }
+}
+
+extension DataStore {
+    /// The app's own database.
+    static let app: DataStore = {
+        let folder = URL.applicationSupportDirectory
+        #if DEBUG
+        // Tries the two files that sync needs, away from the usual data and without iCloud.
+        if ProcessInfo.processInfo.arguments.contains("-splitStore") {
+            return DataStore(folder: folder.appending(path: "SplitStore"), splits: true)
+        }
+        #endif
+        return DataStore(folder: folder, cloudContainer: CloudSync.container)
+    }()
 }
