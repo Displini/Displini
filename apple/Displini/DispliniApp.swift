@@ -6,6 +6,9 @@ import SwiftUI
 struct DispliniApp: App {
     private let container: ModelContainer
     private let notifications = NotificationDelegate()
+    #if os(iOS)
+    private let privacyCover = PrivacyCover()
+    #endif
 
     init() {
         Setting.registerDefaults()
@@ -15,6 +18,9 @@ struct DispliniApp: App {
             fatalError("Could not open the task database: \(error)")
         }
         notifications.register()
+        #if os(iOS)
+        privacyCover.register()
+        #endif
     }
 
     var body: some Scene {

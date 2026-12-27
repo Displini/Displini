@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(Assistant.self) private var assistant
     @Environment(CalendarStore.self) private var calendar
     @AppStorage(Setting.appearance) private var appearance = Appearance.system
     @AppStorage(Setting.firstWeekday) private var firstWeekday = 0
@@ -162,6 +163,8 @@ struct SettingsView: View {
             try context.deleteEverything()
             Haptics.play(.warning)
             Setting.resetAll()
+            assistant.clear()
+            Notifications.removeDelivered()
             Notifications.reschedule(from: context)
         } catch {
             context.rollback()

@@ -143,6 +143,29 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Call the bank as done"].waitForExistence(timeout: 5), "The added task is not on the day")
     }
 
+    func testDeletingAllDataForgetsTheConversation() {
+        let app = launchEmpty()
+        openTab("AI", in: app)
+        tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
+        let reply = app.staticTexts
+            .matching(NSPredicate(format: "label BEGINSWITH 'There is nothing to plan'")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+
+        openTab("To Do", in: app)
+        openSettings(in: app)
+        let delete = app.buttons["Delete All Data"].firstMatch
+        scroll(to: delete, in: app)
+        tapWhenStill(delete)
+        tapWhenStill(app.buttons["Delete Everything"].firstMatch)
+        closeFeature(in: app)
+        // The app starts over, so the welcome screens come back.
+        let skip = app.buttons["Skip"].firstMatch
+        if skip.waitForExistence(timeout: 5) { tapWhenStill(skip) }
+        openTab("AI", in: app)
+        XCTAssertTrue(app.buttons["Plan my reminders"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(reply.exists, "The conversation is still there")
+    }
+
     func testRepeatingTaskIsDoneOneDayAtATime() {
         let app = launchEmpty()
         addTask("Stretch", in: app) {
