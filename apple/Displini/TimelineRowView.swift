@@ -70,6 +70,7 @@ struct TimelineRowView<Content: View>: View {
 
     private let nowDotSize = 16.0
     private let endDotSize = 13.0
+    private let endEmojiSize = 26.0
 
     /// Closes the bar at the start and at the end of the day.
     private func endDot(isReached: Bool) -> some View {
@@ -139,21 +140,36 @@ struct TimelineRowView<Content: View>: View {
         Text(TimeText.clock(minute)).font(.footnote).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
     }
 
+    /// Whether the day starts or ends here. Otherwise something comes before waking up or after going to sleep.
+    private var isEnd: Bool { isFirst || isLast }
+
+    /// Takes the place of the dot at the start and at the end of the line.
+    private func endEmoji(_ emoji: String) -> some View {
+        Text(emoji)
+            .font(.system(size: 15))
+            .fixedSize()
+            .frame(width: endEmojiSize, height: endEmojiSize)
+            .background(progress >= 1 ? Color.brand : Color("Track"), in: .circle)
+            .accessibilityHidden(true)
+    }
+
     private func marker(_ title: LocalizedStringKey, emoji: String) -> some View {
         Button(action: onEditSleep) {
             HStack(spacing: 0) {
                 label(row.start)
                     .foregroundStyle(Color.muted)
+                    // Leaves room for the emoji on the line, which is wider than a dot.
+                    .padding(.trailing, isEnd ? 4 : 0)
                     .frame(width: timeWidth, alignment: .trailing)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 // The day's first and last line start and stop at their dot.
-                bar(height: isFirst || isLast ? 20 : 40)
+                bar(height: isEnd ? 20 : 40)
                     .frame(height: 40, alignment: isFirst ? .bottom : .top)
-                    .overlay { if isFirst || isLast { endDot(isReached: progress >= 1) } }
+                    .overlay { if isEnd { endEmoji(emoji) } else { endDot(isReached: progress >= 1) } }
                     .padding(.leading, 8)
                 HStack(spacing: 12) {
                     // In the same column as the icons of the tasks, which also leave out theirs at the largest sizes.
-                    if !size.isAccessibilitySize {
+                    if !isEnd, !size.isAccessibilitySize {
                         Text(emoji).font(.title2).frame(width: CardLayout.badge).accessibilityHidden(true)
                     }
                     Text(title).font(.subheadline)
