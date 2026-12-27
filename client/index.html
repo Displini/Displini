@@ -29,9 +29,6 @@
     <meta name="twitter:image" content="https://displini.com/images/OG_Image.png" />
     <meta name="twitter:image:alt" content="Displini - Productivity and Health Tracking App" />
     
-    <!-- Resource Hints for Performance -->
-    <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
-    <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
     
     <!-- Preload LCP Image (Hero Video Poster) -->
     <link rel="preload" href="/images/OG_Image.png" as="image" fetchpriority="high" />
@@ -55,56 +52,8 @@
     
     <!-- Theme Color -->
     <meta name="theme-color" content="#30C4FF" />
-    
-    <!-- Defer Non-Critical Scripts - Load after page is interactive -->
-    <script>
-      // Defer Google Tag Manager
-      window.dataLayer = window.dataLayer || [];
-      function gtmLoad() {
-        (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-        new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-        j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-        'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-        })(window,document,'script','dataLayer','GTM-K3NM436V');
-      }
-      
-      // Defer Google Analytics
-      function gaLoad() {
-        var script = document.createElement('script');
-        script.async = true;
-        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-TJMTZHQZR5';
-        document.head.appendChild(script);
-        
-        script.onload = function() {
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          gtag('config', 'G-TJMTZHQZR5');
-        };
-      }
-      
-      // Load analytics after page is interactive (longer delay for better performance)
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-          setTimeout(function() {
-            gtmLoad();
-            gaLoad();
-          }, 3000); // Delay 3 seconds to prioritize content and LCP
-        });
-      } else {
-        setTimeout(function() {
-          gtmLoad();
-          gaLoad();
-        }, 3000);
-      }
-    </script>
   </head>
   <body>
-    <!-- Google Tag Manager (noscript) -->
-    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-K3NM436V"
-    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-    <!-- End Google Tag Manager (noscript) -->
-    
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

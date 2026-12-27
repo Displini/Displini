@@ -5,6 +5,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/app/components/ui/toaster";
 import { TooltipProvider } from "@/app/components/ui/tooltip";
+import { AnalyticsConsent } from "@/app/components/shared/AnalyticsConsent";
 import { ErrorBoundary } from "@/app/components/shared/ErrorBoundary";
 import { useAuth } from "@/hooks/useAuth";
 import Landing from "@/app/pages/landing/Landing";
@@ -123,6 +124,7 @@ function App() {
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
             <Toaster />
+            <AnalyticsConsent />
             <Router />
           </TooltipProvider>
         </QueryClientProvider>

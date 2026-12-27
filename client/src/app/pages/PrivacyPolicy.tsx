@@ -1,3 +1,4 @@
+import { AnalyticsChoice } from '@/app/components/shared/AnalyticsConsent';
 import { SEO } from '@/app/components/shared/SEO';
 import { Header } from '@/app/pages/landing/components/Header';
 import { LandingFooter } from '@/app/pages/landing/components/LandingFooter';
@@ -104,6 +105,7 @@ export default function PrivacyPolicy() {
               <p className="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed">
                 We may use cookies for sessions, preferences, and analytics.
               </p>
+              <AnalyticsChoice />
             </div>
 
             <div className="bg-white dark:bg-gray-800 rounded-xl p-4 sm:p-6 md:p-8 shadow-lg mb-6 md:mb-8">
