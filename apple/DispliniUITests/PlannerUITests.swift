@@ -426,6 +426,7 @@ final class PlannerUITests: XCTestCase {
         app.swipeLeft()
         XCTAssertTrue(app.buttons["Next month"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Calendar"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons["To Do"].firstMatch.isSelected, "Two tabs are selected")
         capture("16-swiped-to-calendar")
         app.swipeRight()
         XCTAssertTrue(app.buttons["To Do"].firstMatch.waitForExistence(timeout: 5))
