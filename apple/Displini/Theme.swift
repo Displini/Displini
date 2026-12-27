@@ -166,6 +166,7 @@ private struct QuietButton: View {
             .minimumScaleFactor(0.7)
             .foregroundStyle(isEnabled ? .primary : Color.muted)
             .padding(.horizontal, 12)
+            .padding(.vertical, 4)
             .frame(minHeight: 36)
             .background {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)

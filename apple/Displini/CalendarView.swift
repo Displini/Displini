@@ -152,8 +152,7 @@ struct CalendarView: View {
             Button(next, systemImage: "chevron.right") { onMove(1) }
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .tint(.primary)
+        .buttonStyle(RoomyButtonStyle())
     }
 
     private var title: String {

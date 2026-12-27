@@ -137,7 +137,7 @@ struct RemindersView: View {
                     .accessibilityIdentifier("newReminder")
                 Button("Add", systemImage: "plus.circle.fill", action: add)
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
+                    .buttonStyle(RoomyButtonStyle())
                     .foregroundStyle(Color.brandDark)
                     .disabled(trimmedTitle.isEmpty)
                     .accessibilityLabel("Add reminder")

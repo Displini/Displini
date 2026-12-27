@@ -134,6 +134,8 @@ private struct MedicationEditor: View {
                 TextField("Dosage, such as 1000 IU", text: $medication.dosage)
                 EmojiPicker(choices: ["💊", "💉", "🧴", "🫁", "🩹", "🍵"], selection: $medication.emoji)
                 PalettePicker("Color", selection: $medication.colorHex)
+            } footer: {
+                if medication.name.isBlank { Text("Fill in a name to save this.") }
             }
             Section {
                 Picker("How often", selection: frequency) {

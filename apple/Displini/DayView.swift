@@ -112,7 +112,11 @@ struct DayView: View {
                     if tasks.isEmpty && events.isEmpty && items.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Nothing planned").font(.headline)
-                            Text("Add a task to start building this day.").font(.subheadline).foregroundStyle(Color.muted)
+                            if moment != .past {
+                                Text("Add a task to start building this day.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.muted)
+                            }
                         }
                         .padding(.bottom, 16)
                     }

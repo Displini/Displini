@@ -13,6 +13,8 @@ struct TaskEditor: View {
     /// The day a repeating task was opened from. Its checklist is ticked for this day.
     private let occurrence: DayKey?
     @State private var draft: Draft
+    /// What the form opened with.
+    @State private var original: Draft
     @State private var alertsAreOff = false
     /// Whether the icons and colors are open.
     @State private var picksLook = false
@@ -21,7 +23,7 @@ struct TaskEditor: View {
     @State private var confirmsDelete = false
 
     /// What is being edited. The task itself changes only on Save.
-    private struct Draft {
+    private struct Draft: Equatable {
         var title = ""
         var emoji = "📝"
         var colorHex = UserDefaults.standard.string(forKey: Setting.newTaskColor) ?? Color.taskPalette[0]
@@ -78,6 +80,7 @@ struct TaskEditor: View {
             draft.checked = Set(task.checklist.filter { task.isChecked($0, on: openedDay) }.map(\.id))
         }
         _draft = State(initialValue: draft)
+        _original = State(initialValue: draft)
     }
 
     var body: some View {
@@ -92,6 +95,8 @@ struct TaskEditor: View {
                         }
                         PalettePicker("Color", selection: $draft.colorHex)
                     }
+                } footer: {
+                    if trimmedTitle.isEmpty { Text("Fill in a title to save this.") }
                 }
                 if existing == nil { savedSection }
                 scheduleSection
@@ -128,7 +133,10 @@ struct TaskEditor: View {
                 }
             }
         }
+        // A swipe down would throw away what was filled in. Cancel still does, on purpose.
+        .interactiveDismissDisabled(draft != original)
         .onAppear { titleFocused = existing == nil }
+        .task { alertsAreOff = await Notifications.areRefused() }
         .onChange(of: draft.alert) { _, newValue in
             guard newValue != nil else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }

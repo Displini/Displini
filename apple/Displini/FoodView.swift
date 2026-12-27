@@ -74,8 +74,8 @@ struct DayStepper: View {
             Button("Next day", systemImage: "chevron.right") { selection.day = selection.day.adding(days: 1) }
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .tint(.primary)
+        .buttonStyle(RoomyButtonStyle())
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 }
 

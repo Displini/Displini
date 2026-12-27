@@ -24,7 +24,7 @@ struct WaterView: View {
                     value: unit.amount(fromMl: today.reduce(0) { $0 + $1.ml }),
                     goal: unit.amount(fromMl: goalMl), unit: unit.rawValue
                 )
-                HStack {
+                HStack(spacing: 4) {
                     ForEach(unit.quickAmounts, id: \.self) { amount in
                         Button { log(amount) } label: {
                             Text("+\(amount)").frame(maxWidth: .infinity)
@@ -33,6 +33,8 @@ struct WaterView: View {
                     }
                 }
                 .buttonStyle(.quiet)
+                // Four next to each other have no room for large text.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 HStack(spacing: 8) {
                     AmountField("Other amount", value: $customAmount, unit: unit.rawValue)

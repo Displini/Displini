@@ -235,6 +235,7 @@ struct WeekdayPicker: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
     /// Such as "Mon, Wed, Fri".
@@ -322,8 +323,22 @@ struct RemoveButton: View {
     var body: some View {
         Button("Remove", systemImage: "minus.circle", action: action)
             .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
+            .buttonStyle(RoomyButtonStyle())
             .foregroundStyle(Color.muted)
+    }
+}
+
+/// For an icon next to other things in a row: easy to hit, without making the row higher.
+struct RoomyButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.6 : 1)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+            .padding(.vertical, -12)
+            .padding(.horizontal, -8)
     }
 }
 
@@ -332,6 +347,7 @@ struct AmountField: View {
     private let title: LocalizedStringKey
     private let unit: String
     @Binding private var value: Int
+    @ScaledMetric private var width = 90.0
 
     init(_ title: LocalizedStringKey, value: Binding<Int>, unit: String) {
         self.title = title
@@ -349,7 +365,7 @@ struct AmountField: View {
                 )
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 90)
+                    .frame(maxWidth: width)
                     #if os(iOS)
                     // An iPad closes its number pad at a tap next to it, and that tap is lost: "Add" did nothing.
                     .keyboardType(UIDevice.current.userInterfaceIdiom == .pad ? .numbersAndPunctuation : .numberPad)
@@ -363,6 +379,8 @@ struct AmountField: View {
 /// How far someone is towards a daily goal.
 struct GoalBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .subheadline) private var symbolWidth = 24.0
     let title: LocalizedStringKey
     let symbol: String
     let value: Int
@@ -370,25 +388,32 @@ struct GoalBar: View {
     let unit: String
 
     var body: some View {
+        // Next to large text there is no room for the amount.
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .foregroundStyle(Color.brandText)
-                    .symbolEffect(.bounce, value: reduceMotion ? 0 : value)
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-                Text(title)
-                Spacer()
+            layout {
+                HStack(spacing: 8) {
+                    Image(systemName: symbol)
+                        .foregroundStyle(Color.brandText)
+                        .symbolEffect(.bounce, value: reduceMotion ? 0 : value)
+                        .frame(width: symbolWidth)
+                        .accessibilityHidden(true)
+                    Text(title)
+                }
+                if !size.isAccessibilitySize { Spacer() }
                 Text("\(value) of \(goal) \(unit)")
                     .foregroundStyle(Color.muted)
                     .monospacedDigit()
-                    .contentTransition(.numericText())
+                    .contentTransition(.numericText(value: Double(value)))
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
             }
             .font(.subheadline)
             ProgressLine(value: value, goal: goal, height: 12)
         }
         .padding(.vertical, 4)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
+        // The line below starts at the icon, like the bar.
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .accessibilityElement(children: .combine)
     }
 }

@@ -118,6 +118,8 @@ private struct JournalEditor: View {
             Section {
                 TextField("Title", text: $entry.title).accessibilityIdentifier("journalTitle")
                 TextField("Write your thoughts here", text: $entry.text, axis: .vertical).lineLimit(6...20)
+            } footer: {
+                if entry.title.isBlank && entry.text.isBlank { Text("Write a title or some text to save this.") }
             }
             if entry.text.isEmpty {
                 Section("Need an idea?") {

@@ -67,7 +67,7 @@ struct TaskRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 if let start = task.startMinute, let item = task.timelineItem, day != nil {
-                    Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))")
+                    Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))").lineLimit(1).layoutPriority(1)
                     if task.alertMinutesBefore != nil {
                         Image(systemName: "bell.fill").accessibilityLabel("Alert on")
                     }
@@ -77,7 +77,11 @@ struct TaskRow: View {
                 }
                 if !task.checklist.isEmpty {
                     let checked = task.checklist.filter { task.isChecked($0, on: day) }.count
-                    Label("\(checked) of \(task.checklist.count)", systemImage: "checklist")
+                    // Not a label, which gets a wide column for its icon in a list.
+                    HStack(spacing: 4) {
+                        Image(systemName: "checklist").accessibilityHidden(true)
+                        Text("\(checked) of \(task.checklist.count)").lineLimit(1)
+                    }
                 }
             }
             .font(.caption)

@@ -25,6 +25,8 @@ struct CardForm<Content: View>: View {
 
     var body: some View {
         Form { Group { content }.cardRows() }
+            // The number pad has no key that closes it.
+            .scrollDismissesKeyboard(.immediately)
     }
 }
 
