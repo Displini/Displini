@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, afterEach, beforeEach, mock, test } from "node:test";
@@ -232,6 +233,16 @@ test("answers carry security headers", async () => {
   assert.equal(headers.get("cache-control"), "no-store");
   assert.equal(headers.get("access-control-allow-origin"), null);
   assert.equal(headers.get("x-powered-by"), null);
+});
+
+test("pages on Vercel get the same security headers", async () => {
+  const { headers } = await (await start())("/");
+  const file = new URL("../vercel.json", import.meta.url);
+  const [everywhere] = JSON.parse(readFileSync(file, "utf8")).headers;
+  assert.equal(everywhere.headers.length, 9);
+  for (const { key, value } of everywhere.headers) {
+    assert.equal(headers.get(key), value, key);
+  }
 });
 
 test("errors and logs reveal nothing private", async () => {

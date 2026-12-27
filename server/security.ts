@@ -8,7 +8,11 @@ const MAX_TRACKED_KEYS = 10_000;
 const ANALYTICS_HOSTS =
   "https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com";
 
-/** Styles stay inline because the animation and component libraries set them on elements. */
+/**
+ * Vercel serves the pages without this server, so `vercel.json` repeats these headers. A test compares them.
+ *
+ * Styles stay inline because the animation and component libraries set them on elements.
+ */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' https://www.googletagmanager.com",
