@@ -121,11 +121,18 @@ final class PlannerUITests: XCTestCase {
     func testTabsPassTheAccessibilityAudit() throws {
         let app = launchEmpty()
         addTask("Dentist", in: app)
+        // Collects everything first, because the audit by itself stops at one problem and doesn't name the element.
+        var problems: [String] = []
         for tab in ["To Do", "Reminders", "Calendar", "AI"] {
             openTab(tab, in: app)
             tapWhenStill(app.buttons[tab].firstMatch)
-            try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait])
+            try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait]) { issue in
+                let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "unknown element"
+                problems.append("\(tab): \(issue.compactDescription), \(element)")
+                return true
+            }
         }
+        XCTAssertTrue(problems.isEmpty, problems.joined(separator: " | "))
     }
     #endif
 
