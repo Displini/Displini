@@ -31,11 +31,16 @@ public struct DateMentions: Sendable {
     /// Whether the email could be about a planned moment at all. This saves asking the model about every newsletter.
     public var mayHoldEvent: Bool {
         let hasTime = matches(#"(?<![\d.,])([01]?\d|2[0-3])[:.h][0-5]\d(?![\d.,]\d)|(?<!\d)\d{1,2}\s?([ap]\.?m\b|uur\b|u\b)"#)
-        let hasDate = matches(#"(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|[12]\d|3[01])(?!\d)|(?<!\d)20\d\d-\d\d-\d\d(?!\d)"#)
+        let hasDayName = matches(#"\b("# + alternatives(weekdayNames) + "|" + Self.today + "|tomorrow|morgen" + #")\b"#)
+        return hasDate || (hasDayName && hasTime)
+    }
+
+    private static let today = "today|tonight|vandaag|vanavond|vanmiddag"
+
+    private var hasDate: Bool {
+        matches(#"(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|[12]\d|3[01])(?!\d)|(?<!\d)20\d\d-\d\d-\d\d(?!\d)"#)
             || matches(#"(?<!\d)\d{1,2}(st|nd|rd|th|\.|e)?\s+(of\s+)?("# + alternatives(monthNames) + #")\b"#)
             || matches(#"\b("# + alternatives(monthNames) + #")\.?\s+\d{1,2}(?!\d)"#)
-        let hasDayName = matches(#"\b("# + alternatives(weekdayNames) + "|tomorrow|morgen|tonight|vanavond" + #")\b"#)
-        return hasDate || (hasDayName && hasTime)
     }
 
     public func mentions(_ day: DayKey) -> Bool {
@@ -49,7 +54,7 @@ public struct DateMentions: Sendable {
             return true
         }
         let distance = day.ordinal - sent.ordinal
-        if distance == 0, matches(#"\b(today|tonight|vandaag|vanavond|vanmiddag)\b"#) { return true }
+        if distance == 0, matches(#"\b("# + Self.today + #")\b"#) { return true }
         if distance == 1, matches(#"\b(tomorrow|morgen|morgenavond|morgenmiddag)\b"#) { return true }
         // Calendar lists weekdays from Sunday.
         let weekday = alternatives([weekdayNames[(day.weekdayIndex + 1) % 7]])
@@ -100,6 +105,18 @@ public struct DateMentions: Sendable {
             day(year: $0[3], month: monthNumber($0[1]), day: $0[2])
         }
         search(#"\b(tomorrow|morgen)\b"#) { _ in sent.adding(days: 1) }
+        // Next to a written date, a weekday only repeats it, and that date may be over.
+        if found.isEmpty, !hasDate {
+            search(#"\b("# + Self.today + #")\b"#) { _ in sent }
+            for (index, names) in weekdayNames.enumerated() {
+                // Short names are ordinary words too, such as "sun" and "do". "Next Friday" can mean two days.
+                let full = names.filter { $0.count > 4 }
+                guard !full.isEmpty else { continue }
+                search(#"(?<!\b(?:last|next|past|vorige|volgende|afgelopen|week)\s)\b("# + alternatives([full]) + #")\b"#) { _ in
+                    (1...7).map { sent.adding(days: $0) }.first { ($0.weekdayIndex + 1) % 7 == index }
+                }
+            }
+        }
 
         return found.sorted { $0.place.location < $1.place.location }.map { place, day in
             var moment = Moment(day: day)

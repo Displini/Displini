@@ -337,6 +337,20 @@ struct AppointmentFinderTests {
         return mail.likelyEvents(mentions).first
     }
 
+    @Test func findsADayGivenOnlyByName() {
+        // The email is from a Monday.
+        let friday = find("Afspraak tandarts", "Je afspraak is vrijdag om 15:00 uur.")
+        #expect(friday?.day == DayKey(year: 2027, month: 1, day: 1))
+        #expect(friday?.startMinute == 15 * 60)
+        #expect(find("Meeting", "See you Monday at 3 pm.")?.day == sent.adding(days: 7))
+        #expect(find("Your dentist appointment", "It is today at 16:00.")?.day == sent)
+        // The date that belongs to the weekday is over, or it is not clear which week is meant.
+        #expect(find("Meeting", "Notes of Tuesday 22 December 2026 at 15:00.") == nil)
+        #expect(find("Meeting", "Can we meet next Friday at 15:00?") == nil)
+        #expect(find("Meeting", "Thanks for last Friday at 15:00.") == nil)
+        #expect(find("Meeting", "The sun is out at 15:00.") == nil)
+    }
+
     @Test func findsADentistsAppointment() {
         let event = find("Bevestiging van uw afspraak", "Uw controle bij de tandarts is op dinsdag 5 januari 2027 om 14:20 uur.")
         #expect(event?.title == "Praktijk Zon: Bevestiging van uw afspraak")
