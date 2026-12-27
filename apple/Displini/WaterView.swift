@@ -5,6 +5,7 @@ import SwiftUI
 struct WaterView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
+    @Environment(\.dynamicTypeSize) private var size
     @Query(sort: \WaterDrink.createdAt, order: .reverse) private var drinks: [WaterDrink]
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.waterGoalMl) private var goalMl = 2000
@@ -49,11 +50,15 @@ struct WaterView: View {
             if !today.isEmpty {
                 Section("Today") {
                     ForEach(today) { drink in
+                        // In large text, the amount goes below the time.
+                        let line = size.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
                         HStack {
-                            Text(drink.createdAt.formatted(date: .omitted, time: .shortened))
-                            Spacer()
-                            Text("\(unit.amount(fromMl: drink.ml)) \(unit.rawValue)").foregroundStyle(Color.muted)
-                                .layoutPriority(-1)
+                            line {
+                                Text(drink.createdAt.formatted(date: .omitted, time: .shortened))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text("\(unit.amount(fromMl: drink.ml)) \(unit.rawValue)").foregroundStyle(Color.muted)
+                            }
                             RemoveButton {
                                 Haptics.play(.warning)
                                 context.delete(drink)
