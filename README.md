@@ -383,7 +383,7 @@ Built-in dark/light mode support:
 | ---------------- | ------------------------------------ | ---------- |
 | `DATABASE_URL`   | PostgreSQL connection string         | ✅ Yes      |
 | `OPENAI_API_KEY` | OpenAI API key for AI features       | ❌ Optional |
-| `SESSION_SECRET` | Secret for session encryption        | ✅ Yes      |
+| `TRUST_PROXY`    | Number of proxies in front of the server | ❌ Optional |
 | `NODE_ENV`       | Environment (development/production) | ✅ Yes      |
 
 

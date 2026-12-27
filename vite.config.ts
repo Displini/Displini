@@ -55,7 +55,7 @@ export default defineConfig({
     port: 5173, 
     fs: {
       strict: true,
-      deny: ["**/.*"],
+      deny: ["**/.*", "**/.git/**", "**/*.{crt,pem,key}", "**/server/**"],
     },
   },
   // Optimize dependencies

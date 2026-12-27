@@ -1,18 +1,17 @@
 import type { Express, Request, Response } from "express";
-import { createServer, type Server } from "http";
 import { z } from "zod";
 import {
-  clearSessionCookie,
+  endSession,
   getSessionEmail,
-  isAuthConfigured,
   isDemoAuthEnabled,
-  setSessionCookie,
+  startSession,
   validateDemoCredentials,
 } from "./auth";
-import { createRateLimiter } from "./security";
-
-const newsletterRateLimit = createRateLimiter(10);
-const authRateLimit = createRateLimiter(20);
+import {
+  AttemptCounter,
+  createRateLimiter,
+  sendTooManyRequests,
+} from "./security";
 
 const emailSchema = z
   .string()
@@ -27,39 +26,14 @@ const loginSchema = z.object({
   rememberMe: z.boolean().optional().default(false),
 });
 
-interface ApiResponse<T = unknown> {
-  success?: boolean;
-  message?: string;
-  data?: T;
-}
+export function registerRoutes(app: Express): void {
+  /** Wrong passwords for one account, from every address together. */
+  const failedLogins = new AttemptCounter(30);
 
-interface NewsletterResponse extends ApiResponse {
-  success: boolean;
-  message: string;
-}
-
-interface AuthUserResponse extends ApiResponse {
-  user: { email: string } | null;
-}
-
-function genericErrorMessage(): string {
-  return process.env.NODE_ENV === "production"
-    ? "Something went wrong. Please try again later."
-    : "Request failed";
-}
-
-export async function registerRoutes(app: Express): Promise<Server> {
   app.post(
     "/api/auth/login",
-    authRateLimit,
+    createRateLimiter(20),
     (req: Request, res: Response) => {
-      if (!isAuthConfigured()) {
-        return res.status(503).json({
-          success: false,
-          message: "Authentication is not configured on the server.",
-        });
-      }
-
       if (!isDemoAuthEnabled()) {
         return res.status(503).json({
           success: false,
@@ -77,20 +51,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { email, password, rememberMe } = parsed.data;
 
+      if (failedLogins.isBlocked(email)) {
+        return sendTooManyRequests(res);
+      }
+
       if (!validateDemoCredentials(email, password)) {
+        failedLogins.add(email);
         return res.status(401).json({
           success: false,
           message: "Invalid email or password.",
         });
       }
 
-      if (!setSessionCookie(res, email, rememberMe)) {
-        return res.status(503).json({
-          success: false,
-          message: "Authentication is not configured on the server.",
-        });
-      }
-
+      startSession(req, res, email, rememberMe);
       return res.json({
         success: true,
         user: { email },
@@ -98,50 +71,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     },
   );
 
-  app.get("/api/auth/me", (req: Request, res: Response<AuthUserResponse>) => {
+  app.get("/api/auth/me", (req: Request, res: Response) => {
     const email = getSessionEmail(req);
     res.json({ user: email ? { email } : null });
   });
 
-  app.post("/api/auth/logout", (_req: Request, res: Response) => {
-    clearSessionCookie(res);
+  app.post("/api/auth/logout", (req: Request, res: Response) => {
+    endSession(req, res);
     res.json({ success: true });
   });
 
   app.post(
     "/api/newsletter/subscribe",
-    newsletterRateLimit,
-    async (req: Request, res: Response<NewsletterResponse>) => {
-      try {
-        const parsed = emailSchema.safeParse(req.body?.email);
-        if (!parsed.success) {
-          return res.status(400).json({
-            success: false,
-            message: "Invalid email address",
-          });
-        }
-
-        const email = parsed.data;
-
-        if (process.env.NODE_ENV !== "production") {
-          console.log("Newsletter subscription received");
-        }
-
-        res.json({
-          success: true,
-          message: "Successfully subscribed to newsletter",
-        });
-      } catch (error) {
-        console.error("Error subscribing to newsletter:", error);
-        res.status(500).json({
+    createRateLimiter(10),
+    (req: Request, res: Response) => {
+      if (!emailSchema.safeParse(req.body?.email).success) {
+        return res.status(400).json({
           success: false,
-          message: genericErrorMessage(),
+          message: "Invalid email address",
         });
       }
+
+      return res.json({
+        success: true,
+        message: "Successfully subscribed to newsletter",
+      });
     },
   );
-
-  const httpServer = createServer(app);
-
-  return httpServer;
 }
