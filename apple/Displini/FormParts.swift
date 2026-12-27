@@ -47,6 +47,7 @@ struct EmojiGrid: View {
 struct FieldLabel: View {
     private let title: LocalizedStringKey
     private let symbol: String
+    @ScaledMetric private var symbolWidth = 24.0
 
     init(_ title: LocalizedStringKey, symbol: String) {
         self.title = title
@@ -54,10 +55,10 @@ struct FieldLabel: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: symbol)
                 .foregroundStyle(Color.muted)
-                .frame(width: 24)
+                .frame(width: symbolWidth)
                 .accessibilityHidden(true)
             Text(title)
         }
@@ -121,6 +122,7 @@ struct DurationPicker: View {
 struct PalettePicker: View {
     private let title: LocalizedStringKey
     @Binding private var selection: String
+    @Environment(\.dynamicTypeSize) private var size
 
     init(_ title: LocalizedStringKey, selection: Binding<String>) {
         self.title = title
@@ -128,25 +130,32 @@ struct PalettePicker: View {
     }
 
     var body: some View {
-        HStack {
+        // Next to large text there is no room for the colors.
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+        layout {
             Text(title)
-            Spacer()
-            ForEach(Color.taskPalette, id: \.self) { hex in
-                Button {
-                    Haptics.play(.selection)
-                    selection = hex
-                } label: {
-                    Circle()
-                        .fill(Color(hex: hex))
-                        .frame(width: 24, height: 24)
-                        .overlay { Circle().stroke(.primary, lineWidth: hex == selection ? 2 : 0).padding(-3) }
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
-                .accessibilityAddTraits(hex == selection ? .isSelected : [])
+            if !size.isAccessibilitySize { Spacer() }
+            HStack { circles }
+        }
+    }
+
+    private var circles: some View {
+        ForEach(Color.taskPalette, id: \.self) { hex in
+            Button {
+                Haptics.play(.selection)
+                selection = hex
+            } label: {
+                Circle()
+                    .fill(Color(hex: hex))
+                    .frame(width: 24, height: 24)
+                    .overlay { Circle().stroke(.primary, lineWidth: hex == selection ? 2 : 0).padding(-4) }
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
+            .accessibilityAddTraits(hex == selection ? .isSelected : [])
         }
     }
 }
@@ -306,7 +315,7 @@ struct AmountField: View {
 
     var body: some View {
         LabeledContent(title) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 // Empty instead of 0, because typing 25 in front of a 0 would make 250.
                 TextField(
                     title, value: Binding<Int?>(get: { value == 0 ? nil : value }, set: { value = max(0, $0 ?? 0) }),
@@ -334,7 +343,7 @@ struct GoalBar: View {
     let color: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(title)
                 Spacer()
@@ -343,7 +352,7 @@ struct GoalBar: View {
             .font(.subheadline)
             ProgressLine(value: value, goal: goal, color: color)
         }
-        .animation(.snappy, value: value)
+        .animation(.feedback, value: value)
         .accessibilityElement(children: .combine)
     }
 }

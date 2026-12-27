@@ -74,13 +74,13 @@ struct AppIconPicker: View {
     }
 
     private func label(for icon: AppIcon) -> some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 4) {
             Image(icon.imageName)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 64, height: 64)
                 .background {
-                    if icon == selected { RoundedRectangle(cornerRadius: 16).stroke(Color.brand, lineWidth: 3) }
+                    if icon == selected { RoundedRectangle(cornerRadius: 16).stroke(Color.brand, lineWidth: 2) }
                 }
             Text(icon.title).font(.caption).foregroundStyle(icon == selected ? .primary : Color.muted)
         }

@@ -101,9 +101,15 @@ struct BrandButtonStyle: ButtonStyle {
 
 /// Any other button on a card: a thin line instead of a grey block.
 struct QuietButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View { QuietButton(configuration: configuration) }
+}
 
-    func makeBody(configuration: Configuration) -> some View {
+private struct QuietButton: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered = false
+
+    var body: some View {
         configuration.label
             .font(.subheadline.weight(.medium))
             .lineLimit(1)
@@ -113,14 +119,21 @@ struct QuietButtonStyle: ButtonStyle {
             .frame(minHeight: 36)
             .background {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(configuration.isPressed ? Color("Track") : Color("Card"))
+                    .fill(isEnabled && (configuration.isPressed || isHovered) ? Color("Track") : Color("Card"))
                     .strokeBorder(Color("Track"))
             }
             // Easy to hit, although it looks lower.
             .padding(.vertical, 4)
             .contentShape(.rect)
+            .onHover { isHovered = $0 }
             .padding(.vertical, -4)
+            .animation(.feedback, value: isHovered)
     }
+}
+
+extension Animation {
+    /// For what someone just did: quick, and without a bounce.
+    static var feedback: Animation { .timingCurve(0.25, 0.46, 0.45, 0.94, duration: 0.14) }
 }
 
 extension ButtonStyle where Self == QuietButtonStyle {

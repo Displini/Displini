@@ -155,10 +155,9 @@ private struct TaskLift: ViewModifier {
             Text("\(task.emoji) \(task.title)")
                 .font(.headline)
                 .lineLimit(1)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(Color("Card"), in: .capsule)
-                .contentShape(.dragPreview, .capsule)
+                .padding(12)
+                .background(Color("Card"), in: .rect(cornerRadius: 8))
+                .contentShape(.dragPreview, .rect(cornerRadius: 8))
         }
         #else
         content.highPriorityGesture(
@@ -226,7 +225,7 @@ private struct TaskDropArea: ViewModifier {
     }
 
     private func save(_ change: () -> Void) {
-        withAnimation(.snappy) { change() }
+        withAnimation(.feedback) { change() }
         Haptics.play(.success)
         context.saveNow()
     }
@@ -282,7 +281,7 @@ private struct DragHours: View {
                 ForEach(0...24, id: \.self) { hour in
                     HStack(spacing: 8) {
                         time(hour * 60 % Timeline.minutesPerDay).foregroundStyle(Color.muted)
-                        Rectangle().fill(.primary.opacity(0.12)).frame(height: 1)
+                        Rectangle().fill(Color("Track")).frame(height: 1)
                     }
                     .frame(height: 20)
                     .offset(y: y(hour * 60) - 10)
@@ -296,9 +295,8 @@ private struct DragHours: View {
                         "\(task.emoji) \(task.title)", color: Color(hex: task.colorHex), opacity: 1,
                         from: drag.start, to: end
                     )
-                    .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
                     time(drag.start)
-                        .fontWeight(.bold)
+                        .fontWeight(.semibold)
                         .foregroundStyle(Color.brandText)
                         .frame(height: 24)
                         .background(Color("Page"))
@@ -341,8 +339,8 @@ private struct DragHours: View {
             .font(.footnote.weight(.semibold))
             .lineLimit(1)
             .foregroundStyle(opacity < 1 ? Color.primary : Color.black)
-            .padding(.horizontal, 10)
-            .padding(.top, 3)
+            .padding(.horizontal, 8)
+            .padding(.top, 4)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
             .background(color.opacity(opacity), in: .rect(cornerRadius: 8))
             .dynamicTypeSize(...DynamicTypeSize.xLarge)

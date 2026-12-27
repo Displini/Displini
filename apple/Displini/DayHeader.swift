@@ -5,6 +5,7 @@ import SwiftUI
 /// What stands above the timeline: today's water, food and steps, and a text for the day.
 struct DayHeader: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.dynamicTypeSize) private var size
     @Query private var drinks: [WaterDrink]
     @Query private var meals: [Meal]
     @Query private var stepDays: [StepDay]
@@ -39,12 +40,16 @@ struct DayHeader: View {
                     + Text("\n\(quote.author)").font(.caption).foregroundStyle(Color.muted))
             }
             if showsWater || showsFood {
-                HStack(spacing: 8) {
+                // Large text needs the whole width.
+                let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                layout {
                     if showsWater { water }
                     if showsFood { food }
                 }
+                // Both as high as the highest.
+                .fixedSize(horizontal: false, vertical: true)
             }
-            if showsSteps { steps }
+            if showsSteps { steps.fixedSize(horizontal: false, vertical: true) }
         }
         .sheet(item: $opened) { FeatureSheet(feature: $0) }
     }
@@ -62,7 +67,7 @@ struct DayHeader: View {
             // Beside the button that opens Water, not in it.
             .overlay(alignment: .topTrailing) {
                 Button {
-                    withAnimation(.snappy) { context.logWater(ml: waterUnit.ml(from: waterUnit.quickAmounts[0]), on: day) }
+                    withAnimation(.feedback) { context.logWater(ml: waterUnit.ml(from: waterUnit.quickAmounts[0]), on: day) }
                 } label: {
                     Image(systemName: "plus")
                         .font(.subheadline.weight(.bold))
@@ -87,6 +92,12 @@ struct DayHeader: View {
         goal(.steps, value: stepDays.map(\.total).max() ?? 0, of: stepGoal, unit: String(localized: "steps"))
     }
 
+    @ViewBuilder
+    private func amount(_ value: Int, of goal: Int, unit: String) -> some View {
+        Text(value, format: .number).font(.headline).contentTransition(.numericText())
+        Text("of \(goal) \(unit)").font(.caption).foregroundStyle(Color.muted)
+    }
+
     private func goal(_ feature: Feature, value: Int, of goal: Int, unit: String) -> some View {
         Button { opened = feature } label: {
             VStack(alignment: .leading, spacing: 12) {
@@ -97,9 +108,10 @@ struct DayHeader: View {
                         .frame(width: 24)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(feature.title).font(.caption).foregroundStyle(Color.muted)
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text(value, format: .number).font(.headline).contentTransition(.numericText())
-                            Text("of \(goal) \(unit)").font(.caption).foregroundStyle(Color.muted)
+                        // Beside another card there may be no room for one line.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) { amount(value, of: goal, unit: unit) }
+                            VStack(alignment: .leading, spacing: 0) { amount(value, of: goal, unit: unit) }
                         }
                     }
                     .lineLimit(1)
@@ -109,7 +121,7 @@ struct DayHeader: View {
                 ProgressLine(value: value, goal: goal, color: .brand)
             }
             .padding(12)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

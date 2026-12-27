@@ -142,7 +142,7 @@ struct TaskCard: View {
 
     private func toggle() {
         Haptics.play(isDone ? .selection : .success)
-        withAnimation(.snappy) { task.setCompleted(!isDone, on: day) }
+        withAnimation(.feedback) { task.setCompleted(!isDone, on: day) }
         context.saveNow()
     }
 }

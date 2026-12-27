@@ -126,8 +126,7 @@ struct AssistantView: View {
         VStack(alignment: message.isFromPerson ? .trailing : .leading, spacing: 8) {
             Text(message.text)
                 .foregroundStyle(message.isFromPerson ? Color.black : Color.primary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                .padding(12)
                 .background(
                     message.isFromPerson ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color("Card")),
                     in: .rect(cornerRadius: 12, style: .continuous)

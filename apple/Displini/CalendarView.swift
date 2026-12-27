@@ -85,10 +85,13 @@ struct CalendarView: View {
         return CardList {
             Section {
                 header("Previous month", "Next month") { show(selection.day.adding(months: $0)) }
-                monthGrid(days: days, events: events)
-                    // A new month fades in as a whole. Otherwise the days that both months show would fly around.
-                    .id(days.first)
-                    .transition(.opacity)
+                // The stack keeps this one row, so what is below it stays in place.
+                ZStack {
+                    monthGrid(days: days, events: events)
+                        // A new month fades in as a whole. Otherwise the days that both months show would fly around.
+                        .id(days.first)
+                        .transition(.opacity)
+                }
             }
             .listRowSeparator(.hidden)
             calendarAccess
@@ -133,7 +136,7 @@ struct CalendarView: View {
         _ previous: LocalizedStringKey, _ next: LocalizedStringKey, onMove: @escaping (Int) -> Void
     ) -> some View {
         HStack {
-            Text(selection.day.date().formatted(.dateTime.month(.wide).year())).font(.title3.bold())
+            Text(selection.day.date().formatted(.dateTime.month(.wide).year())).font(.title3.weight(.semibold))
                 .contentTransition(.opacity)
                 .accessibilityIdentifier("month")
             Spacer()
@@ -147,25 +150,31 @@ struct CalendarView: View {
 
     private func monthGrid(days: [DayKey], events: [DayKey: [CalendarEntry]]) -> some View {
         let tasks = tasks, trackers = trackers
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
-            // Not identified by day, because the grid would then drop the first week as a duplicate.
-            ForEach(Array(days.prefix(7).enumerated()), id: \.offset) { _, day in
-                Text(day.date().formatted(.dateTime.weekday(.short)))
-                    .font(.caption2)
-                    .foregroundStyle(Color.muted)
-                    .accessibilityHidden(true)
-            }
-            ForEach(days, id: \.self) { day in
-                let dayTasks = tasks.filter { $0.occurs(on: day) }
-                let dayEvents = events[day] ?? []
-                let items = showsTrackers ? trackers.items(on: day) : []
-                Button { show(day) } label: {
-                    dayCell(day, dots: dots(tasks: dayTasks, events: dayEvents, items: items))
+        // Not lazy: that guesses its height during a fade, and what is below it would jump.
+        return Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+            GridRow {
+                ForEach(days.prefix(7), id: \.self) { day in
+                    Text(day.date().formatted(.dateTime.weekday(.short)))
+                        .font(.caption2)
+                        .foregroundStyle(Color.muted)
+                        .accessibilityHidden(true)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
-                .accessibilityValue("\(dayTasks.count + dayEvents.count + items.count) planned")
-                .accessibilityAddTraits(day == selection.day ? .isSelected : [])
+            }
+            ForEach(Array(stride(from: 0, to: days.count, by: 7)), id: \.self) { week in
+                GridRow {
+                    ForEach(days[week..<min(week + 7, days.count)], id: \.self) { day in
+                        let dayTasks = tasks.filter { $0.occurs(on: day) }
+                        let dayEvents = events[day] ?? []
+                        let items = showsTrackers ? trackers.items(on: day) : []
+                        Button { show(day) } label: {
+                            dayCell(day, dots: dots(tasks: dayTasks, events: dayEvents, items: items))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
+                        .accessibilityValue("\(dayTasks.count + dayEvents.count + items.count) planned")
+                        .accessibilityAddTraits(day == selection.day ? .isSelected : [])
+                    }
+                }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -179,22 +188,21 @@ struct CalendarView: View {
 
     private func dayCell(_ day: DayKey, dots: [Color]) -> some View {
         let isSelected = day == selection.day
-        return VStack(spacing: 3) {
+        return VStack(spacing: 4) {
             Text(day.day, format: .number)
-                .font(.body.weight(day == selection.today ? .bold : .regular))
-                .foregroundStyle(isSelected ? Color("Page") : Color.primary)
-                .opacity(day.month == selection.day.month ? 1 : 0.35)
-                .frame(width: 34, height: 34)
+                .font(.body.weight(day == selection.today ? .semibold : .regular))
+                .foregroundStyle(isSelected ? Color("Page") : day.month == selection.day.month ? .primary : .muted)
+                .frame(width: 32, height: 32)
                 .background {
                     Circle().fill(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear))
                     Circle().strokeBorder(day == selection.today && !isSelected ? Color.brand : .clear, lineWidth: 2)
                 }
-            HStack(spacing: 2) {
+            HStack(spacing: 4) {
                 ForEach(Array(dots.prefix(3).enumerated()), id: \.offset) { _, color in
-                    Circle().fill(color).frame(width: 5, height: 5)
+                    Circle().fill(color).frame(width: 4, height: 4)
                 }
             }
-            .frame(height: 5)
+            .frame(height: 4)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())

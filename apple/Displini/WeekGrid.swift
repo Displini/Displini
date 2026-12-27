@@ -88,20 +88,20 @@ struct WeekGrid: View {
     private func dayHeader(_ day: DayKey) -> some View {
         let allDay = (items[day] ?? []).filter { $0.start == nil }
         return Button { onSelectDay(day) } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: 4) {
                 Text(day.date().formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(Color.muted)
                 Text(day.day, format: .number)
-                    .font(.callout.weight(day == today ? .bold : .regular))
+                    .font(.callout.weight(day == today ? .semibold : .regular))
                     .foregroundStyle(day == selected ? Color("Page") : Color.primary)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 32, height: 32)
                     .background {
                         Circle().fill(day == selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear))
                         Circle().strokeBorder(day == today && day != selected ? Color.brand : .clear, lineWidth: 2)
                     }
-                HStack(spacing: 2) {
-                    ForEach(allDay.prefix(3)) { Circle().fill($0.color).frame(width: 5, height: 5) }
+                HStack(spacing: 4) {
+                    ForEach(allDay.prefix(3)) { Circle().fill($0.color).frame(width: 4, height: 4) }
                 }
-                .frame(height: 5)
+                .frame(height: 4)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -121,8 +121,8 @@ struct WeekGrid: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .offset(y: -7)
-                    .frame(width: timeWidth - 6, height: hourHeight, alignment: .topTrailing)
-                    .padding(.trailing, 6)
+                    .frame(width: timeWidth - 8, height: hourHeight, alignment: .topTrailing)
+                    .padding(.trailing, 8)
                     .id(hour)
             }
         }
@@ -188,6 +188,7 @@ struct WeekGrid: View {
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.leading)
+                // Less than elsewhere, because a day is only 48 points wide on an iPhone.
                 .padding(2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(item.color.opacity(isBehind ? 0.15 : 0.4), in: .rect(cornerRadius: 6))

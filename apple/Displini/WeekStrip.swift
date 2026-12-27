@@ -64,7 +64,7 @@ struct WeekStrip: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity)
-        .animation(.snappy, value: fraction)
+        .animation(.feedback, value: fraction)
         .contentShape(Rectangle())
     }
 

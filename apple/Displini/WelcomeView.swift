@@ -64,7 +64,7 @@ private struct WelcomeView: View {
     }
 
     private var dots: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             ForEach(Step.allCases, id: \.self) { item in
                 Capsule()
                     .fill(item.rawValue <= step.rawValue ? Color.brand : Color("Track"))
@@ -97,7 +97,7 @@ private struct WelcomeView: View {
                 .foregroundStyle(Color.brandText)
                 .frame(width: 32)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
                 Text(text).font(.subheadline).foregroundStyle(Color.muted)
             }

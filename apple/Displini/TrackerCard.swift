@@ -105,7 +105,7 @@ struct TrackerRow: View {
 
     private func toggle() {
         Haptics.play(isDone ? .selection : .success)
-        withAnimation(.snappy) { item.setDone(!isDone, on: day) }
+        withAnimation(.feedback) { item.setDone(!isDone, on: day) }
         context.saveNow()
     }
 }
@@ -122,7 +122,7 @@ struct ChecklistView: View {
                 let isOn = isChecked(item)
                 Button {
                     Haptics.play(.selection)
-                    withAnimation(.snappy) { setChecked(item, !isOn) }
+                    withAnimation(.feedback) { setChecked(item, !isOn) }
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: isOn ? "checkmark.circle" : "circle")
