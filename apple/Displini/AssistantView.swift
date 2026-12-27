@@ -20,6 +20,7 @@ struct AssistantView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         welcome
+                        MailCard()
                         ForEach(assistant.messages) { message in
                             bubble(message)
                                 .id(message.id)
