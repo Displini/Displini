@@ -2,7 +2,7 @@ import DispliniKit
 import Foundation
 
 // Asks the language model questions about a made-up planner, and checks what it proposes.
-// Usage: swift run AssistantCheck [times]
+// Usage: swift run AssistantCheck [times] [new]
 
 typealias Entry = PlannerSnapshot.Entry
 
@@ -136,11 +136,64 @@ let checks = [
     Check(question: "Can you move my run to tonight?", proposes: none),
 ]
 
+/// Written after the assistant was finished with the list above, to see how it does with words it was not made for.
+let newChecks = [
+    Check(question: "whats on for tmrw", proposes: none),
+    Check(question: "Heb ik morgenavond al iets?", says: ["gym"], proposes: none),
+    Check(question: "Anything on Friday night?", says: ["Anna"], proposes: none),
+    Check(question: "How many tasks are left today?", says: ["proposal", "2", "two"], proposes: none),
+    Check(question: "Hoe laat moet ik morgen sporten?", says: ["18:00", "6"], proposes: none),
+    Check(question: "Am I free on Saturday afternoon?", says: ["free", "yes", "time"], proposes: none),
+    Check(question: "Which day this week is the quietest?", proposes: none),
+    Check(question: "Did I go running this morning?", says: ["yes", "run"], proposes: none),
+    Check(question: "Dinner with my parents on Sunday at 6", proposes: { one($0) { isAdd($0) && $0.start == 1080 && $0.day == today.adding(days: 6) } }),
+    Check(question: "Plan een half uur lezen voor het slapengaan", proposes: { one($0) { isAdd($0) && $0.duration == 30 } }),
+    Check(question: "tandarts 14 april half 3", proposes: { one($0) { isAdd($0) && $0.day?.string == "2027-04-14" && $0.start == 870 } }),
+    Check(question: "Call mom at quarter past 5", proposes: { one($0) { $0.start == 1035 } }),
+    Check(question: "Meeting with Lisa from 13:00 until 14:30 on Wednesday", proposes: { one($0) { $0.start == 780 && $0.duration == 90 && $0.day == today.adding(days: 2) } }),
+    Check(question: "Elke zondag mijn oma bellen", proposes: { one($0) { repeats($0) == .weekly && $0.day == today.adding(days: 6) } }),
+    Check(question: "Gym on Tuesday and Thursday at 7am", proposes: { $0.count == 2 && $0.allSatisfy { $0.start == 420 } }),
+    Check(question: "I want to start running, can you put it in my week?", proposes: { !$0.isEmpty && $0.allSatisfy(isAdd) }),
+    Check(question: "Push the proposal back to tomorrow morning", proposes: { one($0) { isMove($0) && $0.title == "Write proposal" && $0.day == today.adding(days: 1) } }),
+    Check(question: "Swap the gym to 7pm", proposes: { one($0) { isMove($0) && $0.start == 1140 } }),
+    Check(question: "Ik red de boodschappen vandaag niet, doe maar morgen", proposes: { one($0) { isMove($0) && $0.title == "Groceries" && $0.day == today.adding(days: 1) } }),
+    Check(question: "Get rid of the gym this week", proposes: { one($0) { $0.title == "Gym" && !isMove($0) && !isAdd($0) } }),
+    Check(question: "I don't need to buy a birthday card anymore", proposes: { one($0) { $0.title == "Buy birthday card" && !isAdd($0) && !isMove($0) } }),
+    Check(question: "Paid the invoice!", proposes: { one($0) { if case .finish = $0.change { $0.title == "Pay invoice" } else { false } } }),
+    Check(question: "Bank gebeld", proposes: { one($0) { if case .finish = $0.change { $0.title == "Call the bank" } else { false } } }),
+    Check(question: "Tick off groceries", proposes: { one($0) { if case .finish = $0.change { $0.title == "Groceries" } else { false } } }),
+    Check(question: "Just had a big glass of water", proposes: { one($0) { $0.change == .water(ml: 250) } }),
+    Check(question: "Zet 750 ml water erbij", proposes: { one($0) { $0.change == .water(ml: 750) } }),
+    Check(question: "Ben ik goed bezig met drinken?", says: ["500"], proposes: none),
+    Check(question: "Schedule calling the bank for tomorrow at 9", proposes: { one($0) { $0.title == "Call the bank" && $0.start == 540 && $0.day == today.adding(days: 1) } }),
+    Check(question: "What can I cook with eggs and spinach?", proposes: none),
+    Check(question: "Schrijf een kort berichtje dat ik later kom", proposes: none),
+    Check(question: "Translate good luck to Dutch", says: ["succes", "geluk"], proposes: none),
+    Check(question: "What is 15% of 80?", says: ["12"], proposes: none),
+    Check(question: "Ik ben moe, wat kan ik vandaag schrappen?", proposes: none),
+    Check(question: "I have too much to do today, help", proposes: { $0.allSatisfy { !isAdd($0) } }),
+    Check(question: "Who are you?", proposes: none),
+    Check(question: "Wat kun je allemaal?", proposes: none),
+    Check(question: "Goedemorgen!", proposes: none),
+    Check(question: "ok", proposes: none),
+    Check(question: "No, on Friday instead", history: [
+        "Person: Plan a haircut tomorrow at 14:00", "You: Shall I plan this? [suggested: Haircut 2027-03-09 14:00, not accepted yet]",
+    ], pending: [
+        AssistantProposal(change: .add(steps: [], repeats: nil), title: "Haircut", emoji: "💇", day: today.adding(days: 1), start: 840, duration: 45),
+    ], proposes: { one($0) { $0.title == "Haircut" && $0.start == 840 && $0.day == today.adding(days: 4) } }),
+    Check(question: "Maak er 16:00 van", history: [
+        "Person: Kapper morgen om 14:00", "You: Zal ik dit plannen? [suggested: Kapper 2027-03-09 14:00, not accepted yet]",
+    ], pending: [
+        AssistantProposal(change: .add(steps: [], repeats: nil), title: "Kapper", emoji: "💇", day: today.adding(days: 1), start: 840, duration: 45),
+    ], proposes: { one($0) { $0.title == "Kapper" && $0.start == 960 && $0.day == today.adding(days: 1) } }),
+]
+
 let model = OnDeviceModel()
 guard model.availability == .ready else { fatalError("Apple Intelligence is not ready on this Mac") }
 let times = CommandLine.arguments.dropFirst().first.flatMap { Int($0) } ?? 1
 var passed = 0
-for check in checks {
+let asked = CommandLine.arguments.contains("new") ? newChecks : checks
+for check in asked {
     for _ in 0..<times {
         let begin = Date()
         var firstText: Double?
@@ -187,4 +240,4 @@ for check in checks {
         }
     }
 }
-print("\n\(passed) of \(checks.count * times) passed. Planner text: \(snapshot(for: "").text().count) characters")
+print("\n\(passed) of \(asked.count * times) passed. Planner text: \(snapshot(for: "").text().count) characters")
