@@ -46,7 +46,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 6. **Events from email**: suggests appointments, reservations, tickets and online meetings (Teams, Zoom, Google Meet, Webex) from iCloud, Gmail and other IMAP inboxes. Built. Outlook needs an app registration at Microsoft first.
 7. **Widgets**.
 8. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
-9. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
+9. **Apple Watch**: tasks of today and tomorrow, and ticking them off. It gets them from the iPhone, without iCloud. Built, not tried on a real watch yet.
 10. **TestFlight and the App Store.** Needs the same paid account.
 11. **Web**.
 
