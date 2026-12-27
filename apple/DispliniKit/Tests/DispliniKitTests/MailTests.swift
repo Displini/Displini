@@ -211,7 +211,7 @@ struct IMAPClientTests {
         try await client.signIn(names: ["sample"], password: SampleMailServer.password)
         #expect(try await client.openInbox().validity == 7)
         let ids = try await client.messageIDs(after: 0, since: day)
-        #expect(ids == [1, 2, 3, 4])
+        #expect(ids == [1, 2, 3, 4, 5])
 
         var events: [MailEvent] = []
         for id in ids {
@@ -219,11 +219,11 @@ struct IMAPClientTests {
             #expect(abs(mail.received.timeIntervalSinceNow) < 2 * 86_400)
             events += mail.content.statedEvents(timeZone: amsterdam)
         }
-        #expect(events.map(\.title) == ["Project kickoff", "Bistro Example"])
-        #expect(events.map(\.startMinute) == [600, 1170])
+        #expect(events.map(\.title) == ["Project kickoff", "Bistro Example", "Weekly update"])
+        #expect(events.map(\.startMinute) == [600, 1170, 840])
         #expect(events.first?.location == "Main street 1, Utrecht")
         #expect(try await client.message(99) == nil)
-        #expect(try await client.messageIDs(after: 4, since: day).isEmpty)
+        #expect(try await client.messageIDs(after: 5, since: day).isEmpty)
         await client.signOut()
     }
 
@@ -262,5 +262,117 @@ struct IMAPClientTests {
         #expect(mentions.mayHoldEvent && mentions.mentions(day) && mentions.mentions(minute: 860))
         let news = message(SampleMailServer.inbox(on: day)[3])
         #expect(!DateMentions(text: news.text, sent: day).mayHoldEvent)
+    }
+}
+
+struct VideoCallTests {
+    @Test(arguments: [
+        ("https://teams.microsoft.com/l/meetup-join/19%3ameeting_a%40thread.v2/0?context=%7b%7d", "Microsoft Teams"),
+        ("https://teams.live.com/meet/9312345?p=abc", "Microsoft Teams"),
+        ("https://us02web.zoom.us/j/8812345678?pwd=x.1", "Zoom"),
+        ("https://meet.google.com/abc-defg-hij", "Google Meet"),
+        ("https://firma.webex.com/firma/j.php?MTID=m1", "Webex"),
+    ])
+    func findsTheMeeting(link: String, name: String) {
+        #expect(VideoCall.first(in: "Join here: \(link).\nBye")?.link == link)
+        #expect(VideoCall.first(in: "<a href=\"\(link)\">Join</a>")?.name == name)
+    }
+
+    @Test func readsWrappedLinks() {
+        let wrapped = "https://eur03.safelinks.protection.outlook.com/?url=https%3A%2F%2Fteams.microsoft.com%2Fmeet%2F12&amp;data=05"
+        #expect(VideoCall.first(in: "<\(wrapped)>")?.link == "https://teams.microsoft.com/meet/12")
+    }
+
+    @Test(arguments: [
+        "https://support.zoom.us/hc/en", "https://meet.google.com/tel/abc-defg-hij", "http://zoom.us/j/1",
+        "https://zoom.us.example.com/j/1", "https://notzoom.us/j/1", "https://aka.ms/JoinTeamsMeeting",
+    ])
+    func ignoresOtherLinks(link: String) {
+        #expect(VideoCall.first(in: link) == nil)
+    }
+
+    @Test func putsTheCallOnTheInvitation() {
+        let teams = message(SampleMailServer.inbox(on: day)[4]).statedEvents(timeZone: amsterdam)
+        #expect(teams.count == 1)
+        #expect(teams.first?.call?.name == "Microsoft Teams")
+        #expect(teams.first?.location == "")
+        #expect(teams.first?.emoji == "🎥")
+        #expect(teams.first?.startMinute == 840)
+        #expect(teams.first?.durationMinutes == 30)
+        let meet = invitation("SUMMARY:Call\r\nDTSTART:20270105T090000Z\r\nX-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg-hij")
+        #expect(meet.first?.call?.name == "Google Meet")
+    }
+}
+
+struct RepeatingInvitationTests {
+    private func event(_ rule: String) -> MailEvent? {
+        invitation("UID:1\r\nSUMMARY:Call\r\nDTSTART:20270105T090000\r\nRRULE:\(rule)").first
+    }
+
+    @Test func readsPatternsATaskCanHave() {
+        #expect(event("FREQ=WEEKLY;BYDAY=TU")?.repeatRule == .weekly)
+        #expect(event("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20270131T080000Z")?.repeatRule == .weekdays)
+        #expect(event("FREQ=WEEKLY;UNTIL=20270131T080000Z")?.repeatEnd == DayKey(year: 2027, month: 1, day: 31))
+        #expect(event("FREQ=WEEKLY;COUNT=3")?.repeatEnd == DayKey(year: 2027, month: 1, day: 19))
+        #expect(event("FREQ=WEEKLY;INTERVAL=2")?.repeatRule == nil)
+        #expect(event("FREQ=WEEKLY;BYDAY=MO,WE")?.repeatRule == nil)
+        #expect(event("FREQ=MONTHLY;BYDAY=1TU")?.repeatRule == nil)
+    }
+
+    @Test func movesOnToTheNextDay() {
+        let later = DayKey(year: 2027, month: 1, day: 14)
+        #expect(event("FREQ=WEEKLY")?.upcoming(from: later)?.day == DayKey(year: 2027, month: 1, day: 19))
+        #expect(event("FREQ=WEEKLY;COUNT=2")?.upcoming(from: later) == nil)
+        #expect(event("FREQ=WEEKLY;INTERVAL=2")?.upcoming(from: later) == nil)
+        #expect(event("FREQ=WEEKLY")?.upcoming(from: day)?.day == day)
+    }
+}
+
+struct AppointmentFinderTests {
+    private let sent = DayKey(year: 2026, month: 12, day: 28)
+
+    private func find(_ subject: String, _ text: String, headers: String = "", region: String = "nl_NL") -> MailEvent? {
+        let mail = message("From: Praktijk Zon <a@example.com>\nSubject: \(subject)\n\(headers)\n\(text)")
+        let mentions = DateMentions(text: "\(subject)\n\(mail.text)", sent: sent, locale: Locale(identifier: region))
+        return mail.likelyEvents(mentions).first
+    }
+
+    @Test func findsADentistsAppointment() {
+        let event = find("Bevestiging van uw afspraak", "Uw controle bij de tandarts is op dinsdag 5 januari 2027 om 14:20 uur.")
+        #expect(event?.title == "Praktijk Zon: Bevestiging van uw afspraak")
+        #expect(event?.emoji == "🦷")
+        #expect(event?.day == day)
+        #expect(event?.startMinute == 860)
+    }
+
+    @Test(arguments: [
+        "Afspraak: 05-01-2027, 14.20 uur", "5 januari om 14.20", "Om 14:20 op 5 jan verwachten we u", "Tuesday, January 5th at 2:20 PM",
+        "Wanneer: 5 jan. 2027 14:20 - 15:00", "Date: 2027-01-05 Time: 14:20",
+    ])
+    func readsManyWaysToWriteIt(text: String) {
+        let event = find("Je afspraak", text)
+        #expect(event?.day == day)
+        #expect(event?.startMinute == 860)
+        #expect(event?.durationMinutes == (text.contains("15:00") ? 40 : 60))
+    }
+
+    @Test func readsAZoomInvitationInAmericanStyle() {
+        let event = find(
+            "Fwd: Sales sync", "Topic: Sales sync\nTime: 1/5/2027 02:00 PM\nhttps://us02web.zoom.us/j/88?pwd=1", region: "en_US"
+        )
+        #expect(event?.title == "Sales sync")
+        #expect(event?.day == day)
+        #expect(event?.startMinute == 840)
+        #expect(event?.call?.name == "Zoom")
+    }
+
+    @Test func leavesOtherMailAlone() {
+        let when = "op 5 januari 2027 om 14:20"
+        #expect(find("Je bestelling", "Je pakket is verzonden \(when)") == nil)
+        #expect(find("Afspraak geannuleerd", "Uw afspraak \(when) gaat niet door") == nil)
+        #expect(find("Winterdeals", "Maak een afspraak \(when)", headers: "List-Unsubscribe: <x>\n") == nil)
+        #expect(find("Je afspraak", "Uw afspraak was op 5 december 2026 om 14:20") == nil)
+        #expect(find("Je afspraak", "Uw afspraak kost 12.50, betaal voor 5 januari") == nil)
+        #expect(find("Je afspraak", "Bel ons om een afspraak te maken") == nil)
     }
 }

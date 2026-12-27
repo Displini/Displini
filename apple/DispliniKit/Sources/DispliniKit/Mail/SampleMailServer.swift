@@ -62,7 +62,7 @@ public actor SampleMailServer: MailTransport {
 
     private func answer(_ text: String) { outgoing.append(Data("\(text)\r\n".utf8)) }
 
-    /// An invitation, a restaurant booking, a dentist's letter and a newsletter, all for the given day.
+    /// An invitation, a restaurant booking, a dentist's letter, a newsletter and a Teams call, all for the given day.
     public static func inbox(on day: DayKey) -> [String] {
         let compact = day.string.replacingOccurrences(of: "-", with: "")
         return [
@@ -117,6 +117,32 @@ public actor SampleMailServer: MailTransport {
             Content-Type: text/plain; charset=utf-8
 
             Our winter sale has started. Take a look at the new collection.
+            """,
+            """
+            From: "Noor Bakker" <noor@example.com>
+            Subject: Weekly update
+            Content-Type: multipart/alternative; boundary="teams"
+
+            --teams
+            Content-Type: text/plain; charset=utf-8
+
+            Microsoft Teams meeting
+            Join: https://teams.microsoft.com/meet/123456?p=abc
+            --teams
+            Content-Type: text/calendar; method=REQUEST; charset=utf-8
+
+            BEGIN:VCALENDAR
+            METHOD:REQUEST
+            BEGIN:VEVENT
+            UID:weekly@example.com
+            SUMMARY:Weekly update
+            LOCATION:Microsoft Teams Meeting
+            DTSTART;TZID=W. Europe Standard Time:\(compact)T140000
+            DTEND;TZID=W. Europe Standard Time:\(compact)T143000
+            RRULE:FREQ=WEEKLY;INTERVAL=1
+            END:VEVENT
+            END:VCALENDAR
+            --teams--
             """,
         ]
     }

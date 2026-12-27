@@ -29,7 +29,7 @@ struct MailView: View {
     @State private var removing: MailAccount?
 
     var body: some View {
-        Form {
+        CardForm {
             if !accounts.isEmpty { found }
             Section {
                 ForEach(accounts) { account in
@@ -39,7 +39,7 @@ struct MailView: View {
                             if let date = account.lastChecked {
                                 Text("Checked \(date.formatted(.relative(presentation: .named)))")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.muted)
                             }
                         }
                         Spacer()
@@ -58,6 +58,7 @@ struct MailView: View {
             }
         }
         .formStyle(.grouped)
+        .pageLook()
         .navigationTitle("Events from Email")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -81,7 +82,11 @@ struct MailView: View {
             if mail.isChecking {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("Reading your email").foregroundStyle(.secondary)
+                    if let progress = mail.progress {
+                        Text("Reading email \(progress.done + 1) of \(progress.total)").foregroundStyle(Color.muted)
+                    } else {
+                        Text("Connecting").foregroundStyle(Color.muted)
+                    }
                 }
             } else {
                 Button("Check Now", systemImage: "arrow.clockwise") {
@@ -95,13 +100,15 @@ struct MailView: View {
             VStack(alignment: .leading, spacing: 6) {
                 if let problem = mail.problem {
                     Text(problem.explanation).foregroundStyle(.red)
+                } else if let count = mail.lastCount, !mail.isChecking {
+                    Text("Read \(count) new emails, with \(suggestions.count) events waiting for you.")
                 } else if suggestions.isEmpty, !mail.isChecking {
                     Text("Nothing new to add.")
                 }
                 if !MailReader.hasModel {
                     Text("""
-                        Without Apple Intelligence, Displini only finds invitations and bookings \
-                        that mail apps can recognize. Turn it on to find appointments in ordinary emails too.
+                        Without Apple Intelligence, Displini finds invitations, online meetings, and clear appointments \
+                        with a date and time. Turn it on to find more in ordinary emails.
                         """)
                 }
             }
@@ -127,11 +134,9 @@ struct MailCard: View {
                 Label("Find appointments in your email", systemImage: "envelope").font(.headline)
                 Text("I can look for appointments, reservations and tickets, and suggest them for your calendar.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.muted)
                 Button("Connect Email") { showsMail = true }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(.primary)
+                    .buttonStyle(.quiet)
             }
         }
         .padding(suggestions.isEmpty && !accounts.isEmpty ? 0 : 16)
@@ -156,6 +161,7 @@ struct MailCard: View {
 private struct SuggestionRow: View {
     @Environment(\.modelContext) private var context
     @Environment(MailStore.self) private var mail
+    @Environment(CalendarStore.self) private var calendar
     let suggestion: EventSuggestion
 
     var body: some View {
@@ -165,35 +171,56 @@ private struct SuggestionRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(suggestion.title).font(.headline)
                     Text(when).font(.subheadline)
+                    if let call = suggestion.call {
+                        Label(call.name, systemImage: "video").font(.footnote).foregroundStyle(Color.muted)
+                    }
+                    if isInCalendar {
+                        Text("Already in your calendar").font(.footnote.weight(.semibold))
+                    }
                     if !suggestion.location.isEmpty {
-                        Text(suggestion.location).font(.footnote).foregroundStyle(.secondary)
+                        Text(suggestion.location).font(.footnote).foregroundStyle(Color.muted)
                     }
                     // Shows where it came from, so that a strange one is easy to recognize.
                     Text("\(suggestion.sender): \(suggestion.subject)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.muted)
                         .lineLimit(2)
                 }
             }
             HStack {
                 Button("Add") { withAnimation { mail.add(suggestion, context: context) } }
-                    .buttonStyle(.borderedProminent)
-                    .foregroundStyle(.black)
+                    .buttonStyle(.brand)
                     .accessibilityLabel("Add \(suggestion.title)")
                 Button("Dismiss") { withAnimation { mail.dismiss(suggestion, context: context) } }
-                    .buttonStyle(.bordered)
-                    .tint(.primary)
+                    .buttonStyle(.quiet)
                     .accessibilityLabel("Dismiss \(suggestion.title)")
             }
-            .buttonBorderShape(.capsule)
         }
         .padding(.vertical, 4)
     }
 
     private var when: String {
         let date = suggestion.day?.date().formatted(.dateTime.weekday(.wide).day().month(.wide)) ?? ""
-        guard let start = suggestion.startMinute else { return date }
-        return "\(date), \(TimeText.clock(start))"
+        var parts = [date]
+        if let start = suggestion.startMinute { parts.append(TimeText.clock(start)) }
+        switch suggestion.repeatRule {
+        case .daily: parts.append(String(localized: "every day"))
+        case .weekdays: parts.append(String(localized: "every weekday"))
+        case .weekly: parts.append(String(localized: "every week"))
+        case .monthly: parts.append(String(localized: "every month"))
+        case .yearly: parts.append(String(localized: "every year"))
+        case nil: break
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    /// Google puts many invitations in the calendar by itself, and that calendar may be connected here.
+    private var isInCalendar: Bool {
+        guard let day = suggestion.day else { return false }
+        return calendar.entries(on: day).contains {
+            $0.title.localizedCaseInsensitiveCompare(suggestion.title) == .orderedSame
+                && ($0.isAllDay ? nil : $0.start) == suggestion.startMinute
+        }
     }
 }
 
@@ -215,7 +242,7 @@ private struct ConnectMailView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 Section {
                     TextField("Email address", text: $address)
                         .autocorrectionDisabled()
@@ -237,11 +264,17 @@ private struct ConnectMailView: View {
                             #endif
                     }
                 } footer: {
-                    if let problem { Text(problem.explanation).foregroundStyle(.red) }
+                    if problem == .signInRefused, needsAppPassword {
+                        Text("This was not accepted. Use an app password here, not your normal password.")
+                            .foregroundStyle(.red)
+                    } else if let problem {
+                        Text(problem.explanation).foregroundStyle(.red)
+                    }
                 }
                 if let server { help(server.provider) }
             }
             .formStyle(.grouped)
+            .pageLook()
             .disabled(isSigningIn)
             .navigationTitle("Connect Email")
             #if os(iOS)
@@ -283,7 +316,8 @@ private struct ConnectMailView: View {
             } footer: {
                 Text("""
                     Your normal Google password does not work here. Google only offers app passwords when \
-                    2-Step Verification is on, and not for most work and school accounts.
+                    2-Step Verification is on, and not for most work and school accounts. It is 16 letters. \
+                    Make one for Displini, and remove it at Google at any time.
                     """)
             }
         case .microsoft:

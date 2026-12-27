@@ -10,16 +10,22 @@ public struct MailMessage: Sendable {
     public private(set) var html = ""
     /// Attached invitations, in iCalendar format.
     public private(set) var invitations: [String] = []
+    /// Whether it was sent to a mailing list. Newsletters are, but so are some confirmations.
+    public private(set) var isBulk = false
+    /// The first link to an online meeting.
+    public private(set) var videoCall: VideoCall?
 
     /// Reads a message as it was sent. One that was cut off gives what is there.
     public init(raw: Data) {
         let root = MIMEPart([UInt8](raw)[...])
         subject = HeaderText.decode(root.headers["subject"] ?? "")
         sender = Self.name(from: root.headers["from"] ?? "")
+        isBulk = root.headers["list-unsubscribe"] != nil
         var plain: [String] = [], markup: [String] = []
         collect(root, depth: 0, plain: &plain, markup: &markup)
         html = markup.joined(separator: "\n")
         text = plain.joined(separator: "\n")
+        videoCall = VideoCall.first(in: text) ?? VideoCall.first(in: html)
         // Some senders only put "view this in your browser" in the plain version.
         let readable = HTMLText.plain(html)
         if readable.count > text.count * 2 || text.isBlankText { text = readable }

@@ -328,11 +328,11 @@ final class PlannerUITests: XCTestCase {
 
         let add = app.buttons["Add Project kickoff"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 15))
-        let dismiss = app.buttons["Dismiss Bistro Example"].firstMatch
-        XCTAssertTrue(dismiss.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Microsoft Teams"].firstMatch.waitForExistence(timeout: 15))
         capture("17-email-suggestions")
         add.tap()
         XCTAssertTrue(add.waitForNonExistence(timeout: 5))
+        let dismiss = app.buttons["Dismiss Bistro Example"].firstMatch
         scroll(to: dismiss, in: app)
         dismiss.tap()
         XCTAssertTrue(dismiss.waitForNonExistence(timeout: 5))

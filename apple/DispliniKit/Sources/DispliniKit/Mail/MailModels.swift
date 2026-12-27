@@ -43,6 +43,12 @@ public final class EventSuggestion {
     public var durationMinutes: Int = 60
     public var location: String = ""
     public var invitationID: String = ""
+    /// See `VideoCall`, or empty when it is not an online meeting.
+    public var callLink: String = ""
+    /// A `RepeatRule`, or nil for an event that happens once.
+    public var repeatRaw: String?
+    /// The last day of a repeating event, or empty for no end.
+    public var repeatEndString: String = ""
     public var sender: String = ""
     public var subject: String = ""
     public var stateRaw: String = "waiting"
@@ -61,6 +67,8 @@ public final class EventSuggestion {
     }
 
     public var day: DayKey? { DayKey(dayString) }
+    public var call: VideoCall? { VideoCall(link: callLink) }
+    public var repeatRule: RepeatRule? { repeatRaw.flatMap(RepeatRule.init) }
 
     public func apply(_ event: MailEvent) {
         title = event.title
@@ -70,11 +78,17 @@ public final class EventSuggestion {
         durationMinutes = event.durationMinutes
         location = event.location
         invitationID = event.invitationID
+        callLink = event.call?.link ?? ""
+        repeatRaw = event.repeatRule?.rawValue
+        repeatEndString = event.repeatEnd?.string ?? ""
     }
 
     /// Whether this is the same plan. A confirmation is often followed by a reminder with another title.
     public func matches(_ event: MailEvent, sender: String) -> Bool {
-        dayString == event.day.string && startMinute == event.startMinute
+        // The next day of a series depends on when the email was read.
+        if repeatRaw != nil, repeatRaw == event.repeatRule?.rawValue, startMinute == event.startMinute,
+           !invitationID.isEmpty, invitationID == event.invitationID { return true }
+        return dayString == event.day.string && startMinute == event.startMinute
             && (self.sender == sender || title.localizedCaseInsensitiveCompare(event.title) == .orderedSame
                 || (!invitationID.isEmpty && invitationID == event.invitationID))
     }

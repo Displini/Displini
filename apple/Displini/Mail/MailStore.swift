@@ -8,10 +8,14 @@ import SwiftUI
 final class MailStore {
     private(set) var isChecking = false
     private(set) var problem: MailError?
+    /// How many of the new emails have been read, while checking.
+    private(set) var progress: (done: Int, total: Int)?
+    /// How many emails the last check read.
+    private(set) var lastCount: Int?
 
     /// How far back a new account is read.
     private static let daysBack = 30
-    private static let messagesAtOnce = 150
+    private static let messagesAtOnce = 300
     private static let pause: TimeInterval = 30 * 60
 
     // MARK: Accounts
@@ -61,8 +65,12 @@ final class MailStore {
     func check(context: ModelContext) async {
         guard !isChecking else { return }
         isChecking = true
-        defer { isChecking = false }
+        defer {
+            isChecking = false
+            progress = nil
+        }
         problem = nil
+        lastCount = nil
         let accounts = (try? context.fetch(FetchDescriptor<MailAccount>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
         for id in accounts.map(\.id) {
             do {
@@ -100,7 +108,9 @@ final class MailStore {
 
         let since = DayKey(Date()).adding(days: -Self.daysBack)
         let ids = try await client.messageIDs(after: account.lastMessageID, since: since)
-        for id in ids.suffix(Self.messagesAtOnce) {
+        let newest = ids.suffix(Self.messagesAtOnce)
+        for (index, id) in newest.enumerated() {
+            progress = (index, newest.count)
             let message = try await client.message(id)
             var events: [MailEvent] = []
             if let message { events = await MailReader.events(in: message.content, received: message.received) }
@@ -112,12 +122,13 @@ final class MailStore {
         }
         guard let account = Self.account(accountID, in: context) else { return }
         account.lastChecked = Date()
+        lastCount = (lastCount ?? 0) + newest.count
         try context.save()
     }
 
     private func keep(_ events: [MailEvent], from message: MailMessage, accountID: UUID, context: ModelContext) {
         let today = DayKey(Date())
-        for event in events where event.day >= today {
+        for event in events.compactMap({ $0.upcoming(from: today) }) {
             let known = (try? context.fetch(FetchDescriptor<EventSuggestion>())) ?? []
             if known.contains(where: { $0.matches(event, sender: message.sender) }) { continue }
             let moved = known.first {
@@ -155,7 +166,9 @@ final class MailStore {
         task.emoji = suggestion.emoji
         task.startMinute = suggestion.startMinute
         task.durationMinutes = suggestion.durationMinutes
-        task.notes = [suggestion.location, String(localized: "From an email by \(suggestion.sender): \(suggestion.subject)")]
+        task.repeatRule = suggestion.repeatRule
+        task.repeatEndString = suggestion.repeatEndString
+        task.notes = [suggestion.callLink, suggestion.location, String(localized: "From an email by \(suggestion.sender): \(suggestion.subject)")]
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
         context.insert(task)

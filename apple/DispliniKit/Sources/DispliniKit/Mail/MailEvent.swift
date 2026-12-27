@@ -13,6 +13,10 @@ public struct MailEvent: Hashable, Sendable {
     public var location: String
     /// The invitation's own id, which stays the same when the sender moves the event.
     public var invitationID: String
+    public private(set) var call: VideoCall?
+    public var repeatRule: RepeatRule?
+    /// The last day of a repeating event, or nil for no end.
+    public var repeatEnd: DayKey?
 
     public init(
         title: String, emoji: String, day: DayKey, startMinute: Int?,
@@ -26,6 +30,24 @@ public struct MailEvent: Hashable, Sendable {
         self.location = String(location.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
         self.invitationID = invitationID
     }
+
+    mutating func setCall(_ call: VideoCall) {
+        self.call = call
+        if emoji == "📅" { emoji = "🎥" }
+        // Teams writes "Microsoft Teams Meeting" there, and Zoom its link.
+        if location.contains("://") || location.localizedCaseInsensitiveContains(call.name) { location = "" }
+    }
+
+    /// The event on its first day from `today` on, or nil when it is over.
+    public func upcoming(from today: DayKey) -> MailEvent? {
+        guard day < today else { return self }
+        guard let repeatRule else { return nil }
+        let schedule = Schedule(start: day, rule: repeatRule, end: repeatEnd)
+        guard let next = (0...366).lazy.map({ today.adding(days: $0) }).first(where: schedule.occurs) else { return nil }
+        var event = self
+        event.day = next
+        return event
+    }
 }
 
 extension MailMessage {
@@ -34,7 +56,7 @@ extension MailMessage {
         let invited = invitations.flatMap { Invitation.events(in: $0, timeZone: timeZone) }
         let booked = HTMLText.structuredData(in: html).flatMap { Booking.events(in: $0, timeZone: timeZone) }
         var seen = Set<MailEvent>()
-        return (invited.isEmpty ? booked : invited).filter { !$0.title.isEmpty && seen.insert($0).inserted }
+        return withCall(invited.isEmpty ? booked : invited).filter { !$0.title.isEmpty && seen.insert($0).inserted }
     }
 }
 
@@ -115,15 +137,53 @@ enum Invitation {
         else { return nil }
         let end = properties["DTEND"].flatMap { time($0, timeZone: timeZone) }
         let length = properties["DURATION"].flatMap { minutes(inDuration: $0.value) }
-        return MailEvent(
+        var event = MailEvent(
             title: unescape(properties["SUMMARY"]?.value ?? ""),
             emoji: "📅",
             day: start.day,
             startMinute: start.minute,
             durationMinutes: start.minutes(until: end) ?? length ?? MailEvent.defaultDuration,
             location: unescape(properties["LOCATION"]?.value ?? ""),
-            invitationID: properties["UID"]?.value ?? ""
+            // One moved day of a series is an event of its own.
+            invitationID: (properties["UID"]?.value ?? "") + (properties["RECURRENCE-ID"].map { "/\($0.value)" } ?? "")
         )
+        let links = ["X-GOOGLE-CONFERENCE", "X-MICROSOFT-SKYPETEAMSMEETINGURL", "LOCATION", "URL", "DESCRIPTION"]
+        if let call = links.lazy.compactMap({ properties[$0] }).compactMap({
+            VideoCall.first(in: unescape($0.value))
+        }).first { event.setCall(call) }
+        if let rule = properties["RRULE"] {
+            (event.repeatRule, event.repeatEnd) = repetition(rule.value, from: event.day, timeZone: timeZone)
+        }
+        return event
+    }
+
+    /// Reads `FREQ=WEEKLY;BYDAY=MO`. A pattern that a task can't have gives nil, and then only the first day counts.
+    private static func repetition(_ text: String, from start: DayKey, timeZone: TimeZone) -> (RepeatRule?, DayKey?) {
+        var fields: [String: String] = [:]
+        for field in text.uppercased().split(separator: ";") {
+            let pair = field.split(separator: "=", maxSplits: 1)
+            if pair.count == 2 { fields[String(pair[0])] = String(pair[1]) }
+        }
+        let days = Set((fields["BYDAY"] ?? "").split(separator: ",").map(String.init))
+        let workdays: Set = ["MO", "TU", "WE", "TH", "FR"]
+        guard fields["INTERVAL"] ?? "1" == "1", fields["BYSETPOS"] == nil else { return (nil, nil) }
+        let rule: RepeatRule? = switch fields["FREQ"] {
+        case "DAILY": days.isEmpty ? .daily : (days == workdays ? .weekdays : nil)
+        case "WEEKLY": days.count <= 1 ? .weekly : (days == workdays ? .weekdays : nil)
+        case "MONTHLY": days.isEmpty ? .monthly : nil
+        case "YEARLY": days.isEmpty ? .yearly : nil
+        default: nil
+        }
+        guard let rule else { return (nil, nil) }
+        if let until = fields["UNTIL"] {
+            return (rule, time(Property(parameters: [:], value: until), timeZone: timeZone)?.day)
+        }
+        if let count = fields["COUNT"].flatMap({ Int($0) }), count > 0 {
+            let schedule = Schedule(start: start, rule: rule)
+            let days = (0...3660).lazy.map { start.adding(days: $0) }.filter(schedule.occurs)
+            return (rule, days.prefix(count).reduce(start) { max($0, $1) })
+        }
+        return (rule, nil)
     }
 
     /// Reads `NAME;KEY=value:text`, where a quoted value may hold a colon.
