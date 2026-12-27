@@ -38,33 +38,36 @@ struct EmojiLibrary: View {
     @State private var search = ""
 
     var body: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
-                if search.isBlank {
-                    Section { ForEach(suggestions, id: \.self) { cell($0, name: $0) } } header: { header("Suggestions") }
-                    ForEach(Self.groups) { group in
-                        Section {
-                            ForEach(group.entries) { cell($0.emoji, name: $0.name) }
-                        } header: {
-                            header(LocalizedStringKey(group.name))
+        VStack(spacing: 0) {
+            // Not the system's search field, which stays hidden in a sheet on some iPads. It stands next to the list,
+            // not in it: the list is replaced at the first letter, and would take the keyboard away with it.
+            searchField
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
+                    if search.isBlank {
+                        Section { ForEach(suggestions, id: \.self) { cell($0, name: $0) } } header: { header("Suggestions") }
+                        ForEach(Self.groups) { group in
+                            Section {
+                                ForEach(group.entries) { cell($0.emoji, name: $0.name) }
+                            } header: {
+                                header(LocalizedStringKey(group.name))
+                            }
                         }
+                    } else {
+                        // Also what the keyboard typed, such as another skin tone.
+                        ForEach(typed, id: \.self) { cell($0, name: $0) }
+                        ForEach(found) { cell($0.emoji, name: $0.name) }
                     }
-                } else {
-                    // Also what the keyboard typed, such as another skin tone.
-                    ForEach(typed, id: \.self) { cell($0, name: $0) }
-                    ForEach(found) { cell($0.emoji, name: $0.name) }
+                }
+                .padding(.horizontal)
+                .padding(.bottom)
+                if !search.isBlank && typed.isEmpty && found.isEmpty {
+                    ContentUnavailableView.search(text: search)
                 }
             }
-            .padding(.horizontal)
-            .padding(.bottom)
-            if !search.isBlank && typed.isEmpty && found.isEmpty {
-                ContentUnavailableView.search(text: search)
-            }
+            // Starts at the top again. Someone who had scrolled down would look below the few that were found.
+            .id(search.isBlank)
         }
-        // Starts at the top again. Someone who had scrolled down would look below the few that were found.
-        .id(search.isBlank)
-        // Not the system's search field, which stays hidden in a sheet on some iPads.
-        .safeAreaInset(edge: .top, spacing: 0) { searchField }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .pageLook()
         .navigationTitle("Icon")
