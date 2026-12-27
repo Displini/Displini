@@ -2,7 +2,7 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// The Reminders tab: things to do that have no day yet, and unfinished tasks from earlier days.
+/// The Reminders tab: things to do that have no day yet and unfinished tasks from earlier days, or what is planned.
 struct RemindersView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
@@ -11,73 +11,158 @@ struct RemindersView: View {
     @Binding var editor: EditorRequest?
 
     @State private var newTitle = ""
-    @State private var onlyImportant = false
+    @State private var page = Page.toSchedule
+    @State private var importance = Importance.all
+    @AppStorage(Setting.remindersOldestFirst) private var oldestFirst = false
     @State private var showsDone = false
     @FocusState private var addFocused: Bool
 
+    private enum Page {
+        case toSchedule, scheduled
+    }
+
+    private enum Importance {
+        case all, important, other
+
+        func includes(_ task: PlannerTask) -> Bool {
+            switch self {
+            case .all: true
+            case .important: task.isImportant
+            case .other: !task.isImportant
+            }
+        }
+    }
+
     var body: some View {
-        let inbox = tasks.filter { $0.day == nil && (!onlyImportant || $0.isImportant) }
+        // The query has the newest first.
+        let shown = (oldestFirst ? tasks.reversed() : tasks).filter(importance.includes)
+        let inbox = shown.filter { $0.day == nil }
         let open = inbox.filter { $0.completedAt == nil }
         let done = inbox.filter { $0.completedAt != nil }
-        let missed = tasks
-            .filter { task in
-                task.completedAt == nil && (!onlyImportant || task.isImportant)
-                    && task.day.map { $0 < selection.today } ?? false
-            }
-            .sorted { $0.dayString > $1.dayString }
+        let planned = shown.filter { $0.day != nil && $0.completedAt == nil }
+        let missed = planned
+            .filter { $0.dayString < selection.today.string }
+            .sorted { oldestFirst ? $0.dayString < $1.dayString : $0.dayString > $1.dayString }
+        let scheduled = planned
+            .filter { $0.dayString >= selection.today.string }
+            .sorted { ($0.dayString, $0.startMinute ?? -1) < ($1.dayString, $1.startMinute ?? -1) }
 
         NavigationStack {
-            CardList {
-                Section {
-                    HStack {
-                        TextField("Add a reminder", text: $newTitle)
-                            .focused($addFocused)
-                            .onSubmit(add)
-                            .accessibilityIdentifier("newReminder")
-                        Button("Add", systemImage: "plus.circle.fill", action: add)
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Color.brandDark)
-                            .disabled(trimmedTitle.isEmpty)
-                            .accessibilityLabel("Add reminder")
+            VStack(spacing: 0) {
+                Picker("Reminders", selection: $page) {
+                    Text("To schedule (\(open.count + missed.count))").tag(Page.toSchedule)
+                    Text("Scheduled (\(scheduled.count))").tag(Page.scheduled)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 420)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .onChange(of: page) {
+                    addFocused = false
+                    Haptics.play(.selection)
+                }
+
+                CardList {
+                    switch page {
+                    case .toSchedule: toSchedule(open: open, missed: missed, done: done)
+                    case .scheduled: self.scheduled(scheduled)
                     }
                 }
-                Section {
-                    ForEach(open) { row($0, day: nil) }
-                } header: {
-                    Text("To schedule")
-                } footer: {
-                    if open.isEmpty {
-                        Text(onlyImportant
-                             ? "No important reminders."
-                             : "Write down anything you don't want to forget. Give it a day when you know one.")
-                    }
-                }
-                if !missed.isEmpty {
-                    Section("Not done on earlier days") {
-                        ForEach(missed) { row($0, day: $0.day) }
-                    }
-                }
-                if !done.isEmpty {
-                    Section {
-                        DisclosureGroup("Done (\(done.count))", isExpanded: $showsDone) {
-                            ForEach(done) { row($0, day: nil) }
-                        }
-                    }
-                }
+                .scrollDismissesKeyboard(.immediately)
+                .clearsBottomBar()
+                .animation(.smooth(duration: 0.25), value: page)
             }
             .pageLook()
-            .scrollDismissesKeyboard(.immediately)
-            .clearsBottomBar()
             // Otherwise the keyboard returns when the editor closes, and hides the bottom bar.
             .onChange(of: editor?.id) { _, id in
                 if id != nil { addFocused = false }
             }
             .navigationTitle("Reminders")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .featuresMenu()
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Toggle("Only important", systemImage: "flag", isOn: $onlyImportant)
+                ToolbarItem(placement: .primaryAction) { filterMenu }
+            }
+        }
+    }
+
+    private var filterMenu: some View {
+        Menu {
+            Picker("Show", selection: $importance) {
+                Text("All").tag(Importance.all)
+                Text("Important").tag(Importance.important)
+                Text("Not important").tag(Importance.other)
+            }
+            Picker("Order", selection: $oldestFirst) {
+                Text("Newest first").tag(false)
+                Text("Oldest first").tag(true)
+            }
+        } label: {
+            Label(
+                "Filter and sort",
+                systemImage: importance == .all
+                    ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+            )
+        }
+        .pickerStyle(.inline)
+        .tint(.primary)
+    }
+
+    /// What is planned from today on, by day.
+    @ViewBuilder
+    private func scheduled(_ tasks: [PlannerTask]) -> some View {
+        if tasks.isEmpty {
+            Section {} footer: { Text("Reminders you give a day show up here.") }
+        }
+        let days = Dictionary(grouping: tasks, by: \.dayString)
+        ForEach(days.keys.sorted(), id: \.self) { key in
+            if let day = DayKey(key) {
+                Section(day.title(today: selection.today)) {
+                    ForEach(days[key] ?? []) { row($0, day: day) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func toSchedule(open: [PlannerTask], missed: [PlannerTask], done: [PlannerTask]) -> some View {
+        Section {
+            HStack {
+                PromptField("Add a reminder", text: $newTitle)
+                    .focused($addFocused)
+                    .onSubmit(add)
+                    .accessibilityIdentifier("newReminder")
+                Button("Add", systemImage: "plus.circle.fill", action: add)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(RoomyButtonStyle())
+                    .foregroundStyle(Color.brandDark)
+                    .disabled(trimmedTitle.isEmpty)
+                    .accessibilityLabel("Add reminder")
+            }
+        }
+        Section {
+            ForEach(open) { row($0, day: nil) }
+        } header: {
+            Text("To schedule")
+        } footer: {
+            if open.isEmpty {
+                Text(importance != .all
+                     ? "No reminders like this."
+                     : "Write down anything you don't want to forget. Give it a day when you know one.")
+            }
+        }
+        if !missed.isEmpty {
+            Section("Not done on earlier days") {
+                ForEach(missed) { row($0, day: $0.day) }
+            }
+        }
+        if !done.isEmpty {
+            Section {
+                DisclosureGroup("Done (\(done.count))", isExpanded: $showsDone) {
+                    ForEach(done) { row($0, day: nil) }
                 }
             }
         }
@@ -85,16 +170,27 @@ struct RemindersView: View {
 
     private func row(_ task: PlannerTask, day: DayKey?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let day {
-                Text(day.date().formatted(.dateTime.weekday(.wide).day().month()))
-                    .font(.caption)
-                    .foregroundStyle(Color.muted)
+            // On the other page, the day is above the rows.
+            if page == .toSchedule {
+                Group {
+                    if let day {
+                        Text(day.date().formatted(.dateTime.weekday(.wide).day().month()))
+                    } else {
+                        Text("Added \(task.createdAt.formatted(.dateTime.day().month()))")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(Color.muted)
             }
-            TaskRow(task: task, day: day, editor: $editor) { moveToToday(task) }
+            TaskRow(
+                task: task, day: day, editor: $editor,
+                onMoveToToday: day == selection.today ? nil : { moveToToday(task) },
+                onSchedule: day == nil ? { editor = .schedule(task) } : nil
+            )
         }
         .keepsSwipesFromTabs()
         .swipeActions(edge: .leading) {
-            if task.completedAt == nil {
+            if task.completedAt == nil, day != selection.today {
                 Button("Today", systemImage: "calendar.badge.plus") { moveToToday(task) }
                     .tint(Color.brandDark)
             }
@@ -109,7 +205,7 @@ struct RemindersView: View {
     private func add() {
         guard !trimmedTitle.isEmpty else { return }
         let task = PlannerTask(title: trimmedTitle)
-        task.isImportant = onlyImportant
+        task.isImportant = importance == .important
         Haptics.play(.success)
         withAnimation { context.insert(task) }
         context.saveNow()

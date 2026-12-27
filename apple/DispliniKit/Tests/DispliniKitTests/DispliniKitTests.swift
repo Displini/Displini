@@ -269,6 +269,35 @@ struct ReminderTests {
     }
 }
 
+struct RGBTests {
+    @Test func readsAndWritesHex() {
+        #expect(RGB(hex: "30C4FF")?.hex == "30C4FF")
+        #expect(RGB(hex: "00000A")?.hex == "00000A")
+        #expect(RGB(hex: "blue") == nil)
+        #expect(RGB(hex: "+12345") == nil)
+        #expect(RGB(red: 1.2, green: -0.1, blue: 0.5).hex == "FF0080")
+    }
+
+    @Test func picksReadableText() {
+        #expect(abs(RGB.black.contrast(with: .white) - 21) < 0.01)
+        #expect(RGB(hex: "FFD400")?.text == .black)
+        #expect(RGB(hex: "4B1DDB")?.text == .white)
+    }
+
+    @Test(arguments: ["FFFFFF", "000000", "FFD400", "4B1DDB", "808080", "FF0000"])
+    func makesAnyColorReadable(hex: String) throws {
+        let color = try #require(RGB(hex: hex))
+        let page = try #require(RGB(hex: "F7F7F9")), card = try #require(RGB(hex: "161719"))
+        #expect(color.adjusted(towards: .black, contrast: 4.5, on: page).contrast(with: page) >= 4.5)
+        #expect(color.adjusted(towards: .white, contrast: 4.5, on: card).contrast(with: card) >= 4.5)
+        #expect(color.contrast(with: color.text) >= 4.5)
+        // A colour that is readable already stays as it was picked.
+        if color.contrast(with: page) >= 4.5 {
+            #expect(color.adjusted(towards: .black, contrast: 4.5, on: page) == color)
+        }
+    }
+}
+
 struct CenteredWeekTests {
     @Test func todayStaysInTheMiddle() {
         let today = DayKey(year: 2026, month: 12, day: 26)

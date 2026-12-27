@@ -10,6 +10,8 @@ struct TaskRow: View {
     @Binding var editor: EditorRequest?
     /// Adds "Move to Today" to the menu.
     var onMoveToToday: (() -> Void)?
+    /// Shows a button to give it a day.
+    var onSchedule: (() -> Void)?
     @State private var confirmsDelete = false
 
     private var isDone: Bool { task.isCompleted(on: day) }
@@ -26,6 +28,21 @@ struct TaskRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Opens the task")
+
+            if let onSchedule, !isDone {
+                Button(action: onSchedule) {
+                    Image(systemName: "calendar.badge.plus")
+                        .font(.title3)
+                        // The room it has does not grow with the text.
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .foregroundStyle(Color.muted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, -12)
+                .accessibilityLabel("Schedule \(task.title)")
+            }
 
             Button { toggle() } label: {
                 CheckMark(isDone: isDone)
@@ -52,7 +69,7 @@ struct TaskRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 if let start = task.startMinute, let item = task.timelineItem, day != nil {
-                    Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))")
+                    Text("\(TimeText.clock(start)) – \(TimeText.clock(item.end))").lineLimit(1).layoutPriority(1)
                     if task.alertMinutesBefore != nil {
                         Image(systemName: "bell.fill").accessibilityLabel("Alert on")
                     }
@@ -62,7 +79,11 @@ struct TaskRow: View {
                 }
                 if !task.checklist.isEmpty {
                     let checked = task.checklist.filter { task.isChecked($0, on: day) }.count
-                    Label("\(checked) of \(task.checklist.count)", systemImage: "checklist")
+                    // Not a label, which gets a wide column for its icon in a list.
+                    HStack(spacing: 4) {
+                        Image(systemName: "checklist").accessibilityHidden(true)
+                        Text("\(checked) of \(task.checklist.count)").lineLimit(1)
+                    }
                 }
             }
             .font(.caption)

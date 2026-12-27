@@ -144,7 +144,11 @@ private struct CycleDayEditor: View {
                     ForEach(CycleMood.all) { Text("\($0.emoji) \($0.name)").tag(String?.some($0.id)) }
                 }
             } footer: {
-                if isTaken { Text("This day already has an entry. Open that one to change it.") }
+                if isTaken {
+                    Text("This day already has an entry. Open that one to change it.")
+                } else if entry.isEmpty {
+                    Text("Fill in at least one thing to save this.")
+                }
             }
             Section("Symptoms") {
                 ForEach(CycleSymptom.all) { symptom in
@@ -155,7 +159,7 @@ private struct CycleDayEditor: View {
                 }
             }
             Section("Notes") {
-                TextField("Notes", text: $entry.notes, axis: .vertical).lineLimit(2...6).labelsHidden()
+                TextField("Notes", text: $entry.notes, prompt: Text("Add notes"), axis: .vertical).lineLimit(2...6).labelsHidden()
             }
         }
     }

@@ -65,7 +65,7 @@ struct TimelineRowView<Content: View>: View {
         }
     }
 
-    private let nowDotSize = 14.0
+    private let nowDotSize = 16.0
     private let endDotSize = 13.0
 
     /// Closes the bar at the start and at the end of the day.
@@ -79,7 +79,7 @@ struct TimelineRowView<Content: View>: View {
     /// Marks the current time on the bar.
     private var nowDot: some View {
         Circle()
-            .fill(.primary)
+            .fill(Color.brand)
             .strokeBorder(Color("Page"), lineWidth: 3)
             .frame(width: nowDotSize, height: nowDotSize)
             .accessibilityHidden(true)

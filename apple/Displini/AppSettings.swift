@@ -9,7 +9,7 @@ import SwiftUI
 enum Setting {
     static let hasSeenWelcome = "hasSeenWelcome"
     static let appearance = "appearance"
-    /// `Accent`. Read it through `Theme`.
+    /// The name of an `Accent`, or six hexadecimal digits. Read it through `Theme`.
     static let accent = "accent"
     static let newTaskMinutes = "newTaskMinutes"
     /// Minutes before the start, or -1 for no alert.
@@ -20,6 +20,7 @@ enum Setting {
     static let confetti = "confetti"
     static let haptics = "haptics"
     static let scrollsToNow = "scrollsToNow"
+    static let remindersOldestFirst = "remindersOldestFirst"
     static let showsQuote = "showsQuote"
     static let showsAffirmation = "showsAffirmation"
     static let calendarMode = "calendarMode"
@@ -68,6 +69,7 @@ enum Setting {
             confetti: true,
             haptics: true,
             scrollsToNow: false,
+            remindersOldestFirst: false,
             showsQuote: false,
             showsAffirmation: false,
             showsTasksInCalendar: true,

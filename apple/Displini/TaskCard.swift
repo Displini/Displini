@@ -50,6 +50,7 @@ struct TaskCard: View {
                 .buttonStyle(.plain)
                 .frame(height: CardLayout.badge)
                 .accessibilityLabel("Edit \(task.title)")
+                .help("Edit")
                 #endif
             }
             if !task.checklist.isEmpty { checklist }

@@ -4,19 +4,23 @@ import SwiftUI
 
 // Form fields that the task editor and the trackers share.
 
+/// The icon of something, which opens all emojis.
 struct EmojiPicker: View {
+    /// The ones that fit best, shown first.
     let choices: [String]
     @Binding var selection: String
 
     var body: some View {
-        Picker("Icon", selection: $selection) {
-            // Keeps an icon that is not in the list, so opening an editor never changes it.
-            ForEach(choices.contains(selection) ? choices : [selection] + choices, id: \.self) { Text($0).tag($0) }
+        NavigationLink {
+            EmojiLibrary(suggestions: choices, selection: $selection)
+        } label: {
+            LabeledContent("Icon") { Text(selection).font(.title3) }
         }
+        .accessibilityIdentifier("icon")
     }
 }
 
-/// All icons at once, for a form that opens them on request.
+/// The icons that are used most, for a form that opens them on request.
 struct EmojiGrid: View {
     let choices: [String]
     @Binding var selection: String
@@ -106,7 +110,7 @@ struct DurationPicker: View {
             .font(.subheadline.weight(.medium))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .foregroundStyle(isOn ? Color.black : Color.primary)
+            .foregroundStyle(isOn ? Color.onBrand : Color.primary)
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, minHeight: 36)
             .background {
@@ -122,7 +126,6 @@ struct DurationPicker: View {
 struct PalettePicker: View {
     private let title: LocalizedStringKey
     @Binding private var selection: String
-    @Environment(\.dynamicTypeSize) private var size
 
     init(_ title: LocalizedStringKey, selection: Binding<String>) {
         self.title = title
@@ -130,13 +133,13 @@ struct PalettePicker: View {
     }
 
     var body: some View {
-        // Next to large text there is no room for the colors.
-        let layout = size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
-        layout {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title)
-            if !size.isAccessibilitySize { Spacer() }
-            HStack { circles }
+            HStack(spacing: 0) {
+                circles
+                OwnColorWell(hex: $selection, isSelected: !Color.taskPalette.contains(selection))
+                    .frame(maxWidth: .infinity)
+            }
         }
     }
 
@@ -150,13 +153,36 @@ struct PalettePicker: View {
                     .fill(Color(hex: hex))
                     .frame(width: 24, height: 24)
                     .overlay { Circle().stroke(.primary, lineWidth: hex == selection ? 2 : 0).padding(-4) }
-                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
             .accessibilityAddTraits(hex == selection ? .isSelected : [])
         }
+    }
+}
+
+/// Opens the system's colour wheel, for any colour that is not in the row before it.
+struct OwnColorWell: View {
+    @Environment(\.self) private var environment
+    @Binding var hex: String
+    let isSelected: Bool
+
+    var body: some View {
+        ColorPicker("Own color", selection: Binding(
+            get: { Color(hex: hex) },
+            set: { new in
+                let color = new.resolve(in: environment)
+                hex = RGB(red: Double(color.red), green: Double(color.green), blue: Double(color.blue)).hex
+            }
+        ), supportsOpacity: false)
+        .labelsHidden()
+        .overlay {
+            Circle().stroke(.primary, lineWidth: isSelected ? 2 : 0).padding(-3).allowsHitTesting(false)
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("ownColor")
     }
 }
 
@@ -198,7 +224,7 @@ struct WeekdayPicker: View {
                 } label: {
                     Text(day.date().formatted(.dateTime.weekday(.narrow)))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isOn ? Color.black : Color.primary)
+                        .foregroundStyle(isOn ? Color.onBrand : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background(isOn ? Color.brand : Color("Track"), in: .circle)
                         .contentShape(Rectangle())
@@ -209,6 +235,7 @@ struct WeekdayPicker: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
     /// Such as "Mon, Wed, Fri".
@@ -269,7 +296,7 @@ struct StepsEditor: View {
     var body: some View {
         ForEach($steps) { $step in
             HStack {
-                TextField("Item", text: $step.text)
+                PromptField("Item", text: $step.text)
                     .focused($focused, equals: step.id)
                     .onSubmit(add)
                 RemoveButton { steps.removeAll { $0.id == step.id } }
@@ -296,8 +323,41 @@ struct RemoveButton: View {
     var body: some View {
         Button("Remove", systemImage: "minus.circle", action: action)
             .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
+            .buttonStyle(RoomyButtonStyle())
             .foregroundStyle(Color.muted)
+    }
+}
+
+/// A text field that shows what to fill in inside the field. A form on a Mac puts that in front of it, like a name.
+struct PromptField: View {
+    let title: LocalizedStringKey
+    @Binding var text: String
+    var axis = Axis.horizontal
+
+    init(_ title: LocalizedStringKey, text: Binding<String>, axis: Axis = .horizontal) {
+        self.title = title
+        _text = text
+        self.axis = axis
+    }
+
+    var body: some View {
+        TextField(title, text: $text, prompt: Text(title), axis: axis)
+            .labelsHidden()
+            .multilineTextAlignment(.leading)
+    }
+}
+
+/// For an icon next to other things in a row: easy to hit, without making the row higher.
+struct RoomyButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.6 : 1)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+            .padding(.vertical, -12)
+            .padding(.horizontal, -8)
     }
 }
 
@@ -306,6 +366,7 @@ struct AmountField: View {
     private let title: LocalizedStringKey
     private let unit: String
     @Binding private var value: Int
+    @ScaledMetric private var width = 90.0
 
     init(_ title: LocalizedStringKey, value: Binding<Int>, unit: String) {
         self.title = title
@@ -323,7 +384,7 @@ struct AmountField: View {
                 )
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 90)
+                    .frame(maxWidth: width)
                     #if os(iOS)
                     // An iPad closes its number pad at a tap next to it, and that tap is lost: "Add" did nothing.
                     .keyboardType(UIDevice.current.userInterfaceIdiom == .pad ? .numbersAndPunctuation : .numberPad)
@@ -337,6 +398,8 @@ struct AmountField: View {
 /// How far someone is towards a daily goal.
 struct GoalBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .subheadline) private var symbolWidth = 24.0
     let title: LocalizedStringKey
     let symbol: String
     let value: Int
@@ -344,25 +407,32 @@ struct GoalBar: View {
     let unit: String
 
     var body: some View {
+        // Next to large text there is no room for the amount.
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .foregroundStyle(Color.brandText)
-                    .symbolEffect(.bounce, value: reduceMotion ? 0 : value)
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-                Text(title)
-                Spacer()
+            layout {
+                HStack(spacing: 8) {
+                    Image(systemName: symbol)
+                        .foregroundStyle(Color.brandText)
+                        .symbolEffect(.bounce, value: reduceMotion ? 0 : value)
+                        .frame(width: symbolWidth)
+                        .accessibilityHidden(true)
+                    Text(title)
+                }
+                if !size.isAccessibilitySize { Spacer() }
                 Text("\(value) of \(goal) \(unit)")
                     .foregroundStyle(Color.muted)
                     .monospacedDigit()
-                    .contentTransition(.numericText())
+                    .contentTransition(.numericText(value: Double(value)))
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
             }
             .font(.subheadline)
             ProgressLine(value: value, goal: goal, height: 12)
         }
         .padding(.vertical, 4)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
+        // The line below starts at the icon, like the bar.
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .accessibilityElement(children: .combine)
     }
 }
@@ -453,7 +523,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
             context.saveNow()
         }
         #if os(macOS)
-        .frame(width: 460, height: 600)
+        .frame(width: 460, height: 560)
         #endif
     }
 }

@@ -140,7 +140,7 @@ struct AssistantView: View {
     private func bubble(_ message: ChatMessage) -> some View {
         VStack(alignment: message.isFromPerson ? .trailing : .leading, spacing: 8) {
             Text(message.text)
-                .foregroundStyle(message.isFromPerson ? Color.black : Color.primary)
+                .foregroundStyle(message.isFromPerson ? Color.onBrand : Color.primary)
                 .padding(12)
                 .background(
                     message.isFromPerson ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color("Card")),

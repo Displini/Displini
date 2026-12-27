@@ -24,16 +24,17 @@ struct DispliniApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootView()
                 #if os(macOS)
-                .frame(minWidth: 480, minHeight: 560)
+                .frame(minWidth: 480, minHeight: 600)
                 .onAppear { AppIcon.showInDock() }
                 #endif
         }
         .modelContainer(container)
         #if os(macOS)
         .defaultSize(width: 960, height: 760)
+        .commands { MenuCommands() }
         #endif
     }
 
