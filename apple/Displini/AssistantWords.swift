@@ -10,7 +10,7 @@ enum AssistantWords {
         case .add, .schedule:
             if isOne, first.day == nil { return isDutch ? "Zal ik dit bij je herinneringen zetten?" : "Shall I add this to your reminders?" }
             return isOne ? (isDutch ? "Zal ik dit plannen?" : "Shall I plan this?")
-                : (isDutch ? "Dit kan ik voor je plannen:" : "I can plan these for you:")
+                : (isDutch ? "Dit kan ik voor je plannen." : "I can plan these for you.")
         case .move: return isDutch ? "Zal ik dit verplaatsen?" : "Shall I move this?"
         case .finish: return isDutch ? "Goed bezig! Zal ik dit afvinken?" : "Well done! Shall I tick this off?"
         case .delete: return isDutch ? "Weet je zeker dat dit weg mag?" : "Are you sure you want to delete this?"

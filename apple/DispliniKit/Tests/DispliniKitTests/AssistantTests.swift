@@ -316,6 +316,11 @@ struct ProposalTests {
         #expect(made.map(\.start) == [1080, 1140, 1200])
     }
 
+    @Test(arguments: [("⚠️", "📝"), ("⚠", "📝"), ("", "📝"), ("🚗🔧", "🚗")])
+    func choosesOneCalmEmoji(from: String, to: String) {
+        #expect(make(AssistantRequest(kind: .addTask, title: "Garage", emoji: from)).proposals.first?.emoji == to)
+    }
+
     @Test func neverPlansTwoIdeasAtOnce() {
         let late = PlannerSnapshot(now: WallTime(day: today, minute: 1220), selected: today, days: [day(today)])
         var maker = ProposalMaker(snapshot: late, load: day)

@@ -331,7 +331,8 @@ public struct ProposalMaker {
 
     private static func emoji(_ text: String) -> String {
         // Models like warning signs for appointments.
-        guard let first = text.first, !["⚠️", "❗️", "❓", "🚨", "✅", "❌"].contains(first), !first.isLetter, !first.isNumber else { return "📝" }
+        guard let first = text.first, let sign = first.unicodeScalars.first, !"⚠❗❓🚨✅❌".unicodeScalars.contains(sign),
+              !first.isLetter, !first.isNumber else { return "📝" }
         return String(first)
     }
 

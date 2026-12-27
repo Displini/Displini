@@ -7,12 +7,15 @@ struct AssistantView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
     @Environment(CalendarStore.self) private var calendar
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let assistant: Assistant
     @AppStorage(Setting.waterUnit) private var unit = WaterUnit.ml
     @State private var question = ""
     @State private var controlsHeight = 0.0
     @FocusState private var isAsking: Bool
+
+    private static let end = "end"
 
     private var isReady: Bool { assistant.availability == .ready }
 
@@ -31,6 +34,7 @@ struct AssistantView: View {
                             ProgressView().padding(.leading, 12).accessibilityLabel("Thinking").transition(.opacity)
                         }
                     }
+                    .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id(Self.end) }
                     .animation(.move, value: assistant.messages.count)
                     .animation(.move, value: assistant.isThinking)
                     .padding()
@@ -42,6 +46,7 @@ struct AssistantView: View {
                 .onChange(of: assistant.isThinking) { scrollToEnd(scroll) }
                 // A long question makes the field grow over the last message.
                 .onChange(of: controlsHeight) { scrollToEnd(scroll) }
+                .onChange(of: isAsking) { if isAsking { scrollToEnd(scroll) } }
             }
             .scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -68,7 +73,12 @@ struct AssistantView: View {
     }
 
     private func scrollToEnd(_ scroll: ScrollViewProxy) {
-        withAnimation(.move) { scroll.scrollTo(assistant.messages.last?.id, anchor: .bottom) }
+        withAnimation(.move) { scroll.scrollTo(Self.end, anchor: .bottom) }
+        // Once more when the keyboard or a growing field has settled, because only then the room is known.
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            withAnimation(.move) { scroll.scrollTo(Self.end, anchor: .bottom) }
+        }
     }
 
     private var status: LocalizedStringKey {
@@ -193,7 +203,7 @@ struct AssistantView: View {
                 Label(label.done, systemImage: "checkmark").font(.footnote).foregroundStyle(Color.muted)
             } else if proposal.isDelete {
                 Button(role: .destructive) { accept(proposal) } label: {
-                    Text(label.button).foregroundStyle(.red)
+                    Text(label.button).foregroundStyle(Color.red.mix(with: .black, by: colorScheme == .dark ? 0 : 0.2))
                 }
                     .buttonStyle(.quiet)
                     .accessibilityLabel("\(label.button) \(title(proposal))")
