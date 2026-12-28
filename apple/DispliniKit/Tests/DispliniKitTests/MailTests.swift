@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 @testable import DispliniKit
 
@@ -397,5 +400,79 @@ struct AppointmentFinderTests {
         #expect(find("Je afspraak", "Uw afspraak was op 5 december 2026 om 14:20") == nil)
         #expect(find("Je afspraak", "Uw afspraak kost 12.50, betaal voor 5 januari") == nil)
         #expect(find("Je afspraak", "Bel ons om een afspraak te maken") == nil)
+    }
+}
+
+struct MicrosoftMailTests {
+    private let signIn = MicrosoftSignIn(clientID: "app id", state: "s1", verifier: "v1")
+
+    private func body(_ request: URLRequest?) -> String { String(decoding: request?.httpBody ?? Data(), as: UTF8.self) }
+
+    @Test func asksOnlyToReadMail() {
+        let page = signIn.page(challenge: "c1").absoluteString
+        #expect(page.hasPrefix("https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=app%20id&"))
+        #expect(page.contains("graph.microsoft.com%2FMail.Read&"))
+        #expect(page.contains("redirect_uri=msauth.com.displini.app%3A%2F%2Fauth&"))
+        #expect(page.contains("code_challenge=c1&code_challenge_method=S256"))
+        #expect(!page.contains("v1&"))
+    }
+
+    @Test func acceptsOnlyTheAnswerToThisSignIn() throws {
+        func answer(_ query: String) throws -> URLRequest? {
+            try signIn.tokenRequest(after: URL(string: "msauth.com.displini.app://auth?\(query)")!)
+        }
+        let request = try answer("code=a%2Fb&state=s1")
+        #expect(body(request).contains("code=a%2Fb&"))
+        #expect(body(request).contains("code_verifier=v1"))
+        #expect(try answer("error=access_denied&state=s1") == nil)
+        #expect(throws: MailError.unexpectedAnswer) { try answer("code=a&state=other") }
+        #expect(throws: MailError.unexpectedAnswer) { try answer("error=server_error&state=s1") }
+    }
+
+    @Test func readsTokens() throws {
+        let claims = Data(#"{"preferred_username":"sam@outlook.com"}"#.utf8).base64EncodedString()
+            .replacingOccurrences(of: "=", with: "")
+        let json = #"{"access_token":"a","refresh_token":"r","id_token":"x.\#(claims).y"}"#
+        let tokens = try MicrosoftSignIn.tokens(from: Data(json.utf8), status: 200)
+        #expect(tokens == .init(access: "a", refresh: "r", address: "sam@outlook.com"))
+        #expect(throws: MailError.signInExpired) {
+            try MicrosoftSignIn.tokens(from: Data(#"{"error":"invalid_grant"}"#.utf8), status: 400)
+        }
+        #expect(throws: MailError.unreachable) { try MicrosoftSignIn.tokens(from: Data(), status: 503) }
+        #expect(body(MicrosoftSignIn.refreshRequest(clientID: "app", token: "r+1")).contains("refresh_token=r%2B1&"))
+    }
+
+    @Test func readsTheInbox() async throws {
+        let mails = SampleMailServer.inbox(on: day)
+        let inbox = MicrosoftInbox(token: "t") { request, _ in
+            let url = request.url!
+            #expect(request.httpMethod ?? "GET" == "GET")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer t")
+            #expect(url.host == "graph.microsoft.com")
+            if url.path.hasSuffix("$value") {
+                return url.absoluteString.contains("/messages/id%2F1%3D/") ? (Data(mails[0].utf8), 200) : (Data(), 404)
+            }
+            if url.query?.contains("page=2") == true {
+                return (Data(#"{"value":[{"id":"id/1=","receivedDateTime":"2027-01-01T10:00:00Z"}],"@odata.nextLink":"https://example.com/x"}"#.utf8), 200)
+            }
+            #expect(url.absoluteString.contains("ge%202027-01-01T09%3A00%3A00Z"))
+            return (Data(#"""
+                {"value":[{"id":"new","receivedDateTime":"2027-01-01T11:00:00Z"}],
+                "@odata.nextLink":"https://graph.microsoft.com/v1.0/me/messages?page=2"}
+                """#.utf8), 200)
+        }
+        // January 1, 2027 at 9:00 in London.
+        let start = 1_798_794_000
+        let found = try await inbox.references(after: start, since: DayKey(year: 2026, month: 12, day: 1))
+        #expect(found == [.init(position: start + 3600, id: "id/1="), .init(position: start + 7200, id: "new")])
+        #expect(try await inbox.message(found[0])?.content.statedEvents().first?.title == "Project kickoff")
+        #expect(try await inbox.message(found[1]) == nil)
+    }
+
+    @Test func saysWhenToSignInAgain() async {
+        let expired = MicrosoftInbox(token: "t") { _, _ in (Data(), 401) }
+        await #expect(throws: MailError.signInExpired) { try await expired.references(after: 0, since: day) }
+        let busy = MicrosoftInbox(token: "t") { _, _ in (Data(), 429) }
+        await #expect(throws: MailError.unreachable) { try await busy.references(after: 0, since: day) }
     }
 }

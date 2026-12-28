@@ -29,12 +29,24 @@ final class MailStore {
         let password = server.cleaned(password: password)
         let host = try await Self.signIn(hosts: hosts, names: server.userNames, password: password)
 
+        try keep(secret: password, address: address, host: host, context: context)
+    }
+
+    /// Keeps an account that signed in on Microsoft's page.
+    func connect(_ tokens: MicrosoftSignIn.Tokens, context: ModelContext) throws {
+        guard let refresh = tokens.refresh else { throw MailError.unexpectedAnswer }
+        try keep(secret: refresh, address: tokens.address ?? "Outlook", host: MicrosoftInbox.host, context: context)
+    }
+
+    private func keep(secret: String, address: String, host: String, context: ModelContext) throws {
+        // A Microsoft account can have a Gmail address, and is then another inbox than that Gmail.
         let known = try? context.fetch(FetchDescriptor<MailAccount>()).first {
             $0.address.localizedCaseInsensitiveCompare(address) == .orderedSame
+                && ($0.host == MicrosoftInbox.host) == (host == MicrosoftInbox.host)
         }
         let account = known ?? MailAccount(address: address, host: host)
         account.host = host
-        guard MailPassword.save(password, for: account.id) else { throw MailError.unexpectedAnswer }
+        guard MailPassword.save(secret, for: account.id) else { throw MailError.unexpectedAnswer }
         if known == nil { context.insert(account) }
         try context.save()
         Task { await check(context: context) }
@@ -101,37 +113,42 @@ final class MailStore {
     }
 
     private func read(_ id: UUID, context: ModelContext) async throws {
-        guard let account = Self.account(id, in: context), let server = MailServer(address: account.address) else { return }
+        guard let account = Self.account(id, in: context) else { return }
+        if account.host == MicrosoftInbox.host {
+            try await readNewMessages(try await MicrosoftAccount.inbox(for: id), accountID: id, context: context)
+            return
+        }
+        guard let server = MailServer(address: account.address) else { return }
         guard let password = MailPassword.read(for: id) else { throw MailError.signInRefused }
         let client = IMAPClient(transport: try await Self.open(host: account.host))
         do {
             try await client.signIn(names: server.userNames, password: password)
             try await readNewMessages(client, accountID: id, context: context)
         } catch {
-            await client.signOut()
+            await client.close()
             throw error
         }
-        await client.signOut()
+        await client.close()
     }
 
-    private func readNewMessages(_ client: IMAPClient, accountID: UUID, context: ModelContext) async throws {
-        let inbox = try await client.openInbox()
+    private func readNewMessages(_ inbox: any MailInbox, accountID: UUID, context: ModelContext) async throws {
+        let validity = try await inbox.validity()
         let hasModel = await MailReader.modelAnswers()
         modelFails = MailReader.hasModel && !hasModel
         // The account can be removed during every wait, so it is looked up again after each one.
         guard let account = Self.account(accountID, in: context) else { return }
-        if account.inboxValidity != inbox.validity || (hasModel && !account.usedModel) {
-            account.inboxValidity = inbox.validity
+        if account.inboxValidity != validity || (hasModel && !account.usedModel) {
+            account.inboxValidity = validity
             account.lastMessageID = 0
         }
         account.usedModel = hasModel
 
         let since = DayKey(Date()).adding(days: -Self.daysBack)
-        let ids = try await client.messageIDs(after: account.lastMessageID, since: since)
-        let newest = ids.suffix(Self.messagesAtOnce)
-        for (index, id) in newest.enumerated() {
+        let references = try await inbox.references(after: account.lastMessageID, since: since)
+        let newest = references.suffix(Self.messagesAtOnce)
+        for (index, reference) in newest.enumerated() {
             progress = (index, newest.count)
-            let message = try await client.message(id)
+            let message = try await inbox.message(reference)
             var events: [MailEvent] = []
             if let message {
                 events = await MailReader.events(in: message.content, received: message.received, usesModel: hasModel)
@@ -139,7 +156,7 @@ final class MailStore {
             guard let account = Self.account(accountID, in: context) else { return }
             if let message { keep(events, from: message.content, accountID: accountID, context: context) }
             // Saved after each message, so that closing the app loses nothing.
-            account.lastMessageID = id
+            account.lastMessageID = reference.position
             try context.save()
         }
         guard let account = Self.account(accountID, in: context) else { return }

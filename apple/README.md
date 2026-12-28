@@ -38,7 +38,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 3. **Calendar**: a month with tasks and Apple Calendar events. Built.
 4. **AI**: plans reminders into free time on every device, and chats through Apple's on-device model where Apple Intelligence is available. Built.
 5. **Trackers**: work, school, cycle, medication, water, food, sport, sleep and journal, with statistics and settings. Built.
-6. **Events from email**: suggests appointments, reservations, tickets and online meetings (Teams, Zoom, Google Meet, Webex) from Gmail, iCloud, Yahoo, Ziggo, KPN and other IMAP inboxes. Built. Outlook needs an app registration at Microsoft first.
+6. **Events from email**: suggests appointments, reservations, tickets and online meetings (Teams, Zoom, Google Meet, Webex) from Gmail, iCloud, Yahoo, Ziggo, KPN and other IMAP inboxes. Built. Outlook signs in on Microsoft's own page and is read with Microsoft Graph (`Mail.Read` only). Its button shows once the app's registration number is in `MicrosoftAccount.clientID`.
 7. **Widgets**.
 8. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
 9. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.

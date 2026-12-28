@@ -1,3 +1,4 @@
+import AuthenticationServices
 import DispliniKit
 import SwiftData
 import SwiftUI
@@ -27,6 +28,9 @@ struct MailView: View {
     @WaitingSuggestions() private var suggestions
     @State private var connecting: MailServer.Provider?
     @State private var showsProviders = false
+    @State private var isSigningIn = false
+    @State private var signInProblem: MailError?
+    @Environment(\.webAuthenticationSession) private var webSession
     @State private var removing: MailAccount?
 
     var body: some View {
@@ -87,7 +91,7 @@ struct MailView: View {
     private var providers: some View {
         Section {
             ForEach(MailServer.Provider.connectable) { provider in
-                Button { connecting = provider } label: {
+                Button { if provider == .microsoft { signInAtMicrosoft() } else { connecting = provider } } label: {
                     HStack(spacing: 12) {
                         FeatureIcon(symbol: provider.symbol)
                         Text(provider.name)
@@ -106,7 +110,27 @@ struct MailView: View {
         } header: {
             Text("Connect your email")
         } footer: {
-            privacy
+            VStack(alignment: .leading, spacing: 6) {
+                if let signInProblem { Text(signInProblem.explanation).foregroundStyle(.red) }
+                privacy
+            }
+        }
+        .disabled(isSigningIn)
+    }
+
+    /// Microsoft has its own page for this, so there is nothing to fill in here.
+    private func signInAtMicrosoft() {
+        isSigningIn = true
+        signInProblem = nil
+        Task {
+            defer { isSigningIn = false }
+            do {
+                guard let tokens = try await MicrosoftAccount.signIn(with: webSession) else { return }
+                try mail.connect(tokens, context: context)
+                Haptics.play(.success)
+            } catch {
+                signInProblem = error as? MailError ?? .unreachable
+            }
         }
     }
 
@@ -279,6 +303,13 @@ private extension View {
 }
 
 private extension MailServer.Provider {
+    /// The ones that work in this version, best known first.
+    static var connectable: [Self] {
+        var all = withPassword
+        if MicrosoftAccount.isReady { all.insert(.microsoft, at: 2) }
+        return all
+    }
+
     var name: String {
         switch self {
         case .gmail: "Gmail"
@@ -325,7 +356,9 @@ private extension MailServer.Provider {
             """
         case .ziggo: "Use the password of your Ziggo email address."
         case .other: "Your email provider can tell you the name of its IMAP server if this one does not work."
-        case .microsoft: "Outlook, Hotmail and Live addresses can't be connected yet."
+        case .microsoft: MicrosoftAccount.isReady
+            ? "Close this and choose Outlook. You then sign in on Microsoft's own page."
+            : "Outlook, Hotmail and Live addresses can't be connected yet."
         }
     }
 }
@@ -463,6 +496,7 @@ extension MailError {
         switch self {
         case .signInRefused: "The mail server did not accept this address and password."
         case .unreachable: "The mail server could not be reached. Check your connection and try again."
+        case .signInExpired: "Microsoft asks you to sign in again. Connect Outlook once more."
         case .unexpectedAnswer: "Something went wrong while reading your email. Please try again."
         }
     }

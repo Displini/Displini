@@ -4,19 +4,21 @@ public enum MailError: Error, Equatable {
     case signInRefused
     case unreachable
     case unexpectedAnswer
+    /// The provider wants the person to sign in on its own page again.
+    case signInExpired
 }
 
 /// Where someone's inbox can be read, derived from their address.
 public struct MailServer: Equatable, Sendable {
     public enum Provider: String, CaseIterable, Identifiable, Sendable {
         case gmail, iCloud, yahoo, ziggo, kpn, other
-        /// Microsoft only accepts its own sign-in page, which needs an app registration at Microsoft.
+        /// Microsoft only accepts its own sign-in page, see `MicrosoftSignIn`.
         case microsoft
 
         public var id: String { rawValue }
 
-        /// The ones that can be connected.
-        public static let connectable: [Provider] = [.gmail, .iCloud, .yahoo, .ziggo, .kpn, .other]
+        /// The ones that are read over IMAP, with a password.
+        public static let withPassword: [Provider] = [.gmail, .iCloud, .yahoo, .ziggo, .kpn, .other]
 
         /// Whether it refuses the normal password and gives out separate ones for apps.
         public var usesAppPassword: Bool { [.gmail, .iCloud, .yahoo].contains(self) }

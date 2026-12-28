@@ -10,19 +10,13 @@ public protocol MailTransport: Sendable {
 
 /// Reads an inbox over IMAP. It opens the inbox read-only and never marks, moves or deletes anything.
 public actor IMAPClient {
-    public struct Message: Sendable {
-        public let id: Int
-        public let received: Date
-        public let content: MailMessage
-    }
-
     public struct Inbox: Sendable {
         /// Message ids start over when this changes.
         public let validity: Int
     }
 
     /// Enough for the text and an invitation, without downloading photos.
-    private static let messageLimit = 300_000
+    static let messageLimit = 300_000
     private static let answerLimit = 5_000_000
 
     private struct Answer {
@@ -71,12 +65,12 @@ public actor IMAPClient {
     }
 
     /// Returns nil when the message is gone.
-    public func message(_ id: Int) async throws -> Message? {
+    public func message(_ id: Int) async throws -> ReceivedMessage? {
         let answers = try await run("UID FETCH \(id) (UID INTERNALDATE BODY.PEEK[]<0.\(Self.messageLimit)>)")
         guard let answer = answers?.first(where: { $0.line.contains("FETCH") && !$0.literals.isEmpty }),
               let raw = answer.literals.first
         else { return nil }
-        return Message(id: id, received: Self.received(in: answer.line) ?? Date(), content: MailMessage(raw: raw))
+        return ReceivedMessage(received: Self.received(in: answer.line) ?? Date(), content: MailMessage(raw: raw))
     }
 
     public func signOut() async {
