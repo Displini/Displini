@@ -6,6 +6,60 @@
 	objectVersion = 77;
 	objects = {
 
+		D15A00000000000000000001 /* DispliniKit in Frameworks */ = {isa = PBXBuildFile; productRef = D15A00000000000000000002 /* DispliniKit */; };
+		D15A00000000000000000002 /* DispliniKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DispliniKit;
+		};
+		D15A00000000000000000003 /* DispliniWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = D15A00000000000000000006 /* DispliniWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D15A00000000000000000004 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D15B00000000000000000100;
+			proxyType = 1;
+			remoteGlobalIDString = D15A00000000000000000020;
+			remoteInfo = DispliniWatch;
+		};
+		D15A00000000000000000005 = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = D15A00000000000000000020 /* DispliniWatch */;
+			targetProxy = D15A00000000000000000004;
+		};
+		D15A00000000000000000012 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D15B00000000000000000100;
+			proxyType = 1;
+			remoteGlobalIDString = D15A00000000000000000020;
+			remoteInfo = DispliniWatch;
+		};
+		D15A00000000000000000013 = {
+			isa = PBXTargetDependency;
+			target = D15A00000000000000000020 /* DispliniWatch */;
+			targetProxy = D15A00000000000000000012;
+		};
+		D15A00000000000000000006 /* DispliniWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DispliniWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D15A00000000000000000007 /* DispliniWatchUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DispliniWatchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D15A00000000000000000008 /* DispliniWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DispliniWatch;
+			sourceTree = "<group>";
+		};
+		D15A00000000000000000009 /* DispliniWatchUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DispliniWatchUITests;
+			sourceTree = "<group>";
+		};
+		D15A00000000000000000036 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				D15A00000000000000000003 /* DispliniWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D15B00000000000000000001 /* DispliniKit in Frameworks */ = {isa = PBXBuildFile; productRef = D15B00000000000000000002 /* DispliniKit */; };
 		D15B00000000000000000002 /* DispliniKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -44,6 +98,8 @@
 			children = (
 				D15B00000000000000000008 /* Displini */,
 				D15B00000000000000000009 /* DispliniUITests */,
+				D15A00000000000000000008 /* DispliniWatch */,
+				D15A00000000000000000009 /* DispliniWatchUITests */,
 				D15B00000000000000000011 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -53,6 +109,8 @@
 			children = (
 				D15B00000000000000000006 /* Displini.app */,
 				D15B00000000000000000007 /* DispliniUITests.xctest */,
+				D15A00000000000000000006 /* DispliniWatch.app */,
+				D15A00000000000000000007 /* DispliniWatchUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -64,10 +122,12 @@
 				D15B00000000000000000030,
 				D15B00000000000000000031,
 				D15B00000000000000000032,
+				D15A00000000000000000036 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D15A00000000000000000005,
 			);
 			fileSystemSynchronizedGroups = (
 				D15B00000000000000000008 /* Displini */,
@@ -101,6 +161,50 @@
 			productReference = D15B00000000000000000007 /* DispliniUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		D15A00000000000000000020 /* DispliniWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D15A00000000000000000060;
+			buildPhases = (
+				D15A00000000000000000030,
+				D15A00000000000000000031,
+				D15A00000000000000000032,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D15A00000000000000000008 /* DispliniWatch */,
+			);
+			name = DispliniWatch;
+			packageProductDependencies = (
+				D15A00000000000000000002 /* DispliniKit */,
+			);
+			productName = DispliniWatch;
+			productReference = D15A00000000000000000006 /* DispliniWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D15A00000000000000000021 /* DispliniWatchUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D15A00000000000000000061;
+			buildPhases = (
+				D15A00000000000000000033,
+				D15A00000000000000000034,
+				D15A00000000000000000035,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D15A00000000000000000013,
+			);
+			fileSystemSynchronizedGroups = (
+				D15A00000000000000000009 /* DispliniWatchUITests */,
+			);
+			name = DispliniWatchUITests;
+			productName = DispliniWatchUITests;
+			productReference = D15A00000000000000000007 /* DispliniWatchUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		D15B00000000000000000100 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
@@ -110,6 +214,9 @@
 				TargetAttributes = {
 					D15B00000000000000000021 = {
 						TestTargetID = D15B00000000000000000020;
+					};
+					D15A00000000000000000021 = {
+						TestTargetID = D15A00000000000000000020;
 					};
 				};
 			};
@@ -132,7 +239,146 @@
 			targets = (
 				D15B00000000000000000020 /* Displini */,
 				D15B00000000000000000021 /* DispliniUITests */,
+				D15A00000000000000000020 /* DispliniWatch */,
+				D15A00000000000000000021 /* DispliniWatchUITests */,
 			);
+		};
+		D15A00000000000000000030 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15A00000000000000000031 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D15A00000000000000000001 /* DispliniKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15A00000000000000000032 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15A00000000000000000033 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15A00000000000000000034 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15A00000000000000000035 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15A00000000000000000050 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Displini;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.displini.app;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.displini.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		D15A00000000000000000051 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Displini;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.displini.app;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.displini.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		D15A00000000000000000052 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.displini.app.watchkitapp.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = DispliniWatch;
+			};
+			name = Debug;
+		};
+		D15A00000000000000000053 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.displini.app.watchkitapp.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = DispliniWatch;
+			};
+			name = Release;
+		};
+		D15A00000000000000000060 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D15A00000000000000000050 /* Debug */,
+				D15A00000000000000000051 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D15A00000000000000000061 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D15A00000000000000000052 /* Debug */,
+				D15A00000000000000000053 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
 		};
 		D15B00000000000000000030 = {
 			isa = PBXSourcesBuildPhase;
@@ -191,6 +437,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
 				INFOPLIST_KEY_NSMotionUsageDescription = "Displini shows how many steps you took.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks.";
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_RESOURCE_ACCESS_CALENDARS = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
@@ -223,6 +470,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
 				INFOPLIST_KEY_NSMotionUsageDescription = "Displini shows how many steps you took.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks.";
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_RESOURCE_ACCESS_CALENDARS = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
@@ -282,6 +530,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 				SWIFT_VERSION = 6.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -303,6 +552,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 				SWIFT_VERSION = 6.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;

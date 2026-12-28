@@ -1,6 +1,6 @@
 # Displini for Apple devices
 
-A native SwiftUI day planner. One app target runs on iPhone, iPad and Mac.
+A native SwiftUI day planner. One app target runs on iPhone, iPad and Mac, and a second one on Apple Watch.
 
 ## Run it
 
@@ -11,6 +11,8 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 
 - `DispliniKit/`: the stored models and planner logic, shared by every device. Test it with `swift test`.
 - `Displini/`: the app's screens.
+- `DispliniWatch/`: the Apple Watch app, which is installed along with the iPhone app. `DispliniWatchUITests/` tests it with a sample day.
+- `AssistantCheck/`: tries the assistant's language model on a Mac, without the app.
 - `DispliniUITests/`: adds and completes tasks in a simulator.
 
 ## Rules worth knowing
@@ -19,12 +21,20 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - Every stored property needs a default value and none may be unique, because iCloud sync requires it.
 - Alerts: iOS holds 64 waiting alerts for each app, so `Notifications.reschedule` replaces them all after every change and when the app opens. 40 places are for tasks, medication and other appointments, and 20 for frequent ones such as water.
 - A tracker puts things on a day through `TrackerItem`. The timeline, calendar, day progress and assistant all read those, so a new tracker only has to add its items in `TrackerData.items(on:)`.
-- The assistant never sees medication or cycle entries.
+- The assistant never sees medication, cycle entries or journal texts. `AssistantSnapshot` decides what it reads.
+- The assistant only proposes. `ProposalMaker` checks what the language model asked for against the planner: it corrects days and times the person typed, keeps invented times out of busy hours, and finds the task that is meant. Put such rules there and not in the prompt, because a small model follows them only sometimes.
+- `swift run` in `AssistantCheck/` asks the real model a list of questions, on a Mac with Apple Intelligence. Run it after a change to the prompt.
+- `-noLanguageModel` is a launch argument that acts like a device without Apple Intelligence, for the UI tests.
 - On iPhone and iPad the four tabs are pages, so all of them stay alive next to each other. Anything that must happen on one tab only can't rely on `onAppear`. They sit in a horizontal `ScrollView`, because a paged `TabView` crashed when an iPad rotated.
 - `Color("AccentText")` is the brand blue for text. The accent color itself is too light to read on a light page.
 - Give feedback through `Haptics.play`, which follows the setting.
+- Email is read over IMAP, straight from the device to the mail server, with an app password from the keychain. The inbox is opened read-only. Nothing from an email reaches a day until the person taps Add, and a date found by the language model counts only if the email itself contains it (`DateMentions`). Without the model, `AppointmentFinder` finds appointments by rules.
+- `-sampleMail` is a launch argument that replaces every mail server with a sample one. Sign in as `sample@example.com` with the password `sample`. It exists only in debug builds.
 - Add `-showsWelcome` to `-resetData` to start with the welcome screens.
 - Connected calendars come from EventKit, which has every account in the device's settings (iCloud, Google, Outlook), so Displini needs no sign-in of its own. Turning one off hides its events everywhere. A `TaskCalendar` is made in Displini and groups tasks; turning it off hides them on the Calendar tab only.
+- The Apple Watch has no store of its own. The iPhone sends it a `WatchPlan` with the coming week, and the watch sends back `WatchTick`s, which `WatchLink` applies like a tap in the app. A tick waits on the watch until a plan comes back that has it, so it also works while the iPhone is away. This needs no paid account, and iCloud sync must leave the watch out.
+- The Watch simulator doesn't support `transferUserInfo`, the queue for when the iPhone is out of reach. Test that on a real watch.
+- With Xcode 27.3 a watch simulator may never reach its iPhone, because the simulators don't start Apple's `appconduitd`. Restarting them doesn't help; turning that service on by hand in both does.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan
@@ -32,13 +42,14 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 1. **To Do**: day timeline, add, edit, complete, repeat, checklists, alerts. Built.
 2. **Reminders**: things without a day, and unfinished tasks from earlier days. Built.
 3. **Calendar**: a month with tasks and Apple Calendar events. Built.
-4. **AI**: plans reminders into free time on every device, and chats through Apple's on-device model where Apple Intelligence is available. Built.
+4. **AI**: on every device it tells what is left and when there is time, plans reminders and missed tasks, and reads a typed line such as "Dentist tomorrow 14:00". Where Apple Intelligence is available it also answers free questions, and proposes to add, move, finish or delete. Built.
 5. **Trackers**: work, school, cycle, medication, water, food, sport, sleep and journal, with statistics and settings. Built.
-6. **Widgets**.
-7. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
-8. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
-9. **TestFlight and the App Store.** Needs the same paid account.
-10. **Web**.
+6. **Events from email**: suggests appointments, reservations, tickets and online meetings (Teams, Zoom, Google Meet, Webex) from iCloud, Gmail and other IMAP inboxes. Built. Outlook needs an app registration at Microsoft first.
+7. **Widgets**.
+8. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
+9. **Apple Watch**: tasks of today and tomorrow, and ticking them off. It gets them from the iPhone, without iCloud. Built, not tried on a real watch yet.
+10. **TestFlight and the App Store.** Needs the same paid account.
+11. **Web**.
 
 ## What carries over from the web app
 

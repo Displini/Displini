@@ -2,42 +2,19 @@ import DispliniKit
 import Foundation
 import SwiftData
 
-/// A task the assistant proposes. Nothing is planned until the person adds it.
-struct TaskSuggestion: Identifiable {
-    let id = UUID()
-    let title: String
-    let emoji: String
-    let day: DayKey
-    let start: Int
-    let duration: Int
-    let steps: [String]
-    /// The reminder this would schedule, or nil for a new task.
-    let reminderID: UUID?
-    var isAdded = false
-}
-
 struct ChatMessage: Identifiable {
     let id = UUID()
     let isFromPerson: Bool
-    let text: String
-    var suggestions: [TaskSuggestion] = []
+    var text: String
+    var proposals: [AssistantProposal] = []
+    /// Proposals the person accepted.
+    var accepted: Set<UUID> = []
 }
 
-/// What a language model answers, before its times are checked against the day.
-struct ModelReply: Sendable {
-    struct Item: Sendable {
-        let title: String
-        let emoji: String
-        /// Minutes after midnight.
-        let start: Int?
-        let duration: Int
-        let steps: [String]
-    }
-
-    let message: String
-    let items: [Item]
-}
-
+/// Answers questions and proposes changes to the planner. Nothing changes until the person accepts it.
+///
+/// The ready-made questions are worked out here, so they are exact and work on every device. Only free
+/// questions need the language model.
 @MainActor
 @Observable
 final class Assistant {
@@ -49,169 +26,290 @@ final class Assistant {
 
     var availability: OnDeviceModel.Availability { model.availability }
 
-    func ask(_ question: String, on day: DayKey, events: [CalendarEntry], context: ModelContext) async {
-        guard !isThinking else { return }
-        messages.append(ChatMessage(isFromPerson: true, text: question))
-        isThinking = true
-        let asked = conversation
-        defer { isThinking = false }
-
-        do {
-            let situation = Situation(day: day, events: events, context: context)
-            let reply = try await model.answer(question, situation: situation.summary)
-            guard asked == conversation else { return }
-            messages.append(ChatMessage(
-                isFromPerson: false,
-                text: reply.message,
-                suggestions: situation.place(reply.items)
-            ))
-        } catch {
-            print("The assistant could not answer: \(error)")
-            guard asked == conversation else { return }
-            messages.append(ChatMessage(
-                isFromPerson: false,
-                text: String(localized: "I couldn't answer that. Try asking it in a different or shorter way.")
-            ))
-        }
-    }
-
-    /// Forgets the conversation, on screen and in the model.
+    /// Forgets the conversation. The model itself remembers nothing between questions.
     func clear() {
         conversation += 1
         messages = []
-        model.forget()
     }
 
-    /// Puts open reminders into the day's free time. Works on every device, because it needs no language model.
-    func planReminders(on day: DayKey, events: [CalendarEntry], context: ModelContext) {
-        let situation = Situation(day: day, events: events, context: context)
-        let suggestions = situation.placeReminders(limit: 5)
-        messages.append(ChatMessage(isFromPerson: true, text: String(localized: "Plan my reminders")))
-        messages.append(ChatMessage(
-            isFromPerson: false,
-            text: suggestions.isEmpty
-                ? String(localized: "There is nothing to plan. You have no open reminders, or this day is full.")
-                : String(localized: "Your reminders fit into your free time like this. Important ones go first."),
-            suggestions: suggestions
-        ))
-    }
+    // MARK: Free questions
 
-    func add(_ suggestion: TaskSuggestion, context: ModelContext) {
-        guard let message = messages.firstIndex(where: { $0.suggestions.contains { $0.id == suggestion.id } }),
-              let index = messages[message].suggestions.firstIndex(where: { $0.id == suggestion.id }),
-              !messages[message].suggestions[index].isAdded
-        else { return }
-        messages[message].suggestions[index].isAdded = true
-        Haptics.play(.success)
+    func ask(_ question: String, on day: DayKey, calendar: CalendarStore, context: ModelContext) async {
+        guard !isThinking else { return }
+        let history = messages.suffix(6).map(Self.remember)
+        let planner = AssistantSnapshot(calendar: calendar, context: context)
+        let snapshot = planner.read(question: question, selected: day)
+        let pending = messages.last.map { message in message.proposals.filter { !message.accepted.contains($0.id) } } ?? []
+        messages.append(ChatMessage(isFromPerson: true, text: question))
+        let clear = OnDeviceModel.clearReply(to: question, about: snapshot, pending: pending)
+        guard availability == .ready || clear != nil else { return addTyped(question, snapshot: snapshot, planner: planner) }
 
-        if let id = suggestion.reminderID {
-            let descriptor = FetchDescriptor<PlannerTask>(predicate: #Predicate { $0.id == id })
-            // It may have been deleted or scheduled since.
-            guard let reminder = try? context.fetch(descriptor).first, reminder.day == nil else { return }
-            reminder.day = suggestion.day
-            reminder.startMinute = suggestion.start
-        } else {
-            let task = PlannerTask(title: suggestion.title, day: suggestion.day)
-            task.emoji = suggestion.emoji
-            task.startMinute = suggestion.start
-            task.durationMinutes = suggestion.duration
-            task.checklist = suggestion.steps.map { ChecklistItem(text: $0) }
-            context.insert(task)
+        isThinking = true
+        let asked = conversation
+        defer { isThinking = false }
+        var answerID: UUID?
+
+        func show(_ text: String, _ proposals: [AssistantProposal] = []) {
+            guard asked == conversation else { return }
+            if let index = messages.firstIndex(where: { $0.id == answerID }) {
+                messages[index].text = text
+                messages[index].proposals = proposals
+            } else {
+                let message = ChatMessage(isFromPerson: false, text: text, proposals: proposals)
+                answerID = message.id
+                messages.append(message)
+            }
         }
+
+        do {
+            let reply = try await model.answer(question, about: snapshot, history: history, pending: pending) { show($0) }
+            var maker = ProposalMaker(snapshot: snapshot) { planner.day($0) }
+            let isDutch = OnDeviceModel.isDutch(question)
+            let spokenDays = SpokenTime(question, today: snapshot.now.day).days
+            let ready = ReadyAnswers(now: snapshot.now, isDutch: isDutch, clock: TimeText.clock)
+            switch reply {
+            case .text(let text): show(text)
+            case .left: show((spokenDays.isEmpty ? [day] : spokenDays).map { ready.left(on: planner.day($0)) }.joined(separator: "\n\n"))
+            case .next: show(ready.next(in: snapshot))
+            case .missed: show(ready.missed(in: snapshot))
+            case .wasDone: show(ready.wasDone(question, in: snapshot) ?? AssistantWords.explain(.nothing, isDutch))
+            case .quietestDay, .busiestDay:
+                var isQuietest = false
+                if case .quietestDay = reply { isQuietest = true }
+                show(ready.compare((0..<7).map { planner.day(snapshot.now.day.adding(days: $0)) }, quietest: isQuietest))
+            case .makeRoom:
+                maker.makeRoom(on: max(spokenDays.first ?? day, snapshot.now.day))
+                show(AssistantWords.makeRoom(isEmpty: maker.proposals.isEmpty, isDutch), maker.proposals)
+            case .help: show(ready.abilities)
+            case .accept:
+                for proposal in pending { accept(proposal, context: context) }
+                show(isDutch ? "Gedaan." : "Done.")
+            case .dismiss:
+                for index in messages.indices { messages[index].proposals.removeAll(where: pending.contains) }
+                show(isDutch ? "Oké, ik laat het zo." : "Okay, I'll leave it as it is.")
+            case .planDay:
+                maker.plan(snapshot.missed + snapshot.reminders, on: max(day, snapshot.now.day), limit: 6)
+                show(AssistantWords.planDay(isEmpty: maker.proposals.isEmpty, isDutch), maker.proposals)
+            case .review: show(Self.review(planner, isDutch: isDutch))
+            case .tracker: show(ready.tracker(question, planner.week, amount: Self.water))
+            case .priorities: show(ready.priorities(in: snapshot))
+            case .time: show(ready.times(of: question, in: snapshot) ?? AssistantWords.explain(.nothing, isDutch))
+            case .agenda, .freeTime:
+                let spoken = SpokenTime(question, today: snapshot.now.day)
+                var isFreeTime = false
+                if case .freeTime = reply { isFreeTime = true }
+                show(ready.overview(
+                    (spoken.days.isEmpty ? [day] : spoken.days).map(planner.day),
+                    showsFreeTime: isFreeTime, length: spoken.duration, part: spoken.part
+                ))
+            case .changes(let requests):
+                maker.add(requests, question: question, defaultDuration: Setting.newTaskDuration, pending: pending)
+                if asked == conversation { withdraw(pending, replacedBy: maker.proposals) }
+                let problems = maker.problems.map { AssistantWords.explain($0, isDutch) }
+                let intro = AssistantWords.intro(maker.proposals, isDutch)
+                show(([intro].compactMap { $0 } + problems).joined(separator: "\n\n"), maker.proposals)
+            }
+        } catch {
+            show(Self.explain(error))
+        }
+    }
+
+    /// Takes an earlier proposal away when a changed one comes in its place, so it can't be accepted twice.
+    private func withdraw(_ pending: [AssistantProposal], replacedBy new: [AssistantProposal]) {
+        let old = pending.filter { earlier in new.contains { $0.title == earlier.title && $0.change == earlier.change } }
+        guard !old.isEmpty else { return }
+        for index in messages.indices { messages[index].proposals.removeAll(where: old.contains) }
+    }
+
+    /// Without a model, a line such as "Dentist tomorrow 14:00" can still become a task.
+    private func addTyped(_ text: String, snapshot: PlannerSnapshot, planner: AssistantSnapshot) {
+        guard !text.contains("?") else {
+            return answer(String(localized: "I can't answer free questions on this device, because they need Apple Intelligence. Try one of the buttons below, or type something to plan, like \u{201C}Dentist tomorrow 14:00\u{201D}."))
+        }
+        var maker = ProposalMaker(snapshot: snapshot) { planner.day($0) }
+        maker.addTyped(text, defaultDuration: Setting.newTaskDuration)
+        answer(maker.proposals.first?.day == nil
+               ? String(localized: "Shall I add this to your reminders?")
+               : String(localized: "Shall I plan this?"), maker.proposals)
+    }
+
+    /// One line about an earlier message, so the person can say "make it an hour later".
+    private static func remember(_ message: ChatMessage) -> String {
+        var line = "\(message.isFromPerson ? "Person" : "You"): \(message.text.prefix(300))"
+        for proposal in message.proposals {
+            let when = [proposal.day?.string, proposal.start.map { String(format: "%02d:%02d", $0 / 60, $0 % 60) }]
+            let state = message.accepted.contains(proposal.id) ? "accepted" : "not accepted yet"
+            line += " [suggested: \(proposal.title) \(when.compactMap { $0 }.joined(separator: " ")), \(state)]"
+        }
+        return line
+    }
+
+    // MARK: Ready-made questions
+
+    private static func review(_ planner: AssistantSnapshot, isDutch: Bool) -> String {
+        ReadyAnswers(now: planner.now, isDutch: isDutch, clock: TimeText.clock).review(planner.week, amount: water)
+    }
+
+    /// Milliliters in the person's own unit.
+    private static func water(_ ml: Int) -> String {
+        let unit = WaterUnit(rawValue: UserDefaults.standard.string(forKey: Setting.waterUnit) ?? "") ?? .ml
+        return "\(unit.amount(fromMl: ml)) \(unit.rawValue)"
+    }
+
+    func lookBack(calendar: CalendarStore, context: ModelContext) {
+        messages.append(ChatMessage(isFromPerson: true, text: String(localized: "How was my week?")))
+        answer(Self.review(AssistantSnapshot(calendar: calendar, context: context), isDutch: false))
+    }
+
+    /// Everything that is still open, in the free time of the day.
+    func planDay(_ day: DayKey, calendar: CalendarStore, context: ModelContext) {
+        let planner = AssistantSnapshot(calendar: calendar, context: context)
+        messages.append(ChatMessage(isFromPerson: true, text: String(localized: "Help me plan my day")))
+        var maker = ProposalMaker(snapshot: planner.read(question: "", selected: day)) { planner.day($0) }
+        maker.plan(planner.missed + planner.reminders, on: max(day, planner.now.day), limit: 6)
+        answer(AssistantWords.planDay(isEmpty: maker.proposals.isEmpty, false), maker.proposals)
+    }
+
+    /// Puts open reminders into the day's free time.
+    func planReminders(on day: DayKey, calendar: CalendarStore, context: ModelContext) {
+        let planner = AssistantSnapshot(calendar: calendar, context: context)
+        plan(planner.reminders, on: day, planner: planner, question: String(localized: "Plan my reminders"),
+             none: String(localized: "There is nothing to plan. You have no open reminders."),
+             full: String(localized: "This day has no room left for your reminders."),
+             some: planner.reminders.contains(where: \.isImportant)
+                ? String(localized: "Your reminders fit into your free time like this. Important ones go first.")
+                : String(localized: "Your reminders fit into your free time like this."))
+    }
+
+    /// Moves unfinished tasks from earlier days to today.
+    func planMissed(calendar: CalendarStore, context: ModelContext) {
+        let planner = AssistantSnapshot(calendar: calendar, context: context)
+        plan(planner.missed, on: DayKey(Date()), planner: planner, question: String(localized: "Catch up on missed tasks"),
+             none: String(localized: "You're up to date. Nothing is left from earlier days."),
+             full: String(localized: "Today has no room left for your missed tasks."),
+             some: String(localized: "These tasks from earlier days still fit into today."))
+    }
+
+    private func plan(
+        _ entries: [PlannerSnapshot.Entry], on day: DayKey, planner: AssistantSnapshot,
+        question: String, none: String, full: String, some: String
+    ) {
+        messages.append(ChatMessage(isFromPerson: true, text: question))
+        var maker = ProposalMaker(snapshot: planner.read(question: "", selected: day)) { planner.day($0) }
+        maker.plan(entries, on: day, limit: 5)
+        answer(entries.isEmpty ? none : maker.proposals.isEmpty ? full : some, maker.proposals)
+    }
+
+    func tellWhatIsLeft(calendar: CalendarStore, context: ModelContext) {
+        messages.append(ChatMessage(isFromPerson: true, text: String(localized: "What is left today?")))
+        let day = AssistantSnapshot(calendar: calendar, context: context).day(DayKey(Date()))
+        let now = TimeText.minute(of: Date())
+        // A task stays until it is done. An event or a work day is over when its time is.
+        let left = day.entries.filter { entry in
+            !entry.isDone && (entry.taskID != nil || entry.start.map { $0 + entry.duration > now } ?? true)
+        }
+        guard !left.isEmpty else {
+            return answer(day.entries.isEmpty
+                          ? String(localized: "Nothing is planned for today.")
+                          : String(localized: "Nothing is left. You're done for today."))
+        }
+        let lines = left.map { entry in "• \(entry.start.map { "\(TimeText.clock($0))  " } ?? "")\(entry.title)" }
+        answer(([String(localized: "This is still open today:")] + lines).joined(separator: "\n"))
+    }
+
+    func tellFreeTime(on day: DayKey, calendar: CalendarStore, context: ModelContext) {
+        messages.append(ChatMessage(isFromPerson: true, text: String(localized: "When am I free?")))
+        let today = DayKey(Date())
+        let now = WallTime(day: today, minute: TimeText.minute(of: Date()))
+        let free = AssistantSnapshot(calendar: calendar, context: context).day(max(day, today)).freeTime(now: now, minimum: 30)
+        let name = day <= today
+            ? String(localized: "today") : day.date().formatted(.dateTime.weekday(.wide).day().month())
+        guard !free.isEmpty else { return answer(String(localized: "You have no free half hour left \(name).")) }
+        let lines = free.map { span in
+            "• \(TimeText.clock(span.start)) – \(TimeText.clock(span.end)) (\(TimeText.duration(span.end - span.start)))"
+        }
+        answer(([String(localized: "You are free \(name):")] + lines).joined(separator: "\n"))
+    }
+
+    // MARK: Accepting
+
+    func accept(_ proposal: AssistantProposal, context: ModelContext) {
+        guard let index = messages.firstIndex(where: { $0.proposals.contains(proposal) }),
+              !messages[index].accepted.contains(proposal.id) else { return }
+        messages[index].accepted.insert(proposal.id)
+
+        if case .water(let ml) = proposal.change {
+            context.logWater(ml: ml, on: DayKey(Date()))
+            return
+        }
+        if case .add(let steps, let repeats) = proposal.change {
+            let task = PlannerTask(title: proposal.title, day: proposal.day)
+            task.emoji = proposal.emoji
+            task.startMinute = proposal.start
+            task.durationMinutes = proposal.duration
+            task.checklist = steps.map { ChecklistItem(text: $0) }
+            task.repeatRule = repeats
+            context.insert(task)
+        } else {
+            guard let id = proposal.taskID,
+                  let task = try? context.fetch(FetchDescriptor<PlannerTask>(predicate: #Predicate { $0.id == id })).first
+            else { return replaceGone(index) }
+            change(task, proposal, in: context)
+        }
+        Haptics.play(proposal.isDelete ? .warning : .success)
         context.saveNow()
+    }
+
+    private func change(_ task: PlannerTask, _ proposal: AssistantProposal, in context: ModelContext) {
+        switch proposal.change {
+        case .schedule, .move:
+            guard let day = proposal.day else { return }
+            // One day of a repeating task moves alone.
+            if task.repeatRule != nil, case .move(_, let from) = proposal.change {
+                let copy = task.detachedCopy(on: from, start: proposal.start ?? 0)
+                copy.day = day
+                copy.startMinute = proposal.start
+                context.insert(copy)
+            } else {
+                task.day = day
+                task.startMinute = proposal.start
+            }
+        case .finish:
+            task.setCompleted(true, on: proposal.day)
+        case .delete:
+            if task.repeatRule != nil, let day = proposal.day {
+                task.skippedDays.append(day.string)
+            } else {
+                context.delete(task)
+            }
+        case .add, .water: break
+        }
+    }
+
+    /// The task was deleted after the assistant proposed the change.
+    private func replaceGone(_ index: Int) {
+        messages[index].text += "\n\n" + String(localized: "That task is no longer in your planner.")
+    }
+
+    // MARK: Words
+
+    private func answer(_ text: String, _ proposals: [AssistantProposal] = []) {
+        messages.append(ChatMessage(isFromPerson: false, text: text, proposals: proposals))
+    }
+
+    private static func explain(_ error: any Error) -> String {
+        switch error as? OnDeviceModel.Failure {
+        case .declined: String(localized: "I can't help with that. Try asking it in a different way.")
+        case .unsupportedLanguage: String(localized: "I don't know this language yet. Try English or Dutch.")
+        case .simulator: String(localized: "Apple's AI doesn't work in this simulator. Try this question on a real device or in the Mac app.")
+        case .busy: String(localized: "I'm busy right now. Try again in a moment.")
+        case .other, nil: String(localized: "Something went wrong with that answer. Try again, or ask it in a shorter way.")
+        }
     }
 }
 
-/// The day the assistant is asked about.
-@MainActor
-private struct Situation {
-    let day: DayKey
-    let tasks: [PlannerTask]
-    let reminders: [PlannerTask]
-    let events: [CalendarEntry]
-    let trackers: [TrackerItem]
-
-    init(day: DayKey, events: [CalendarEntry], context: ModelContext) {
-        self.day = day
-        self.events = events
-        trackers = TrackerData(context: context).items(on: day)
-        let all = (try? context.fetch(FetchDescriptor<PlannerTask>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
-        tasks = all.filter { $0.occurs(on: day) }.sorted { ($0.startMinute ?? -1) < ($1.startMinute ?? -1) }
-        reminders = all.filter { $0.day == nil && $0.completedAt == nil }
-    }
-
-    private var isToday: Bool { day == DayKey(Date()) }
-    private var earliest: Int { isToday ? TimeText.nextQuarterHour() : 9 * 60 }
-    private var busy: [TimelineItem] {
-        tasks.compactMap(\.timelineItem) + events.compactMap(\.timelineItem) + trackers.compactMap(\.timelineItem)
-    }
-
-    /// Kept short, because the on-device model reads a limited amount of text.
-    var summary: String {
-        var lines = ["Day: \(day.date().formatted(date: .complete, time: .omitted))"]
-        lines.append(isToday ? "Current time: \(Self.clock(TimeText.minute(of: Date())))" : "This day is not today.")
-        lines.append("Planned:")
-        lines += tasks.prefix(20).map { task in
-            let time = task.timelineItem.map { "\(Self.clock($0.start))-\(Self.clock($0.end))" } ?? "all day"
-            return "- \(time) \(task.title)\(task.isCompleted(on: day) ? " (done)" : "")"
-        }
-        lines += events.prefix(10).map { event in
-            "- \(event.isAllDay ? "all day" : "\(Self.clock(event.start))-\(Self.clock(event.end))") \(event.title) (calendar)"
-        }
-        // Health entries stay out of the conversation.
-        let shared = trackers.filter { $0.feature != .cycle && $0.feature != .medication }
-        lines += shared.prefix(10).map { item in
-            let time = item.timelineItem.map { "\(Self.clock($0.start))-\(Self.clock($0.end))" } ?? "all day"
-            return "- \(time) \(item.title)"
-        }
-        if tasks.isEmpty && events.isEmpty && shared.isEmpty { lines.append("- nothing") }
-        if !reminders.isEmpty {
-            lines.append("Reminders without a day:")
-            lines += reminders.prefix(10).map { "- \($0.title)\($0.isImportant ? " (important)" : "")" }
-        }
-        return lines.joined(separator: "\n")
-    }
-
-    /// Moves each proposal to free time, since a model is not reliable at avoiding overlaps.
-    func place(_ items: [ModelReply.Item]) -> [TaskSuggestion] {
-        var busy = busy
-        return items.prefix(8).compactMap { item in
-            let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !title.isEmpty else { return nil }
-            let reminder = reminders.first { $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame }
-            let duration = reminder?.durationMinutes ?? min(480, max(5, item.duration))
-            let wanted = min(max(item.start ?? earliest, isToday ? earliest : 0), Timeline.minutesPerDay - 5)
-            let start = Timeline.firstFreeStart(from: wanted, duration: duration, among: busy)
-            let id = UUID()
-            busy.append(TimelineItem(id: id.uuidString, start: start, duration: duration))
-            return TaskSuggestion(
-                title: title, emoji: reminder?.emoji ?? item.emoji, day: day, start: start,
-                duration: duration, steps: item.steps, reminderID: reminder?.id
-            )
-        }
-    }
-
-    func placeReminders(limit: Int) -> [TaskSuggestion] {
-        var busy = busy
-        let ordered = reminders.filter(\.isImportant) + reminders.filter { !$0.isImportant }
-        return ordered.prefix(limit).compactMap { reminder in
-            let duration = reminder.durationMinutes
-            let start = Timeline.firstFreeStart(from: earliest, duration: duration, among: busy)
-            let item = TimelineItem(id: reminder.id.uuidString, start: start, duration: duration)
-            // A full day gives back a taken time, or one that runs past midnight.
-            guard start + duration <= Timeline.minutesPerDay,
-                  !busy.contains(where: { $0.start < item.end && item.start < $0.end })
-            else { return nil }
-            busy.append(item)
-            return TaskSuggestion(
-                title: reminder.title, emoji: reminder.emoji, day: day, start: start,
-                duration: duration, steps: [], reminderID: reminder.id
-            )
-        }
-    }
-
-    /// Always 24-hour, so the model reads one format.
-    private static func clock(_ minute: Int) -> String {
-        String(format: "%02d:%02d", minute / 60, minute % 60)
+extension AssistantProposal {
+    var isDelete: Bool {
+        if case .delete = change { true } else { false }
     }
 }
