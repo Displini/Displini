@@ -566,12 +566,14 @@ final class PlannerUITests: XCTestCase {
     #if os(iOS)
     func testDaysTurnLikeAWheelAndTheTabGoesBackToToday() throws {
         let app = launchEmpty()
-        let today = app.buttons[Date().formatted(date: .complete, time: .omitted)].firstMatch
+        // The title above the row has the same date.
+        func cell(_ date: Date) -> XCUIElement {
+            app.buttons.matching(identifier: "day")
+                .matching(NSPredicate(format: "label == %@", date.formatted(date: .complete, time: .omitted))).firstMatch
+        }
+        let today = cell(Date())
         // An iPad shows a month instead.
         try XCTSkipUnless(app.buttons["Next week"].firstMatch.exists, "This screen has no row of days")
-        for (step, button) in app.buttons.allElementsBoundByIndex.enumerated() {
-            print("WHEEL \(step) '\(button.label)' '\(button.value ?? "")' \(button.isSelected) \(button.frame)")
-        }
         XCTAssertTrue(today.isSelected, "Today is not the picked day")
         let value = today.value as? String ?? ""
         XCTAssertTrue(value.contains("Today"), "Today is not marked, its value is '\(value)'")
@@ -586,13 +588,13 @@ final class PlannerUITests: XCTestCase {
         app.buttons["To Do"].firstMatch.tap()
         let returned = expectation(for: NSPredicate(format: "label == %@", start), evaluatedWith: title)
         wait(for: [returned], timeout: 5)
-        XCTAssertTrue(today.waitForExistence(timeout: 5))
-        XCTAssertTrue(today.isSelected)
+        XCTAssertTrue(today.waitForExistence(timeout: 5), "Today is out of sight")
+        XCTAssertTrue(today.isSelected, "The tab did not pick today")
         app.buttons["Next week"].firstMatch.tap()
         let nextWeek = Calendar.current.date(byAdding: .day, value: 7, to: Date())!
-        let day = app.buttons[nextWeek.formatted(date: .complete, time: .omitted)].firstMatch
-        XCTAssertTrue(day.waitForExistence(timeout: 5))
-        XCTAssertTrue(day.isSelected)
+        let day = cell(nextWeek)
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "The arrow does not reach next week")
+        XCTAssertTrue(day.isSelected, "Next week is not picked")
     }
     #endif
 

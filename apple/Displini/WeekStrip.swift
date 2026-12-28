@@ -128,6 +128,7 @@ private struct DayWheel: View {
             .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
             .accessibilityValue(value(for: day, progress: progress))
             .accessibilityAddTraits(day == selection ? .isSelected : [])
+            .accessibilityIdentifier("day")
             // VoiceOver would otherwise go through a year of days to get to the tasks.
             .accessibilityHidden(abs(index - middle) > Self.shown / 2)
     }
