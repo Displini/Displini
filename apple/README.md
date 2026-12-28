@@ -48,10 +48,10 @@ The screens are in the `frontend-todo` branch.
 | Timeline, free time, overlap handling, progress through the day | Rebuilt in `Timeline.swift` and `DayView.swift` |
 | Task fields: emoji, color, notes, start, length, alert | Rebuilt in `PlannerTask.swift`. Missing: more than one alert, and the warning about overlap before saving (the timeline marks overlap afterwards) |
 | Brand colors and logo | Reused |
-| Repeating tasks, checklists, importance, reminders inbox, month calendar | Rebuilt. Missing: every two weeks, weekly on days you pick, and searching the calendar |
+| Repeating tasks, checklists, importance, reminders inbox, month calendar | Rebuilt, with a flag and a filter for what is important |
 | Quick add | Rebuilt as "Saved tasks" in New Task |
 | Photos, locations, Google and Microsoft import | Later. The Google and Microsoft buttons did nothing in the web app |
-| Sleep, water, medication, cycle, food, sport, journal, work and school trackers | Rebuilt, on the timeline, calendar and alerts. Missing: separate classes with a time and room, the length of the focus timer, and the posture check |
+| Sleep, water, medication, cycle, food, sport, journal, work and school trackers | Rebuilt, on the timeline, calendar and alerts. Missing: separate classes with a time and room |
 | Statistics, features menu, dark mode, week start, confetti | Rebuilt |
 | Quote and affirmation of the day | Rebuilt and on by default, only on today. Quotes without a sure source are left out |
 | Start up and wind down | Rebuilt, with activities that have their own length, color and note, and a note in the wind down that goes to the journal |

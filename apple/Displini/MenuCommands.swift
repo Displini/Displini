@@ -4,6 +4,8 @@ import SwiftUI
 /// What the menu bar can do in the window in front.
 struct MenuActions {
     let add: () -> Void
+    /// Follows the page, like the + button.
+    let addTitle: LocalizedStringKey
     let show: (AppSection) -> Void
     /// Nil opens today, and a number moves that many days.
     let moveDay: (Int?) -> Void
@@ -21,7 +23,7 @@ struct MenuCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            button("New Task") { $0.add() }.keyboardShortcut("n")
+            button(actions?.addTitle ?? "New Task") { $0.add() }.keyboardShortcut("n")
             Button("New Window") { openWindow(id: "main") }.keyboardShortcut("n", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .appSettings) {

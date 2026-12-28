@@ -8,6 +8,10 @@ struct TimelineRowView<Content: View>: View {
     let row: TimelineRow
     /// How much of this row's piece of the line is full.
     let progress: Double
+    /// Whether it is full because of what is done, also when its time is still to come.
+    let isFilled: Bool
+    /// Lets the rows fill one after another, from top to bottom.
+    let fillDelay: Double
     /// The time now, if the line ends in this row.
     let currentMinute: Int?
     /// Whether it is going on now. More rows can be, when they overlap.
@@ -16,8 +20,8 @@ struct TimelineRowView<Content: View>: View {
     let isLast: Bool
     let showsStart: Bool
     let showsEnd: Bool
-    /// Its time has passed, but it is not done.
-    let isMissed: Bool
+    /// Its time has passed, so it is missed for as long as it isn't done.
+    let isMissable: Bool
     @ViewBuilder let content: Content
     let onEditSleep: () -> Void
     @Environment(\.dynamicTypeSize) private var size
@@ -55,8 +59,8 @@ struct TimelineRowView<Content: View>: View {
                 let height = space.size.height
                 bar(height: height).offset(x: timeWidth + 8)
                 let endX = timeWidth + 8 + barWidth / 2 - endDotSize / 2
-                if isFirst { endDot(isReached: progress > 0).offset(x: endX) }
-                if isLast { endDot(isReached: progress >= 1).offset(x: endX, y: height - endDotSize) }
+                if isFirst { endDot(isReached: fill > 0).offset(x: endX) }
+                if isLast { endDot(isReached: fill >= 1).offset(x: endX, y: height - endDotSize) }
                 if currentMinute != nil {
                     nowDot.offset(
                         x: timeWidth + 8 + barWidth / 2 - nowDotSize / 2,
@@ -68,6 +72,9 @@ struct TimelineRowView<Content: View>: View {
         }
     }
 
+    /// How much of this row's piece of the line has the accent color.
+    private var fill: Double { isFilled ? 1 : isMissable ? 0 : progress }
+
     private let nowDotSize = 16.0
     private let endDotSize = 13.0
     private let endEmojiSize = 26.0
@@ -76,6 +83,7 @@ struct TimelineRowView<Content: View>: View {
     private func endDot(isReached: Bool) -> some View {
         Circle()
             .fill(isReached ? Color.brand : Color("Track"))
+            .animation(.filling.delay(isFilled ? fillDelay : 0), value: isFilled)
             .frame(width: endDotSize, height: endDotSize)
             .accessibilityHidden(true)
     }
@@ -92,12 +100,11 @@ struct TimelineRowView<Content: View>: View {
     private func bar(height: Double) -> some View {
         ZStack(alignment: .top) {
             Color("Track")
-            if isMissed {
-                Stripes().fill(Color.brand)
-            } else {
-                Color.brand.frame(height: height * progress)
-            }
+            // Stays below the fill, which slides over it when the task is done after all.
+            if isMissable { Stripes().fill(Color.brand) }
+            Color.brand.frame(height: height * fill)
         }
+        .animation(.filling.delay(isFilled ? fillDelay : 0), value: isFilled)
         .frame(width: barWidth, height: height)
         .clipShape(UnevenRoundedRectangle(
             topLeadingRadius: isFirst ? 3 : 0, bottomLeadingRadius: isLast ? 3 : 0,
@@ -151,7 +158,8 @@ struct TimelineRowView<Content: View>: View {
             .frame(width: endEmojiSize, height: endEmojiSize)
             // Only the ring has the accent color. A sun can't be seen on a yellow one.
             .background {
-                Circle().fill(Color("Card")).strokeBorder(progress >= 1 ? Color.brand : Color("Track"), lineWidth: 3)
+                Circle().fill(Color("Card")).strokeBorder(fill >= 1 ? Color.brand : Color("Track"), lineWidth: 3)
+                    .animation(.filling.delay(isFilled ? fillDelay : 0), value: isFilled)
             }
             .accessibilityHidden(true)
     }
@@ -168,7 +176,7 @@ struct TimelineRowView<Content: View>: View {
                 // The day's first and last line start and stop at their dot.
                 bar(height: isEnd ? 20 : 40)
                     .frame(height: 40, alignment: isFirst ? .bottom : .top)
-                    .overlay { if isEnd { endEmoji(emoji) } else { endDot(isReached: progress >= 1) } }
+                    .overlay { if isEnd { endEmoji(emoji) } else { endDot(isReached: fill >= 1) } }
                     .padding(.leading, 8)
                 HStack(spacing: 12) {
                     // In the same column as the icons of the tasks, which also leave out theirs at the largest sizes.

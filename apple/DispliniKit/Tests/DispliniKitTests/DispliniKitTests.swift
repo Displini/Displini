@@ -186,6 +186,25 @@ struct TimelineTests {
         let rows = Timeline.rows(for: [item(400, 60)], wake: 420)
         #expect(Timeline.line(through: rows, at: 430) == TimelineLine(index: 0, progress: 0.5, isMoving: true))
     }
+
+    @Test func whatIsDoneConnectsTheLine() {
+        let first = item(480, 60), second = item(720, 30), third = item(900, 30)
+        let rows = Timeline.rows(for: [first, second, third], wake: 420, sleep: 1380)
+        // Wake, gap, first, gap, second, gap, third, gap, sleep.
+        func filled(_ done: [TimelineItem]) -> [Bool] {
+            let ids = Set(done.map(\.id))
+            return Timeline.connectedRows(rows) { ids.contains($0) }
+        }
+        #expect(filled([]) == Array(repeating: false, count: 9))
+        #expect(filled([first]) == [true, true, true, false, false, false, false, false, false])
+        #expect(filled([first, second]) == [true, true, true, true, true, false, false, false, false])
+        #expect(filled([second]) == [false, false, false, false, true, false, false, false, false])
+        #expect(filled([first, second, third]) == Array(repeating: true, count: 9))
+        // A calendar event can't be ticked off, so the line goes through it.
+        let around = Timeline.connectedRows(rows) { $0 == second.id ? nil : true }
+        #expect(around == Array(repeating: true, count: 9))
+        #expect(Timeline.connectedRows(rows) { _ in nil } == Array(repeating: false, count: 9))
+    }
 }
 
 struct DayMathTests {

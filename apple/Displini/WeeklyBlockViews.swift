@@ -249,17 +249,15 @@ private extension WeeklyBlock.Kind {
     func newBlock(on day: DayKey) -> WeeklyBlock {
         let block = WeeklyBlock(kind: self, firstDay: day)
         block.emoji = emojis[0]
+        block.colorHex = Setting.newItemColor
         switch self {
         case .work:
             block.name = String(localized: "Work")
-            block.colorHex = Color.taskPalette[0]
             block.weekdays = [0, 1, 2, 3, 4]
         case .school:
-            block.colorHex = Feature.school.colorHex
             (block.start, block.end) = (510, 900)
             block.weekdays = [0, 1, 2, 3, 4]
         case .workout:
-            block.colorHex = Feature.sport.colorHex
             (block.start, block.end) = (1080, 1140)
             block.weekdays = [day.weekdayIndex]
         }

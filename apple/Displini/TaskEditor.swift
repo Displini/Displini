@@ -11,6 +11,8 @@ struct TaskEditor: View {
 
     @Query(sort: \SavedTask.createdAt, order: .reverse) private var savedTasks: [SavedTask]
     private let existing: PlannerTask?
+    /// Opened from the Calendar tab. An event is a task there, with another title above the form.
+    private let isEvent: Bool
     /// The day a repeating task was opened from. Its checklist is ticked for this day.
     private let occurrence: DayKey?
     @State private var draft: Draft
@@ -31,7 +33,7 @@ struct TaskEditor: View {
     private struct Draft: Equatable {
         var title = ""
         var emoji = "📝"
-        var colorHex = UserDefaults.standard.string(forKey: Setting.newTaskColor) ?? Color.taskPalette[0]
+        var colorHex = Setting.newItemColor
         var notes = ""
         var isImportant = false
         var hasDay = true
@@ -56,8 +58,9 @@ struct TaskEditor: View {
 
     init(request: EditorRequest) {
         var draft = Draft()
+        isEvent = if case .newEvent = request { true } else { false }
         switch request {
-        case .newTask(let day, let startMinute):
+        case .newTask(let day, let startMinute), .newEvent(let day, let startMinute):
             existing = nil
             occurrence = nil
             draft.date = day.date()
@@ -165,7 +168,7 @@ struct TaskEditor: View {
 
     private var title: LocalizedStringKey {
         if existing != nil { return "Edit Task" }
-        return draft.hasDay ? "New Task" : "New Reminder"
+        return !draft.hasDay ? "New Reminder" : isEvent ? "New Event" : "New Task"
     }
 
     private var titleRow: some View {
@@ -215,7 +218,7 @@ struct TaskEditor: View {
                 .background(alignment: .leading) {
                     // The field's own hint is cut off on a small screen. This one gets smaller, or shorter in large text.
                     if draft.title.isEmpty {
-                        Text(size.isAccessibilitySize ? "Title" : "What do you need to do?")
+                        Text(size.isAccessibilitySize ? "Title" : isEvent ? "What is the event?" : "What do you need to do?")
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(Color.muted)
                             .lineLimit(1)
@@ -517,6 +520,8 @@ struct TaskEditor: View {
 
         if keepsForLater { keepForLater(items) }
         if existing == nil { context.insert(task) }
+        // Otherwise the new event would not show on the page it was made on.
+        if isEvent { UserDefaults.standard.set(true, forKey: Setting.showsTasksInCalendar) }
         Haptics.play(.success)
         context.saveNow()
         dismiss()

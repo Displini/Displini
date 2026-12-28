@@ -59,11 +59,6 @@ struct PlannerView: View {
             .toolbar(isWide ? .automatic : .hidden, for: .navigationBar)
             #endif
             .featuresMenu()
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    if selection.day != selection.today { todayButton }
-                }
-            }
         }
     }
 
@@ -117,7 +112,7 @@ struct PlannerView: View {
         #endif
     }
 
-    /// The menu, the day and the way back to today in one row.
+    /// The menu and the day in one row. The day opens a calendar, which has the way back to today.
     @ViewBuilder
     private var topRow: some View {
         let title = DayPickerButton(day: Bindable(selection).day, today: selection.today) { DayTitle(day: selection.day) }
@@ -128,7 +123,7 @@ struct PlannerView: View {
         title.padding(.top, 8)
         #else
         title
-            // Clear of the buttons on both sides.
+            // Clear of the button, and still in the middle.
             .padding(.horizontal, 60)
             .overlay(alignment: .topLeading) {
                 FeaturesButton(isPresented: $showsFeatures)
@@ -139,24 +134,9 @@ struct PlannerView: View {
                     .navigationBarLook()
                     .padding(.leading, 12)
             }
-            .overlay(alignment: .topTrailing) {
-                if selection.day != selection.today {
-                    todayButton
-                        .font(.footnote.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(width: 48, height: 44)
-                        .contentShape(Rectangle())
-                        .padding(.trailing, 8)
-                }
-            }
             .buttonStyle(.plain)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .sheet(isPresented: $showsFeatures) { FeaturesView() }
         #endif
-    }
-
-    private var todayButton: some View {
-        Button("Today") { withAnimation(.move) { selection.day = selection.today } }
     }
 }

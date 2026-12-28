@@ -11,6 +11,7 @@ struct RemindersView: View {
     @Binding var editor: EditorRequest?
 
     @State private var newTitle = ""
+    @State private var newIsImportant = false
     @State private var page = Page.toSchedule
     @State private var importance = Importance.all
     @AppStorage(Setting.remindersOldestFirst) private var oldestFirst = false
@@ -21,8 +22,16 @@ struct RemindersView: View {
         case toSchedule, scheduled
     }
 
-    private enum Importance {
+    private enum Importance: CaseIterable {
         case all, important, other
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .all: "All"
+            case .important: "Important"
+            case .other: "Not important"
+            }
+        }
 
         func includes(_ task: PlannerTask) -> Bool {
             switch self {
@@ -62,6 +71,7 @@ struct RemindersView: View {
                     addFocused = false
                     Haptics.play(.selection)
                 }
+                filter
 
                 CardList {
                     switch page {
@@ -72,6 +82,7 @@ struct RemindersView: View {
                 .scrollDismissesKeyboard(.immediately)
                 .clearsBottomBar()
                 .animation(.move, value: page)
+                .animation(.move, value: importance)
             }
             .pageLook()
             // Otherwise the keyboard returns when the editor closes, and hides the bottom bar.
@@ -84,28 +95,61 @@ struct RemindersView: View {
             #endif
             .featuresMenu()
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { filterMenu }
+                ToolbarItem(placement: .primaryAction) { orderMenu }
             }
         }
     }
 
-    private var filterMenu: some View {
-        Menu {
-            Picker("Show", selection: $importance) {
-                Text("All").tag(Importance.all)
-                Text("Important").tag(Importance.important)
-                Text("Not important").tag(Importance.other)
+    /// Three buttons, like in the web app, so that it shows which reminders are left out.
+    private var filter: some View {
+        HStack(spacing: 8) {
+            ForEach(Importance.allCases, id: \.self) { choice in
+                let isSelected = importance == choice
+                Button {
+                    Haptics.play(.selection)
+                    importance = choice
+                } label: {
+                    HStack(spacing: 4) {
+                        if choice == .important {
+                            Image(systemName: "flag.fill").foregroundStyle(.red).accessibilityHidden(true)
+                        }
+                        Text(choice.title).foregroundStyle(isSelected ? .primary : Color.muted)
+                    }
+                    .font(.footnote.weight(isSelected ? .semibold : .regular))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(isSelected ? Color("Track") : Color("Card"))
+                            .strokeBorder(Color("Track"))
+                    }
+                    // Easy to hit, although it looks lower.
+                    .padding(.vertical, 6)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.press)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("filter-\(choice)")
             }
+        }
+        .animation(.feedback, value: importance)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal)
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Show")
+    }
+
+    private var orderMenu: some View {
+        Menu {
             Picker("Order", selection: $oldestFirst) {
                 Text("Newest first").tag(false)
                 Text("Oldest first").tag(true)
             }
         } label: {
-            Label(
-                "Filter and sort",
-                systemImage: importance == .all
-                    ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
-            )
+            Label("Order", systemImage: "arrow.up.arrow.down")
         }
         .pickerStyle(.inline)
         .tint(.primary)
@@ -135,6 +179,19 @@ struct RemindersView: View {
                     .focused($addFocused)
                     .onSubmit(add)
                     .accessibilityIdentifier("newReminder")
+                Button {
+                    Haptics.play(.selection)
+                    newIsImportant.toggle()
+                } label: {
+                    Image(systemName: newIsImportant ? "flag.fill" : "flag")
+                        .contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(newIsImportant ? .red : Color.muted)
+                }
+                .buttonStyle(RoomyButtonStyle())
+                .padding(.trailing, 12)
+                .accessibilityLabel("Flag the new reminder as important")
+                .accessibilityAddTraits(newIsImportant ? .isSelected : [])
+                .accessibilityIdentifier("flagNewReminder")
                 Button("Add", systemImage: "plus.circle.fill", action: add)
                     .labelStyle(.iconOnly)
                     .buttonStyle(RoomyButtonStyle())
@@ -194,6 +251,11 @@ struct RemindersView: View {
                 Button("Today", systemImage: "calendar.badge.plus") { moveToToday(task) }
                     .tint(Color.brandDark)
             }
+            Button(
+                task.isImportant ? "Remove Flag" : "Flag",
+                systemImage: task.isImportant ? "flag.slash.fill" : "flag.fill"
+            ) { flag(task) }
+                .tint(.red)
         }
         .swipeActions(edge: .trailing) {
             Button("Delete", systemImage: "trash", role: .destructive) { context.remove(task) }
@@ -205,13 +267,23 @@ struct RemindersView: View {
     private func add() {
         guard !trimmedTitle.isEmpty else { return }
         let task = PlannerTask(title: trimmedTitle)
-        task.isImportant = importance == .important
+        task.colorHex = Setting.newItemColor
+        task.isImportant = newIsImportant || importance == .important
+        // Otherwise it would not show up.
+        if task.isImportant, importance == .other { importance = .all }
         Haptics.play(.success)
         withAnimation(.move) { context.insert(task) }
         context.saveNow()
         newTitle = ""
+        newIsImportant = false
         // Focusing again would make the keyboard drop and return, and the bottom bar flash.
         addFocused = false
+    }
+
+    private func flag(_ task: PlannerTask) {
+        Haptics.play(.selection)
+        withAnimation(.move) { task.isImportant.toggle() }
+        context.saveNow()
     }
 
     /// Goes into today's next free time. An all-day task stays all day.

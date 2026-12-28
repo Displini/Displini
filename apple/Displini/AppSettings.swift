@@ -117,6 +117,8 @@ enum Setting {
         UserDefaults.standard.register(defaults: startValues)
     }
 
+    /// The color every new item starts with.
+    static var newItemColor: String { UserDefaults.standard.string(forKey: newTaskColor) ?? Color.taskPalette[0] }
     static var newTaskDuration: Int { UserDefaults.standard.integer(forKey: newTaskMinutes) }
 
     @MainActor
