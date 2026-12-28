@@ -365,6 +365,7 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(changed.waitForExistence(timeout: 5))
     }
 
+    /// In the Calendar tab, because on iPad To Do has Apple's calendar, which names days differently.
     private func select(_ day: Date, in app: XCUIApplication) {
         openTab("Calendar", in: app)
         let cell = app.buttons[day.formatted(date: .complete, time: .omitted)].firstMatch
@@ -500,11 +501,7 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(waitForValue(of: card, toDifferFrom: before), "Today kept its old time")
         XCTAssertEqual(app.buttons.matching(identifier: "Mark Stretch as done").count, 1)
 
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
-        openTab("Calendar", in: app)
-        let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
-        if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
-        tapWhenStill(day)
+        select(Calendar.current.date(byAdding: .day, value: 1, to: Date())!, in: app)
         openTab("To Do", in: app)
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(card.value as? String, before, "Tomorrow moved too")

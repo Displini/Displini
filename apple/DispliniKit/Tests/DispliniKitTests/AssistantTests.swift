@@ -1,0 +1,603 @@
+import Foundation
+import Testing
+@testable import DispliniKit
+
+/// A Sunday.
+private let today = DayKey(year: 2026, month: 12, day: 27)
+private let tomorrow = today.adding(days: 1)
+
+struct SpokenTimeTests {
+    private func read(_ text: String) -> SpokenTime { SpokenTime(text, today: today) }
+
+    @Test(arguments: [
+        ("Dentist tomorrow at 14:00", "2026-12-28"), ("Tandarts morgen om 14:00", "2026-12-28"),
+        ("Sporten overmorgen", "2026-12-29"), ("Call mom the day after tomorrow", "2026-12-29"),
+        ("Gym on Friday", "2027-01-01"), ("Boodschappen vrijdagmiddag", "2027-01-01"),
+        ("Church sunday", "2027-01-03"), ("Wat deed ik afgelopen maandag", "2026-12-21"),
+        ("Verjaardag 5 januari", "2027-01-05"), ("Party on January 5th", "2027-01-05"),
+        ("Parent teacher meeting Wed 7pm", "2026-12-30"), ("Kapper vr 14:00", "2027-01-01"), ("Flight to Rome on the 20th at 6:45", "2027-01-20"),
+        ("Huur betalen op de 1e", "2027-01-01"), ("Pakket over 3 dagen", "2026-12-30"), ("Taxes 2027-04-01", "2027-04-01"),
+        ("Hardlopen vanavond", "2026-12-27"), ("Plan morgenochtend een wandeling", "2026-12-28"),
+    ])
+    func findsTheDay(text: String, day: String) {
+        #expect(read(text).days.map(\.string) == [day])
+    }
+
+    @Test(arguments: ["Goede morgen", "I do want to run", "Maybe later", "Buy 2 marmalade", "Read a book", "Clean the 2nd floor", "Do 20 pushups", "I sat down"])
+    func findsNoDay(text: String) {
+        #expect(read(text).days.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("Dentist tomorrow at 14:00", 840), ("Tandarts om 3 uur", 900), ("Lunch at 12", 720), ("Run 7am", 420),
+        ("Dinner 6:30 pm", 1110), ("Vergadering 14.30", 870), ("Bellen 03:00", 180), ("Meet at noon", 720),
+        ("Overleg 15u", 900), ("Call at 2", 840),
+    ])
+    func findsTheTime(text: String, minute: Int) {
+        #expect(read(text).times == [minute])
+    }
+
+    @Test(arguments: ["Buy 3 eggs", "Pay €12.50", "Read chapter 14", "Run 5 km", "Call 06-12345678", "Version 2.10.3"])
+    func findsNoTime(text: String) {
+        #expect(read(text).times.isEmpty)
+        #expect(read(text).duration == nil)
+        #expect(read(text).rest == text)
+    }
+
+    @Test(arguments: [
+        ("Run for 45 minutes", 45), ("Sporten 1,5 uur lang", 90), ("Study 2 hours", 120), ("Wandelen een half uur", 30),
+        ("Work out an hour and a half", 90), ("Clean 1 hour 15 minutes", 75),
+    ])
+    func findsTheLength(text: String, minutes: Int) {
+        #expect(read(text).duration == minutes)
+        #expect(read(text).times.isEmpty)
+    }
+
+    @Test(arguments: ["Meeting 14:00-16:00", "Meeting from 2pm to 4pm", "Meeting van 14 tot 16 uur", "Meeting from 2 to 4 pm"])
+    func findsARange(text: String) {
+        let spoken = read(text)
+        #expect(spoken.times == [840])
+        #expect(spoken.duration == 120)
+        #expect(spoken.rest == "Meeting")
+    }
+
+    @Test(arguments: [
+        ("Tandarts 14 april half 3", 870), ("Call mom at quarter past 5", 1035), ("Bellen om kwart voor 9", 525),
+        ("Kapper half een", 750), ("Meeting at half past 10", 630), ("Trein om 10 over 3", 910), ("Overleg 5 voor half 4", 925),
+        ("Dinner with my parents on Sunday at 6", 1080), ("Eten met Sam vanavond om 8 uur", 1200), ("Gym tomorrow at five", 1020),
+        ("Wekker om 5 uur 's ochtends", 300), ("Breakfast at 8", 480), ("Uit eten om half 7", 1110),
+        ("Drinks with colleagues on Thursday, 8ish", 1200), ("Lunch around 1", 780), ("Borrel rond een uur of 9", 1260),
+        ("Swap the gym to 7 in the evening", 1140), ("Bring the groceries forward to 3", 900),
+    ])
+    func readsTimesTheWayPeopleSayThem(text: String, minute: Int) {
+        #expect(read(text).times == [minute])
+        #expect(read(text).duration == nil)
+    }
+
+    @Test(arguments: ["Buy half a melon", "Look at one shop", "Een half 3 liter pak", "Read chapter ten", "Een half uur lezen"])
+    func leavesOtherNumbersAlone(text: String) {
+        #expect(read(text).times.isEmpty)
+    }
+
+    @Test func readsSeveralDays() {
+        let gym = read("Gym on Tuesday and Thursday at 7am")
+        #expect(gym.days.map(\.string) == ["2026-12-29", "2026-12-31"])
+        #expect(gym.listsDays && gym.rest == "Gym")
+        #expect(read("Zwemmen op maandag, woensdag en vrijdag").listsDays)
+        #expect(!read("Holiday from Tuesday to Thursday").listsDays)
+        #expect(read("Yoga on Mondays").repeats == .weekly)
+        #expect(read("Hardlopen 3x per week").perWeek == 3)
+        #expect(read("Hardlopen 3x per week").repeats == .weekly)
+        #expect(read("I want to start running, can you put it in my week?").perWeek == 3)
+    }
+
+    @Test func readsAHoliday() {
+        let holiday = read("Vakantie van 12 tot 19 april")
+        #expect(holiday.days.map(\.string) == ["2027-04-12", "2027-04-19"])
+        #expect(holiday.times.isEmpty && !holiday.listsDays)
+    }
+
+    @Test func readsShiftedDays() {
+        #expect(read("Kan de pianoles een dag later?").dayShift == 1)
+        #expect(read("Two weeks earlier").dayShift == -14)
+        #expect(read("Pack the evening before Saturday").days.map(\.string) == ["2027-01-01"])
+        #expect(read("Block two hours for deep work").duration == 120)
+        #expect(!read("Elke werkdag om 7 uur opstaan").isVague)
+    }
+
+    @Test func readsMomentsOfTheDay() {
+        #expect(read("Read before bed").isBeforeBed)
+        #expect(read("Plan een half uur lezen voor het slapengaan").duration == 30)
+        #expect(read("Gym after work").part?.start == 1050)
+        #expect(read("whats on for tmrw").days == [tomorrow])
+    }
+
+    @Test func keepsTheTitle() {
+        #expect(read("Dentist tomorrow at 14:00 for 45 minutes").rest == "Dentist")
+        #expect(read("Morgen om 14:00 tandarts").rest == "tandarts")
+        #expect(read("Call mom on Friday").rest == "Call mom")
+    }
+
+    @Test(arguments: [
+        ("Meditate every day at 8:00", RepeatRule.daily), ("Elke maandag voetbal", .weekly), ("Pay rent monthly", .monthly),
+        ("Stand-up every weekday", .weekdays), ("Dagelijks lezen", .daily),
+        ("Clean the car every 2 weeks", .biweekly), ("Om de week op vrijdag oma bellen", .biweekly), ("Swim every other week on Mondays", .biweekly),
+    ])
+    func findsRepeats(text: String, rule: RepeatRule) {
+        #expect(read(text).repeats == rule)
+    }
+
+    @Test func findsWeekendsAndWeeks() {
+        #expect(read("Coffee next week Tuesday 10am").days.map(\.string) == ["2026-12-29"])
+        #expect(read("Kapper dinsdag volgende week").days.map(\.string) == ["2026-12-29"])
+        #expect(read("Hike next weekend").days.map(\.string) == ["2027-01-09"])
+        #expect(read("Clean this weekend").days.map(\.string) == ["2027-01-02"])
+        #expect(read("Start volgende week").days.map(\.string) == ["2026-12-28"])
+    }
+
+    @Test func keepsTheOrderOfDays() {
+        #expect(read("Move gym from tomorrow to friday").days.map(\.string) == ["2026-12-28", "2027-01-01"])
+    }
+}
+
+struct SpokenGoalTests {
+    @Test(arguments: [
+        ("Verplaats boodschappen naar morgen", SpokenGoal.move), ("Can you do the groceries an hour later?", .move),
+        ("Make it an hour later", .move), ("Can you move my run to tonight?", .move), ("Schrap de pianoles maar", .delete),
+        ("Delete the piano lesson", .delete), ("Kun je de vergadering verwijderen?", .delete),
+        ("Ik ben klaar met de boodschappen", .finish), ("I finished the proposal", .finish), ("I'm done with the laundry", .finish),
+        ("Vergeet niet de planten water te geven", .remind), ("Remind me to cancel the gym", .remind),
+        ("Ik heb net twee glazen water gedronken", .logWater), ("How much water did I drink today?", .tracker),
+        ("How was my week?", .review), ("Hoe was mijn week?", .review), ("Give me a tip to sleep better", .advice),
+        ("When did I move the gym?", .question), ("What do I have tomorrow", .agenda),
+        ("Wat staat er morgen op de planning?", .agenda), ("What should I do first today?", .priorities), ("Have I reached my step goal?", .tracker),
+        ("Do I still have something important to do?", .priorities), ("When is my dentist appointment?", .time),
+        ("Is Thursday busy?", .freeTime), ("Wanneer heb ik vrijdag tijd?", .freeTime),
+        ("Do I have time for a two hour walk on Wednesday?", .freeTime), ("Hoeveel stappen heb ik vandaag gezet?", .tracker),
+        ("Ik heb de badkamer schoongemaakt", .finish), ("Ik heb gestofzuigd", .finish), ("Ik heb de was opgevouwen", .finish),
+    ])
+    func findsClearGoals(text: String, goal: SpokenGoal) {
+        #expect(SpokenGoal(text) == goal)
+    }
+
+    @Test(arguments: [
+        ("whats on for tmrw", SpokenGoal.agenda), ("Heb ik morgenavond al iets?", .agenda), ("Anything on Friday night?", .agenda),
+        ("How many tasks are left today?", .left), ("Wat moet ik vandaag nog doen?", .left), ("Did I go running this morning?", .wasDone),
+        ("Heb ik de bank al gebeld?", .wasDone), ("Heb ik vrijdag piano?", .question), ("Which day this week is the quietest?", .quietestDay),
+        ("Welke dag is het drukst?", .busiestDay), ("I have too much to do today, help", .makeRoom),
+        ("Ik ben moe, wat kan ik vandaag schrappen?", .makeRoom), ("Wat kun je allemaal?", .help), ("What can you do?", .help),
+        ("I want to start running, can you put it in my week?", .add), ("Plan an evening walk every day", .add), ("Help me plan my day", .planDay),
+        ("Plan mijn dag", .planDay), ("Add milk to my list", .remind), ("Ik red de boodschappen vandaag niet, doe maar morgen", .move),
+        ("I don't need to buy a birthday card anymore", .delete), ("Get rid of the gym this week", .delete), ("Yoga gaat niet door", .delete),
+        ("Paid the invoice!", .finish), ("Bank gebeld", .finish), ("Tick off groceries", .finish), ("Zet 750 ml water erbij", .logWater),
+        ("Translate good luck to Dutch", .advice), ("Schrijf een kort berichtje dat ik later kom", .advice),
+        ("Ben ik goed bezig met drinken?", .tracker), ("What can I cook with eggs and spinach?", .question),
+        ("Can I squeeze in a nap this afternoon?", .freeTime), ("Zijn er nog dingen van vorige week blijven liggen?", .missed),
+        ("What did I miss?", .missed), ("How long is the gym going to take?", .time), ("Swap the gym to 7 in the evening", .move),
+        ("Kan de pianoles een dag later?", .move), ("Groceries can wait until Wednesday", .move), ("Give me three ideas for a rainy Sunday", .advice),
+        ("Haal de verjaardagskaart maar van de lijst", .delete), ("Hoe ziet mijn dag eruit?", .agenda), ("What's next?", .next),
+        ("Wat stond er nog open van vrijdag?", .missed), ("How many steps to go?", .tracker), ("Bring the groceries forward to 3", .move),
+        ("Every other thing aside, I want to read 20 minutes daily", .add), ("Skip piano this week", .delete),
+        ("Ik ga morgen toch niet sporten", .delete), ("Groceries: check!", .finish), ("Heb de bank gesproken", .finish),
+        ("De boodschappen doe ik morgen wel", .move), ("Let's do piano on Friday this time", .move), ("Proposal done, finally", .finish),
+        ("Is my evening clear tonight?", .freeTime), ("Wat moet ik deze week echt niet vergeten?", .priorities), ("Heb ik mijn waterdoel gehaald?", .tracker),
+        ("Kan ik vanavond nog ergens een uurtje studeren kwijt?", .freeTime), ("Run me through my Friday", .agenda),
+    ])
+    func findsMoreGoals(text: String, goal: SpokenGoal) {
+        #expect(SpokenGoal(text) == goal)
+    }
+
+    @Test(arguments: [
+        ("No, on Friday instead", SpokenGoal.Response.change), ("Maak er 16:00 van", .change), ("Can you make it 45 minutes?", .change),
+        ("Liever morgenochtend", .change), ("ja graag", .yes), ("OK", .yes), ("Nee, laat maar", .no),
+    ])
+    func hearsAnAnswerToASuggestion(text: String, response: SpokenGoal.Response) {
+        #expect(SpokenGoal.response(text) == response)
+    }
+
+    @Test(arguments: ["Dentist tomorrow 14:00", "What do I have on Friday?", "Thanks!", "Plan yoga on Friday instead", "Every Friday"])
+    func hearsNoAnswerInSomethingElse(text: String) {
+        #expect(SpokenGoal.response(text) == nil)
+    }
+
+    @Test func hearsWhenSomethingIsDone() {
+        #expect(SpokenGoal.soundsDone("I bought the birthday card"))
+        #expect(SpokenGoal.soundsDone("I just called the bank"))
+        #expect(!SpokenGoal.soundsDone("I need to call the bank"))
+        #expect(!SpokenGoal.soundsDone("Did I call the bank?"))
+    }
+
+    @Test(arguments: ["Dentist tomorrow 14:00", "Thanks!", "Water the plants", "Ik heb vrijdag een feest gepland", "Ik heb morgen een gesprek", "Buy a bottle of wine"])
+    func leavesTheRestToTheModel(text: String) {
+        #expect(SpokenGoal(text) == nil)
+    }
+}
+
+struct ReadyAnswersTests {
+    private let gym = PlannerSnapshot.Day(day: tomorrow, wake: 420, bedtime: 1380, entries: [
+        PlannerSnapshot.Entry(source: .event, title: "Gym", day: tomorrow, start: 1080, duration: 60),
+    ])
+    private let empty = PlannerSnapshot.Day(day: today.adding(days: 3), wake: 420, bedtime: 1380, entries: [])
+
+    private func answers(isDutch: Bool) -> ReadyAnswers {
+        ReadyAnswers(now: WallTime(day: today, minute: 605), isDutch: isDutch, clock: PlannerSnapshot.clock)
+    }
+
+    @Test func tellsWhatIsOnADay() {
+        #expect(answers(isDutch: true).overview([gym], showsFreeTime: false, length: nil) == "Morgen heb je:\n• 18:00  Gym")
+        #expect(answers(isDutch: false).overview([empty], showsFreeTime: false, length: nil) == "Wednesday 30 December, you have nothing planned.")
+    }
+
+    @Test func tellsWhenSomethingFits() {
+        let text = answers(isDutch: false).overview([gym], showsFreeTime: true, length: 5 * 60)
+        #expect(text == "Tomorrow, you have time:\n• 07:00 – 18:00\nAlready planned:\n• 18:00  Gym")
+        #expect(answers(isDutch: true).overview([empty], showsFreeTime: true, length: nil) == "Ja, woensdag 30 december is helemaal vrij.")
+    }
+
+    @Test func tellsOnlyAboutThePartThatWasNamed() {
+        let evening = TimeSpan(start: 1080, end: 1380), morning = TimeSpan(start: 480, end: 720)
+        #expect(answers(isDutch: true).overview([gym], showsFreeTime: false, length: nil, part: evening)
+            == "Morgen tussen 18:00 en 23:00 heb je:\n• 18:00  Gym")
+        #expect(answers(isDutch: false).overview([gym], showsFreeTime: true, length: nil, part: morning)
+            == "Yes, tomorrow between 08:00 and 12:00 is completely free.")
+    }
+
+    @Test func countsWhatIsLeftAndWhatIsDone() {
+        let entries = [("Run", true), ("Groceries", false), ("Read", false)].enumerated().map { index, item in
+            PlannerSnapshot.Entry(source: .task(UUID()), title: item.0, day: today, start: 1000 + index * 60, duration: 30, isDone: item.1)
+        }
+        let day = PlannerSnapshot.Day(day: today, wake: 420, bedtime: 1380, entries: entries)
+        #expect(answers(isDutch: false).left(on: day) == "You have 2 tasks left today:\n• 17:40  Groceries\n• 18:40  Read")
+        #expect(answers(isDutch: true).left(on: empty) == "Je hebt woensdag 30 december geen open taken meer.")
+        let state = PlannerSnapshot(now: WallTime(day: today, minute: 605), selected: today, days: [day])
+        #expect(answers(isDutch: false).wasDone("Did I go running this morning?", in: state) == "Yes, \u{201C}Run\u{201D} is ticked off.")
+        #expect(answers(isDutch: true).wasDone("Heb ik Groceries gedaan?", in: state) == "Nog niet, \u{201C}Groceries\u{201D} staat nog open.")
+        #expect(answers(isDutch: false).wasDone("Did I call mom?", in: state) == nil)
+    }
+
+    @Test func answersGreetings() {
+        #expect(ReadyAnswers.smallTalk("Welterusten!") == "Welterusten, slaap lekker!")
+        #expect(ReadyAnswers.smallTalk("Oké") == "Oké!")
+        #expect(ReadyAnswers.smallTalk("Thanks for moving the gym") == nil)
+    }
+
+    @Test func tellsWhatIsNext() {
+        let state = PlannerSnapshot(now: WallTime(day: today, minute: 605), selected: today, days: [empty, gym])
+        #expect(answers(isDutch: false).next(in: state) == "Tomorrow:\n• 18:00  Gym")
+    }
+
+    @Test func findsTheQuietestDay() {
+        #expect(answers(isDutch: false).compare([gym, empty], quietest: true) == "You have nothing planned yet on:\n• Wednesday 30 December")
+        #expect(answers(isDutch: true).compare([gym, empty], quietest: false) == "Morgen is de drukste van de komende 7 dagen:\n• 18:00  Gym")
+    }
+
+    @Test func reviewsTheWeek() {
+        var week = ReadyAnswers.Week()
+        #expect(answers(isDutch: false).review(week) { "\($0) ml" }.hasPrefix("I don't see anything"))
+        (week.planned, week.done) = (20, 18)
+        week.water = .init(average: 1000, goal: 2000, today: 500)
+        let text = answers(isDutch: false).review(week) { "\($0) ml" }
+        #expect(text.contains("18 of 20 tasks done"))
+        #expect(text.contains("1000 ml of water a day on average"))
+        #expect(text.hasSuffix("Tip: have a glass of water with every meal."))
+    }
+
+    @Test func tellsHowFarATrackerIs() {
+        var week = ReadyAnswers.Week()
+        week.steps = .init(average: 7300, goal: 10000, today: 4200)
+        #expect(answers(isDutch: false).tracker("Have I reached my step goal?", week) { "\($0) ml" }
+            == "Not yet. Today: 4200 steps, of your goal of 10000. 5800 to go.\nAverage this week: 7300 a day.")
+        #expect(answers(isDutch: true).tracker("Hoeveel water heb ik gedronken?", week) { "\($0) ml" }
+            == "Je hebt de afgelopen 7 dagen geen water bijgehouden.")
+    }
+
+    @Test func tellsWhatToStartWithAndWhen() {
+        let bank = PlannerSnapshot.Entry(source: .task(UUID()), title: "Call the bank", day: nil, start: nil, duration: 15, isImportant: true)
+        let state = PlannerSnapshot(now: WallTime(day: today, minute: 605), selected: today, days: [gym], reminders: [bank])
+        #expect(answers(isDutch: false).priorities(in: state) == "Start with what is important:\n• Call the bank (reminder)")
+        #expect(answers(isDutch: false).times(of: "What time is the gym?", in: state) == "Gym: Tomorrow, 18:00 – 19:00")
+        #expect(answers(isDutch: false).times(of: "When is the piano lesson?", in: state) == nil)
+    }
+
+    @Test func knowsWhenAQuestionIsAboutThePlanner() {
+        #expect(SpokenGoal.isAboutPlanner("What is the capital of Australia?", titles: ["Gym"]) == false)
+        #expect(SpokenGoal.isAboutPlanner("What time is the gym?", titles: ["Gym"]) == true)
+        #expect(SpokenGoal.isAboutPlanner("How do I learn faster?", titles: ["Gym"]) == false)
+        #expect(SpokenGoal.isAboutPlanner("What should I wear to a job interview?", titles: ["Gym"]) == false)
+        #expect(SpokenGoal.isAboutPlanner("Did I forget anything?", titles: ["Gym"]) == nil)
+    }
+}
+
+struct ProposalTests {
+    private typealias Entry = PlannerSnapshot.Entry
+    private let gym = UUID(), milk = UUID(), report = UUID()
+
+    /// Now is 10:05 on Sunday. The gym is tomorrow at 9:00, after an event at 8:00.
+    private func snapshot() -> PlannerSnapshot {
+        PlannerSnapshot(
+            now: WallTime(day: today, minute: 605), selected: today,
+            days: (0..<7).map { day(today.adding(days: $0)) },
+            reminders: [Entry(source: .task(milk), title: "Buy milk", emoji: "🥛", day: nil, start: nil, duration: 15)],
+            missed: [Entry(source: .task(report), title: "Write report", day: today.adding(days: -2), start: 540, duration: 60)]
+        )
+    }
+
+    private func day(_ key: DayKey) -> PlannerSnapshot.Day {
+        let entries = key != tomorrow ? [] : [
+            Entry(source: .event, title: "Team call", day: key, start: 480, duration: 60),
+            Entry(source: .task(gym), title: "Gym", emoji: "🏋️", day: key, start: 540, duration: 60),
+        ]
+        return PlannerSnapshot.Day(day: key, wake: 420, bedtime: 1380, entries: entries)
+    }
+
+    private func make(_ requests: AssistantRequest..., question: String = "") -> ProposalMaker {
+        var maker = ProposalMaker(snapshot: snapshot(), load: day)
+        maker.add(requests, question: question, defaultDuration: 30)
+        return maker
+    }
+
+    @Test func correctsTheDayAndTimeFromTheQuestion() {
+        let made = make(
+            AssistantRequest(kind: .addTask, title: "Dentist", day: "2026-12-30", time: "03:00"),
+            question: "Dentist tomorrow at 3pm"
+        ).proposals
+        #expect(made.map(\.day) == [tomorrow])
+        #expect(made.map(\.start) == [900])
+    }
+
+    @Test func keepsANamedTimeAndTellsAboutTheOverlap() {
+        let made = make(AssistantRequest(kind: .addTask, title: "Dentist", day: tomorrow.string, time: "09:30"),
+                        question: "Dentist tomorrow 9:30").proposals
+        #expect(made.first?.start == 570)
+        #expect(made.first?.overlaps == "Gym")
+    }
+
+    @Test func movesAnInventedTimeToFreeTime() {
+        let made = make(
+            AssistantRequest(kind: .addTask, title: "Read", day: tomorrow.string, time: "09:00", minutes: 30),
+            AssistantRequest(kind: .addTask, title: "Walk", day: tomorrow.string, time: "09:00", minutes: 30),
+            question: "Plan reading and a walk tomorrow"
+        ).proposals
+        #expect(made.map(\.start) == [600, 630])
+        #expect(made.allSatisfy { $0.overlaps == nil })
+    }
+
+    @Test func neverPlansInThePast() {
+        let made = make(AssistantRequest(kind: .addTask, title: "Read", day: "2020-01-01", time: "08:00")).proposals
+        #expect(made.first?.day == today)
+        #expect(made.first?.start == 615)
+    }
+
+    @Test func usesAReminderInsteadOfCopyingIt() {
+        let made = make(AssistantRequest(kind: .addTask, title: "buy milk!", day: today.string, time: "12:00")).proposals
+        #expect(made.first?.change == .schedule(milk))
+        #expect(made.first?.duration == 15)
+    }
+
+    @Test func movesATask() {
+        let friday = "2027-01-01"
+        let made = make(AssistantRequest(kind: .moveTask, title: "gym"), question: "Move the gym to friday").proposals
+        #expect(made.first?.change == .move(gym, from: tomorrow))
+        #expect(made.first?.day?.string == friday)
+        #expect(made.first?.start == 540)
+    }
+
+    @Test func movesATaskWithinItsDay() {
+        let made = make(AssistantRequest(kind: .moveTask, title: "Gym"), question: "Gym at 15:00 instead").proposals
+        #expect(made.first?.day == tomorrow)
+        #expect(made.first?.start == 900)
+    }
+
+    @Test func finishesAndDeletes() {
+        let made = make(
+            AssistantRequest(kind: .finishTask, title: "report"), AssistantRequest(kind: .deleteTask, title: "Gym")
+        ).proposals
+        #expect(made.map(\.change) == [.finish(report), .delete(gym)])
+    }
+
+    private func moved(_ question: String) -> AssistantProposal? {
+        make(AssistantRequest(kind: .moveTask, title: "Gym"), question: question).proposals.first
+    }
+
+    @Test func readsWhereATaskGoes() {
+        #expect(moved("Gym an hour later")?.start == 600)
+        #expect(moved("Sporten een half uur eerder")?.start == 510)
+        #expect(moved("Move the gym from 9:00 to 11:00")?.start == 660)
+        #expect(moved("Move the gym from tomorrow to friday")?.day?.string == "2027-01-01")
+        #expect(moved("Move the gym") == nil)
+        #expect(moved("Can the gym be a day later?")?.day == tomorrow.adding(days: 1))
+        #expect(moved("Can the gym be a day later?")?.start == 540)
+        #expect(make(AssistantRequest(kind: .moveTask, title: "Gym"), question: "Move the gym").problems == [.needsTime("Gym")])
+    }
+
+    @Test func movesAProposalThatWasNotAcceptedYet() {
+        let earlier = AssistantProposal(change: .add(steps: [], repeats: nil), title: "Haircut", emoji: "💇", day: tomorrow, start: 840, duration: 45)
+        var maker = ProposalMaker(snapshot: snapshot(), load: day)
+        maker.add([AssistantRequest(kind: .moveTask, title: "Haircut")], question: "Make it an hour later", defaultDuration: 30, pending: [earlier])
+        #expect(maker.proposals.map(\.start) == [900])
+        #expect(maker.proposals.first?.change == earlier.change)
+    }
+
+    @Test func changesAProposalTheWayItWasSaid() {
+        let earlier = AssistantProposal(change: .add(steps: [], repeats: nil), title: "Haircut", emoji: "💇", day: tomorrow, start: 840, duration: 45)
+        func changed(_ question: String, _ proposal: AssistantProposal) -> AssistantProposal? {
+            var maker = ProposalMaker(snapshot: snapshot(), load: day)
+            maker.add([AssistantRequest(kind: .moveTask, title: "Haircut")], question: question, defaultDuration: 30, pending: [proposal])
+            return maker.proposals.first
+        }
+        #expect(changed("No, on Friday instead", earlier)?.day?.string == "2027-01-01")
+        #expect(changed("No, on Friday instead", earlier)?.start == 840)
+        #expect(changed("Maak er 16:00 van", earlier)?.start == 960)
+        #expect(changed("Make it 60 minutes", earlier)?.duration == 60)
+        #expect(changed("Make it 60 minutes", earlier)?.start == 840)
+        let reminder = AssistantProposal(change: .add(steps: [], repeats: nil), title: "Haircut", emoji: "💇", day: nil, start: nil, duration: 45)
+        #expect(changed("Doe maar morgen", reminder)?.day == tomorrow)
+    }
+
+    @Test func plansOneThingOnSeveralDays() {
+        let gym = make(AssistantRequest(kind: .addTask, title: "Swim", minutes: 45), question: "Swim on Tuesday and Thursday at 7am").proposals
+        #expect(gym.map { $0.day?.string } == ["2026-12-29", "2026-12-31"])
+        #expect(gym.map(\.start) == [420, 420])
+        let run = make(AssistantRequest(kind: .addTask, title: "run", minutes: 30), question: "I want to start running, can you put it in my week?").proposals
+        #expect(run.map(\.day) == [1, 3, 5].map { today.adding(days: $0) })
+        #expect(run.first?.title == "Run")
+    }
+
+    @Test func gettingUpIsInTheMorning() {
+        let made = make(AssistantRequest(kind: .addTask, title: "Opstaan", minutes: 30), question: "Elke werkdag om 7 uur opstaan").proposals
+        #expect(made.first?.start == 420)
+        let meditation = make(AssistantRequest(kind: .addTask, title: "Meditation"), question: "Meditate at 8:00").proposals
+        #expect(meditation.first?.start == 480)
+        #expect(meditation.first?.day == tomorrow)
+        let work = make(AssistantRequest(kind: .addTask, title: "Deep work", minutes: 120), question: "Block two hours for deep work on Wednesday morning").proposals
+        #expect(work.first?.duration == 120)
+        let dentist = make(AssistantRequest(kind: .addTask, title: "Dentist", minutes: 120), question: "Add dentist tomorrow at 10").proposals
+        #expect(dentist.first?.duration == 30)
+        #expect(work.first?.start == 480)
+    }
+
+    @Test func plansRightBeforeBed() {
+        let made = make(AssistantRequest(kind: .addTask, title: "Lezen", time: "20:00", minutes: 15), question: "Plan een half uur lezen voor het slapengaan").proposals
+        #expect(made.map(\.start) == [1350])
+        #expect(made.first?.day == today)
+    }
+
+    @Test func movesOnlyWhatCanWait() {
+        let chores = UUID()
+        let busy = PlannerSnapshot.Day(day: today, wake: 420, bedtime: 1380, entries: [
+            Entry(source: .task(chores), title: "Chores", day: today, start: 540 + 180, duration: 60),
+            Entry(source: .task(UUID()), title: "Taxes", day: today, start: 900, duration: 60, isImportant: true),
+            Entry(source: .event, title: "Party", day: today, start: 1200, duration: 60),
+            Entry(source: .task(UUID()), title: "Run", day: today, start: 430, duration: 30),
+        ])
+        var maker = ProposalMaker(snapshot: snapshot()) { $0 == today ? busy : self.day($0) }
+        maker.makeRoom(on: today)
+        #expect(maker.proposals.map(\.change) == [.move(chores, from: today)])
+        #expect(maker.proposals.first?.day == tomorrow)
+        #expect(maker.proposals.first?.start == 720)
+    }
+
+    @Test func aReminderWithATimeIsATask() {
+        let made = make(AssistantRequest(kind: .addReminder, title: "Call mom"), question: "Remind me to call mom tomorrow at 5").proposals
+        #expect(made.first?.day == tomorrow)
+        #expect(made.first?.start == 1020)
+        #expect(make(AssistantRequest(kind: .addReminder, title: "Call mom"), question: "Remind me to call mom").proposals.first?.day == nil)
+    }
+
+    @Test func offersTheTitlesThatWereNamed() {
+        #expect(ProposalMaker.candidates(in: snapshot(), for: "Move the gym to friday") == ["Gym"])
+        #expect(ProposalMaker.candidates(in: snapshot(), for: "Schrap het reportage") == ["Write report"])
+        #expect(ProposalMaker.candidates(in: snapshot(), for: "Verplaats sporten") == ["Team call", "Gym", "Write report", "Buy milk"])
+    }
+
+    @Test func staysInTheNamedPartOfTheDay() {
+        let made = make(
+            AssistantRequest(kind: .addTask, title: "Study", time: "09:00"), AssistantRequest(kind: .addTask, title: "Cook", time: "18:00"),
+            question: "I need to study and cook tonight"
+        ).proposals
+        #expect(made.map(\.day) == [today, today])
+        #expect(made.map(\.start) == [1080, 1110])
+        #expect(moved("Move the gym to friday afternoon")?.start == 780)
+    }
+
+    @Test func usesThePersonsOwnLengthInsteadOfAGuess() {
+        let made = make(
+            AssistantRequest(kind: .addTask, title: "Study", minutes: 120), AssistantRequest(kind: .addTask, title: "Laundry", minutes: 90),
+            AssistantRequest(kind: .addTask, title: "Cook", minutes: 180), question: "I need to study, do laundry and cook tonight"
+        ).proposals
+        #expect(made.map(\.start) == [1080, 1110, 1140])
+    }
+
+    @Test(arguments: [("⚠️", "📝"), ("⚠", "📝"), ("", "📝"), ("🚗🔧", "🚗")])
+    func choosesOneCalmEmoji(from: String, to: String) {
+        #expect(make(AssistantRequest(kind: .addTask, title: "Garage", emoji: from)).proposals.first?.emoji == to)
+    }
+
+    @Test func neverPlansTwoIdeasAtOnce() {
+        let late = PlannerSnapshot(now: WallTime(day: today, minute: 1220), selected: today, days: [day(today)])
+        var maker = ProposalMaker(snapshot: late, load: day)
+        let requests = ["Study", "Laundry", "Cook", "Read"].map { AssistantRequest(kind: .addTask, title: $0, minutes: 60) }
+        maker.add(requests, question: "I need to study, do laundry, cook and read tonight", defaultDuration: 60)
+        // From 20:30 until bed at 23:00.
+        #expect(maker.proposals.map(\.start) == [1230, 1290, 1350])
+        #expect(maker.proposals.map(\.duration) == [60, 60, 30])
+        #expect(maker.proposals.allSatisfy { $0.overlaps == nil })
+        #expect(maker.problems == [.noRoom("Read")])
+    }
+
+    @Test func tellsWhenATaskIsAlreadyDone() {
+        let run = Entry(source: .task(UUID()), title: "Morning run", day: today, start: 450, duration: 30, isDone: true)
+        let state = PlannerSnapshot(now: WallTime(day: today, minute: 605), selected: today, days: [
+            PlannerSnapshot.Day(day: today, wake: 420, bedtime: 1380, entries: [run]), day(tomorrow),
+        ])
+        #expect(ProposalMaker.candidates(in: state, for: "Move my run to tonight") == ["Morning run"])
+        var maker = ProposalMaker(snapshot: state) { key in state.days.first { $0.day == key } ?? self.day(key) }
+        maker.add([AssistantRequest(kind: .moveTask, title: "Morning run")], question: "Move my run to tonight", defaultDuration: 30)
+        #expect(maker.problems == [.alreadyDone("Morning run")])
+    }
+
+    @Test func readsWater() {
+        for (text, ml) in [("Ik heb twee glazen water gedronken", 500), ("I drank 0.5 liter", 500), ("a glass", 250), ("300ml", 300), ("Een halve liter", 500)] {
+            #expect(SpokenWater.milliliters(in: text) == ml, "\(text)")
+        }
+        #expect(SpokenWater.milliliters(in: "I drank water") == nil)
+    }
+
+    @Test func explainsWhatItCannotChange() {
+        let made = make(
+            AssistantRequest(kind: .moveTask, title: "Team call"),
+            AssistantRequest(kind: .deleteTask, title: "Piano"),
+            AssistantRequest(kind: .addReminder, title: "Buy milk")
+        )
+        #expect(made.proposals.isEmpty)
+        #expect(made.problems == [.isEvent("Team call"), .notFound("Piano"), .alreadyPlanned("Buy milk")])
+    }
+
+    @Test func plansMissedTasksWithoutAModel() {
+        var maker = ProposalMaker(snapshot: snapshot(), load: day)
+        maker.plan(snapshot().missed + snapshot().reminders, on: tomorrow, limit: 5)
+        #expect(maker.proposals.map(\.start) == [420, 600])
+        #expect(maker.proposals.first?.change == .move(report, from: today.adding(days: -2)))
+    }
+
+    @Test func plansTomorrowWhenTodayIsFull() {
+        let late = PlannerSnapshot(now: WallTime(day: today, minute: 1370), selected: today, days: [day(today), day(tomorrow)])
+        var maker = ProposalMaker(snapshot: late, load: day)
+        #expect(maker.planSoon(snapshot().reminders, on: today, limit: 5) == tomorrow)
+        #expect(maker.proposals.map(\.day) == [tomorrow])
+        func added(_ question: String) -> ProposalMaker {
+            var maker = ProposalMaker(snapshot: late, load: day)
+            maker.add([AssistantRequest(kind: .addTask, title: "Read", minutes: 30)], question: question, defaultDuration: 30)
+            return maker
+        }
+        #expect(added("I want to read").proposals.map(\.day) == [tomorrow])
+        #expect(added("I want to read today").problems == [.noRoom("Read")])
+    }
+
+    @Test func readsATypedTask() {
+        var maker = ProposalMaker(snapshot: snapshot(), load: day)
+        maker.addTyped("Dentist tomorrow 14:00", defaultDuration: 30)
+        maker.addTyped("Call mom at 9", defaultDuration: 30)
+        maker.addTyped("Buy stamps", defaultDuration: 30)
+        #expect(maker.proposals.map(\.title) == ["Dentist", "Call mom", "Buy stamps"])
+        #expect(maker.proposals.map(\.day) == [tomorrow, tomorrow, nil])
+        #expect(maker.proposals.map(\.start) == [840, 540, nil])
+    }
+
+    @Test func freeTimeStopsAtBedtime() {
+        let free = day(tomorrow).freeTime(now: snapshot().now)
+        #expect(free == [TimeSpan(start: 420, end: 480), TimeSpan(start: 600, end: 1380)])
+    }
+
+    @Test func textStaysShortAndOnOneLine() {
+        let entries = (0..<40).map {
+            Entry(source: .event, title: "Line\n\(String(repeating: "x", count: 500))", day: today, start: $0 * 30, duration: 30)
+        }
+        let full = PlannerSnapshot(now: WallTime(day: today, minute: 0), selected: today, days: [
+            PlannerSnapshot.Day(day: today, wake: 420, bedtime: 1380, entries: entries),
+        ])
+        #expect(full.text().count < 2500)
+        #expect(!full.text().contains("Line\n"))
+        #expect(snapshot().text().contains("Free: 07:00-08:00, 10:00-23:00"))
+    }
+}
