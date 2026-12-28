@@ -102,7 +102,7 @@ struct TabTour: View {
     private var points: some View {
         switch section {
         case .toDo:
-            InfoPoint("checkmark.circle", "Tap a task when it's done", "The line fills up as your day goes by.")
+            InfoPoint("checkmark.circle", "Tap a task when it's done", "Work, school and breaks too. The line fills up as your day goes by.")
             #if os(iOS)
             InfoPoint("hand.draw", "Hold a task to move it", "Drag it to another time. Swipe it to edit or delete it.")
             #else
