@@ -161,7 +161,10 @@ final class PlannerUITests: XCTestCase {
             self.capture("28-new-task-icons")
             app.buttons["iconAndColor"].firstMatch.tap()
             XCTAssertTrue(app.buttons["🎂"].firstMatch.waitForNonExistence(timeout: 5))
-            app.buttons["Important"].firstMatch.tap()
+            // It still moves up while the icons close.
+            let flag = app.buttons["Important"].firstMatch
+            self.tapWhenStill(flag)
+            XCTAssertTrue(flag.isSelected, "The flag did not turn on")
             let length = app.buttons["45m"].firstMatch
             self.scroll(to: length, in: app)
             self.tapWhenStill(length)
@@ -171,7 +174,7 @@ final class PlannerUITests: XCTestCase {
         let look = app.buttons["iconAndColor"].firstMatch
         XCTAssertTrue(look.waitForExistence(timeout: 5))
         XCTAssertEqual(look.value as? String, "🎂")
-        XCTAssertTrue(app.buttons["Important"].firstMatch.isSelected)
+        XCTAssertTrue(app.buttons["Important"].firstMatch.isSelected, "The flag was not saved")
         let length = app.buttons["45m"].firstMatch
         scroll(to: length, in: app)
         XCTAssertTrue(length.isSelected)
