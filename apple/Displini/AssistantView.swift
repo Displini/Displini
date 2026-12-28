@@ -278,6 +278,7 @@ struct AssistantView: View {
         case .daily: String(localized: "every day")
         case .weekdays: String(localized: "every weekday")
         case .weekly: String(localized: "every week")
+        case .biweekly: String(localized: "every 2 weeks")
         case .monthly: String(localized: "every month")
         case .yearly: String(localized: "every year")
         }
