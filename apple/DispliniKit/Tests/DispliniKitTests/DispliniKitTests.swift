@@ -342,23 +342,14 @@ struct TimelineTests {
         #expect(same[0].members.allSatisfy { $0.content == .item(id: $0.id, overlapsEarlier: false) })
     }
 
-    @Test func whatIsDoneConnectsTheLine() {
-        let first = item(480, 60), second = item(720, 30), third = item(900, 30)
-        let rows = Timeline.rows(for: [first, second, third], wake: 420, sleep: 1380)
-        // Wake, gap, first, gap, second, gap, third, gap, sleep.
-        func filled(_ done: [TimelineItem]) -> [Bool] {
-            let ids = Set(done.map(\.id))
-            return Timeline.connectedRows(rows) { ids.contains($0) }
-        }
-        #expect(filled([]) == Array(repeating: false, count: 9))
-        #expect(filled([first]) == [true, true, true, false, false, false, false, false, false])
-        #expect(filled([first, second]) == [true, true, true, true, true, false, false, false, false])
-        #expect(filled([second]) == [false, false, false, false, true, false, false, false, false])
-        #expect(filled([first, second, third]) == Array(repeating: true, count: 9))
-        // A calendar event can't be ticked off, so the line goes through it.
-        let around = Timeline.connectedRows(rows) { $0 == second.id ? nil : true }
-        #expect(around == Array(repeating: true, count: 9))
-        #expect(Timeline.connectedRows(rows) { _ in nil } == Array(repeating: false, count: 9))
+    @Test func theLineStopsAtTheTimeNow() {
+        let rows = Timeline.rows(for: [item(480, 60), item(1200, 30)], wake: 420, sleep: 1380)
+        // Wake, gap, first, gap, second, gap, sleep. The time now is halfway the gap between the two.
+        let line = Timeline.line(through: rows, at: 870)
+        let missed = rows.indices.map { line.fill(ofRow: $0, isMissed: $0 == 2) }
+        #expect(missed == [1, 1, 0, 0.5, 0, 0, 0])
+        // Doing the first one fills its piece. The second one is later, so nothing fills there, done or not.
+        #expect(rows.indices.map { line.fill(ofRow: $0, isMissed: false) } == [1, 1, 1, 0.5, 0, 0, 0])
     }
 }
 
