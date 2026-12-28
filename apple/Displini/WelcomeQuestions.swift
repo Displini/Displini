@@ -19,6 +19,12 @@ final class WelcomeAnswers {
 
     var calorieGoal: Int
     var proteinGoal: Int
+    var showsBreakfast: Bool
+    var showsLunch: Bool
+    var showsDinner: Bool
+    var breakfast: Int
+    var lunch: Int
+    var dinner: Int
     var waterGoalMl: Int
     var waterUnit: WaterUnit
     var waterReminders: RemindersMode
@@ -45,6 +51,14 @@ final class WelcomeAnswers {
         let settings = UserDefaults.standard
         calorieGoal = settings.integer(forKey: Setting.calorieGoal)
         proteinGoal = settings.integer(forKey: Setting.proteinGoal)
+        // Someone who already tracks food has made this choice before.
+        let tracksFood = settings.bool(forKey: Setting.showsFood)
+        showsBreakfast = settings.bool(forKey: Setting.showsBreakfast)
+        showsLunch = !tracksFood || settings.bool(forKey: Setting.showsLunch)
+        showsDinner = !tracksFood || settings.bool(forKey: Setting.showsDinner)
+        breakfast = settings.integer(forKey: Setting.breakfastMinute)
+        lunch = settings.integer(forKey: Setting.lunchMinute)
+        dinner = settings.integer(forKey: Setting.dinnerMinute)
         waterGoalMl = settings.integer(forKey: Setting.waterGoalMl)
         waterUnit = WaterUnit(rawValue: settings.string(forKey: Setting.waterUnit) ?? "") ?? .ml
         waterReminders = RemindersMode(rawValue: settings.string(forKey: Setting.waterReminders) ?? "") ?? .off
@@ -92,6 +106,12 @@ final class WelcomeAnswers {
                 settings.set(true, forKey: Setting.showsFood)
                 settings.set(calorieGoal, forKey: Setting.calorieGoal)
                 settings.set(proteinGoal, forKey: Setting.proteinGoal)
+                settings.set(showsBreakfast, forKey: Setting.showsBreakfast)
+                settings.set(showsLunch, forKey: Setting.showsLunch)
+                settings.set(showsDinner, forKey: Setting.showsDinner)
+                settings.set(breakfast, forKey: Setting.breakfastMinute)
+                settings.set(lunch, forKey: Setting.lunchMinute)
+                settings.set(dinner, forKey: Setting.dinnerMinute)
             case .water:
                 settings.set(true, forKey: Setting.showsWater)
                 settings.set(waterGoalMl, forKey: Setting.waterGoalMl)
@@ -164,6 +184,10 @@ struct FeatureQuestion: View {
     @Bindable var answers: WelcomeAnswers
     /// The names of what someone already has.
     let existing: [String]
+    // The goal calculator stores its goals itself.
+    @AppStorage(Setting.calorieGoal) private var calorieGoal = 2000
+    @AppStorage(Setting.proteinGoal) private var proteinGoal = 150
+    @State private var showsCalculator = false
 
     var body: some View {
         CardForm {
@@ -180,6 +204,10 @@ struct FeatureQuestion: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        // Not on its section, where a sheet closes itself when the section is drawn again.
+        .sheet(isPresented: $showsCalculator) { GoalCalculator() }
+        .onChange(of: calorieGoal) { answers.calorieGoal = calorieGoal }
+        .onChange(of: proteinGoal) { answers.proteinGoal = proteinGoal }
     }
 
     @ViewBuilder
@@ -189,11 +217,7 @@ struct FeatureQuestion: View {
         case .school: BlockQuestion(block: answers.school, asksForBreak: true)
         case .sport: BlockQuestion(block: answers.sport, asksForBreak: false)
         case .medication: MedicationQuestion(medication: answers.medication, answers: answers, today: selection.today)
-        case .food:
-            Section("Daily goals") {
-                AmountField("Calories", value: $answers.calorieGoal, unit: "kcal")
-                AmountField("Protein", value: $answers.proteinGoal, unit: "g")
-            }
+        case .food: FoodQuestion(answers: answers, showsCalculator: $showsCalculator)
         case .water: water
         case .steps: StepsQuestion(goal: $answers.stepGoal)
         case .cycle: cycle
@@ -267,7 +291,7 @@ struct FeatureQuestion: View {
         case .work: "Your work hours show up on your day, so you see what time is left for the rest."
         case .school: "Your school hours show up on your day. You can add more schedules in the menu."
         case .sport: "Your workouts show up on your day, and the menu shows how many you did this week."
-        case .food: "Log your meals in the menu and see how far you are from your goals."
+        case .food: "Your meals show up on your day. Tap one to log what you had, and see how far you are from your goals."
         case .water: "Tap a glass each time you drink. Your goal shows up on your day."
         case .steps: "See today's steps on your day, and the last week in the menu."
         case .medication: "Each dose shows up on your day, and you tick it off when you take it. Add the first one here."
@@ -337,6 +361,30 @@ private struct MedicationQuestion: View {
                 Toggle("Already taken today", isOn: $answers.isTakenToday)
             }
         }
+    }
+}
+
+private struct FoodQuestion: View {
+    @Bindable var answers: WelcomeAnswers
+    @Binding var showsCalculator: Bool
+
+    var body: some View {
+        Section("Meals on my day") {
+            meal("Breakfast", isOn: $answers.showsBreakfast, minute: $answers.breakfast)
+            meal("Lunch", isOn: $answers.showsLunch, minute: $answers.lunch)
+            meal("Dinner", isOn: $answers.showsDinner, minute: $answers.dinner)
+        }
+        Section("Daily goals") {
+            AmountField("Calories", value: $answers.calorieGoal, unit: "kcal")
+            AmountField("Protein", value: $answers.proteinGoal, unit: "g")
+            Button("Calculate My Goals", systemImage: "function") { showsCalculator = true }.tint(.primary)
+        }
+    }
+
+    @ViewBuilder
+    private func meal(_ title: LocalizedStringKey, isOn: Binding<Bool>, minute: Binding<Int>) -> some View {
+        Toggle(title, isOn: isOn)
+        if isOn.wrappedValue { MinutePicker("Time", minute: minute) }
     }
 }
 
