@@ -15,6 +15,8 @@ struct SettingsView: View {
     @AppStorage(Setting.haptics) private var haptics = true
     @AppStorage(Setting.showsQuote) private var showsQuote = true
     @AppStorage(Setting.showsAffirmation) private var showsAffirmation = true
+    @AppStorage(Setting.quoteRemovedOn) private var quoteRemovedOn = 0
+    @AppStorage(Setting.affirmationRemovedOn) private var affirmationRemovedOn = 0
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.showsFood) private var showsFood = false
     @AppStorage(Setting.showsSteps) private var showsSteps = false
@@ -75,8 +77,11 @@ struct SettingsView: View {
                 Toggle("Water", isOn: $showsWater)
                 Toggle("Food", isOn: $showsFood)
                 Toggle("Steps", isOn: $showsSteps)
+                // Turning one on also brings it back on a day it was removed for.
                 Toggle("Quote of the day", isOn: $showsQuote)
+                    .onChange(of: showsQuote) { quoteRemovedOn = 0 }
                 Toggle("Daily inspiration", isOn: $showsAffirmation)
+                    .onChange(of: showsAffirmation) { affirmationRemovedOn = 0 }
             }
             Section("Calendar page") {
                 Picker("Week starts on", selection: $firstWeekday) {

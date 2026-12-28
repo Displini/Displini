@@ -217,9 +217,11 @@ struct DayView: View {
                 TrackerCard(item: item, day: day, overlapsEarlier: overlaps)
             }
         case .freeTime:
+            let free = freeMinutes(in: row, now: now)
             HStack(spacing: 8) {
-                Text("\(TimeText.duration(freeMinutes(in: row, now: now))) free").foregroundStyle(Color.muted)
-                if !isOver(row) {
+                Text("\(TimeText.duration(free)) free").foregroundStyle(Color.muted)
+                // Tasks start on a quarter, and most don't fit in a few minutes.
+                if free >= 15, !isOver(row) {
                     Button("Add task", systemImage: "plus") {
                         editor = .newTask(day: day, startMinute: freeStart(in: row))
                     }

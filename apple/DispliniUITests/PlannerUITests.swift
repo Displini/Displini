@@ -262,7 +262,7 @@ final class PlannerUITests: XCTestCase {
 
     func testDailyTextsAreThereAndCanBeShortened() {
         let app = launchEmpty()
-        let texts = app.buttons["dailyText"].firstMatch
+        let texts = app.buttons["quote"].firstMatch
         XCTAssertTrue(texts.waitForExistence(timeout: 5))
         capture("46-daily-texts")
         let height = texts.frame.height
@@ -272,6 +272,24 @@ final class PlannerUITests: XCTestCase {
         }, evaluatedWith: nil)
         wait(for: [isShorter], timeout: 5)
         capture("47-daily-texts-short")
+    }
+
+    func testDailyTextsCanBeRemovedEachOnItsOwn() {
+        let app = launchEmpty()
+        let quote = app.buttons["quote"].firstMatch
+        let affirmation = app.buttons["affirmation"].firstMatch
+        XCTAssertTrue(quote.waitForExistence(timeout: 5))
+        XCTAssertTrue(affirmation.exists)
+        tapWhenStill(app.buttons["remove-quote"].firstMatch)
+        XCTAssertTrue(app.buttons["Remove Every Day"].firstMatch.waitForExistence(timeout: 5))
+        capture("60-remove-quote")
+        tapWhenStill(app.buttons["Remove Every Day"].firstMatch)
+        XCTAssertTrue(quote.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(affirmation.exists, "The inspiration went with the quote")
+        tapWhenStill(app.buttons["remove-affirmation"].firstMatch)
+        tapWhenStill(app.buttons["Remove for Today"].firstMatch)
+        XCTAssertTrue(affirmation.waitForNonExistence(timeout: 5))
+        capture("61-no-daily-texts")
     }
 
     func testWindDownNoteIsKeptInTheJournal() {
@@ -493,6 +511,8 @@ final class PlannerUITests: XCTestCase {
     }
 
     private func drag(_ element: XCUIElement, by distance: CGVector) {
+        // The page can still be moving after a task was added, and then the hold starts next to the card.
+        waitUntilStill(element)
         let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         // Just after midnight a new task is at the top of the day, with only the header above it.
         var distance = distance
@@ -685,7 +705,8 @@ final class PlannerUITests: XCTestCase {
         field.typeText("Pay rent\n")
         XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["flagNewReminder"].firstMatch.isSelected)
-        XCTAssertTrue(app.buttons.matching(tomorrowChoice).firstMatch.waitForExistence(timeout: 5))
+        // While the question still slides in, a tap next to it does nothing.
+        waitUntilStill(app.buttons.matching(tomorrowChoice).firstMatch)
         capture("57-priority-reminder")
         // As a popover, the question has no button to say no. A tap next to it does the same.
         // It lands below the status bar, because the Dynamic Island keeps taps for itself.
@@ -986,6 +1007,11 @@ final class PlannerUITests: XCTestCase {
 
     /// A tab slides in after it was picked. A tap during that slide lands on whatever lies next to the element.
     private func tapWhenStill(_ element: XCUIElement) {
+        waitUntilStill(element)
+        element.tap()
+    }
+
+    private func waitUntilStill(_ element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
         var last = CGRect.null
         let deadline = Date(timeIntervalSinceNow: 5)
@@ -997,7 +1023,6 @@ final class PlannerUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.25)
         }
         XCTAssertEqual(element.frame, last, "The element keeps moving")
-        element.tap()
     }
 
     /// Taps the control itself, because tapping the middle of the row does nothing.
