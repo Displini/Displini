@@ -262,7 +262,7 @@ final class PlannerUITests: XCTestCase {
 
     func testDailyTextsAreThereAndCanBeShortened() {
         let app = launchEmpty()
-        let texts = app.buttons["dailyText"].firstMatch
+        let texts = app.buttons["quote"].firstMatch
         XCTAssertTrue(texts.waitForExistence(timeout: 5))
         capture("46-daily-texts")
         let height = texts.frame.height
@@ -272,6 +272,24 @@ final class PlannerUITests: XCTestCase {
         }, evaluatedWith: nil)
         wait(for: [isShorter], timeout: 5)
         capture("47-daily-texts-short")
+    }
+
+    func testDailyTextsCanBeRemovedEachOnItsOwn() {
+        let app = launchEmpty()
+        let quote = app.buttons["quote"].firstMatch
+        let affirmation = app.buttons["affirmation"].firstMatch
+        XCTAssertTrue(quote.waitForExistence(timeout: 5))
+        XCTAssertTrue(affirmation.exists)
+        tapWhenStill(app.buttons["remove-quote"].firstMatch)
+        XCTAssertTrue(app.buttons["Remove Every Day"].firstMatch.waitForExistence(timeout: 5))
+        capture("60-remove-quote")
+        tapWhenStill(app.buttons["Remove Every Day"].firstMatch)
+        XCTAssertTrue(quote.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(affirmation.exists, "The inspiration went with the quote")
+        tapWhenStill(app.buttons["remove-affirmation"].firstMatch)
+        tapWhenStill(app.buttons["Remove for Today"].firstMatch)
+        XCTAssertTrue(affirmation.waitForNonExistence(timeout: 5))
+        capture("61-no-daily-texts")
     }
 
     func testWindDownNoteIsKeptInTheJournal() {

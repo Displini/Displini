@@ -23,6 +23,9 @@ enum Setting {
     static let remindersOldestFirst = "remindersOldestFirst"
     static let showsQuote = "showsQuote"
     static let showsAffirmation = "showsAffirmation"
+    /// `DayKey.ordinal` of the day it was removed for, or 0.
+    static let quoteRemovedOn = "quoteRemovedOn"
+    static let affirmationRemovedOn = "affirmationRemovedOn"
     static let shortensDailyText = "shortensDailyText"
     static let calendarMode = "calendarMode"
     static let showsTasksInCalendar = "showsTasksInCalendar"
@@ -88,6 +91,8 @@ enum Setting {
             remindersOldestFirst: false,
             showsQuote: true,
             showsAffirmation: true,
+            quoteRemovedOn: 0,
+            affirmationRemovedOn: 0,
             shortensDailyText: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
@@ -145,7 +150,7 @@ enum Setting {
         reset([
             appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
             scrollsToNow, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps, showsTasksInCalendar,
-            showsTrackersInCalendar, SleepTimes.isOnKey,
+            showsTrackersInCalendar, SleepTimes.isOnKey, quoteRemovedOn, affirmationRemovedOn,
         ])
     }
 
