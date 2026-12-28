@@ -24,6 +24,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - `Color("AccentText")` is the brand blue for text. The accent color itself is too light to read on a light page.
 - Give feedback through `Haptics.play`, which follows the setting.
 - Add `-showsWelcome` to `-resetData` to start with the welcome screens.
+- The welcome screens (`WelcomeView`) ask about each feature and store the answers only at the end (`WelcomeAnswers`). Settings opens them again, so they never overwrite what someone has. A new feature needs a question in `FeatureQuestion`, and a change to a tab may need one in `TabTour`.
 - Connected calendars come from EventKit, which has every account in the device's settings (iCloud, Google, Outlook), so Displini needs no sign-in of its own. Turning one off hides its events everywhere. A `TaskCalendar` is made in Displini and groups tasks; turning it off hides them on the Calendar tab only.
 - Everything from a connected calendar is on To Do until the person turns off a calendar or a single event there (`ToDoEventsView`). `CalendarStore.entries(on:)` still returns it, so the Calendar tab and the assistant see it.
 - `ReminderStore` reads Apple's Reminders app and only ever changes whether a reminder is done. Giving one a day makes a `PlannerTask` that stands in for it. The `ReminderLink` between the two stays in this device's settings, because the identifier means nothing on another one, and it decides which of the two follows the other.

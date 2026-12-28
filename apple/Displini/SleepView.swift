@@ -19,9 +19,10 @@ struct SleepView: View {
         CardForm {
             if isWelcome {
                 Section {} header: {
-                    Text("When does your day start and end?")
-                } footer: {
-                    Text("Your timeline runs between these times. Start up and wind down are optional.")
+                    StepTitle(
+                        Feature.sleep.symbol, "When does your day start and end?",
+                        "Your timeline runs between these times. Start up and wind down are optional."
+                    )
                 }
             }
             // Most people have one, which needs no list and no extra screen.

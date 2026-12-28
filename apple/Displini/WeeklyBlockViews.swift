@@ -205,7 +205,7 @@ private struct BlockEditor: View {
     }
 }
 
-private extension WeeklyBlock.Kind {
+extension WeeklyBlock.Kind {
     var title: LocalizedStringKey {
         switch self {
         case .work: "Work"
