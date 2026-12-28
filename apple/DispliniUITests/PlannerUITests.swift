@@ -217,7 +217,8 @@ final class PlannerUITests: XCTestCase {
             self.scroll(to: choose, in: app)
             self.tapWhenStill(choose)
             // A new simulator has a few sample photos.
-            let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
+            // With the comma, because the app's own symbols are called "Photo On A Rectangle" and so on.
+            let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
             XCTAssertTrue(photos.element(boundBy: 1).waitForExistence(timeout: 60), "The photo library did not open")
             // A note about privacy comes in above the photos, and moves them while they are tapped.
             let note = app.buttons["Close"].firstMatch

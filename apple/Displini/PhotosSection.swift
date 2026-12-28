@@ -11,6 +11,7 @@ struct PhotosSection: View {
     /// Whether picked photos are still being read, which can take a while when they come from iCloud.
     @Binding var isLoading: Bool
     @State private var picked: [PhotosPickerItem] = []
+    @State private var showsLibrary = false
     @State private var opened: PhotoDraft?
     @State private var problem: LocalizedStringKey?
     #if os(iOS)
@@ -28,9 +29,13 @@ struct PhotosSection: View {
                     Text("Adding photos").foregroundStyle(Color.muted)
                 }
             } else if room > 0 {
-                PhotosPicker(selection: $picked, maxSelectionCount: room, matching: .images) {
+                Button {
+                    closeKeyboard()
+                    showsLibrary = true
+                } label: {
                     FieldLabel("Choose Photos", symbol: "photo.on.rectangle")
                 }
+                .photosPicker(isPresented: $showsLibrary, selection: $picked, maxSelectionCount: room, matching: .images)
                 .tint(.primary)
                 .accessibilityIdentifier("choosePhotos")
                 #if os(iOS)
@@ -88,6 +93,14 @@ struct PhotosSection: View {
         .opensPhotos(photos, opened: $opened)
     }
 
+    /// Otherwise the keyboard returns after the library or camera, and the form scrolls back to its field.
+    private func closeKeyboard() {
+        #if os(iOS)
+        // Right away, while a change of focus would only come after the library opened.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
+    }
+
     private func add(_ items: [PhotosPickerItem]) async {
         isLoading = true
         problem = nil
@@ -110,6 +123,7 @@ struct PhotosSection: View {
     #if os(iOS)
     private var cameraButton: some View {
         Button {
+            closeKeyboard()
             Task {
                 // The camera would open black without access.
                 if await AVCaptureDevice.requestAccess(for: .video) {
