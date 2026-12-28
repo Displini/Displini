@@ -53,7 +53,7 @@ public struct SpokenTime: Hashable, Sendable {
     // MARK: Changes and repeats
 
     /// Dinner at 7 is in the evening.
-    private(set) var isEveningThing = false
+    private var isEveningThing = false
 
     private mutating func readPart(_ text: inout String) {
         isEveningThing = text.firstMatch(

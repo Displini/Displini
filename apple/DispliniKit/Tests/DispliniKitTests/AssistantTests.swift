@@ -451,6 +451,8 @@ struct ProposalTests {
         #expect(meditation.first?.day == tomorrow)
         let work = make(AssistantRequest(kind: .addTask, title: "Deep work", minutes: 120), question: "Block two hours for deep work on Wednesday morning").proposals
         #expect(work.first?.duration == 120)
+        let dentist = make(AssistantRequest(kind: .addTask, title: "Dentist", minutes: 120), question: "Add dentist tomorrow at 10").proposals
+        #expect(dentist.first?.duration == 30)
         #expect(work.first?.start == 480)
     }
 
@@ -498,12 +500,12 @@ struct ProposalTests {
         #expect(moved("Move the gym to friday afternoon")?.start == 780)
     }
 
-    @Test func aLongIdeaStillStaysInTheEvening() {
+    @Test func usesThePersonsOwnLengthInsteadOfAGuess() {
         let made = make(
             AssistantRequest(kind: .addTask, title: "Study", minutes: 120), AssistantRequest(kind: .addTask, title: "Laundry", minutes: 90),
             AssistantRequest(kind: .addTask, title: "Cook", minutes: 180), question: "I need to study, do laundry and cook tonight"
         ).proposals
-        #expect(made.map(\.start) == [1080, 1140, 1200])
+        #expect(made.map(\.start) == [1080, 1110, 1140])
     }
 
     @Test(arguments: [("⚠️", "📝"), ("⚠", "📝"), ("", "📝"), ("🚗🔧", "🚗")])
@@ -515,7 +517,7 @@ struct ProposalTests {
         let late = PlannerSnapshot(now: WallTime(day: today, minute: 1220), selected: today, days: [day(today)])
         var maker = ProposalMaker(snapshot: late, load: day)
         let requests = ["Study", "Laundry", "Cook", "Read"].map { AssistantRequest(kind: .addTask, title: $0, minutes: 60) }
-        maker.add(requests, question: "I need to study, do laundry, cook and read tonight", defaultDuration: 30)
+        maker.add(requests, question: "I need to study, do laundry, cook and read tonight", defaultDuration: 60)
         // From 20:30 until bed at 23:00.
         #expect(maker.proposals.map(\.start) == [1230, 1290, 1350])
         #expect(maker.proposals.map(\.duration) == [60, 60, 30])

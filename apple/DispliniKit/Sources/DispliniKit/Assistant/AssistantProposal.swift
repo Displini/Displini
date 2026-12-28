@@ -189,12 +189,10 @@ public struct ProposalMaker {
             || proposals.contains { $0.day == target && Self.isSame($0.title, title) }
         guard !isPlanned || isFixed else { return problems.append(.alreadyPlanned(title)) }
 
-        // A model's guess, so nothing extreme.
-        var duration = request.minutes > 0 ? min(max(request.minutes, 10), 2 * 60) : defaultDuration
-        if spoken.isEveningThing { duration = max(duration, 60) }
+        // The person's own length for new tasks. A small model gives a dentist two hours, so its guess only counts for a
+        // project with steps, and never an extreme one.
+        var duration = request.minutes > 0 && !request.steps.isEmpty ? min(max(request.minutes, 10), 2 * 60) : defaultDuration
         if let spoken = spoken.duration, isOnly { duration = spoken } else if let reminder { duration = reminder.duration }
-        // A model often makes things take hours, and an evening is short.
-        if spoken.part.map({ $0.start >= 17 * 60 }) ?? false, spoken.duration == nil, reminder == nil { duration = min(duration, 60) }
         let notBefore = spoken.part?.start ?? 0
         if !isFixed {
             // A length that the person didn't name can be shorter, but two things at once is no plan.
