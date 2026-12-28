@@ -32,7 +32,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - Add `-showsWelcome` to `-resetData` to start with the welcome screens.
 - Connected calendars come from EventKit, which has every account in the device's settings (iCloud, Google, Outlook), so Displini needs no sign-in of its own. Turning one off hides its events everywhere. A `TaskCalendar` is made in Displini and groups tasks; turning it off hides them on the Calendar tab only.
 - Everything from a connected calendar is on To Do until the person turns off a calendar or a single event there (`ToDoEventsView`). `CalendarStore.entries(on:)` still returns it, so the Calendar tab and the assistant see it.
-- `ReminderStore` reads Apple's Reminders app and only ever changes whether a reminder is done. Giving one a day makes a `PlannerTask` with its `reminderID`, which then stands in for it. `ReminderLink` decides which of the two follows the other.
+- `ReminderStore` reads Apple's Reminders app and only ever changes whether a reminder is done. Giving one a day makes a `PlannerTask` that stands in for it. The `ReminderLink` between the two stays in this device's settings, because the identifier means nothing on another one, and it decides which of the two follows the other.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan
@@ -63,7 +63,7 @@ Turning it on, with a paid Apple Developer account:
 4. In the [CloudKit Console](https://icloud.developer.apple.com), check that no health or mail records are there, then deploy the schema to production. TestFlight and the App Store use production. After that, record types and fields can only be added, never renamed or removed.
 5. Update the privacy text on the App Store page and the website.
 
-Before step 2, move `PlannerTask.reminderID` and `reminderWasDone` to a model in `DispliniSchema.local`. They describe the Reminders app on one device. If they sync, another device can show a reminder twice, or take a finished task for unfinished while its own Reminders app is still behind.
+The link between a task and a reminder in Apple's Reminders app stays on the device (`Setting.reminderLinks`), so another device shows that reminder next to its task. Decide in step 3 what to do about it.
 
 If two devices change the same task while offline, the last change to reach iCloud can win. That includes ticking off two different days of one repeating task.
 
@@ -74,16 +74,20 @@ The screens are in the `frontend-todo` branch.
 | Web app | Here |
 | --- | --- |
 | Timeline, free time, overlap handling, progress through the day | Rebuilt in `Timeline.swift` and `DayView.swift` |
-| Task fields: emoji, color, notes, start, length, alert | Rebuilt in `PlannerTask.swift` |
+| Task fields: emoji, color, notes, start, length, alert | Rebuilt in `PlannerTask.swift`. Missing: more than one alert, and the warning about overlap before saving (the timeline marks overlap afterwards) |
 | Brand colors and logo | Reused |
-| Repeating tasks, checklists, importance, reminders inbox, month calendar | Rebuilt |
+| Repeating tasks, checklists, importance, reminders inbox, month calendar | Rebuilt, with a flag and a filter for what is important |
+| Quick add | Rebuilt as "Saved tasks" in New Task |
 | Google and Microsoft import | Through the accounts on the device, under Calendars |
 | Photos, locations | Later |
-| Sleep, water, medication, cycle, food, sport, journal, work and school trackers | Rebuilt, on the timeline, calendar and alerts |
-| Statistics, features menu, dark mode, week start, confetti, quote, affirmations | Rebuilt |
+| Sleep, water, medication, cycle, food, sport, journal, work and school trackers | Rebuilt, on the timeline, calendar and alerts. Missing: separate classes with a time and room |
+| Statistics, features menu, dark mode, week start, confetti | Rebuilt |
+| Quote and affirmation of the day | Rebuilt and on by default, only on today. Quotes without a sure source are left out |
+| Start up and wind down | Rebuilt, with activities that have their own length, color and note, and a note in the wind down that goes to the journal |
 | Steps | New. Reads the iPhone's own count (Motion & Fitness, which needs no paid account), and steps can be added by hand. The Health app would add steps from an Apple Watch |
 | Accent colors, app icons, defaults for new tasks | New, in Settings. Use `Color.brand`, not `accentColor`. An icon needs an `AppIcon-…` and an `Icon-…` in the asset catalog, a case in `AppIcon`, and its name in the build setting for alternate icons |
 | Calendar week and list views, welcome screens | Rebuilt. The day view is the To Do tab. The welcome screens don't ask for gender, birth date, height or weight, because nothing uses them |
 | Profile, language, time zone, metric or imperial settings | The device decides these, or they need an account |
 | Look: bottom bar with +, bar with times and stripes for missed tasks, day progress, sleep markers | Rebuilt |
 | Demo login, canned AI replies, seeded test tasks | Dropped |
+| AI story, alarm button, temperature unit, task source tags | Not carried over. They had no effect in the web app, or no server behind them |

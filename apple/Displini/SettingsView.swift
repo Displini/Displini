@@ -13,8 +13,8 @@ struct SettingsView: View {
     @AppStorage(Setting.scrollsToNow) private var scrollsToNow = false
     @AppStorage(Setting.confetti) private var confetti = true
     @AppStorage(Setting.haptics) private var haptics = true
-    @AppStorage(Setting.showsQuote) private var showsQuote = false
-    @AppStorage(Setting.showsAffirmation) private var showsAffirmation = false
+    @AppStorage(Setting.showsQuote) private var showsQuote = true
+    @AppStorage(Setting.showsAffirmation) private var showsAffirmation = true
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.showsFood) private var showsFood = false
     @AppStorage(Setting.showsSteps) private var showsSteps = false
@@ -73,7 +73,7 @@ struct SettingsView: View {
                 Toggle("Food", isOn: $showsFood)
                 Toggle("Steps", isOn: $showsSteps)
                 Toggle("Quote of the day", isOn: $showsQuote)
-                Toggle("Daily affirmation", isOn: $showsAffirmation)
+                Toggle("Daily inspiration", isOn: $showsAffirmation)
             }
             Section("Calendar page") {
                 Picker("Week starts on", selection: $firstWeekday) {

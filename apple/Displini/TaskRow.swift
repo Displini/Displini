@@ -62,6 +62,14 @@ struct TaskRow: View {
             if let onMoveToToday, !isDone {
                 Button("Move to Today", systemImage: "calendar.badge.plus", action: onMoveToToday)
             }
+            Button(
+                task.isImportant ? "Remove Flag" : "Flag as Important",
+                systemImage: task.isImportant ? "flag.slash" : "flag"
+            ) {
+                Haptics.play(.selection)
+                withAnimation(.feedback) { task.isImportant.toggle() }
+                context.saveNow()
+            }
             Button("Edit", systemImage: "pencil") { editor = .edit(task, day: day) }
             Button("Delete", systemImage: "trash", role: .destructive) {
                 if task.repeatRule == nil { context.remove(task) } else { confirmsDelete = true }

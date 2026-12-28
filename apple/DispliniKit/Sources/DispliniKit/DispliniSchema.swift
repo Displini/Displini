@@ -48,8 +48,6 @@ extension PlannerTask: StoredModel {
         copy.durationMinutes = durationMinutes
         copy.alertMinutesBefore = alertMinutesBefore
         copy.calendarID = calendarID
-        copy.reminderID = reminderID
-        copy.reminderWasDone = reminderWasDone
         copy.createdAt = createdAt
         copy.completedAt = completedAt
         copy.repeatRaw = repeatRaw

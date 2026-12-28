@@ -213,14 +213,107 @@ final class PlannerUITests: XCTestCase {
         capture("33-sleep-schedules")
         closeFeature(in: app)
         // The new schedule is for the weekend, so only a weekday surely has the routines.
-        let day = nextWeekday()
-        openTab("Calendar", in: app)
-        let cell = app.buttons[day.formatted(date: .complete, time: .omitted)].firstMatch
-        if !cell.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
-        tapWhenStill(cell)
+        select(nextWeekday(), in: app)
         openTab("To Do", in: app)
         XCTAssertTrue(app.buttons["Mark Start up as done"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Mark Wind down as done"].firstMatch.exists)
+    }
+
+    func testCalendarSearchOpensTheDay() {
+        let app = launchEmpty()
+        addTask("Dentist", in: app)
+        openTab("Calendar", in: app)
+        tapWhenStill(app.buttons["searchCalendar"].firstMatch)
+        let field = app.textFields["calendarSearch"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("dent")
+        let result = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dentist' AND label CONTAINS 'Today'")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        capture("51-calendar-search")
+        tapWhenStill(result)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    }
+
+    func testOverlapIsShownBeforeSaving() {
+        let app = launchEmpty()
+        // On tomorrow, so that the end of today doesn't matter.
+        select(Calendar.current.date(byAdding: .day, value: 1, to: Date())!, in: app)
+        openTab("To Do", in: app)
+        addTask("Dentist", in: app)
+        addTask("Lunch", in: app)
+        openEditor(of: "Dentist", in: app)
+        let overlap = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Overlaps with Lunch'")).firstMatch
+        XCTAssertFalse(overlap.exists, "New tasks go to free time")
+        let longer = app.buttons["45m"].firstMatch
+        scroll(to: longer, in: app)
+        tapWhenStill(longer)
+        XCTAssertTrue(overlap.waitForExistence(timeout: 5))
+        capture("52-overlap")
+    }
+
+    func testDailyTextsAreThereAndCanBeShortened() {
+        let app = launchEmpty()
+        let texts = app.buttons["dailyText"].firstMatch
+        XCTAssertTrue(texts.waitForExistence(timeout: 5))
+        capture("46-daily-texts")
+        let height = texts.frame.height
+        tapWhenStill(texts)
+        let isShorter = expectation(for: NSPredicate { _, _ in
+            MainActor.assumeIsolated { texts.frame.height < height }
+        }, evaluatedWith: nil)
+        wait(for: [isShorter], timeout: 5)
+        capture("47-daily-texts-short")
+    }
+
+    func testWindDownNoteIsKeptInTheJournal() {
+        let app = launchEmpty()
+        openFeature("sleep", in: app)
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Wind down'")).firstMatch
+        scroll(to: picker, in: app)
+        tapWhenStill(picker)
+        tapWhenStill(app.buttons["30m"].firstMatch)
+        closeFeature(in: app)
+        let write = app.buttons["windDownNote"].firstMatch
+        scroll(to: write, in: app)
+        tapWhenStill(write)
+        let text = app.descendants(matching: .any).matching(identifier: "journalText").firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.tap()
+        text.typeText("A calm day")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS 'A calm day'")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        capture("48-wind-down-note")
+        // The earlier ones are in the journal.
+        let all = app.buttons["All notes"].firstMatch
+        scroll(to: all, in: app)
+        tapWhenStill(all)
+        XCTAssertTrue(app.navigationBars["Journal"].waitForExistence(timeout: 5))
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+    }
+
+    func testWindDownActivityShowsOnTheDay() {
+        let app = launchEmpty()
+        openFeature("sleep", in: app)
+        let add = app.buttons["addActivity-windDown"].firstMatch
+        scroll(to: add, in: app)
+        tapWhenStill(add)
+        let name = app.textFields["activityName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Read a book")
+        capture("49-activity")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Read a book"].firstMatch.waitForExistence(timeout: 5)
+            || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Read a book'")).firstMatch.exists)
+        closeFeature(in: app)
+        let mark = app.buttons["Mark Read a book as done"].firstMatch
+        scroll(to: mark, in: app)
+        tapWhenStill(mark)
+        XCTAssertTrue(app.buttons["Mark Read a book as not done"].firstMatch.waitForExistence(timeout: 5))
+        capture("50-activity-on-the-day")
     }
 
     func testWakeUpIconCanBeChanged() {
@@ -246,6 +339,13 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(changed.waitForExistence(timeout: 5))
     }
 
+    private func select(_ day: Date, in app: XCUIApplication) {
+        openTab("Calendar", in: app)
+        let cell = app.buttons[day.formatted(date: .complete, time: .omitted)].firstMatch
+        if !cell.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        tapWhenStill(cell)
+    }
+
     private func nextWeekday() -> Date {
         (0..<7).lazy.map { Calendar.current.date(byAdding: .day, value: $0, to: Date())! }
             .first { !Calendar.current.isDateInWeekend($0) }!
@@ -258,8 +358,13 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("Call the bank\n")
+<<<<<<< HEAD
         // Tomorrow always has room. Today has none left late in the evening.
         selectTomorrow(in: app)
+=======
+        // Late in the evening, today has no room left before bedtime.
+        select(Calendar.current.date(byAdding: .day, value: 1, to: Date())!, in: app)
+>>>>>>> origin/claude/project-thread-hqigay
         openTab("AI", in: app)
         tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
         let add = app.buttons["Add Call the bank"].firstMatch
@@ -455,6 +560,7 @@ final class PlannerUITests: XCTestCase {
     }
     #endif
 
+<<<<<<< HEAD
     /// Signs in to the sample mail server inside the app, so no real account is needed.
     func testEventsFromEmailAreOnlyAddedWhenAsked() {
         let app = launchEmpty(arguments: ["-sampleMail"])
@@ -505,6 +611,83 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(task.exists)
         XCTAssertFalse(app.buttons["Mark Bistro Example as done"].exists)
         capture("18-email-event-in-calendar")
+=======
+    #if os(iOS)
+    func testDaysTurnLikeAWheelAndTheTabGoesBackToToday() throws {
+        let app = launchEmpty()
+        let today = app.buttons[Date().formatted(date: .complete, time: .omitted)].firstMatch
+        // An iPad shows a month instead.
+        try XCTSkipUnless(app.buttons["Next week"].firstMatch.exists, "This screen has no row of days")
+        XCTAssertTrue(today.isSelected)
+        XCTAssertTrue((today.value as? String ?? "").contains("Today"))
+        let title = app.descendants(matching: .any)["dayTitle"].firstMatch
+        let start = title.label
+        today.swipeLeft()
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected, "The swipe opened another tab")
+        let moved = expectation(for: NSPredicate(format: "label != %@", start), evaluatedWith: title)
+        wait(for: [moved], timeout: 5)
+        XCTAssertFalse(app.buttons["Today"].exists)
+        capture("53-other-day")
+        app.buttons["To Do"].firstMatch.tap()
+        let returned = expectation(for: NSPredicate(format: "label == %@", start), evaluatedWith: title)
+        wait(for: [returned], timeout: 5)
+        XCTAssertTrue(today.waitForExistence(timeout: 5))
+        XCTAssertTrue(today.isSelected)
+        app.buttons["Next week"].firstMatch.tap()
+        let nextWeek = Calendar.current.date(byAdding: .day, value: 7, to: Date())!
+        let day = app.buttons[nextWeek.formatted(date: .complete, time: .omitted)].firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        XCTAssertTrue(day.isSelected)
+    }
+    #endif
+
+    func testAddButtonFollowsThePage() {
+        let app = launchEmpty()
+        let add = app.buttons["addButton"].firstMatch
+        XCTAssertEqual(add.label, "Add task")
+        openTab("Calendar", in: app)
+        XCTAssertEqual(add.label, "Add event")
+        add.tap()
+        XCTAssertTrue(app.navigationBars["New Event"].waitForExistence(timeout: 5))
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Concert")
+        capture("54-new-event")
+        app.buttons["Save"].firstMatch.tap()
+        let event = app.buttons["Mark Concert as done"].firstMatch
+        _ = event.waitForExistence(timeout: 5)
+        scroll(to: event, in: app)
+        XCTAssertTrue(event.exists)
+        openTab("Reminders", in: app)
+        XCTAssertEqual(add.label, "Add reminder")
+        add.tap()
+        XCTAssertTrue(app.navigationBars["New Reminder"].waitForExistence(timeout: 5))
+    }
+
+    func testImportantRemindersCanBeFiltered() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Buy milk\n")
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
+        app.buttons["flagNewReminder"].firstMatch.tap()
+        field.tap()
+        field.typeText("Pay rent\n")
+        XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["flagNewReminder"].firstMatch.isSelected)
+        capture("55-reminders-flag")
+
+        tapWhenStill(app.buttons["filter-important"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Pay rent as done"].exists)
+        capture("56-reminders-important")
+        tapWhenStill(app.buttons["filter-other"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].exists)
+>>>>>>> origin/claude/project-thread-hqigay
     }
 
     func testCalendarShowsAWeekAndAList() {
