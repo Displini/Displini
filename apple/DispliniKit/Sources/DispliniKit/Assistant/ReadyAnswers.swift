@@ -99,6 +99,33 @@ public struct ReadyAnswers {
         return ([title] + open.map(line)).joined(separator: "\n")
     }
 
+    /// A short answer to a greeting or thanks, or nil when it is something else.
+    public static func smallTalk(_ text: String) -> String? {
+        switch ProposalMaker.plain(text) {
+        case "ok", "okay": "Okay!"
+        case "oke": "Oké!"
+        case "thanks", "thank you", "thanks a lot", "thank you so much", "thx": "You're welcome!"
+        case "bedankt", "dank je", "dankjewel", "dank je wel", "dankje", "bedankt he": "Graag gedaan!"
+        case "good night", "goodnight": "Good night, sleep well!"
+        case "welterusten", "goedenacht", "slaap lekker", "goede nacht": "Welterusten, slaap lekker!"
+        case "good morning": "Good morning! What do you want to do today?"
+        case "goedemorgen", "goede morgen": "Goedemorgen! Wat wil je vandaag doen?"
+        default: nil
+        }
+    }
+
+    /// What is going on now or comes first after it.
+    public func next(in snapshot: PlannerSnapshot) -> String {
+        for day in snapshot.days where day.day >= now.day {
+            let ahead = day.entries.filter { entry in
+                !entry.isDone && entry.source != .tracker && (entry.span.map { day.day > now.day || $0.end > now.minute } ?? false)
+            }
+            guard let first = ahead.first else { continue }
+            return "\(name(day.day)):\n" + ahead.filter { $0.start == first.start }.map(line).joined(separator: "\n")
+        }
+        return isDutch ? "Er staat de komende dagen niets gepland." : "Nothing is planned for the coming days."
+    }
+
     /// What was not finished on earlier days.
     public func missed(in snapshot: PlannerSnapshot) -> String {
         guard !snapshot.missed.isEmpty else {

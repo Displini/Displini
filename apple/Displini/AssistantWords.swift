@@ -18,7 +18,12 @@ enum AssistantWords {
         }
     }
 
-    static func planDay(isEmpty: Bool, _ isDutch: Bool) -> String {
+    static func planDay(isEmpty: Bool, isTomorrow: Bool, _ isDutch: Bool) -> String {
+        if isTomorrow, !isEmpty {
+            return isDutch
+                ? "Vandaag is er geen ruimte meer. Dit staat nog open en past morgen in je vrije tijd."
+                : "Today has no room left. This is still open and fits into your free time tomorrow."
+        }
         if isEmpty {
             return isDutch
                 ? "Je hebt geen open herinneringen of gemiste taken die nog passen. Vertel me wat je wilt doen, dan zoek ik er tijd voor."

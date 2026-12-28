@@ -70,6 +70,7 @@ final class Assistant {
             switch reply {
             case .text(let text): show(text)
             case .left: show((spokenDays.isEmpty ? [day] : spokenDays).map { ready.left(on: planner.day($0)) }.joined(separator: "\n\n"))
+            case .next: show(ready.next(in: snapshot))
             case .missed: show(ready.missed(in: snapshot))
             case .wasDone: show(ready.wasDone(question, in: snapshot) ?? AssistantWords.explain(.nothing, isDutch))
             case .quietestDay, .busiestDay:
@@ -87,8 +88,10 @@ final class Assistant {
                 for index in messages.indices { messages[index].proposals.removeAll(where: pending.contains) }
                 show(isDutch ? "Oké, ik laat het zo." : "Okay, I'll leave it as it is.")
             case .planDay:
-                maker.plan(snapshot.missed + snapshot.reminders, on: max(day, snapshot.now.day), limit: 6)
-                show(AssistantWords.planDay(isEmpty: maker.proposals.isEmpty, isDutch), maker.proposals)
+                let planned = maker.planSoon(snapshot.missed + snapshot.reminders, on: day, limit: 6)
+                show(AssistantWords.planDay(
+                    isEmpty: maker.proposals.isEmpty, isTomorrow: planned != max(day, snapshot.now.day), isDutch
+                ), maker.proposals)
             case .review: show(Self.review(planner, isDutch: isDutch))
             case .tracker: show(ready.tracker(question, planner.week, amount: Self.water))
             case .priorities: show(ready.priorities(in: snapshot))
@@ -165,8 +168,10 @@ final class Assistant {
         let planner = AssistantSnapshot(calendar: calendar, context: context)
         messages.append(ChatMessage(isFromPerson: true, text: String(localized: "Help me plan my day")))
         var maker = ProposalMaker(snapshot: planner.read(question: "", selected: day)) { planner.day($0) }
-        maker.plan(planner.missed + planner.reminders, on: max(day, planner.now.day), limit: 6)
-        answer(AssistantWords.planDay(isEmpty: maker.proposals.isEmpty, false), maker.proposals)
+        let planned = maker.planSoon(planner.missed + planner.reminders, on: day, limit: 6)
+        answer(AssistantWords.planDay(
+            isEmpty: maker.proposals.isEmpty, isTomorrow: planned != max(day, planner.now.day), false
+        ), maker.proposals)
     }
 
     /// Puts open reminders into the day's free time.
@@ -195,8 +200,10 @@ final class Assistant {
     ) {
         messages.append(ChatMessage(isFromPerson: true, text: question))
         var maker = ProposalMaker(snapshot: planner.read(question: "", selected: day)) { planner.day($0) }
-        maker.plan(entries, on: day, limit: 5)
-        answer(entries.isEmpty ? none : maker.proposals.isEmpty ? full : some, maker.proposals)
+        let planned = maker.planSoon(entries, on: day, limit: 5)
+        let fits = planned == max(day, planner.now.day)
+            ? some : String(localized: "Today has no room left, but tomorrow does. It fits like this.")
+        answer(entries.isEmpty ? none : maker.proposals.isEmpty ? full : fits, maker.proposals)
     }
 
     func tellWhatIsLeft(calendar: CalendarStore, context: ModelContext) {
