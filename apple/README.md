@@ -32,7 +32,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - Searching a place sends the typed text to Apple Maps. Nothing asks where the person is.
 - Widgets never open the task database. `WidgetUpdates.write` makes a small summary in an app group after each save, and what someone ticks off waits there until the app opens. An alert for that task can therefore still go off.
 - Anyone can see a home screen, so the Today widget only counts medication and leaves out the cycle. Both have a widget of their own, which someone adds on purpose. `WidgetUpdates` decides this.
-- Because the app has an app group, SwiftData would by itself open a new and empty database there. `makeContainer` therefore names the place of the database.
+- Because the app has an app group, SwiftData would by itself open a new and empty database there. `PlannerStore` therefore names the place of the database.
 - Give feedback through `Haptics.play`, which follows the setting.
 - Email is read over IMAP, straight from the device to the mail server, with an app password from the keychain. The inbox is opened read-only. Nothing from an email reaches a day until the person taps Add, and a date found by the language model counts only if the email itself contains it (`DateMentions`). Without the model, `AppointmentFinder` finds appointments by rules.
 - `-sampleMail` is a launch argument that replaces every mail server with a sample one. Sign in as `sample@example.com` with the password `sample`. It exists only in debug builds.
@@ -61,10 +61,28 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 5. **Trackers**: work, school, cycle, medication, water, food, sport, sleep and journal, with statistics and settings. Built.
 6. **Events from email**: suggests appointments, reservations, tickets and online meetings (Teams, Zoom, Google Meet, Webex) from Gmail, iCloud, Yahoo, Ziggo, KPN and other IMAP inboxes. Built. Outlook signs in on Microsoft's own page and is read with Microsoft Graph (`Mail.Read` only). Its button shows once the app's registration number is in `MicrosoftAccount.clientID`.
 7. **Widgets**: Today, Reminders, Calendar and AI for the tabs, and Water, Food, Medication, Cycle and Journal for the trackers. Steps has none, because the app only reads them while it is open. Built.
-8. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
+8. **Sync**: the same tasks on every device through iCloud. Written and off, because it needs a paid Apple Developer account. See below.
 9. **Apple Watch**: tasks of today and tomorrow, and ticking them off. It gets them from the iPhone, without iCloud. Built, not tried on a real watch yet.
 10. **TestFlight and the App Store.** Needs the same paid account.
 11. **Web**.
+
+## Sync
+
+`DispliniSchema` says what syncs and what never leaves the device. Health information never does: Apple's App Review Guidelines (5.1.3) don't allow it in iCloud. The mail password stays in the device's keychain, and settings stay with the device.
+
+Without sync, everything is in `default.store`. Sync needs two files, so on the first launch with sync on `PlannerStore` copies everything to `Synced.store` and `Local.store`, and leaves `default.store` as it was. A new model goes in `DispliniSchema.synced` or `.local`, and a new property in its `copyForMove()`. The tests fail when one is forgotten. `-splitStore` is a launch argument for debug builds that uses the two files without iCloud, apart from the usual data.
+
+Turning it on, with a paid Apple Developer account:
+
+1. In Xcode, under **Displini target > Signing & Capabilities**, choose the paid team. Add **iCloud** with **CloudKit** and the container `iCloud.com.displini.app`, and **Background Modes** with **Remote notifications**. Xcode adds Push Notifications along with CloudKit.
+2. Set `CloudSync.container` to `"iCloud.com.displini.app"`. Never do this without step 1, because the app would crash.
+3. Run the app on two devices with the same iCloud account. Check adding, changing, finishing and deleting a task, both online and after being offline. Also check signing out of iCloud and back in, and that alerts follow a change from the other device.
+4. In the [CloudKit Console](https://icloud.developer.apple.com), check that no health or mail records are there, then deploy the schema to production. TestFlight and the App Store use production. After that, record types and fields can only be added, never renamed or removed.
+5. Update the privacy text on the App Store page and the website.
+
+The link between a task and a reminder in Apple's Reminders app stays on the device (`Setting.reminderLinks`), so another device shows that reminder next to its task. Decide in step 3 what to do about it.
+
+If two devices change the same task while offline, the last change to reach iCloud can win. That includes ticking off two different days of one repeating task.
 
 ## What carries over from the web app
 

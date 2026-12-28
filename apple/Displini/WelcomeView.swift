@@ -169,7 +169,7 @@ private struct WelcomeHello: View {
                 InfoPoint("checkmark.square", "Plan your day", "See your tasks and your free time on one timeline.")
                 InfoPoint("bell", "Don't forget anything", "Write it down now, and give it a day later.")
                 InfoPoint("heart", "Look after yourself", "Track water, sleep, medication, sport and more in the menu.")
-                InfoPoint("lock", "Private", "What you enter stays on your own devices.")
+                InfoPoint("lock", "Private", CloudSync.isOn ? "Your tasks are kept on your devices and in your own iCloud." : "What you enter stays on your own devices.")
                 Text("First a few questions about what you use. Skip what isn't for you. Then you see how each tab works.")
                     .font(.subheadline)
                     .foregroundStyle(Color.muted)

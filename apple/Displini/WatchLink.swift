@@ -1,4 +1,5 @@
 #if os(iOS)
+import CoreData
 import DispliniKit
 import EventKit
 import SwiftData
@@ -32,7 +33,12 @@ final class WatchLink: NSObject {
         WCSession.default.activate()
 
         let center = NotificationCenter.default
-        for name in [ModelContext.didSave, .EKEventStoreChanged, UIApplication.didBecomeActiveNotification] {
+        // Changes from iCloud don't come from a save in this app.
+        let names = [
+            ModelContext.didSave, .EKEventStoreChanged, UIApplication.didBecomeActiveNotification,
+            NSPersistentCloudKitContainer.eventChangedNotification,
+        ]
+        for name in names {
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.planChanged() }
             }

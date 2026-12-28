@@ -14,18 +14,26 @@ struct PrivacyView: View {
                 Text("In short")
             }
             Section("What Displini stores") {
-                Text("Your tasks, reminders, calendars, schedules and settings.")
+                Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks. We take out of a photo where it was taken.")
+                Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password is in the keychain of your device.")
                 Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your age, sex, height and weight for the goal calculator. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
                 Text("If you make backups of your device, for example with iCloud, your Displini data is part of them.")
             }
             Section("What leaves your device") {
-                Text("Only when you look up a barcode. Its number goes to Open Food Facts, a French non-profit, which can also see your IP address. Nothing else you entered is sent.")
+                Text("Only what is listed here, and only when you use it. Whoever receives it can also see your IP address.")
+                Text("When you look up a barcode, its number goes to Open Food Facts, a French non-profit.")
                 Link("Privacy at Open Food Facts", destination: URL(string: "https://world.openfoodfacts.org/privacy")!)
+                Text("When you search for a place, the words you type go to Apple Maps, and so does the place when its map is shown. Displini doesn't ask where you are.")
+                Text("When you connect an email account, your device signs in at your own email provider and reads new mail there. It never sends, changes or deletes an email, and nothing from your email goes to us.")
+                #if os(iOS)
+                Text("If you install Displini on your Apple Watch, your plan for seven days goes from your iPhone to your watch, with the names of medication but without your cycle.")
+                #endif
                 Text("If you share app analytics with developers in your device's settings, Apple sends us crash reports and usage numbers that don't say who you are.")
                 Text("If you email us, we use your address and message only to help you.")
             }
             Section("The AI assistant") {
                 Text("You talk to a computer, not to a person, and it can be wrong. It runs on your device with Apple Intelligence. It uses your question and what is planned on your days, but never your medication or cycle. It doesn't change your plan until you tap Add.")
+                Text("It also reads the emails of an account you connect, to find events. You decide which ones to add.")
             }
             Section("What Displini asks for") {
                 Text("Each of these is your choice, and the rest of the app works without it. You can change it in your device's settings.")
@@ -34,9 +42,14 @@ struct PrivacyView: View {
                 permission("Reminders", "To show them, and to tick them off when you do.")
                 #if os(iOS)
                 permission("Motion & Fitness", "To count your steps.")
-                permission("Camera", "To scan a barcode. No picture is saved.")
+                permission("Camera", "To scan a barcode, which saves no picture, and to take a photo for a task.")
                 #endif
             }
+            #if os(iOS)
+            Section("Widgets") {
+                Text("Anyone who sees your screen can read a widget. The Today widget only counts your medication and leaves out your cycle. Both have a widget of their own, which shows more.")
+            }
+            #endif
             Section("Your choices and rights") {
                 Text("See and correct everything in the app. Take a copy with Export My Data in Settings. Delete it with Delete All Data. We keep nothing, so what you delete is gone, except from your own backups and exported files.")
                 Text("Deleting the app also deletes its data on that device.")

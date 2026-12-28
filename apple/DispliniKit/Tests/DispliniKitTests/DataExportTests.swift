@@ -13,6 +13,10 @@ struct DataExportTests {
             Medication(firstDay: day), WeeklyBlock(kind: .work, firstDay: day), SleepSchedule(),
             JournalEntry(day: day, minute: 600), CycleDay(day: day), Meal(name: "Soup", kind: .lunch, day: day),
             SavedFood(name: "Bread"), WaterDrink(ml: 250, day: day), StepDay(day: day), SavedTask(title: "Shopping"),
+            TaskPhoto(taskID: UUID(), position: 0, data: Data([1])), MailAccount(address: "a@example.com", host: "example.com"),
+            EventSuggestion(
+                MailEvent(title: "Dentist", emoji: "🦷", day: day, startMinute: 600), accountID: UUID(), sender: "a", subject: "b"
+            ),
         ]
     }
 

@@ -86,7 +86,9 @@ struct AssistantView: View {
     private var status: LocalizedStringKey {
         switch assistant.availability {
         case .ready:
-            "Ask about your week, or tell me what to plan, move or finish. Everything stays on this device."
+            CloudSync.isOn
+                ? "Ask about your week, or tell me what to plan, move or finish. I work on this device, without a server."
+                : "Ask about your week, or tell me what to plan, move or finish. Everything stays on this device."
         case .needsAppleIntelligence:
             "Type what you want to plan. Turn on Apple Intelligence in Settings to ask me anything."
         case .downloading:

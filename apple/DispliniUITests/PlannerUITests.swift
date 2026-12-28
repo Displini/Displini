@@ -1103,9 +1103,8 @@ final class PlannerUITests: XCTestCase {
         _ = link.waitForExistence(timeout: 2)
         if name == "work" { capture("9-features") }
         scroll(to: link, in: app)
-        XCTAssertTrue(link.exists)
-        link.tap()
-        XCTAssertTrue(link.waitForNonExistence(timeout: 5))
+        tapWhenStill(link)
+        XCTAssertTrue(link.waitForNonExistence(timeout: 5), "\(name) did not open")
     }
 
     /// Goes back to the menu, then closes it.
@@ -1173,7 +1172,9 @@ final class PlannerUITests: XCTestCase {
     }
 
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<7 where !(element.exists && element.isHittable) { app.swipeUp() }
+        // A row that is cut off by the bottom edge counts as hittable, but a tap on its middle misses it.
+        let edge = app.frame.maxY - 40
+        for _ in 0..<7 where !(element.exists && element.isHittable && element.frame.midY < edge) { app.swipeUp() }
     }
 
     private func addTask(_ title: String, in app: XCUIApplication, fillIn: () -> Void = {}) {

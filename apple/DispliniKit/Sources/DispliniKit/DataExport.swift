@@ -61,6 +61,8 @@ extension PlannerTask: Exportable {
             "extraAlerts": extraAlerts, "createdAt": createdAt, "completedAt": completedAt, "repeatRaw": repeatRaw,
             "repeatWeekdays": repeatWeekdays, "repeatEndString": repeatEndString, "completedDays": completedDays,
             "skippedDays": skippedDays, "checklist": checklist, "checkedItems": checkedItems,
+            "placeName": placeName, "placeAddress": placeAddress, "placeLatitude": placeLatitude,
+            "placeLongitude": placeLongitude,
         ]
     }
 }
@@ -167,6 +169,38 @@ extension SavedTask: Exportable {
             "id": id, "title": title, "emoji": emoji, "colorHex": colorHex, "notes": notes,
             "isImportant": isImportant, "durationMinutes": durationMinutes, "alertMinutesBefore": alertMinutesBefore,
             "checklist": checklist, "createdAt": createdAt,
+            "placeName": placeName, "placeAddress": placeAddress, "placeLatitude": placeLatitude,
+            "placeLongitude": placeLongitude,
+        ]
+    }
+}
+
+extension TaskPhoto: Exportable {
+    /// The photo itself becomes Base64 text.
+    public var exported: [String: (any Encodable)?] {
+        [
+            "id": id, "taskID": taskID, "position": position, "createdAt": createdAt, "data": data,
+        ]
+    }
+}
+
+extension MailAccount: Exportable {
+    public var exported: [String: (any Encodable)?] {
+        [
+            "id": id, "address": address, "host": host, "lastMessageID": lastMessageID,
+            "inboxValidity": inboxValidity, "lastChecked": lastChecked, "usedModel": usedModel, "createdAt": createdAt,
+        ]
+    }
+}
+
+extension EventSuggestion: Exportable {
+    public var exported: [String: (any Encodable)?] {
+        [
+            "id": id, "accountID": accountID, "title": title, "emoji": emoji, "dayString": dayString,
+            "startMinute": startMinute, "durationMinutes": durationMinutes, "location": location,
+            "invitationID": invitationID, "callLink": callLink, "repeatRaw": repeatRaw,
+            "repeatEndString": repeatEndString, "sender": sender, "subject": subject, "stateRaw": stateRaw,
+            "createdAt": createdAt,
         ]
     }
 }
