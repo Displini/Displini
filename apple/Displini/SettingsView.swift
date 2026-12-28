@@ -83,6 +83,7 @@ struct SettingsView: View {
                 Toggle("Show my tasks", isOn: $showsTasks)
                 Toggle("Show my trackers", isOn: $showsTrackers)
                 NavigationLink("Calendars") { CalendarsView() }
+                NavigationLink("Reminders app") { ReminderListsView() }
             }
             Section("Feedback") {
                 Toggle("Confetti when everything is done", isOn: $confetti)
@@ -168,6 +169,7 @@ struct SettingsView: View {
             Haptics.play(.warning)
             Setting.resetAll()
             calendar.refresh()
+            ReminderStore.shared.refresh()
             assistant.clear()
             Notifications.removeDelivered()
             Notifications.reschedule(from: context)

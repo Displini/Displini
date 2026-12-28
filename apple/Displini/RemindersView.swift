@@ -47,11 +47,21 @@ struct RemindersView: View {
             .filter { $0.dayString >= selection.today.string }
             .sorted { ($0.dayString, $0.startMinute ?? -1) < ($1.dayString, $1.startMinute ?? -1) }
 
+        let fromApp = ReminderStore.shared.shown.filter {
+            switch importance {
+            case .all: true
+            case .important: $0.isImportant
+            case .other: !$0.isImportant
+            }
+        }
+        let fromAppLater = fromApp.filter { $0.day.map { $0 >= selection.today } ?? false }
+        let fromAppNow = fromApp.filter { $0.day.map { $0 < selection.today } ?? true }
+
         NavigationStack {
             VStack(spacing: 0) {
                 Picker("Reminders", selection: $page) {
-                    Text("To schedule (\(open.count + missed.count))").tag(Page.toSchedule)
-                    Text("Scheduled (\(scheduled.count))").tag(Page.scheduled)
+                    Text("To schedule (\(open.count + missed.count + openCount(fromAppNow)))").tag(Page.toSchedule)
+                    Text("Scheduled (\(scheduled.count + openCount(fromAppLater)))").tag(Page.scheduled)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -65,8 +75,14 @@ struct RemindersView: View {
 
                 CardList {
                     switch page {
-                    case .toSchedule: toSchedule(open: open, missed: missed, done: done)
-                    case .scheduled: self.scheduled(scheduled)
+                    case .toSchedule:
+                        toSchedule(open: open, missed: missed, done: done)
+                        DeviceReminders(
+                            reminders: fromAppNow, today: selection.today, offersToConnect: true, editor: $editor
+                        )
+                    case .scheduled:
+                        self.scheduled(scheduled)
+                        DeviceReminders(reminders: fromAppLater, today: selection.today, editor: $editor)
                     }
                 }
                 .scrollDismissesKeyboard(.immediately)
@@ -88,6 +104,9 @@ struct RemindersView: View {
             }
         }
     }
+
+    /// Those that were just ticked off stay on screen for a while.
+    private func openCount(_ reminders: [DeviceReminder]) -> Int { reminders.count { !$0.isDone } }
 
     private var filterMenu: some View {
         Menu {

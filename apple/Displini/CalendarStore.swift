@@ -5,7 +5,11 @@ import SwiftUI
 /// An event from the person's own calendars, on one day.
 struct CalendarEntry: Identifiable {
     let id: String
+    /// The same on each day of an event that takes several.
+    let eventKey: String
+    let startDate: Date
     let title: String
+    let calendarID: String
     let calendarName: String
     let color: Color
     let isAllDay: Bool
@@ -40,6 +44,10 @@ final class CalendarStore {
     private(set) var access = Access.notAsked
     /// Identifiers of the calendars that are turned off.
     private var hidden: Set<String> = []
+    /// Shown on the Calendar tab, but not on To Do.
+    private var calendarsOffToDo: Set<String> = []
+    /// Single events that are not on To Do, with when each one starts, in seconds since 1970.
+    private var eventsOffToDo: [String: Double] = [:]
     /// Changes when events do, so views that read events are redrawn.
     private var revision = 0
     @ObservationIgnored private let store = EKEventStore()
@@ -53,6 +61,8 @@ final class CalendarStore {
         default: .refused
         }
         hidden = Set(UserDefaults.standard.stringArray(forKey: Setting.hiddenCalendars) ?? [])
+        calendarsOffToDo = Set(UserDefaults.standard.stringArray(forKey: Setting.calendarsOffToDo) ?? [])
+        eventsOffToDo = UserDefaults.standard.dictionary(forKey: Setting.eventsOffToDo) as? [String: Double] ?? [:]
         revision += 1
     }
 
@@ -86,6 +96,30 @@ final class CalendarStore {
         UserDefaults.standard.set(hidden.sorted(), forKey: Setting.hiddenCalendars)
     }
 
+    /// Everything is on To Do until the person takes it off.
+    func isOnToDo(_ calendar: CalendarAccount.Item) -> Bool { !calendarsOffToDo.contains(calendar.id) }
+
+    func setOnToDo(_ shown: Bool, _ calendar: CalendarAccount.Item) {
+        if shown { calendarsOffToDo.remove(calendar.id) } else { calendarsOffToDo.insert(calendar.id) }
+        UserDefaults.standard.set(calendarsOffToDo.sorted(), forKey: Setting.calendarsOffToDo)
+    }
+
+    /// Whether its whole calendar is off To Do.
+    func isCalendarOffToDo(_ entry: CalendarEntry) -> Bool { calendarsOffToDo.contains(entry.calendarID) }
+
+    func isOnToDo(_ entry: CalendarEntry) -> Bool {
+        !calendarsOffToDo.contains(entry.calendarID) && eventsOffToDo[entry.eventKey] == nil
+    }
+
+    /// Only this event. A calendar that is off keeps all of its events off.
+    func setOnToDo(_ shown: Bool, _ entry: CalendarEntry) {
+        eventsOffToDo[entry.eventKey] = shown ? nil : entry.startDate.timeIntervalSince1970
+        // Otherwise the list grows for as long as the app is used.
+        let oldest = Date.now.addingTimeInterval(-365 * 24 * 60 * 60).timeIntervalSince1970
+        eventsOffToDo = eventsOffToDo.filter { $0.value > oldest }
+        UserDefaults.standard.set(eventsOffToDo, forKey: Setting.eventsOffToDo)
+    }
+
     func connect() {
         store.requestFullAccessToEvents { @Sendable _, _ in
             Task { @MainActor in self.refresh() }
@@ -113,10 +147,14 @@ final class CalendarStore {
             let firstDay = DayKey(start)
             // An event that ends at midnight does not belong to the next day.
             let lastDay = max(firstDay, DayKey(end.addingTimeInterval(-1)))
+            let key = "event-\(event.eventIdentifier ?? event.title ?? "")-\(start.timeIntervalSince1970)"
             for day in days where day >= firstDay && day <= lastDay {
                 result[day, default: []].append(CalendarEntry(
-                    id: "event-\(event.eventIdentifier ?? event.title ?? "")-\(start.timeIntervalSince1970)-\(day.string)",
+                    id: "\(key)-\(day.string)",
+                    eventKey: key,
+                    startDate: start,
                     title: event.title ?? String(localized: "Untitled event"),
+                    calendarID: event.calendar?.calendarIdentifier ?? "",
                     calendarName: event.calendar?.title ?? "",
                     color: event.calendar?.cgColor.map { Color(cgColor: $0) } ?? .gray,
                     isAllDay: event.isAllDay,
