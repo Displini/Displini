@@ -202,7 +202,7 @@ struct MealEditor: View {
                 } label: {
                     Text(verbatim: count < 1 ? "½×" : "\(Int(count))×").frame(maxWidth: .infinity)
                 }
-                .accessibilityLabel(count < 1 ? Text("Half a portion") : Text("\(Int(count)) portions"))
+                .accessibilityLabel(count < 1 ? "Half a portion" : count == 1 ? "1 portion" : "\(Int(count)) portions")
             }
         }
         .buttonStyle(.quiet)

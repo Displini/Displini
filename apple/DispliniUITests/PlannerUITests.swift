@@ -580,7 +580,7 @@ final class PlannerUITests: XCTestCase {
         let double = app.buttons["2 portions"].firstMatch
         XCTAssertTrue(double.waitForExistence(timeout: 5))
         double.tap()
-        XCTAssertTrue(app.staticTexts["214 kcal"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Calories, 214 kcal"].firstMatch.waitForExistence(timeout: 5))
         capture("food-amount")
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
