@@ -579,16 +579,7 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(value.contains("Today"), "Today is not marked, its value is '\(value)'")
         let title = app.descendants(matching: .any)["dayTitle"].firstMatch
         let start = title.label
-        func report(_ step: String) {
-            print("WHEEL \(step): title '\(title.label)', today at \(today.exists ? today.frame : .zero)")
-        }
-        report("before")
         today.swipeLeft()
-        for second in 1...3 { report("swipe \(second)"); _ = app.buttons["none"].waitForExistence(timeout: 1) }
-        // Over three days, like a finger does.
-        let middle = today.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -145, dy: 0)))
-        for second in 1...4 { report("drag \(second)"); _ = app.buttons["none"].waitForExistence(timeout: 1) }
         XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected, "The swipe opened another tab")
         let moved = expectation(for: NSPredicate(format: "label != %@", start), evaluatedWith: title)
         wait(for: [moved], timeout: 5)

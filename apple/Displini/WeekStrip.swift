@@ -110,7 +110,8 @@ private struct DayWheel: View {
             middle = new
         }
         .onScrollPhaseChange { _, phase, context in
-            if phase == .interacting { isTurnedByHand = true }
+            // A quick flick can skip `interacting`. A turn by the app itself is `animating`.
+            if phase == .interacting || phase == .decelerating { isTurnedByHand = true }
             guard phase == .idle, isTurnedByHand else { return }
             isTurnedByHand = false
             // Not `middle`, which can still be a step behind.
