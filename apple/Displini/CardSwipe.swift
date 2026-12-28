@@ -3,9 +3,12 @@ import SwiftUI
 
 extension View {
     /// Shows Edit and Delete when a task's card is swiped to the left or right.
-    func swipesToEdit(_ task: PlannerTask, onEdit: @escaping () -> Void, onDelete: @escaping () -> Void) -> some View {
+    @ViewBuilder
+    func swipesToEdit(
+        _ task: PlannerTask, isOn: Bool, onEdit: @escaping () -> Void, onDelete: @escaping () -> Void
+    ) -> some View {
         #if os(iOS)
-        modifier(CardSwipe(task: task, onEdit: onEdit, onDelete: onDelete))
+        if isOn { modifier(CardSwipe(task: task, onEdit: onEdit, onDelete: onDelete)) } else { self }
         #else
         // A Mac has the pencil and the menu instead.
         self

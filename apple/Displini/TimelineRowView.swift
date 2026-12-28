@@ -16,6 +16,8 @@ struct TimelineRowView<Content: View>: View {
     let currentMinute: Int?
     /// Whether it is going on now. More rows can be, when they overlap.
     let isCurrent: Bool
+    /// More things at the same time have a card of their own.
+    let isShared: Bool
     let isFirst: Bool
     let isLast: Bool
     let showsStart: Bool
@@ -47,7 +49,7 @@ struct TimelineRowView<Content: View>: View {
             content
                 .background {
                     // Only what is going on now gets a card, so it stands out without a colour.
-                    if isCurrent, !row.isGap { Color.clear.cardBackground() }
+                    if isCurrent, !row.isGap, !isShared { Color.clear.cardBackground() }
                 }
                 .padding(.vertical, row.isGap ? 0 : 4)
                 .padding(.leading, row.isGap ? 12 : 0)

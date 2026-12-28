@@ -124,6 +124,15 @@ public final class WeeklyBlock: DailyChecklist {
     public func occurs(on day: DayKey) -> Bool {
         schedule?.occurs(on: day) ?? false
     }
+
+    /// Kept with the checklist, under the time it starts at.
+    public func isBreakDone(_ pause: TimeSpan, on day: DayKey) -> Bool {
+        checkedItems.contains("break-\(pause.start)@\(day.string)")
+    }
+
+    public func setBreakDone(_ done: Bool, _ pause: TimeSpan, on day: DayKey) {
+        checkedItems.set("break-\(pause.start)@\(day.string)", done)
+    }
 }
 
 /// A part of a routine with a length of its own, after the routine's main part.

@@ -178,8 +178,8 @@ struct DayKeyTests {
 }
 
 struct TimelineTests {
-    private func item(_ start: Int, _ duration: Int) -> TimelineItem {
-        TimelineItem(id: UUID().uuidString, start: start, duration: duration)
+    private func item(_ start: Int, _ duration: Int, allowsOverlap: Bool = false) -> TimelineItem {
+        TimelineItem(id: UUID().uuidString, start: start, duration: duration, allowsOverlap: allowsOverlap)
     }
 
     @Test func putsFreeTimeOnlyInLongGaps() {
@@ -323,6 +323,23 @@ struct TimelineTests {
     @Test func theLineStaysInATaskThatGoesOnWhileWakingUp() {
         let rows = Timeline.rows(for: [item(400, 60)], wake: 420)
         #expect(Timeline.line(through: rows, at: 430) == TimelineLine(index: 0, progress: 0.5, isMoving: true))
+    }
+
+    @Test func thingsAtTheSameTimeShareARow() {
+        let work = item(480, 450, allowsOverlap: true), shift = item(480, 60), later = item(600, 30)
+        let rows = Timeline.rows(for: [work, shift, later], wake: 420)
+        let groups = Timeline.groups(rows)
+        #expect(groups.map(\.members.count) == [1, 1, 2, 1])
+        #expect(groups[2].isShared)
+        #expect(groups[2].row.start == 480)
+        #expect(groups[2].row.end == 930)
+        #expect(Set(groups[2].members.map(\.id)) == [work.id, shift.id])
+        #expect(Timeline.groups(Timeline.rows(for: [])).isEmpty)
+
+        // The second one doesn't say that it overlaps the first.
+        let same = Timeline.groups(Timeline.rows(for: [item(480, 60), item(480, 60)]))
+        #expect(same.count == 1)
+        #expect(same[0].members.allSatisfy { $0.content == .item(id: $0.id, overlapsEarlier: false) })
     }
 
     @Test func whatIsDoneConnectsTheLine() {
