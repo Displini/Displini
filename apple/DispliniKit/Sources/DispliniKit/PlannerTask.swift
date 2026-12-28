@@ -34,6 +34,10 @@ public final class PlannerTask {
     public var alertMinutesBefore: Int?
     /// The `TaskCalendar` it belongs to. A calendar that no longer exists counts as none.
     public var calendarID: UUID?
+    /// The reminder in Apple's Reminders app that this task was made from. See `ReminderLink`.
+    public var reminderID: String?
+    /// Whether that reminder and this task were done when they were last the same.
+    public var reminderWasDone: Bool = false
     public var createdAt: Date = Date()
     /// When it was done. Repeating tasks use `completedDays`.
     public var completedAt: Date?

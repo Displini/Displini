@@ -68,6 +68,7 @@ struct CalendarsView: View {
             switch store.access {
             case .granted:
                 Label("Connected", systemImage: "checkmark")
+                NavigationLink("Choose what shows on To Do") { ToDoEventsView(day: DayKey(Date())) }
             case .notAsked:
                 Button("Connect Calendars", systemImage: "link") { store.connect() }.tint(.primary)
             case .refused:
@@ -126,7 +127,7 @@ struct CalendarsSheet: View {
     }
 }
 
-private struct CalendarLabel: View {
+struct CalendarLabel: View {
     let name: String
     let color: Color
 
