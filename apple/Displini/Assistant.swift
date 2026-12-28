@@ -275,7 +275,7 @@ final class Assistant {
                 let copy = task.detachedCopy(on: from, start: proposal.start ?? 0)
                 copy.day = day
                 copy.startMinute = proposal.start
-                context.insert(copy)
+                context.insert(copy, withPhotosOf: task)
             } else {
                 task.day = day
                 task.startMinute = proposal.start
@@ -286,7 +286,7 @@ final class Assistant {
             if task.repeatRule != nil, let day = proposal.day {
                 task.skippedDays.append(day.string)
             } else {
-                context.delete(task)
+                context.deleteWithPhotos(task)
             }
         case .add, .water: break
         }

@@ -384,6 +384,11 @@ public final class SavedTask {
     public var alertMinutesBefore: Int?
     public var checklist: [ChecklistItem] = []
     public var createdAt: Date = Date()
+    /// Where it is, see `place`.
+    public var placeName: String = ""
+    public var placeAddress: String = ""
+    public var placeLatitude: Double?
+    public var placeLongitude: Double?
 
     public init(title: String) { self.title = title }
 }
@@ -395,6 +400,7 @@ public enum DispliniSchema {
             JournalEntry.self, CycleDay.self, Meal.self, WaterDrink.self, StepDay.self,
             SavedTask.self, SavedFood.self,
             TaskCalendar.self,
+            TaskPhoto.self,
             MailAccount.self, EventSuggestion.self,
         ]
     }

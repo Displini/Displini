@@ -185,6 +185,84 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(length.isSelected)
     }
 
+    func testTaskKeepsItsLocation() {
+        let app = launchEmpty()
+        addTask("Dentist", in: app) {
+            self.scroll(to: app.buttons["location"].firstMatch, in: app)
+            self.tapWhenStill(app.buttons["location"].firstMatch)
+            let search = app.textFields["placeSearch"].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.tap()
+            // Typed words work without a connection, so this doesn't depend on Apple Maps.
+            search.typeText("Main Street 1")
+            self.tapWhenStill(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Use '")).firstMatch)
+            XCTAssertTrue(app.buttons["Remove Location"].firstMatch.waitForExistence(timeout: 5))
+            self.capture("40-editor-location")
+        }
+        XCTAssertTrue(app.buttons["Open Main Street 1 in Maps"].firstMatch.waitForExistence(timeout: 5))
+        capture("41-timeline-location")
+        openEditor(of: "Dentist", in: app)
+        let remove = app.buttons["Remove Location"].firstMatch
+        scroll(to: remove, in: app)
+        tapWhenStill(remove)
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Open Main Street 1 in Maps"].firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    #if os(iOS)
+    func testTaskKeepsItsPhotos() {
+        let app = launchEmpty()
+        addTask("Fix bike", in: app) {
+            let choose = app.buttons["choosePhotos"].firstMatch
+            self.scroll(to: choose, in: app)
+            self.tapWhenStill(choose)
+            // A new simulator has a few sample photos.
+            let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
+            XCTAssertTrue(photos.element(boundBy: 1).waitForExistence(timeout: 60), "The photo library did not open")
+            // A note about privacy comes in above the photos, and moves them while they are tapped.
+            let note = app.buttons["Close"].firstMatch
+            if note.waitForExistence(timeout: 5) { self.tapWhenStill(note) }
+            for index in 0..<2 {
+                let photo = photos.element(boundBy: index)
+                self.waitUntilStill(photo)
+                // By place, because the picker is a process of its own and its photos don't always count as tappable.
+                photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
+            // "Add" or "Done", depending on the system's version.
+            let add = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'} AND enabled == true"))
+            self.tapWhenStill(add.firstMatch)
+            let second = app.buttons["Remove photo 2"].firstMatch
+            XCTAssertTrue(second.waitForExistence(timeout: 30))
+            XCTAssertTrue(second.isHittable, "The form jumped away from the photos")
+            self.capture("42-editor-photos")
+        }
+        XCTAssertTrue(app.buttons["Photo 2 of 2"].firstMatch.waitForExistence(timeout: 5))
+        capture("43-timeline-photos")
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        let first = app.buttons["Photo 1 of 2"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        tapWhenStill(first)
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(app.staticTexts["1 of 2"].firstMatch.waitForExistence(timeout: 10), "The photo did not open")
+        waitUntilStill(close)
+        capture("44-photo-open")
+        app.images["Photo 1 of 2"].firstMatch.swipeLeft()
+        XCTAssertTrue(app.staticTexts["2 of 2"].firstMatch.waitForExistence(timeout: 5), "The next photo did not come")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), "The photo did not close")
+
+        openEditor(of: "Fix bike", in: app)
+        let remove = app.buttons["Remove photo 1"].firstMatch
+        scroll(to: remove, in: app)
+        tapWhenStill(remove)
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Photo 1 of 1"].firstMatch.waitForExistence(timeout: 5))
+    }
+    #endif
+
     func testSavedTaskCanBeUsedAgain() {
         let app = launchEmpty()
         addTask("Water plants", in: app) {

@@ -52,11 +52,14 @@ struct EmojiGrid: View {
 struct FieldLabel: View {
     private let title: LocalizedStringKey
     private let symbol: String
+    private let detail: String
     @ScaledMetric private var symbolWidth = 24.0
 
-    init(_ title: LocalizedStringKey, symbol: String) {
+    /// `detail` is a smaller line below the name.
+    init(_ title: LocalizedStringKey, symbol: String, detail: String = "") {
         self.title = title
         self.symbol = symbol
+        self.detail = detail
     }
 
     var body: some View {
@@ -65,7 +68,10 @@ struct FieldLabel: View {
                 .foregroundStyle(Color.muted)
                 .frame(width: symbolWidth)
                 .accessibilityHidden(true)
-            Text(title)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
+            }
         }
     }
 }
