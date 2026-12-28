@@ -54,6 +54,13 @@ enum Setting {
     /// Seconds since 1970, or 0 when the timer is off.
     static let focusEnd = "focusEnd"
     static let focusIsBreak = "focusIsBreak"
+    /// Seconds left while the timer is paused, or 0.
+    static let focusLeft = "focusLeft"
+    /// How many times the person focused since the last long break.
+    static let focusRound = "focusRound"
+    static let focusMinutes = "focusMinutes"
+    static let shortBreakMinutes = "shortBreakMinutes"
+    static let longBreakMinutes = "longBreakMinutes"
 
     private static var startValues: [String: Any] {
         [
@@ -93,6 +100,11 @@ enum Setting {
             firstPayday: "",
             focusEnd: 0.0,
             focusIsBreak: false,
+            focusLeft: 0.0,
+            focusRound: 0,
+            focusMinutes: 25,
+            shortBreakMinutes: 5,
+            longBreakMinutes: 15,
             SleepTimes.isOnKey: true,
             SleepTimes.wakeKey: SleepTimes.defaultWake,
             SleepTimes.sleepKey: SleepTimes.defaultSleep,

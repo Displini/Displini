@@ -60,9 +60,10 @@ enum Notifications {
 
     private static func taskAlerts(from context: ModelContext) -> [AlertMessage] {
         let descriptor = FetchDescriptor<PlannerTask>(predicate: #Predicate { $0.alertMinutesBefore != nil })
-        return ((try? context.fetch(descriptor)) ?? []).compactMap { task in
-            guard let source = task.alertSource else { return nil }
-            return AlertMessage(source: source, title: "\(task.emoji) \(task.title)", body: AlertMessage.startText(source))
+        return ((try? context.fetch(descriptor)) ?? []).flatMap { task in
+            task.alertSources.map { source in
+                AlertMessage(source: source, title: "\(task.emoji) \(task.title)", body: AlertMessage.startText(source))
+            }
         }
     }
 
@@ -216,7 +217,12 @@ extension TrackerData {
                 title: String(localized: "👀 Rest your eyes"),
                 body: String(localized: "Look at something far away for 20 seconds.")
             ) : []
-            return stand + eyes
+            let posture = block.remindsToCheckPosture ? alerts(
+                "posture", every: 30,
+                title: String(localized: "🪑 Check your posture"),
+                body: String(localized: "Sit up straight and relax your shoulders.")
+            ) : []
+            return stand + eyes + posture
         }
     }
 }

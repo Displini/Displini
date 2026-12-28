@@ -17,6 +17,9 @@ struct TaskEditor: View {
     /// What the form opened with.
     @State private var original: Draft
     @State private var alertsAreOff = false
+    /// What is already planned at the time that is picked.
+    @State private var overlaps: [String] = []
+    @Environment(CalendarStore.self) private var calendar: CalendarStore?
     /// Whether the icons and colors are open.
     @State private var picksLook = false
     /// Whether Save also keeps the task to use again.
@@ -37,7 +40,10 @@ struct TaskEditor: View {
         var start = TimeText.date(at: TimeText.nextQuarterHour())
         var duration = Setting.newTaskDuration
         var alert: Int?
+        var extraAlerts: [Int] = []
         var repeatRule: RepeatRule?
+        /// Empty for the weekday of the date.
+        var repeatWeekdays: [Int] = []
         var checklist: [ChecklistItem] = []
         var checked: Set<UUID> = []
     }
@@ -77,7 +83,9 @@ struct TaskEditor: View {
             if let start = task.startMinute { draft.start = TimeText.date(at: start) }
             draft.duration = task.durationMinutes
             draft.alert = task.alertMinutesBefore
+            draft.extraAlerts = task.extraAlerts
             draft.repeatRule = task.repeatRule
+            draft.repeatWeekdays = task.repeatWeekdays
             draft.checklist = task.checklist
             draft.checked = Set(task.checklist.filter { task.isChecked($0, on: openedDay) }.map(\.id))
         }
@@ -145,6 +153,7 @@ struct TaskEditor: View {
         .interactiveDismissDisabled(draft != original)
         .onAppear { titleFocused = existing == nil }
         .task { alertsAreOff = await Notifications.areRefused() }
+        .onChange(of: pickedTime, initial: true) { overlaps = findOverlaps() }
         .onChange(of: draft.alert) { _, newValue in
             guard newValue != nil else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }
@@ -293,7 +302,14 @@ struct TaskEditor: View {
                         DurationPicker(choices: durationChoices, selection: $draft.duration)
                     }
                     .padding(.vertical, 4)
+                    if !overlaps.isEmpty {
+                        Label("Overlaps with \(overlaps.formatted(.list(type: .and)))", systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(Color.muted)
+                            .accessibilityIdentifier("overlap")
+                    }
                     AlertPicker(selection: $draft.alert, symbol: "bell")
+                    if draft.alert != nil { extraAlerts }
                 }
                 Picker(selection: $draft.repeatRule) {
                     Text("Never").tag(RepeatRule?.none)
@@ -302,6 +318,12 @@ struct TaskEditor: View {
                     }
                 } label: {
                     FieldLabel("Repeat", symbol: "repeat")
+                }
+                if draft.repeatRule?.picksWeekdays ?? false {
+                    WeekdayPicker(selection: Binding(
+                        get: { draft.repeatWeekdays.isEmpty ? [DayKey(draft.date).weekdayIndex] : draft.repeatWeekdays },
+                        set: { draft.repeatWeekdays = $0 }
+                    ))
                 }
             }
         } footer: {
@@ -313,6 +335,58 @@ struct TaskEditor: View {
                 Text("Changes apply to every day this task repeats.")
             }
         }
+    }
+
+    @ViewBuilder
+    private var extraAlerts: some View {
+        ForEach(Array(draft.extraAlerts.enumerated()), id: \.element) { index, minutes in
+            AlertPicker(selection: Binding(
+                get: { minutes },
+                set: { new in
+                    guard draft.extraAlerts.indices.contains(index) else { return }
+                    if let new, new != draft.alert, !draft.extraAlerts.contains(new) {
+                        draft.extraAlerts[index] = new
+                    } else if new == nil {
+                        draft.extraAlerts.remove(at: index)
+                    }
+                }
+            ), symbol: "bell")
+        }
+        if let next = Reminder.leadTimes.first(where: { $0 != draft.alert && !draft.extraAlerts.contains($0) }) {
+            Button("Add Alert", systemImage: "plus") { draft.extraAlerts.append(next) }.tint(.primary)
+        }
+    }
+
+    private struct PickedTime: Equatable {
+        let day: DayKey
+        let start: Int
+        let duration: Int
+    }
+
+    /// Nil for a task without a time.
+    private var pickedTime: PickedTime? {
+        guard draft.hasDay, !draft.isAllDay else { return nil }
+        return PickedTime(day: DayKey(draft.date), start: TimeText.minute(of: draft.start), duration: draft.duration)
+    }
+
+    private func findOverlaps() -> [String] {
+        guard let time = pickedTime else { return [] }
+        let key = time.day.string
+        let descriptor = FetchDescriptor<PlannerTask>(
+            predicate: #Predicate { $0.dayString == key || $0.repeatRaw != nil }
+        )
+        let tasks = ((try? context.fetch(descriptor)) ?? [])
+            .filter { $0.id != existing?.id && $0.occurs(on: time.day) }
+            .compactMap { task in task.timelineItem.map { ($0, task.title) } }
+        // Work, school and medication can share their time with a task.
+        let trackers = TrackerData(context: context).items(on: time.day)
+            .compactMap { item in item.timelineItem.map { ($0, item.title) } }
+            .filter { !$0.0.allowsOverlap }
+        let events = (calendar?.entries(on: time.day) ?? [])
+            .compactMap { event in event.timelineItem.map { ($0, event.title) } }
+        return (tasks + trackers + events)
+            .filter { $0.0.start < time.start + time.duration && $0.0.end > time.start }
+            .map(\.1)
     }
 
     private var checklistSection: some View {
@@ -360,6 +434,7 @@ struct TaskEditor: View {
         case .daily: "Every day"
         case .weekdays: "Every weekday"
         case .weekly: "Every week"
+        case .biweekly: "Every 2 weeks"
         case .monthly: "Every month"
         case .yearly: "Every year"
         }
@@ -419,13 +494,19 @@ struct TaskEditor: View {
         task.startMinute = draft.hasDay && !draft.isAllDay ? TimeText.minute(of: draft.start) : nil
         task.durationMinutes = draft.duration
         task.alertMinutesBefore = task.startMinute == nil ? nil : draft.alert
+        task.extraAlerts = task.alertMinutesBefore == nil ? [] : draft.extraAlerts
 
         // The rule changes while the old day is still set when repeating stops, and after
         // the new day is set when it starts, so progress moves to the right day.
         let rule = draft.hasDay ? draft.repeatRule : nil
         if rule == nil { task.repeatRule = nil }
-        task.day = draft.hasDay ? DayKey(draft.date) : nil
+        let weekdays = rule?.picksWeekdays ?? false ? draft.repeatWeekdays.sorted() : []
+        var day = DayKey(draft.date)
+        // Starts on the first of the picked days, or the task would not show on its own first day.
+        while !weekdays.isEmpty, !weekdays.contains(day.weekdayIndex) { day = day.adding(days: 1) }
+        task.day = draft.hasDay ? day : nil
         task.repeatRule = rule
+        task.repeatWeekdays = weekdays
 
         let items = draft.checklist.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
         for item in Set(task.checklist).union(items) {

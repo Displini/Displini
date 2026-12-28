@@ -225,6 +225,18 @@ struct ScheduleTests {
         #expect(days(.weekly, from: "2026-12-26", count: 3) == ["2026-12-26", "2027-01-02", "2027-01-09"])
     }
 
+    @Test func repeatsOnPickedWeekdays() {
+        // Thursday 2026-12-31 comes first, then every Monday and Thursday.
+        let start = DayKey("2026-12-31")!
+        func days(_ rule: RepeatRule) -> [String] {
+            let schedule = Schedule(start: start, rule: rule, weekdays: [0, 3])
+            return (0..<60).map { start.adding(days: $0) }.filter(schedule.occurs).prefix(4).map(\.string)
+        }
+        #expect(days(.weekly) == ["2026-12-31", "2027-01-04", "2027-01-07", "2027-01-11"])
+        #expect(days(.biweekly) == ["2026-12-31", "2027-01-11", "2027-01-14", "2027-01-25"])
+        #expect(self.days(.biweekly, from: "2026-12-26", count: 3) == ["2026-12-26", "2027-01-09", "2027-01-23"])
+    }
+
     @Test func shortMonthsUseTheirLastDay() {
         #expect(days(.monthly, from: "2027-01-31", count: 4) == ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"])
         #expect(days(.yearly, from: "2028-02-29", count: 2) == ["2028-02-29", "2029-02-28"])
@@ -446,5 +458,15 @@ struct TrackerTests {
         #expect(schedule.isDone(reading, on: today))
         #expect(!schedule.isDone(.windDown, on: today))
         #expect(!schedule.isDone(reading, on: today.adding(days: 1)))
+    }
+
+    @Test func aTaskCanHaveMoreAlerts() {
+        let task = PlannerTask(title: "Dentist", day: day("2026-12-28"))
+        task.startMinute = 600
+        task.extraAlerts = [60, 15]
+        #expect(task.alertSources.isEmpty)
+        task.alertMinutesBefore = 15
+        #expect(task.alertSources.map(\.minutesBefore) == [15, 60])
+        #expect(Set(task.alertSources.map(\.id)).count == 2)
     }
 }

@@ -13,6 +13,7 @@ struct CalendarView: View {
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
     @AppStorage(Setting.calendarMode) private var mode = CalendarMode.month
+    @State private var isSearching = false
     @Binding var editor: EditorRequest?
     let onOpenDay: () -> Void
 
@@ -53,11 +54,22 @@ struct CalendarView: View {
             .featuresMenu()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
+                    Button("Search", systemImage: "magnifyingglass") {
+                        Haptics.play(.tap)
+                        isSearching = true
+                    }
+                    .tint(.primary)
+                    .accessibilityIdentifier("searchCalendar")
+                }
+                ToolbarItem(placement: .primaryAction) {
                     if selection.day != selection.today {
                         Button("Today") { show(selection.today) }
                     }
                 }
             }
+        }
+        .sheet(isPresented: $isSearching) {
+            CalendarSearch(tasks: tasks, today: selection.today, onOpen: show)
         }
     }
 

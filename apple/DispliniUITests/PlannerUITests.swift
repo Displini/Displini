@@ -219,6 +219,39 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Wind down as done"].firstMatch.exists)
     }
 
+    func testCalendarSearchOpensTheDay() {
+        let app = launchEmpty()
+        addTask("Dentist", in: app)
+        openTab("Calendar", in: app)
+        tapWhenStill(app.buttons["searchCalendar"].firstMatch)
+        let field = app.textFields["calendarSearch"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("dent")
+        let result = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dentist' AND label CONTAINS 'Today'")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        capture("51-calendar-search")
+        tapWhenStill(result)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    }
+
+    func testOverlapIsShownBeforeSaving() {
+        let app = launchEmpty()
+        // On tomorrow, so that the end of today doesn't matter.
+        select(Calendar.current.date(byAdding: .day, value: 1, to: Date())!, in: app)
+        openTab("To Do", in: app)
+        addTask("Dentist", in: app)
+        addTask("Lunch", in: app)
+        openEditor(of: "Dentist", in: app)
+        let overlap = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Overlaps with Lunch'")).firstMatch
+        XCTAssertFalse(overlap.exists, "New tasks go to free time")
+        let longer = app.buttons["45m"].firstMatch
+        scroll(to: longer, in: app)
+        tapWhenStill(longer)
+        XCTAssertTrue(overlap.waitForExistence(timeout: 5))
+        capture("52-overlap")
+    }
+
     func testDailyTextsAreThereAndCanBeShortened() {
         let app = launchEmpty()
         let texts = app.buttons["dailyText"].firstMatch

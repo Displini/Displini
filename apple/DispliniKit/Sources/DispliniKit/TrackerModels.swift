@@ -99,6 +99,7 @@ public final class WeeklyBlock: DailyChecklist {
     public var alertMinutesBefore: Int?
     public var remindsToStand: Bool = false
     public var remindsToRestEyes: Bool = false
+    public var remindsToCheckPosture: Bool = false
     public var firstDay: String = ""
     public var createdAt: Date = Date()
     public var doneDays: [String] = []
