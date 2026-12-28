@@ -30,6 +30,7 @@ struct SettingsView: View {
     @State private var confirmsReset = false
     @State private var confirmsDelete = false
     @State private var deleteFailed = false
+    @State private var showsWelcome = false
 
     var body: some View {
         CardForm {
@@ -104,6 +105,14 @@ struct SettingsView: View {
                 }
             }
             Section {
+                NavigationLink("How Displini works") { TourView() }
+                Button("Go through the setup again") { showsWelcome = true }.tint(.primary)
+            } header: {
+                Text("Help")
+            } footer: {
+                Text("What you already have stays.")
+            }
+            Section {
                 Button("Reset Settings") { confirmsReset = true }
                     .tint(.primary)
                     .confirmationDialog(
@@ -139,6 +148,7 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .pageLook()
         .navigationTitle("Settings")
+        .sheet(isPresented: $showsWelcome) { WelcomeView { showsWelcome = false } }
         // Also after coming back from the system's settings.
         .task(id: scenePhase) { alertsAreOff = await Notifications.areRefused() }
     }
@@ -179,7 +189,7 @@ struct SettingsView: View {
 }
 
 /// Picks the app's accent colour: one of the ready-made ones, or any other from the colour wheel.
-private struct AccentPicker: View {
+struct AccentPicker: View {
     var body: some View {
         let theme = Theme.shared
         VStack(alignment: .leading, spacing: 4) {

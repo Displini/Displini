@@ -414,7 +414,7 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(app.buttons["Delete Everything"].firstMatch)
         closeFeature(in: app)
         // The app starts over, so the welcome screens come back.
-        let skip = app.buttons["Skip"].firstMatch
+        let skip = app.buttons["Skip all"].firstMatch
         if skip.waitForExistence(timeout: 5) { tapWhenStill(skip) }
         openTab("AI", in: app)
         XCTAssertTrue(app.buttons["Plan my reminders"].firstMatch.waitForExistence(timeout: 5))
@@ -842,33 +842,88 @@ final class PlannerUITests: XCTestCase {
         capture("20-list")
     }
 
-    func testWelcomeScreensShowOnce() {
+    func testWelcomeScreensSetUpWhatSomeoneUses() {
         let app = XCUIApplication()
         app.launchArguments = ["-resetData", "-showsWelcome"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 20))
         capture("21-welcome")
-        app.buttons["Continue"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Wake up"].firstMatch.waitForExistence(timeout: 5))
-        capture("22-welcome-sleep")
-        app.buttons["Back"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Back"].exists)
-        app.buttons["Continue"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Add Schedule for Other Days"].firstMatch.waitForExistence(timeout: 5)
-            || app.staticTexts["Bedtime"].firstMatch.exists)
-        app.buttons["Continue"].firstMatch.tap()
-        XCTAssertTrue(app.switches["Water"].firstMatch.waitForExistence(timeout: 5))
-        capture("23-welcome-extras")
-        turnOn(app.switches["Water"].firstMatch)
-        app.buttons["Start"].firstMatch.tap()
+        tapWhenStill(app.buttons["Continue"].firstMatch)
+        answer("When does your day start", with: "Continue", in: app)
+        waitForStep("Do you work on fixed days", in: app)
+        app.buttons["Back"].firstMatch.tap()
+        waitForStep("When does your day start", in: app)
+        tapWhenStill(app.buttons["Continue"].firstMatch)
+        answer("Do you work on fixed days", with: "Continue", in: app)
+        answer("Do you go to school", with: "Skip", in: app)
+        // An answer that is taken back leaves nothing behind.
+        answer("Do you work out", with: "Continue", in: app)
+        waitForStep("Do you want to track what you eat", in: app)
+        app.buttons["Back"].firstMatch.tap()
+        answer("Do you work out", with: "Skip", in: app)
+        answer("Do you want to track what you eat", with: "Continue", in: app)
+        answer("Do you want to track how much you drink", with: "Continue", in: app)
+        answer("Do you want to see your steps", with: "Skip", in: app)
+        waitForStep("Do you take medication", in: app)
+        XCTAssertFalse(app.buttons["Continue"].firstMatch.isEnabled, "Medication without a name can be added")
+        answer("Do you take medication", with: "Skip", in: app)
+        answer("Do you want to track your cycle", with: "Skip", in: app)
+        answer("Do you want to keep a journal", with: "Skip", in: app)
+        answer("Make it yours", with: "Continue", in: app)
+        answer("Alerts and your other apps", with: "Continue", in: app)
+        answer("Your whole day on one line", with: "Continue", in: app)
+        answer("For everything you don't want to forget", with: "Continue", in: app)
+        answer("Look further ahead than today", with: "Continue", in: app)
+        answer("Helps you find a time", with: "Start", in: app)
         XCTAssertTrue(app.buttons["Water"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Steps"].firstMatch.exists, "A skipped feature is on the day")
+        let lunch = app.buttons["Log Lunch"].firstMatch
+        scroll(to: lunch, in: app)
+        XCTAssertTrue(lunch.exists, "Lunch is not on the day")
+        openFeature("work", in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work' AND label CONTAINS '–'"))
+            .firstMatch.waitForExistence(timeout: 5), "The work hours were not added")
+        closeFeature(in: app)
+        openFeature("sport", in: app)
+        XCTAssertTrue(app.buttons["Add Workout"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Workout'")).firstMatch.exists)
+        closeFeature(in: app)
 
         app.terminate()
         app.launchArguments = []
         app.launch()
         XCTAssertTrue(app.buttons["To Do"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["Welcome to Displini"].exists)
+    }
+
+    func testTheSetupAndTheTourOpenFromSettings() {
+        let app = launchEmpty()
+        openSettings(in: app)
+        let tour = app.buttons["How Displini works"].firstMatch
+        scroll(to: tour, in: app)
+        tapWhenStill(tour)
+        XCTAssertTrue(app.navigationBars["How Displini works"].waitForExistence(timeout: 5))
+        capture("55-tour")
+        app.navigationBars.buttons["Settings"].firstMatch.tap()
+        let setup = app.buttons["Go through the setup again"].firstMatch
+        scroll(to: setup, in: app)
+        tapWhenStill(setup)
+        XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["Skip all"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].exists)
+    }
+
+    private func waitForStep(_ title: String, in app: XCUIApplication) {
+        let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5), "The step '\(title)' did not come")
+    }
+
+    private func answer(_ title: String, with button: String, in app: XCUIApplication) {
+        waitForStep(title, in: app)
+        capture("22-welcome-\(title)")
+        tapWhenStill(app.buttons[button].firstMatch)
     }
 
     func testStepsCanBeAddedByHand() {
