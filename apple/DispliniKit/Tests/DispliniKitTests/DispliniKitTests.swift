@@ -325,40 +325,55 @@ struct TimelineTests {
         #expect(Timeline.line(through: rows, at: 430) == TimelineLine(index: 0, progress: 0.5, isMoving: true))
     }
 
-    @Test func thingsAtTheSameTimeShareARow() {
-        let work = item(480, 450, allowsOverlap: true), shift = item(480, 60), later = item(600, 30)
-        let rows = Timeline.rows(for: [work, shift, later], wake: 420)
-        let groups = Timeline.groups(rows)
-        #expect(groups.map(\.members.count) == [1, 1, 2, 1])
-        #expect(groups[2].isShared)
-        #expect(groups[2].row.start == 480)
-        #expect(groups[2].row.end == 930)
-        #expect(Set(groups[2].members.map(\.id)) == [work.id, shift.id])
-        #expect(Timeline.groups(Timeline.rows(for: [])).isEmpty)
+    private func columns(_ items: [TimelineItem], parent: (String) -> String? = { _ in nil }) -> [[[String]]] {
+        Timeline.groups(Timeline.rows(for: items), parent: parent).map { $0.columns.map { $0.map(\.id) } }
+    }
 
-        // The second one doesn't say that it overlaps the first.
+    private func named(_ id: String, _ start: Int, _ end: Int) -> TimelineItem {
+        TimelineItem(id: id, start: start, duration: end - start)
+    }
+
+    @Test func overlappingThingsStandSideBySide() {
+        // The one that starts first is on the left, and the break stays with its own work.
+        let work = named("work", 480, 930), shift = named("shift", 690, 1140), pause = named("break", 720, 750)
+        #expect(columns([shift, pause, work]) { $0 == "break" ? "work" : nil } == [[["work", "break"], ["shift"]]])
+
+        // Free time starts when the last one has ended.
+        let groups = Timeline.groups(Timeline.rows(for: [work, shift, pause, named("run", 1320, 1380)]))
+        #expect(groups.count == 3)
+        #expect(groups[0].row.start == 480 && groups[0].row.end == 1140)
+        #expect(groups[1].row.content == .freeTime)
+        #expect(groups[1].row.start == 1140 && groups[1].row.end == 1320)
+    }
+
+    @Test func thingsThatFollowEachOtherShareAColumn() {
+        // Two calls during work: one below the other, next to it.
+        #expect(columns([named("work", 540, 1020), named("a", 600, 630), named("b", 630, 660)])
+            == [[["work"], ["a", "b"]]])
+        // What starts when something else ends doesn't overlap it.
+        #expect(columns([named("a", 600, 630), named("b", 630, 660)]) == [[["a"]], [["b"]]])
+        // The same start is always side by side, also without a length.
+        #expect(columns([named("a", 600, 600), named("b", 600, 600)]) == [[["a"], ["b"]]])
+        // Work with only its break keeps a row for each.
+        #expect(columns([named("work", 540, 1020), named("break", 720, 750)]) { $0 == "break" ? "work" : nil }
+            == [[["work"]], [["break"]]])
+        #expect(columns([]).isEmpty)
+    }
+
+    @Test func theSameStartIsNoWarning() {
         let same = Timeline.groups(Timeline.rows(for: [item(480, 60), item(480, 60)]))
         #expect(same.count == 1)
         #expect(same[0].members.allSatisfy { $0.content == .item(id: $0.id, overlapsEarlier: false) })
     }
 
-    @Test func whatIsDoneConnectsTheLine() {
-        let first = item(480, 60), second = item(720, 30), third = item(900, 30)
-        let rows = Timeline.rows(for: [first, second, third], wake: 420, sleep: 1380)
-        // Wake, gap, first, gap, second, gap, third, gap, sleep.
-        func filled(_ done: [TimelineItem]) -> [Bool] {
-            let ids = Set(done.map(\.id))
-            return Timeline.connectedRows(rows) { ids.contains($0) }
-        }
-        #expect(filled([]) == Array(repeating: false, count: 9))
-        #expect(filled([first]) == [true, true, true, false, false, false, false, false, false])
-        #expect(filled([first, second]) == [true, true, true, true, true, false, false, false, false])
-        #expect(filled([second]) == [false, false, false, false, true, false, false, false, false])
-        #expect(filled([first, second, third]) == Array(repeating: true, count: 9))
-        // A calendar event can't be ticked off, so the line goes through it.
-        let around = Timeline.connectedRows(rows) { $0 == second.id ? nil : true }
-        #expect(around == Array(repeating: true, count: 9))
-        #expect(Timeline.connectedRows(rows) { _ in nil } == Array(repeating: false, count: 9))
+    @Test func theLineStopsAtTheTimeNow() {
+        let rows = Timeline.rows(for: [item(480, 60), item(1200, 30)], wake: 420, sleep: 1380)
+        // Wake, gap, first, gap, second, gap, sleep. The time now is halfway the gap between the two.
+        let line = Timeline.line(through: rows, at: 870)
+        let missed = rows.indices.map { line.fill(ofRow: $0, isMissed: $0 == 2) }
+        #expect(missed == [1, 1, 0, 0.5, 0, 0, 0])
+        // Doing the first one fills its piece. The second one is later, so nothing fills there, done or not.
+        #expect(rows.indices.map { line.fill(ofRow: $0, isMissed: false) } == [1, 1, 1, 0.5, 0, 0, 0])
     }
 }
 

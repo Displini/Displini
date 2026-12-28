@@ -6,12 +6,11 @@ import SwiftUI
 /// Rows have no space between them, so their pieces of bar join into one line.
 struct TimelineRowView<Content: View>: View {
     let row: TimelineRow
-    /// How much of this row's piece of the line is full.
+    /// How much of its time has passed.
     let progress: Double
-    /// Whether it is full because of what is done, also when its time is still to come.
-    let isFilled: Bool
-    /// Lets the rows fill one after another, from top to bottom.
-    let fillDelay: Double
+    /// How much of this row's piece of the line has the accent color. Never more than `progress`.
+    let fill: Double
+    let isDone: Bool
     /// The time now, if the line ends in this row.
     let currentMinute: Int?
     /// Whether it is going on now. More rows can be, when they overlap.
@@ -27,6 +26,9 @@ struct TimelineRowView<Content: View>: View {
     @ViewBuilder let content: Content
     let onEditSleep: () -> Void
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Counts how often something that is going on was ticked off.
+    @State private var sweeps = 0
     @AppStorage(SleepTimes.wakeEmojiKey) private var wakeEmoji = SleepTimes.defaultWakeEmoji
     @AppStorage(SleepTimes.sleepEmojiKey) private var sleepEmoji = SleepTimes.defaultSleepEmoji
 
@@ -74,9 +76,6 @@ struct TimelineRowView<Content: View>: View {
         }
     }
 
-    /// How much of this row's piece of the line has the accent color.
-    private var fill: Double { isFilled ? 1 : isMissable ? 0 : progress }
-
     private let nowDotSize = 16.0
     private let endDotSize = 13.0
     private let endEmojiSize = 26.0
@@ -85,7 +84,7 @@ struct TimelineRowView<Content: View>: View {
     private func endDot(isReached: Bool) -> some View {
         Circle()
             .fill(isReached ? Color.brand : Color("Track"))
-            .animation(.filling.delay(isFilled ? fillDelay : 0), value: isFilled)
+            .animation(.filling, value: isDone)
             .frame(width: endDotSize, height: endDotSize)
             .accessibilityHidden(true)
     }
@@ -105,8 +104,16 @@ struct TimelineRowView<Content: View>: View {
             // Stays below the fill, which slides over it when the task is done after all.
             if isMissable { Stripes().fill(Color.brand) }
             Color.brand.frame(height: height * fill)
+                // What is going on is full up to now already, so it fills again when it is ticked off.
+                .keyframeAnimator(initialValue: 1.0, trigger: sweeps) { line, part in
+                    line.scaleEffect(y: part, anchor: .top)
+                } keyframes: { _ in
+                    MoveKeyframe(0)
+                    CubicKeyframe(1, duration: 0.6)
+                }
         }
-        .animation(.filling.delay(isFilled ? fillDelay : 0), value: isFilled)
+        .animation(.filling, value: isDone)
+        .onChange(of: isDone) { if isDone, !isMissable, fill > 0, !reduceMotion { sweeps += 1 } }
         .frame(width: barWidth, height: height)
         .clipShape(UnevenRoundedRectangle(
             topLeadingRadius: isFirst ? 3 : 0, bottomLeadingRadius: isLast ? 3 : 0,
@@ -156,12 +163,13 @@ struct TimelineRowView<Content: View>: View {
     private func endEmoji(_ emoji: String) -> some View {
         Text(emoji)
             .font(.system(size: 15))
+            // A thin dark edge, because a sun or a moon can hardly be seen on a yellow dot.
+            .shadow(color: .black.opacity(0.6), radius: 0.75)
             .fixedSize()
             .frame(width: endEmojiSize, height: endEmojiSize)
-            // Only the ring has the accent color. A sun can't be seen on a yellow one.
+            // Solid, like the line and the other dots.
             .background {
-                Circle().fill(Color("Card")).strokeBorder(fill >= 1 ? Color.brand : Color("Track"), lineWidth: 3)
-                    .animation(.filling.delay(isFilled ? fillDelay : 0), value: isFilled)
+                Circle().fill(fill >= 1 ? Color.brand : Color("Track"))
             }
             .accessibilityHidden(true)
     }

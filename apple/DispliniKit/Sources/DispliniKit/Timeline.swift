@@ -66,14 +66,15 @@ public struct TimelineLane: Hashable, Sendable {
     public let count: Int
 }
 
-/// What starts at the same time and shares one row of the timeline, side by side.
+/// What overlaps in time and shares one row of the timeline, side by side.
 public struct TimelineGroup: Identifiable, Hashable, Sendable {
-    /// The first of them, but as long as the longest.
+    /// The first of them, but until the last one ends.
     public let row: TimelineRow
-    /// In the order they were added. Only one for most rows.
-    public let members: [TimelineRow]
+    /// What starts first is on the left. Things in one column follow each other. Most rows have only one thing.
+    public let columns: [[TimelineRow]]
 
     public var id: String { row.id }
+    public var members: [TimelineRow] { columns.flatMap(\.self) }
     public var isShared: Bool { members.count > 1 }
 }
 
@@ -130,48 +131,46 @@ public enum Timeline {
         return rows
     }
 
-    /// Puts items that start at the same minute in one row.
-    public static func groups(_ rows: [TimelineRow]) -> [TimelineGroup] {
+    /// Puts items whose times overlap in one row, also when only something between them overlaps both.
+    ///
+    /// `parent` tells what an item belongs to, such as the work day a break is in. They stay in one column.
+    public static func groups(_ rows: [TimelineRow], parent: (String) -> String? = { _ in nil }) -> [TimelineGroup] {
         var groups: [TimelineGroup] = []
         for row in rows {
-            if case .item(let id, _) = row.content, let last = groups.last,
-               case .item(_, let overlaps) = last.row.content, last.row.start == row.start {
+            if case .item(let id, _) = row.content, let last = groups.last, case .item(_, let overlaps) = last.row.content,
+               row.start < last.row.end || row.start == last.row.start {
                 let first = last.row
-                // Sharing the row already shows that they are at the same time. Only something earlier still counts.
-                let row = TimelineRow(content: .item(id: id, overlapsEarlier: overlaps), start: row.start, end: row.end)
+                // For the same start, sharing the row already says enough. Only something earlier still counts.
+                let member = row.start == first.start
+                    ? TimelineRow(content: .item(id: id, overlapsEarlier: overlaps), start: row.start, end: row.end)
+                    : row
                 groups[groups.count - 1] = TimelineGroup(
                     row: TimelineRow(content: first.content, start: first.start, end: max(first.end, row.end)),
-                    members: last.members + [row]
+                    columns: place(member, in: last.columns, under: parent(id))
                 )
             } else {
-                groups.append(TimelineGroup(row: row, members: [row]))
+                groups.append(TimelineGroup(row: row, columns: [[row]]))
             }
         }
-        return groups
+        // Work with only its own breaks has nothing next to it, so each keeps its own row.
+        return groups.flatMap { group in
+            group.columns.count > 1 ? [group] : group.members.map { TimelineGroup(row: $0, columns: [[$0]]) }
+        }
     }
 
-    /// Which rows are full because of what is done, whatever the time is.
-    ///
-    /// A row that can't be ticked off, such as free time, connects what is done above and below it. The start of the
-    /// day counts as done, and the end fills once everything is. `isDone` returns nil for what can't be ticked off.
-    public static func connectedRows(_ rows: [TimelineRow], isDone: (String) -> Bool?) -> [Bool] {
-        let states = rows.map { row -> Bool? in
-            if case .item(let id, _) = row.content { isDone(id) } else { nil }
+    /// Below what it belongs to, or else in the first column that is free by then.
+    private static func place(
+        _ row: TimelineRow, in columns: [[TimelineRow]], under parent: String?
+    ) -> [[TimelineRow]] {
+        let isFree = { (column: [TimelineRow]) in
+            // Something without a length still takes its place.
+            column.allSatisfy { max($0.end, $0.start + 1) <= row.start }
         }
-        let checkable = states.compactMap(\.self)
-        guard !checkable.isEmpty else { return rows.map { _ in false } }
-        var isDoneBelow: [Bool] = []
-        var below = checkable.allSatisfy(\.self)
-        for state in states.reversed() {
-            isDoneBelow.append(below)
-            below = state ?? below
-        }
-        isDoneBelow.reverse()
-        var above = true
-        return zip(states, isDoneBelow).map { state, below in
-            defer { above = state ?? above }
-            return state ?? (above && below)
-        }
+        let home = parent.flatMap { parent in columns.firstIndex { $0.contains { $0.id == parent } } }
+        guard let index = home ?? columns.firstIndex(where: isFree) else { return columns + [[row]] }
+        var columns = columns
+        columns[index].append(row)
+        return columns
     }
 
     /// The first start at or after `earliest` that leaves room for a task.
@@ -277,5 +276,11 @@ public struct TimelineLine: Hashable, Sendable {
 
     public func fill(ofRow row: Int) -> Double {
         row == index ? progress : row < index ? 1 : 0
+    }
+
+    /// The same, but empty where something was missed. The line never goes past the time now, also not for something
+    /// later that is already done.
+    public func fill(ofRow row: Int, isMissed: Bool) -> Double {
+        isMissed ? 0 : fill(ofRow: row)
     }
 }

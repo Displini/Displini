@@ -511,6 +511,8 @@ final class PlannerUITests: XCTestCase {
     }
 
     private func drag(_ element: XCUIElement, by distance: CGVector) {
+        // The page can still be moving after a task was added, and then the hold starts next to the card.
+        waitUntilStill(element)
         let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         // Just after midnight a new task is at the top of the day, with only the header above it.
         var distance = distance
@@ -978,6 +980,11 @@ final class PlannerUITests: XCTestCase {
 
     /// A tab slides in after it was picked. A tap during that slide lands on whatever lies next to the element.
     private func tapWhenStill(_ element: XCUIElement) {
+        waitUntilStill(element)
+        element.tap()
+    }
+
+    private func waitUntilStill(_ element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
         var last = CGRect.null
         let deadline = Date(timeIntervalSinceNow: 5)
@@ -989,7 +996,6 @@ final class PlannerUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.25)
         }
         XCTAssertEqual(element.frame, last, "The element keeps moving")
-        element.tap()
     }
 
     /// Taps the control itself, because tapping the middle of the row does nothing.

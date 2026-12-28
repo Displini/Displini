@@ -1,41 +1,22 @@
 import DispliniKit
 import SwiftUI
 
-/// Opens the choice of events on To Do. Shows nothing on a day without events.
-struct ToDoEventsButton: View {
-    let day: DayKey
-    let shown: Int
-    let total: Int
-    @State private var isChoosing = false
-
-    var body: some View {
-        if total > 0 {
-            Button { isChoosing = true } label: {
-                Label("Calendar events: \(shown) of \(total)", systemImage: "calendar")
-            }
-            .buttonStyle(.quiet)
-            .padding(.bottom, 16)
-            .accessibilityHint("Choose which events show on To Do")
-            .accessibilityIdentifier("chooseEvents")
-            .sheet(isPresented: $isChoosing) { ToDoEventsSheet(day: day) }
-        }
-    }
+extension View {
+    /// A long press takes an event off To Do. It can come back through Calendars.
+    func canLeaveToDo(_ event: CalendarEntry) -> some View { modifier(ToDoEventMenu(event: event)) }
 }
 
-private struct ToDoEventsSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let day: DayKey
+private struct ToDoEventMenu: ViewModifier {
+    @Environment(CalendarStore.self) private var store
+    let event: CalendarEntry
 
-    var body: some View {
-        NavigationStack {
-            ToDoEventsView(day: day)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-                }
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            Button("Hide from To Do", systemImage: "eye.slash") {
+                Haptics.play(.selection)
+                withAnimation(.move) { store.setOnToDo(false, event) }
+            }
         }
-        #if os(macOS)
-        .frame(width: 460, height: 560)
-        #endif
     }
 }
 
