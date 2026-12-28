@@ -1,7 +1,10 @@
 import Foundation
 
 public enum RepeatRule: String, CaseIterable, Sendable {
-    case daily, weekdays, weekly, monthly, yearly
+    case daily, weekdays, weekly, biweekly, monthly, yearly
+
+    /// Whether it can fall on more than one day of its week.
+    public var picksWeekdays: Bool { self == .weekly || self == .biweekly }
 }
 
 /// The days a task falls on.
@@ -13,6 +16,7 @@ public struct Schedule: Hashable, Sendable {
     /// Days removed from a repeating task, as `DayKey.string`.
     public let skipped: Set<String>
     /// Limits a repeating schedule to these days, see `DayKey.weekdayIndex`.
+    /// Without them, a weekly one falls on the weekday it starts on.
     public let weekdays: Set<Int>?
 
     public init(
@@ -39,7 +43,12 @@ public struct Schedule: Hashable, Sendable {
         switch rule {
         case .daily: return true
         case .weekdays: return day.weekdayIndex < 5
-        case .weekly: return (day.ordinal - start.ordinal) % 7 == 0
+        case .weekly: return weekdays != nil || (day.ordinal - start.ordinal) % 7 == 0
+        case .biweekly:
+            guard weekdays != nil else { return (day.ordinal - start.ordinal) % 14 == 0 }
+            // Counts whole weeks from Monday, so that the days of one week stay together.
+            let weeks = ((day.ordinal - day.weekdayIndex) - (start.ordinal - start.weekdayIndex)) / 7
+            return weeks % 2 == 0
         case .monthly: return day.day == monthDay
         case .yearly: return day.month == start.month && day.day == monthDay
         }

@@ -12,6 +12,24 @@ enum AppSection: Hashable, CaseIterable {
         }
     }
 
+    /// What the + button makes on this page.
+    var addTitle: LocalizedStringKey {
+        switch self {
+        case .reminders: "Add reminder"
+        case .calendar: "Add event"
+        case .toDo, .assistant: "Add task"
+        }
+    }
+
+    /// The same for the menu bar of a Mac.
+    var newTitle: LocalizedStringKey {
+        switch self {
+        case .reminders: "New Reminder"
+        case .calendar: "New Event"
+        case .toDo, .assistant: "New Task"
+        }
+    }
+
     var symbol: String {
         switch self {
         case .reminders: "bell"
@@ -26,6 +44,8 @@ enum AppSection: Hashable, CaseIterable {
 struct BottomBar: View {
     @Binding var section: AppSection
     let onAdd: () -> Void
+    /// For a tap on the tab that is already open.
+    let onReselect: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How often each tab was opened. Its icon bounces when this goes up, so not when the tab is left.
     @State private var openings: [AppSection: Int] = [:]
@@ -54,12 +74,12 @@ struct BottomBar: View {
                     .background(Color.brand, in: .circle)
             }
             .buttonStyle(PressButtonStyle(scale: 0.9))
-            .accessibilityShowsLargeContentViewer { Label("Add", systemImage: "plus") }
+            .accessibilityShowsLargeContentViewer { Label(section.addTitle, systemImage: "plus") }
             #if os(iOS)
             // On a Mac this is in the menu bar.
             .keyboardShortcut("n")
             #endif
-            .accessibilityLabel(section == .reminders ? "Add reminder" : "Add task")
+            .accessibilityLabel(Text(section.addTitle))
             .accessibilityIdentifier("addButton")
             tab(.calendar)
             tab(.assistant)
@@ -80,7 +100,7 @@ struct BottomBar: View {
 
     private func tab(_ item: AppSection) -> some View {
         let isSelected = item == section
-        return Button { section = item } label: {
+        return Button { if isSelected { onReselect() } else { section = item } } label: {
             VStack(spacing: 4) {
                 Image(systemName: item.symbol)
                     .symbolVariant(isSelected ? .fill : .none)
