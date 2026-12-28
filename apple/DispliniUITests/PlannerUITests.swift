@@ -463,6 +463,10 @@ final class PlannerUITests: XCTestCase {
         let before = card.value as? String
         drag(card, by: CGVector(dx: 0, dy: -150))
         let onlyToday = app.buttons["This Day Only"].firstMatch
+        // A busy simulator sometimes misses the hold that picks the card up. Then nothing has moved yet.
+        if !onlyToday.waitForExistence(timeout: 5), card.value as? String == before {
+            drag(card, by: CGVector(dx: 0, dy: -150))
+        }
         XCTAssertTrue(onlyToday.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["All Days"].exists)
         capture("19-move-repeating")
