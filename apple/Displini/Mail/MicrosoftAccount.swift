@@ -1,7 +1,7 @@
 import AuthenticationServices
 import CryptoKit
 import DispliniKit
-import Foundation
+import SwiftUI
 
 /// Signs in at Microsoft for Outlook, Hotmail and Live, and keeps that going without asking again.
 enum MicrosoftAccount {
