@@ -52,6 +52,13 @@ private struct DayProgress {
     var fraction: Double { total == 0 ? 0 : Double(done) / Double(total) }
 }
 
+/// Changes for as long as the wheel turns.
+private struct Resting: Equatable {
+    let middle: Int
+    let isStill: Bool
+    let picked: DayKey
+}
+
 /// The days themselves. Separate from the strip, so that turning it doesn't go through all tasks again.
 private struct DayWheel: View {
     @Binding var selection: DayKey
@@ -66,6 +73,7 @@ private struct DayWheel: View {
     @State private var position = ScrollPosition()
     @State private var width = 0.0
     @State private var isTurnedByHand = false
+    @State private var isStill = true
 
     private static let reach = 400
     private static let shown = 7
@@ -114,10 +122,19 @@ private struct DayWheel: View {
         .onScrollPhaseChange { _, phase, context in
             // A quick flick can skip `interacting`. A turn by the app itself is `animating`.
             if phase == .interacting || phase == .decelerating { isTurnedByHand = true }
+            isStill = phase == .idle
             guard phase == .idle, isTurnedByHand else { return }
             isTurnedByHand = false
             // Not `middle`, which can still be a step behind.
             selection = anchor.adding(days: middle(in: context.geometry))
+        }
+        // The row must never rest on other days than the page shows.
+        .task(id: Resting(middle: middle, isStill: isStill, picked: selection)) {
+            try? await Task.sleep(for: .seconds(0.5))
+            let index = selection.ordinal - anchor.ordinal
+            guard !Task.isCancelled, isStill, !isTurnedByHand, middle != index else { return }
+            // Slightly beside it, because asking for the same place twice may do nothing.
+            position.scrollTo(x: offset(of: index) + 0.5)
         }
         // It opens at its anchor, which is no longer the picked day when the wheel was away for a while.
         .onAppear {
