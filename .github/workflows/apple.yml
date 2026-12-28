@@ -31,6 +31,27 @@ jobs:
       - name: Build the shared code for Apple Watch
         working-directory: apple/DispliniKit
         run: xcodebuild build -quiet -scheme DispliniKit -destination 'generic/platform=watchOS Simulator'
+      - name: Start the Watch simulator
+        run: |
+          # By id, because the runner has the same watch once for each watchOS version.
+          watch=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[]
+            | select(.key | contains("watchOS")) | .key as $os | .value[]
+            | select(.name | test("^Apple Watch Series .*46mm")) | {$os, udid}] | sort_by(.os) | last.udid')
+          echo "WATCH=$watch" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$watch" -b
+      - name: Test the Watch app
+        run: >-
+          xcodebuild test -quiet -project Displini.xcodeproj -scheme DispliniWatch
+          -destination "platform=watchOS Simulator,id=$WATCH"
+          -resultBundlePath watch.xcresult
+      - name: Collect the Watch screenshots
+        if: ${{ !cancelled() }}
+        run: xcrun xcresulttool export attachments --path watch.xcresult --output-path screenshots
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots Apple Watch
+          path: apple/screenshots
       - name: Build the Mac app
         run: >-
           xcodebuild build -quiet -project Displini.xcodeproj -scheme Displini

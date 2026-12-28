@@ -1,6 +1,6 @@
 # Displini for Apple devices
 
-A native SwiftUI day planner. One app target runs on iPhone, iPad and Mac.
+A native SwiftUI day planner. One app target runs on iPhone, iPad and Mac, and a second one on Apple Watch.
 
 ## Run it
 
@@ -11,6 +11,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 
 - `DispliniKit/`: the stored models and planner logic, shared by every device. Test it with `swift test`.
 - `Displini/`: the app's screens.
+- `DispliniWatch/`: the Apple Watch app, which is installed along with the iPhone app. `DispliniWatchUITests/` tests it with a sample day.
 - `AssistantCheck/`: tries the assistant's language model on a Mac, without the app.
 - `DispliniUITests/`: adds and completes tasks in a simulator.
 
@@ -42,6 +43,9 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - `PrivacyView` is the app's privacy policy. When a feature sends something, stores it elsewhere or asks for another permission, change that text and its date in the same pull request.
 - Health advice and numbers need a source in `SourcesView`, because App Review asks for it (guideline 1.4.1).
 - Every stored model is `Exportable` (`DataExport.swift`), for Export My Data. A test fails when a model or property is missing.
+- The Apple Watch has no store of its own. The iPhone sends it a `WatchPlan` with the coming week, and the watch sends back `WatchTick`s, which `WatchLink` applies like a tap in the app. A tick waits on the watch until a plan comes back that has it, so it also works while the iPhone is away. This needs no paid account, and iCloud sync must leave the watch out.
+- The Watch simulator doesn't support `transferUserInfo`, the queue for when the iPhone is out of reach. Test that on a real watch.
+- With Xcode 27.3 a watch simulator may never reach its iPhone, because the simulators don't start Apple's `appconduitd`. Restarting them doesn't help; turning that service on by hand in both does.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan
@@ -54,7 +58,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 6. **Events from email**: suggests appointments, reservations, tickets and online meetings (Teams, Zoom, Google Meet, Webex) from Gmail, iCloud, Yahoo, Ziggo, KPN and other IMAP inboxes. Built. Outlook signs in on Microsoft's own page and is read with Microsoft Graph (`Mail.Read` only). Its button shows once the app's registration number is in `MicrosoftAccount.clientID`.
 7. **Widgets**.
 8. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
-9. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
+9. **Apple Watch**: tasks of today and tomorrow, and ticking them off. It gets them from the iPhone, without iCloud. Built, not tried on a real watch yet.
 10. **TestFlight and the App Store.** Needs the same paid account.
 11. **Web**.
 
