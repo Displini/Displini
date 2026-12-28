@@ -7,6 +7,8 @@ public enum SpokenGoal: Sendable {
     case move, finish, delete, remind, logWater
     /// What is on the days that were named.
     case agenda
+    /// What comes first from now.
+    case next
     /// When there is time, or whether something fits.
     case freeTime
     /// A number the trackers keep, such as steps.
@@ -53,8 +55,16 @@ public enum SpokenGoal: Sendable {
             self = .makeRoom
             return
         }
+        if ["whats next", "what is next", "whats up next", "what comes next", "wat nu", "wat is het volgende", "wat komt er nu", "wat staat er nu op de planning",
+            "wat is mijn volgende afspraak", "wat is mijn eerstvolgende afspraak", "whats my next appointment", "what is my next appointment",
+            "whats my next task", "what do i have next"].contains(whole) {
+            self = .next
+            return
+        }
+        let isShownOpen = has("open") && has("nog", "still")
         if has("did i miss", "have i missed", "heb ik gemist", "gemiste taken", "missed tasks", "overdue", "achterstallig", "achterstallige", "blijven liggen",
                "left over from", "left from", "nog over van")
+            || (isShownOpen && has("stond", "bleef", "was", "stayed"))
             || (has("last week", "yesterday", "vorige week", "gisteren") && has("left", "unfinished", "nog open", "niet af", "niet gedaan", "still open")) {
             self = .missed
             return
@@ -63,10 +73,9 @@ public enum SpokenGoal: Sendable {
             self = .advice
             return
         }
-        let isQuestion = text.contains("?") || starts(
-            "what", "whats", "when", "how", "where", "which", "who", "why", "is", "are", "do", "does", "did", "am", "should",
-            "wat", "wanneer", "hoe", "waar", "welke", "wie", "waarom", "hoeveel", "heb", "ben", "moet"
-        )
+        // "Heb de bank gesproken" is "Ik heb" without the "ik".
+        let isShortened = starts("heb de", "heb het", "heb een", "heb mijn", "heb net") && !text.contains("?")
+        let isQuestion = !isShortened && Self.isQuestion(text)
         // "Can you move the gym?" asks for something, but "When did I move the gym?" doesn't.
         let asksForAction = !isQuestion || starts("can", "could", "would", "will", "please", "kan", "kun", "kunnen", "wil", "zou")
             || starts("move", "delete", "remove", "cancel", "reschedule", "verplaats", "verzet", "verwijder", "schrap", "annuleer")
@@ -82,6 +91,8 @@ public enum SpokenGoal: Sendable {
                 || has("you delete", "you remove", "you cancel", "please delete", "please remove", "please cancel")
                 || (starts("kan", "kun", "wil", "haal") && has("verwijderen", "schrappen", "annuleren", "weg", "weghalen"))
                 || (starts("haal", "take", "strike", "gooi") && has("van de lijst", "van mijn lijst", "eraf", "uit mijn agenda", "uit de planning", "uit mijn planning", "off my list", "off the list", "off my planner"))
+                || starts("skip") || (starts("sla") && has("over"))
+                || (has("toch niet", "not going to", "after all") && has("ik", "i", "im", "we") && has("ga", "gaan", "going", "not"))
                 || has("get rid of", "gaat niet door", "is cancelled", "is canceled", "is afgezegd", "no longer need", "no longer have")
                 || (has("anymore", "any more") && has("dont need", "dont have", "dont want", "do not need"))
                 || (has("niet meer", "geen") && has("hoef", "hoeft")) {
@@ -90,21 +101,23 @@ public enum SpokenGoal: Sendable {
             }
             if starts("move", "reschedule", "postpone", "shift", "verplaats", "verzet", "verschuif")
                 || has("you move", "you reschedule", "please move", "please reschedule", "verplaatsen", "verzetten", "verschuiven", "uitstellen")
-                || isShifted || (has("can wait", "kan wachten", "kunnen wachten") && !moment.days.isEmpty)
+                || isShifted || (has("can wait", "kan wachten", "kunnen wachten", "doe ik", "this time", "deze keer") && !moment.days.isEmpty)
                 || (starts("change", "switch", "swap", "wijzig", "verander", "wissel") && has("to", "naar") && !(moment.days.isEmpty && moment.times.isEmpty)) {
                 self = .move
                 return
             }
         }
         if !isQuestion, !starts("plan", "add", "schedule", "voeg"), has("instead", "doe maar", "in plaats van", "lukt niet", "red het niet", "niet halen")
-            || (has("red") && has("ik", "we") && has("niet")) || has("wont make", "cant make", "wont manage") || starts("push", "schuif") {
+            || (has("red") && has("ik", "we") && has("niet")) || has("wont make", "cant make", "wont manage") || starts("push", "schuif")
+            || (starts("bring", "haal") && has("forward", "naar voren")) {
             self = .move
             return
         }
         // "Can you plan a run?" and "I want to run more, can you put it in my week?"
         if has("can you add", "can you plan", "can you put", "can you schedule", "could you add", "could you plan", "could you put", "could you schedule",
                "please add", "please plan", "please schedule") || (has("kun je", "kan je", "wil je") && has("inplannen", "toevoegen"))
-            || (!isQuestion && starts("add", "plan", "schedule", "voeg")) {
+            || (!isQuestion && starts("add", "plan", "schedule", "voeg"))
+            || (!isQuestion && has("i want to", "i would like to", "id like to", "ik wil") && (moment.repeats != nil || moment.perWeek != nil)) {
             if has("plan my day", "plan my reminders", "plan mijn dag", "plan mijn herinneringen", "plan today", "plan vandaag") && words.split(separator: " ").count < 8 {
                 self = .planDay
             } else if has("my list", "the list", "my reminders", "mijn lijst", "mijn lijstje", "de lijst", "mijn herinneringen", "de herinneringen", "mijn boodschappenlijst") {
@@ -124,7 +137,7 @@ public enum SpokenGoal: Sendable {
                 self = .logWater
                 return
             }
-            if starts("tick off", "check off", "cross off", "mark", "vink", "streep") || has("tick off", "afvinken", "as done", "als gedaan", "afstrepen") {
+            if starts("tick off", "check off", "cross off", "mark", "vink", "streep") || whole.hasSuffix(" check") || has("tick off", "afvinken", "as done", "als gedaan", "afstrepen") {
                 self = .finish
                 return
             }
@@ -154,16 +167,22 @@ public enum SpokenGoal: Sendable {
         }
         let spoken = SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1))
         let namesDay = !spoken.days.isEmpty
-        if namesDay, isQuestion, has("squeeze in", "fit in", "room for", "ruimte voor", "plek voor", "past er") || (has("fit") && has("can i")) {
+        if namesDay, isQuestion, has("squeeze in", "fit in", "room for", "ruimte voor", "plek voor", "past er", "kwijt") || (has("fit") && has("can i")) {
             self = .freeTime
             return
         }
-        if namesDay, starts("anything", "iets", "nog iets"), !words.contains(" for ") {
+        if (namesDay && starts("anything", "iets", "nog iets") && !words.contains(" for "))
+            || ((namesDay || has("my day", "mijn dag")) && (starts("run me through", "walk me through", "show me", "laat zien", "laat me zien")
+                || (starts("hoe ziet", "hoe zien") && has("eruit", "uit")) || (starts("what does", "how does", "hows") && has("look", "looking")))) {
             self = .agenda
             return
         }
         guard isQuestion, !asksForAction else { return nil }
         defer { if self == .question, starts("when is", "what time is", "wanneer is", "hoe laat is", "when do", "wanneer heb", "how long is", "how long does", "how long will", "hoe lang duurt", "until what time", "till what time", "tot hoe laat") { self = .time } }
+        if starts("wat", "what"), has("vergeten", "forget") {
+            self = .priorities
+            return
+        }
         if has("should i", "do i", "must i", "can i", "moet ik", "zal ik", "heb ik", "kan ik"),
            has("first", "eerst", "important", "belangrijk", "belangrijks", "belangrijke", "priority", "prioriteit") {
             self = .priorities
@@ -182,12 +201,12 @@ public enum SpokenGoal: Sendable {
             self = .left
             return
         }
-        if has("water", "drink", "drank", "drunk", "gedronken", "drinken", "drinking", "steps", "step", "stappen", "stappendoel", "calories", "kcal", "calorieen", "eaten", "gegeten", "workouts"),
-           has("i", "my", "ik", "mijn"), has("how much", "how many", "hoeveel", "enough", "genoeg", "goal", "doel", "average", "gemiddeld", "gemiddelde", "goed bezig", "on track", "doing well") {
+        if has("water", "waterdoel", "drink", "drank", "drunk", "gedronken", "drinken", "drinking", "steps", "step", "stappen", "stappendoel", "calories", "kcal", "calorieen", "eaten", "gegeten", "workouts"),
+           has("i", "my", "ik", "mijn", "to go", "te gaan"), has("how much", "how many", "hoeveel", "enough", "genoeg", "goal", "doel", "waterdoel", "stappendoel", "average", "gemiddeld", "gemiddelde", "goed bezig", "on track", "doing well") {
             self = .tracker
             return
         }
-        if has("free", "busy", "vrij", "druk") && (namesDay || has("am i free", "ben ik vrij"))
+        if has("free", "busy", "clear", "vrij", "druk") && (namesDay || has("am i free", "ben ik vrij"))
             || has("have time", "is there time", "heb ik tijd", "tijd heb ik") || (namesDay && has("heb ik") && has("tijd")) {
             self = .freeTime
             return
@@ -213,6 +232,15 @@ public enum SpokenGoal: Sendable {
             }
         }
         self = .question
+    }
+
+    /// By the first word when there is no question mark.
+    public static func isQuestion(_ text: String) -> Bool {
+        let first = ProposalMaker.plain(text.replacingOccurrences(of: "'", with: "").replacingOccurrences(of: "’", with: "")).split(separator: " ").first
+        return text.contains("?") || [
+            "what", "whats", "when", "how", "where", "which", "who", "why", "is", "are", "do", "does", "did", "am", "should",
+            "wat", "wanneer", "hoe", "waar", "welke", "wie", "waarom", "hoeveel", "heb", "ben", "moet",
+        ].contains(first.map(String.init) ?? "")
     }
 
     private static func wantsRoom(_ words: String) -> Bool {
@@ -273,6 +301,10 @@ public enum SpokenGoal: Sendable {
             "paid", "called", "bought", "cleaned", "sent", "emailed", "booked", "washed", "ordered", "cooked", "walked", "did", "went", "made", "wrote",
             "fixed", "ran", "completed", "submitted",
         ]
+        // "Proposal done, finally", but not "Get the proposal done".
+        if parts.contains(where: ["done", "gedaan", "klaar"].contains), ["get", "getting", "need", "not", "niet", "to", "want", "almost", "bijna", "well", "goed", "with"].allSatisfy({ !parts.contains($0) }) {
+            return true
+        }
         return verbs.contains(parts[0]) || (parts[0] == "just" && verbs.contains(parts[1])) || (parts[0] != "is" && participles.contains(parts[parts.count - 1]))
     }
 
@@ -282,7 +314,7 @@ public enum SpokenGoal: Sendable {
 
     /// "Ik heb de badkamer schoongemaakt", but not "Ik heb een feest gepland" or "Ik heb een gesprek".
     private static func saysItWasDone(_ words: String) -> Bool {
-        guard words.hasPrefix(" ik heb "), let last = words.split(separator: " ").last,
+        guard words.hasPrefix(" ik heb ") || words.hasPrefix(" heb "), let last = words.split(separator: " ").last,
               !["gepland", "gesprekken", "gegevens"].contains(last), !isAhead(words) else { return false }
         return isParticiple(String(last))
     }
@@ -316,6 +348,8 @@ public enum SpokenGoal: Sendable {
         if ["how", "why", "hoe", "waarom"].contains(first) { return false }
         // So does "What can I cook with eggs?".
         let start = ProposalMaker.plain(text)
+        let plans: Set<String> = ["do", "doen", "start", "beginnen", "focus", "next", "finish", "afmaken"]
+        if ["what should i ", "wat moet ik ", "wat zal ik "].contains(where: start.hasPrefix), words.isDisjoint(with: plans) { return false }
         if ["what can i ", "what could i ", "where can i ", "wat kan ik ", "waar kan ik "].contains(where: start.hasPrefix) { return false }
         return words.isDisjoint(with: ["i", "im", "my", "me", "we", "our", "ik", "mijn", "mij", "wij", "ons", "onze"]) ? false : nil
     }

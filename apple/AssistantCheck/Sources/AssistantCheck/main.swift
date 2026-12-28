@@ -191,7 +191,7 @@ let newChecks = [
 func isFinish(_ proposal: AssistantProposal) -> Bool { if case .finish = proposal.change { true } else { false } }
 func isDelete(_ proposal: AssistantProposal) -> Bool { if case .delete = proposal.change { true } else { false } }
 
-/// The second list of unseen questions. The assistant has been improved with it since.
+/// The second and third list of unseen questions. The assistant has been improved with it since.
 let laterChecks = [
     Check(question: "Got any plans for me this Thursday?", says: ["piano"], proposes: none),
     Check(question: "Wat is mijn eerstvolgende afspraak?", says: ["standup"], proposes: none),
@@ -227,11 +227,6 @@ let laterChecks = [
     Check(question: "Bedankt, je bent top", proposes: none),
     Check(question: "Give me three ideas for a rainy Sunday", proposes: none),
     Check(question: "Hoe lang moet pasta koken?", says: ["minuten"], proposes: none),
-]
-
-/// Not used to improve the assistant yet, so this list says how it does with words it was not made for.
-/// Move it up after using it, and write a new one.
-let freshChecks = [
     Check(question: "Run me through my Friday", says: ["Anna"], proposes: none),
     Check(question: "Hoe ziet mijn dag eruit?", says: ["proposal"], proposes: none),
     Check(question: "What's next?", says: ["standup"], proposes: none),
@@ -264,6 +259,41 @@ let freshChecks = [
     Check(question: "How do you say thank you in Spanish?", says: ["gracias"], proposes: none),
 ]
 
+/// Not used to improve the assistant yet, so this list says how it does with words it was not made for.
+/// Move it up after using it, and write a new one.
+let freshChecks = [
+    Check(question: "Talk me through tomorrow", says: ["gym", "client"], proposes: none),
+    Check(question: "Wat ga ik woensdag doen?", says: ["niets"], proposes: none),
+    Check(question: "Is my evening clear tonight?", says: ["free", "yes", "18:00"], proposes: none),
+    Check(question: "Hoe laat eet ik met Anna?", says: ["19:00"], proposes: none),
+    Check(question: "Have I paid that invoice yet?", says: ["not yet", "open", "no"], proposes: none),
+    Check(question: "Wat moet ik deze week echt niet vergeten?", says: ["proposal", "bank"], proposes: none),
+    Check(question: "How many appointments do I have on Tuesday?", says: ["2", "two", "client"], proposes: none),
+    Check(question: "Heb ik mijn waterdoel gehaald?", says: ["500"], proposes: none),
+    Check(question: "Which reminders do I have?", says: ["bank"], proposes: none),
+    Check(question: "Parent teacher meeting Wed 7pm", proposes: { one($0) { isAdd($0) && $0.day == today.adding(days: 2) && $0.start == 1140 } }),
+    Check(question: "Donderdagavond pizza eten bij Koen", proposes: { one($0) { isAdd($0) && $0.day == today.adding(days: 3) && ($0.start ?? 0) >= 1020 } }),
+    Check(question: "Need to call the plumber asap", proposes: { one($0) { isAdd($0) } }),
+    Check(question: "Fietsband plakken en brood halen", proposes: { $0.count == 2 && $0.allSatisfy(isAdd) }),
+    Check(question: "Flight to Rome on the 20th at 6:45", proposes: { one($0) { isAdd($0) && $0.day == today.adding(days: 12) && $0.start == 405 } }),
+    Check(question: "Maak tijd voor een wandeling na het eten", proposes: { one($0) { isAdd($0) && ($0.start ?? 0) >= 1080 } }),
+    Check(question: "Take vitamins each morning", proposes: { one($0) { repeats($0) == .daily && ($0.start ?? 9999) < 720 } }),
+    Check(question: "Vakantie van 12 tot 19 april", proposes: { !$0.isEmpty && $0.allSatisfy(isAdd) }),
+    Check(question: "Let's do piano on Friday this time", proposes: { one($0) { isMove($0) && $0.title == "Piano lesson" && $0.day == today.adding(days: 4) } }),
+    Check(question: "De boodschappen doe ik morgen wel", proposes: { one($0) { isMove($0) && $0.title == "Groceries" && $0.day == today.adding(days: 1) } }),
+    Check(question: "Start the proposal at 1 instead", proposes: { one($0) { isMove($0) && $0.title == "Write proposal" && $0.start == 780 } }),
+    Check(question: "Forget about the gym", proposes: { one($0) { isDelete($0) && $0.title == "Gym" } }),
+    Check(question: "Verjaardagskaart is binnen", proposes: { one($0) { isFinish($0) && $0.title == "Buy birthday card" } }),
+    Check(question: "Proposal done, finally", proposes: { one($0) { isFinish($0) && $0.title == "Write proposal" } }),
+    Check(question: "Nog een glas water genomen", proposes: { one($0) { $0.change == .water(ml: 250) } }),
+    Check(question: "Suggest a quick lunch", proposes: none),
+    Check(question: "Waarom ben ik altijd zo moe na de lunch?", proposes: none),
+    Check(question: "What does procrastination mean?", proposes: none),
+    Check(question: "Ik heb een rotdag", proposes: none),
+    Check(question: "lol", proposes: none),
+    Check(question: "Wat is een goede manier om nee te zeggen?", proposes: none),
+]
+
 let model = OnDeviceModel()
 guard model.availability == .ready else { fatalError("Apple Intelligence is not ready on this Mac") }
 let times = CommandLine.arguments.dropFirst().first.flatMap { Int($0) } ?? 1
@@ -291,6 +321,7 @@ for check in asked {
             case .priorities: message = ready(check.question).priorities(in: state)
             case .time: message = ready(check.question).times(of: check.question, in: state) ?? ""
             case .left: message = ready(check.question).left(on: day(today))
+            case .next: message = ready(check.question).next(in: state)
             case .missed: message = ready(check.question).missed(in: state)
             case .wasDone: message = ready(check.question).wasDone(check.question, in: state) ?? ""
             case .quietestDay: message = ready(check.question).compare(state.days, quietest: true)

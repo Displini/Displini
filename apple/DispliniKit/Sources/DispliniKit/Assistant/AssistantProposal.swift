@@ -199,7 +199,12 @@ public struct ProposalMaker {
         if !isFixed {
             // A length that the person didn't name can be shorter, but two things at once is no plan.
             let lengths = spoken.duration == nil && reminder == nil ? [duration, 45, 30].filter { $0 <= duration } : [duration]
-            guard let fitting = lengths.first(where: { freeStart(on: target, from: notBefore, duration: $0) != nil }) else {
+            func fits(_ length: Int) -> Bool { freeStart(on: target, from: notBefore, duration: length) != nil }
+            // Late in the evening, something without a day is for tomorrow.
+            if target == snapshot.now.day, wanted == nil, spoken.days.isEmpty, spoken.part == nil, !spoken.isBeforeBed, !lengths.contains(where: fits) {
+                target = target.adding(days: 1)
+            }
+            guard let fitting = lengths.first(where: fits) else {
                 return problems.append(.noRoom(title))
             }
             duration = fitting
@@ -290,6 +295,16 @@ public struct ProposalMaker {
             }
             propose(change, title: entry.title, emoji: entry.emoji, day: day, start: start, duration: entry.duration)
         }
+    }
+
+    /// Plans on a day, or on the day after today when today is full. Gives the day it became.
+    @discardableResult
+    public mutating func planSoon(_ entries: [PlannerSnapshot.Entry], on day: DayKey, limit: Int) -> DayKey {
+        let day = max(day, snapshot.now.day)
+        plan(entries, on: day, limit: limit)
+        guard proposals.isEmpty, !entries.isEmpty, day == snapshot.now.day else { return day }
+        plan(entries, on: day.adding(days: 1), limit: limit)
+        return day.adding(days: 1)
     }
 
     /// Moves what can wait to the first day after this one that has room. What is important, repeats or comes from a
