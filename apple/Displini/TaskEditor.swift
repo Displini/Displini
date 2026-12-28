@@ -222,9 +222,9 @@ struct TaskEditor: View {
                 .accessibilityLabel("Title")
                 .accessibilityIdentifier("taskTitle")
                 .background(alignment: .leading) {
-                    // The field's own hint is cut off on a small screen. This one gets smaller.
+                    // The field's own hint is cut off on a small screen. This one gets smaller, or shorter in large text.
                     if draft.title.isEmpty {
-                        Text("What do you need to do?")
+                        Text(size.isAccessibilitySize ? "Title" : "What do you need to do?")
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(Color.muted)
                             .lineLimit(1)
