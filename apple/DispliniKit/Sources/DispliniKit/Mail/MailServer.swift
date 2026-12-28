@@ -6,6 +6,8 @@ public enum MailError: Error, Equatable {
     case unexpectedAnswer
     /// The provider wants the person to sign in on its own page again.
     case signInExpired
+    /// The keychain has no password for the account, for example after a restore or when the app's signing team changed.
+    case passwordMissing
 }
 
 /// Where someone's inbox can be read, derived from their address.
