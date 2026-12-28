@@ -86,10 +86,8 @@ private struct DayWheel: View {
             .accessibilityHidden(true)
             .overlay { if width > 0 { wheel } }
             .onGeometryChange(for: Double.self) { $0.size.width } action: { new in
-                let isNew = width == 0
                 width = new
-                // A new wheel starts in the middle by itself.
-                if !isNew { position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal)) }
+                position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal))
             }
             .onChange(of: selection) { turnToSelection() }
     }
@@ -106,19 +104,20 @@ private struct DayWheel: View {
         // One flick can pass many days, and always stops with a day in the middle.
         .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
         .scrollIndicators(.hidden)
-        .defaultScrollAnchor(.center)
+        .defaultScrollAnchor(.center, for: .initialOffset)
         .scrollPosition($position)
-        .onScrollGeometryChange(for: Int.self) { geometry in
-            Int((geometry.contentOffset.x / dayWidth).rounded()) + Self.shown / 2 - Self.reach
-        } action: { _, new in
+        .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in
             middle = new
         }
-        .onScrollPhaseChange { _, phase in
-            if phase == .interacting { isTurnedByHand = true }
+        .onScrollPhaseChange { _, phase, context in
+            // A quick flick can skip `interacting`. A turn by the app itself is `animating`.
+            if phase == .interacting || phase == .decelerating { isTurnedByHand = true }
             guard phase == .idle, isTurnedByHand else { return }
             isTurnedByHand = false
-            selection = anchor.adding(days: middle)
+            // Not `middle`, which can still be a step behind.
+            selection = anchor.adding(days: middle(in: context.geometry))
         }
+        .onAppear { position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal)) }
     }
 
     private func day(at index: Int) -> some View {
@@ -129,6 +128,7 @@ private struct DayWheel: View {
             .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
             .accessibilityValue(value(for: day, progress: progress))
             .accessibilityAddTraits(day == selection ? .isSelected : [])
+            .accessibilityIdentifier("day")
             // VoiceOver would otherwise go through a year of days to get to the tasks.
             .accessibilityHidden(abs(index - middle) > Self.shown / 2)
     }
@@ -160,6 +160,10 @@ private struct DayWheel: View {
         .animation(.feedback, value: isMiddle)
         .animation(.filling, value: progress.fraction)
         .contentShape(Rectangle())
+    }
+
+    private func middle(in geometry: ScrollGeometry) -> Int {
+        Int((geometry.contentOffset.x / dayWidth).rounded()) + Self.shown / 2 - Self.reach
     }
 
     /// Where the wheel stands with this day in the middle.
