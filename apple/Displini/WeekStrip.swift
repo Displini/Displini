@@ -109,6 +109,13 @@ private struct DayWheel: View {
         .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in
             middle = new
         }
+        // A wheel that was asked to turn before its days were laid out would stay at the first one, a year ago.
+        .onScrollGeometryChange(for: Double.self) { $0.contentSize.width } action: { _, _ in
+            guard !isTurnedByHand else { return }
+            let index = selection.ordinal - anchor.ordinal
+            position.scrollTo(x: offset(of: index))
+            middle = index
+        }
         .onScrollPhaseChange { _, phase, context in
             // A quick flick can skip `interacting`. A turn by the app itself is `animating`.
             if phase == .interacting || phase == .decelerating { isTurnedByHand = true }
