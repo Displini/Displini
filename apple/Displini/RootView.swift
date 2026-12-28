@@ -126,11 +126,13 @@ struct RootView: View {
                 if scenePhase == .background { WidgetUpdates.write(from: context) }
                 guard scenePhase == .active else { return }
                 WidgetUpdates.carryOutChanges(in: context)
-                WidgetUpdates.write(from: context)
                 selection.refreshToday()
                 calendar.refresh()
-                // Only the next alerts fit on the device, so opening the app tops them up.
-                Notifications.reschedule(from: context)
+                ReminderStore.shared.forgetFinished()
+                ReminderStore.shared.refresh()
+                // Takes over what changed in the Reminders app. Only the next alerts fit on the device,
+                // so opening the app also tops them up.
+                context.saveNow()
                 Task { await steps.refresh(context) }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
@@ -138,7 +140,8 @@ struct RootView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in
                 calendar.refresh()
-                WidgetUpdates.write(from: context)
+                ReminderStore.shared.refresh()
+                context.saveNow()
             }
     }
 

@@ -90,10 +90,14 @@ final class CalendarsUITests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
         var last = CGRect.null
         let deadline = Date(timeIntervalSinceNow: 5)
-        while element.frame != last, Date() < deadline {
+        // Twice, because a busy simulator can pause halfway.
+        var timesStill = 0
+        while timesStill < 2, Date() < deadline {
+            timesStill = element.frame == last ? timesStill + 1 : 0
             last = element.frame
             Thread.sleep(forTimeInterval: 0.25)
         }
+        XCTAssertEqual(element.frame, last, "The element keeps moving")
         element.tap()
     }
 

@@ -77,7 +77,7 @@ enum WidgetUpdates {
                 return WidgetDay(
                     day: day.string,
                     entries: tasks.on(day).map { WidgetEntry($0, on: day) } + shown.map { WidgetEntry($0, on: day) }
-                        + (events[day] ?? []).map(WidgetEntry.init),
+                        + (events[day] ?? []).filter { calendar.isOnToDo($0) }.map(WidgetEntry.init),
                     hiddenDone: doses.filter { $0.isDone(on: day) }.count,
                     hiddenTotal: doses.count
                 )
