@@ -29,8 +29,11 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - Everything from a connected calendar is on To Do until the person turns off a calendar or a single event there (`ToDoEventsView`). `CalendarStore.entries(on:)` still returns it, so the Calendar tab and the assistant see it.
 - `ReminderStore` reads Apple's Reminders app and only ever changes whether a reminder is done. Giving one a day makes a `PlannerTask` that stands in for it. The `ReminderLink` between the two stays in this device's settings, because the identifier means nothing on another one, and it decides which of the two follows the other.
 - A meal's calories follow from its amount: `Meal.setGrams` works them out from what is in 100 grams. A meal with only typed calories has `portionGrams` 0. The foods in `FoodLibrary` come from the public USDA database (SR28), with Dutch names to search by.
-- A barcode is looked up in Open Food Facts, which gets only the number. Its license (ODbL) asks to name the source, so keep that text in `BarcodeView`. They allow 15 lookups a minute, and never search while typing.
+- A barcode is looked up in Open Food Facts, which gets only the number. Its license (ODbL) asks to name the source, so keep that text in `BarcodeView`. They ask for a User-Agent that names the app, and allow 15 lookups a minute, and never search while typing.
 - A meal time on To Do is done when something is logged for it, so it can't be ticked off by itself. What someone fills in for the goal calculator is in `Setting` and stays on the device.
+- `PrivacyView` is the app's privacy policy. When a feature sends something, stores it elsewhere or asks for another permission, change that text and its date in the same pull request.
+- Health advice and numbers need a source in `SourcesView`, because App Review asks for it (guideline 1.4.1).
+- Every stored model is `Exportable` (`DataExport.swift`), for Export My Data. A test fails when a model or property is missing.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan

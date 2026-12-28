@@ -28,6 +28,8 @@ struct SettingsView: View {
     @State private var confirmsReset = false
     @State private var confirmsDelete = false
     @State private var deleteFailed = false
+    @State private var export: ExportedData?
+    @State private var exportFailed = false
     @State private var showsWelcome = false
 
     var body: some View {
@@ -107,7 +109,12 @@ struct SettingsView: View {
             } footer: {
                 Text("What you already have stays.")
             }
+            Section("Privacy and sources") {
+                NavigationLink("Privacy") { PrivacyView() }
+                NavigationLink("Where the numbers come from") { SourcesView() }
+            }
             Section {
+                Button("Export My Data", action: makeExport).tint(.primary)
                 Button("Reset Settings") { confirmsReset = true }
                     .tint(.primary)
                     .confirmationDialog(
@@ -132,8 +139,10 @@ struct SettingsView: View {
             } footer: {
                 if deleteFailed {
                     Text("Your data could not be deleted. Please try again.")
+                } else if exportFailed {
+                    Text("Your data could not be exported. Please try again.")
                 } else {
-                    Text("Everything you enter stays on this device.")
+                    Text("The export is one file with everything you entered, also about your health. It isn't locked with a password, so keep it somewhere safe.")
                 }
             }
             Section {
@@ -144,6 +153,12 @@ struct SettingsView: View {
         .pageLook()
         .navigationTitle("Settings")
         .sheet(isPresented: $showsWelcome) { WelcomeView { showsWelcome = false } }
+        .fileExporter(
+            isPresented: Binding(get: { export != nil }, set: { if !$0 { export = nil } }),
+            document: export, contentType: .json, defaultFilename: "Displini \(DayKey(Date()).string)"
+        ) { result in
+            if case .failure = result { exportFailed = true }
+        }
         // Also after coming back from the system's settings.
         .task(id: scenePhase) { alertsAreOff = await Notifications.areRefused() }
     }
@@ -159,6 +174,15 @@ struct SettingsView: View {
         let address = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
         #endif
         if let url = URL(string: address) { openURL(url) }
+    }
+
+    private func makeExport() {
+        exportFailed = false
+        do {
+            export = ExportedData(json: try DataExport.file(from: context, settings: Setting.all))
+        } catch {
+            exportFailed = true
+        }
     }
 
     private func resetSettings() {

@@ -69,6 +69,9 @@ enum Setting {
     static let activityLevel = "activityLevel"
     static let weightAim = "weightAim"
 
+    /// Whether alerts leave out the name and dosage of medication.
+    static let hidesMedicationInAlerts = "hidesMedicationInAlerts"
+
     static let showsSteps = "showsSteps"
     static let stepGoal = "stepGoal"
 
@@ -138,6 +141,7 @@ enum Setting {
             weightKg: 0.0,
             activityLevel: BodyProfile.Activity.light.rawValue,
             weightAim: BodyProfile.Aim.keep.rawValue,
+            hidesMedicationInAlerts: false,
             showsSteps: false,
             stepGoal: 10_000,
             journalReminds: false,
@@ -168,6 +172,11 @@ enum Setting {
     /// The color every new item starts with.
     static var newItemColor: String { UserDefaults.standard.string(forKey: newTaskColor) ?? Color.taskPalette[0] }
     static var newTaskDuration: Int { UserDefaults.standard.integer(forKey: newTaskMinutes) }
+
+    /// What the person chose, or the starting value, for a copy of their data.
+    static var all: [String: Any] {
+        startValues.reduce(into: [:]) { $0[$1.key] = UserDefaults.standard.object(forKey: $1.key) }
+    }
 
     @MainActor
     static func resetAll() { reset(Array(startValues.keys)) }
