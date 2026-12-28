@@ -3,7 +3,7 @@ import Foundation
 import SwiftData
 
 extension ModelContext {
-    /// Saves and brings the waiting alerts and linked reminders up to date. Call it after every change.
+    /// Saves and brings the waiting alerts, linked reminders and widgets up to date. Call it after every change.
     ///
     /// Autosave runs a while after a change, so quitting right away would lose it.
     @MainActor
@@ -16,6 +16,7 @@ extension ModelContext {
         }
         ReminderStore.shared.sync(self)
         Notifications.reschedule(from: self)
+        WidgetUpdates.write(from: self)
     }
 
     @MainActor

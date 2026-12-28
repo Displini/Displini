@@ -205,6 +205,7 @@ struct SettingsView: View {
             assistant.clear()
             Notifications.removeDelivered()
             Notifications.reschedule(from: context)
+            WidgetUpdates.clear()
         } catch {
             context.rollback()
             deleteFailed = true
