@@ -4,13 +4,14 @@ import SwiftUI
 
 /// Something from a tracker on the timeline. Tapping it marks it as done, or opens its tracker.
 struct TrackerCard: View {
+    @Environment(\.isCompactCard) private var isCompact
     let item: TrackerItem
     let day: DayKey
     let overlapsEarlier: Bool
 
     var body: some View {
         TrackerRow(item: item, day: day, overlapsEarlier: overlapsEarlier)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, isCompact ? 8 : 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -23,24 +24,26 @@ struct TrackerRow: View {
     var overlapsEarlier = false
     @State private var opensFeature = false
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.isCompactCard) private var isCompact
+
+    private static let compactButton = 32.0
 
     private var isDone: Bool { item.isDone(on: day) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 4) {
+            let line = isCompact
+                ? AnyLayout(ZStackLayout(alignment: .topTrailing)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+            line {
                 Button {
                     if item.isCheckable { toggle() } else { opensFeature = true }
                 } label: {
-                    HStack(alignment: .top, spacing: 12) {
+                    CardLine(isDone: item.isCheckable ? isDone : nil, buttonWidth: Self.compactButton) {
                         if !size.isAccessibilitySize {
                             EmojiBadge(emoji: item.emoji, color: Color(hex: item.colorHex), isDone: isDone)
                         }
+                    } details: {
                         details
-                        Spacer(minLength: 0)
-                        if item.isCheckable {
-                            CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
-                        }
                     }
                     .contentShape(Rectangle())
                 }
@@ -52,7 +55,7 @@ struct TrackerRow: View {
                     Image(systemName: "chevron.right")
                         .font(.footnote)
                         .foregroundStyle(Color.muted)
-                        .frame(width: 36, height: 44)
+                        .frame(width: isCompact ? Self.compactButton : 36, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -68,11 +71,11 @@ struct TrackerRow: View {
                         context.saveNow()
                     }
                 )
-                .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
+                .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
             if item.hasNote {
                 WindDownNote(day: day, minute: item.start ?? 0)
-                    .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
+                    .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
         }
         .padding(.vertical, 4)
@@ -103,6 +106,8 @@ struct TrackerRow: View {
             if !time.isEmpty {
                 Text(time)
                     .font(.caption)
+                    .lineLimit(size.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(Color.muted)
             }
             if overlapsEarlier {

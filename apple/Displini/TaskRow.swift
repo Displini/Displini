@@ -139,11 +139,15 @@ struct TaskRow: View {
 
 struct EventRow: View {
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.isCompactCard) private var isCompact
     let event: CalendarEntry
     var alignment = VerticalAlignment.center
 
     var body: some View {
-        HStack(alignment: alignment, spacing: 12) {
+        let line = isCompact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: 12))
+        line {
             if !size.isAccessibilitySize {
                 Image(systemName: "calendar")
                     .foregroundStyle(event.color)
@@ -156,11 +160,13 @@ struct EventRow: View {
                 if !event.isAllDay {
                     Text("\(TimeText.clock(event.start)) – \(TimeText.clock(event.end))")
                         .font(.caption)
+                        .lineLimit(size.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(0.7)
                         .foregroundStyle(Color.muted)
                 }
                 Text(event.calendarName).font(.caption).foregroundStyle(Color.muted)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)

@@ -141,6 +141,9 @@ struct TimelineRowView<Content: View>: View {
                         .accessibilityHidden(true)
                 }
             }
+            if row.isGap, showsStart, nowTop.map({ $0 >= 18 }) ?? true {
+                label(row.start).foregroundStyle(Color.muted).frame(height: 18).accessibilityHidden(true)
+            }
             if let currentMinute, let nowTop {
                 label(currentMinute)
                     .fontWeight(.semibold)

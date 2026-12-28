@@ -136,9 +136,11 @@ struct DayView: View {
                             isShared: groups[index].isShared,
                             isFirst: index == 0,
                             isLast: index == rows.count - 1,
-                            // "Wake up" right above it already shows the time.
-                            showsStart: index == 0 || rows[index - 1].content != .wake
-                                || rows[index - 1].start != row.start,
+                            // "Wake up" right above it already shows the time. Free time only shows one when what is
+                            // above it ended earlier, such as the break of a work day.
+                            showsStart: index == 0 || (row.isGap
+                                ? rows[index - 1].end < row.start
+                                : rows[index - 1].content != .wake || rows[index - 1].start != row.start),
                             // The next row shows the same time, or an earlier one when the two overlap.
                             showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
                             isMissable: isOver(row, now: now) && isDone(row.id) != nil
