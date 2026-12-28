@@ -25,7 +25,7 @@ struct SleepView: View {
             }
             // Most people have one, which needs no list and no extra screen.
             if schedules.count == 1, let schedule = schedules.first {
-                SleepScheduleFields(schedule: schedule, isOnlyOne: true)
+                SleepScheduleFields(schedule: schedule, isOnlyOne: true, showsIcons: !isWelcome)
             }
             Section {
                 if schedules.count > 1 {
@@ -39,6 +39,7 @@ struct SleepView: View {
             } footer: {
                 Text("Such as other times for the weekend. Each day follows one schedule.")
             }
+            if schedules.count > 1 { SleepIcons() }
             if coveredDays.count < 7 {
                 Section("Days without a schedule") {
                     MinutePicker("Wake up", minute: $wake)
@@ -124,10 +125,28 @@ private extension SleepSchedule {
     }
 }
 
+/// The icons on the timeline, the same for every schedule.
+private struct SleepIcons: View {
+    @AppStorage(SleepTimes.wakeEmojiKey) private var wake = SleepTimes.defaultWakeEmoji
+    @AppStorage(SleepTimes.sleepEmojiKey) private var sleep = SleepTimes.defaultSleepEmoji
+
+    var body: some View {
+        Section("Icons on the timeline") {
+            EmojiPicker(
+                title: "Wake up", choices: ["☀️", "🌅", "🌞", "⏰", "🐓", "☕", "👋", "💪"], selection: $wake
+            )
+            EmojiPicker(
+                title: "Sleep", choices: ["🌙", "😴", "🛌", "🛏️", "💤", "🌜", "🌃", "🦉"], selection: $sleep
+            )
+        }
+    }
+}
+
 private struct SleepScheduleFields: View {
     @Environment(\.modelContext) private var context
     @Bindable var schedule: SleepSchedule
     let isOnlyOne: Bool
+    var showsIcons = false
     @State private var alertsAreOff = false
 
     var body: some View {
@@ -157,6 +176,7 @@ private struct SleepScheduleFields: View {
         // A new one takes its days when it is saved.
         .onChange(of: schedule.weekdays) { if schedule.modelContext != nil { schedule.takeDays(in: context) } }
         .onChange(of: schedule.isActive) { if schedule.modelContext != nil { schedule.takeDays(in: context) } }
+        if showsIcons { SleepIcons() }
         routine("Start up", symbol: "sunrise", footer: "Time to get ready, right after you wake up.", minutes: $schedule.startUp,
                 color: $schedule.startUpColorHex, steps: $schedule.startUpSteps)
         routine("Wind down", symbol: "moon", footer: "Right before you go to bed.", minutes: $schedule.windDown,

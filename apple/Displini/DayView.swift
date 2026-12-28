@@ -109,17 +109,6 @@ struct DayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     DayHeader(day: day)
-                    if tasks.isEmpty && events.isEmpty && items.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Nothing planned").font(.headline)
-                            if moment != .past {
-                                Text("Add a task to start building this day.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.muted)
-                            }
-                        }
-                        .padding(.bottom, 16)
-                    }
                     AllDayGrid(
                         day: day, tasks: allDayTasks, events: allDayEvents, items: allDayItems, editor: $editor
                     )
@@ -180,7 +169,7 @@ struct DayView: View {
             }
         case .freeTime:
             HStack(spacing: 8) {
-                Text("\(TimeText.duration(row.end - row.start)) free").foregroundStyle(Color.muted)
+                Text("\(TimeText.duration(freeMinutes(in: row, now: now))) free").foregroundStyle(Color.muted)
                 if !isOver(row) {
                     Button("Add task", systemImage: "plus") {
                         editor = .newTask(day: day, startMinute: freeStart(in: row))
@@ -193,6 +182,11 @@ struct DayView: View {
         case .shortBreak, .wake, .sleep:
             EmptyView()
         }
+    }
+
+    /// What is left of it, while it is going on.
+    private func freeMinutes(in row: TimelineRow, now: Date) -> Int {
+        minutesLeft(in: row, now: now) ?? row.end - row.start
     }
 
     /// Set only while the row is going on.

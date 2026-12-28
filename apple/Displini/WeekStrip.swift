@@ -22,8 +22,10 @@ struct WeekStrip: View {
                     .accessibilityAddTraits(day == selection ? .isSelected : [])
                     // Otherwise the tapped day moves with its press effect, and slides over the day next to it.
                     .geometryGroup()
-                    // A day that leaves is gone at once, so the others don't slide through it.
-                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                    // A day that leaves is gone at once, and a new one waits until the others have made room.
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(.easeOut(duration: 0.15).delay(0.15)), removal: .identity
+                    ))
             }
             arrow("Next week", image: "chevron.right", days: 7)
         }
@@ -52,9 +54,8 @@ struct WeekStrip: View {
                 .font(isSelected ? .title3.weight(.bold) : .body.weight(day == today ? .semibold : .regular))
                 .foregroundStyle(isSelected ? .primary : day == today ? Color.brandText : Color.muted)
                 .frame(width: 40, height: 40)
-                .background {
-                    if progress.total > 0 { ProgressRing(fraction: fraction, width: 3) }
-                }
+                // Empty on a day without tasks. Without it, a new day looks as if its progress is missing.
+                .background { ProgressRing(fraction: fraction, width: 3) }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
