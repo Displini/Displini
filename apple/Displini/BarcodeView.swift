@@ -22,6 +22,9 @@ struct BarcodeView: View {
     @State private var canScan = false
     let onFound: (FoodItem) -> Void
 
+    /// Keeps no cookies and no history of what was looked up.
+    private static let web = URLSession(configuration: .ephemeral)
+
     var body: some View {
         NavigationStack {
             CardForm {
@@ -79,7 +82,7 @@ struct BarcodeView: View {
         case .unknown: Text("This product isn't known yet. Close this and tap New Food to add it yourself.")
         case .offline: Text("Open Food Facts can't be reached. Check your connection and try again.")
         case .wrongNumber: Text("This isn't a complete barcode. Check the number.")
-        case nil: Text("Product information comes from Open Food Facts (openfoodfacts.org), under the Open Database License. Check it against the package.")
+        case nil: Text("Displini sends the number of the barcode, and nothing else you entered, to Open Food Facts (openfoodfacts.org). The product information comes from there, under the Open Database License. Check it against the package.")
         }
     }
 
@@ -96,7 +99,10 @@ struct BarcodeView: View {
         result = .searching
         Task {
             do {
-                let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 15))
+                var request = URLRequest(url: url, timeoutInterval: 15)
+                // They ask every app to say which one it is.
+                request.setValue("Displini/1.0 (https://displini.com)", forHTTPHeaderField: "User-Agent")
+                let (data, response) = try await Self.web.data(for: request)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 guard status == 200 || status == 404 else {
                     result = .offline

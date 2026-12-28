@@ -6,6 +6,7 @@ struct MedicationView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
     @Query(sort: \Medication.createdAt) private var medications: [Medication]
+    @AppStorage(Setting.hidesMedicationInAlerts) private var hidesNames = false
     @State private var editing: Medication?
 
     var body: some View {
@@ -57,6 +58,7 @@ struct MedicationView: View {
                     editing = medication
                 }
                     .tint(.primary)
+                Toggle("Hide names in alerts", isOn: $hidesNames)
             } header: {
                 Text("Your medication")
             } footer: {
@@ -64,6 +66,7 @@ struct MedicationView: View {
             }
         }
         .sheet(item: $editing) { MedicationEditor(medication: $0) }
+        .onChange(of: hidesNames) { Notifications.reschedule(from: context) }
     }
 
     private func dose(_ medication: Medication, _ minute: Int?, on day: DayKey) -> some View {

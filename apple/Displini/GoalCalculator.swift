@@ -95,6 +95,7 @@ struct GoalCalculator: View {
                     Text("An estimate with the Mifflin-St Jeor formula. It doesn't fit pregnancy, breastfeeding or an illness. Ask your doctor or a dietitian then.")
                 }
             }
+            Section { NavigationLink("Where these numbers come from") { SourcesView() } }
         } else {
             Section {
                 Text(age > 0 && age < BodyProfile.adultAge

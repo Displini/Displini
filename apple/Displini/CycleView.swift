@@ -56,6 +56,7 @@ struct CycleView: View {
                     Button("Log period today", systemImage: "drop.fill", action: logPeriod).tint(.primary)
                 }
                 Button("Log a day", systemImage: "plus") { open(today) }.tint(.primary)
+                NavigationLink("How this is estimated") { SourcesView() }
             } footer: {
                 Text("These are estimates from your entries. Don't use them as birth control or as medical advice.")
             }

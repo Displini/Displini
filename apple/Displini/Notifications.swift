@@ -145,7 +145,8 @@ extension TrackerData {
     }
 
     private func medicationAlerts() -> [AlertMessage] {
-        medications.filter { $0.isActive && $0.hasAlerts && !$0.isAsNeeded }.flatMap { medication in
+        let hidesNames = UserDefaults.standard.bool(forKey: Setting.hidesMedicationInAlerts)
+        return medications.filter { $0.isActive && $0.hasAlerts && !$0.isAsNeeded }.flatMap { medication in
             Set(medication.times).map { minute in
                 let suffix = "@\(minute)"
                 let doneDays = medication.taken.filter { $0.hasSuffix(suffix) }.map { String($0.dropLast(suffix.count)) }
@@ -155,8 +156,10 @@ extension TrackerData {
                         schedule: Schedule(start: DayKey(medication.firstDay) ?? today, rule: .daily),
                         startMinute: minute, minutesBefore: 0, doneDays: Set(doneDays)
                     ),
-                    title: "\(medication.emoji) \(medication.name)",
-                    body: medication.dosage.isEmpty ? String(localized: "Time to take it") : medication.dosage
+                    title: hidesNames
+                        ? String(localized: "Displini reminder") : "\(medication.emoji) \(medication.name)",
+                    body: hidesNames ? String(localized: "Open Displini to see what it is.")
+                        : medication.dosage.isEmpty ? String(localized: "Time to take it") : medication.dosage
                 )
             }
         }

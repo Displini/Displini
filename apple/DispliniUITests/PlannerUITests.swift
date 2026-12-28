@@ -915,6 +915,32 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].exists)
     }
 
+    func testPrivacySourcesAndExportOpenFromSettings() {
+        let app = launchEmpty()
+        openSettings(in: app)
+        for (link, title, text) in [
+            ("Privacy", "Privacy", "What you enter in Displini is stored"),
+            ("Where the numbers come from", "Sources", "Displini gives estimates"),
+        ] {
+            let button = app.buttons[link].firstMatch
+            scroll(to: button, in: app)
+            tapWhenStill(button)
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+            let start = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            capture("56-\(title)")
+            app.swipeUp()
+            capture("57-\(title)")
+            app.navigationBars.buttons["Settings"].firstMatch.tap()
+        }
+        let export = app.buttons["Export My Data"].firstMatch
+        scroll(to: export, in: app)
+        tapWhenStill(export)
+        // The system's own screen, where the person picks a place.
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 20))
+        capture("58-export")
+    }
+
     private func waitForStep(_ title: String, in app: XCUIApplication) {
         let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 5), "The step '\(title)' did not come")
@@ -1069,7 +1095,7 @@ final class PlannerUITests: XCTestCase {
     }
 
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<5 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<7 where !(element.exists && element.isHittable) { app.swipeUp() }
     }
 
     private func addTask(_ title: String, in app: XCUIApplication, fillIn: () -> Void = {}) {
