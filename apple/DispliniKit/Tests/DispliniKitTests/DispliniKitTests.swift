@@ -32,7 +32,7 @@ struct FoodTests {
     private let day = DayKey(year: 2026, month: 12, day: 28)
 
     @Test func everyFoodInTheListCanBeRead() {
-        #expect(FoodLibrary.foods.count == 160)
+        #expect(FoodLibrary.foods.count == 161)
         #expect(Set(FoodLibrary.foods.map(\.name)).count == FoodLibrary.foods.count)
         for food in FoodLibrary.foods {
             #expect((0...900).contains(food.per100.calories), "\(food.name)")
