@@ -158,9 +158,9 @@ struct TimelineRowView<Content: View>: View {
             .font(.system(size: 15))
             .fixedSize()
             .frame(width: endEmojiSize, height: endEmojiSize)
-            // Only the ring has the accent color. A sun can't be seen on a yellow one.
+            // Solid, like the line and the other dots.
             .background {
-                Circle().fill(Color("Card")).strokeBorder(fill >= 1 ? Color.brand : Color("Track"), lineWidth: 3)
+                Circle().fill(fill >= 1 ? Color.brand : Color("Track"))
                     .animation(.filling.delay(isFilled ? fillDelay : 0), value: isFilled)
             }
             .accessibilityHidden(true)
