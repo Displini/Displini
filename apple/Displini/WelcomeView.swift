@@ -23,7 +23,8 @@ private struct WelcomeView: View {
     @Environment(CalendarStore.self) private var calendar
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.showsFood) private var showsFood = false
-    @AppStorage(Setting.showsQuote) private var showsQuote = false
+    @AppStorage(Setting.showsQuote) private var showsQuote = true
+    @AppStorage(Setting.showsAffirmation) private var showsAffirmation = true
     @State private var step = Step.hello
     @State private var alertAnswer: Bool?
     let onFinish: () -> Void
@@ -124,6 +125,7 @@ private struct WelcomeView: View {
                 Toggle("Water", isOn: $showsWater)
                 Toggle("Food", isOn: $showsFood)
                 Toggle("Quote of the day", isOn: $showsQuote)
+                Toggle("Daily inspiration", isOn: $showsAffirmation)
             }
             Section {
                 if let alertAnswer {

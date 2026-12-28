@@ -121,6 +121,7 @@ struct SpokenTimeTests {
     @Test(arguments: [
         ("Meditate every day at 8:00", RepeatRule.daily), ("Elke maandag voetbal", .weekly), ("Pay rent monthly", .monthly),
         ("Stand-up every weekday", .weekdays), ("Dagelijks lezen", .daily),
+        ("Clean the car every 2 weeks", .biweekly), ("Om de week op vrijdag oma bellen", .biweekly), ("Swim every other week on Mondays", .biweekly),
     ])
     func findsRepeats(text: String, rule: RepeatRule) {
         #expect(read(text).repeats == rule)

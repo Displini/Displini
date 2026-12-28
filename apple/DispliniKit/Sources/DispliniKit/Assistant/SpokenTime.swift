@@ -136,6 +136,7 @@ public struct SpokenTime: Hashable, Sendable {
     private mutating func readRepeats(_ text: inout String) {
         let every = #"(?<!\w)(?:every|each|elke|iedere)\s+"#
         let rules: [(String, RepeatRule)] = [
+            (#"(?<!\w)(?:(?:every|each|elke|iedere|om de) (?:2|two|twee) (?:weeks|weken)|every other week|every second week|om de week|biweekly|tweewekelijks)(?!\w)"#, .biweekly),
             (every + #"(?:weekday|workday|werkdag|doordeweekse dag)(?!\w)"#, .weekdays),
             (every + #"(?:day|dag|morning|ochtend|evening|avond|night)(?!\w)"#, .daily),
             (#"(?<!\w)(?:daily|dagelijks)(?!\w)"#, .daily),
@@ -148,12 +149,14 @@ public struct SpokenTime: Hashable, Sendable {
             guard let match = text.firstMatch(pattern) else { continue }
             repeats = rule
             text.replaceSubrange(match.range, with: " ")
+            // "Every other week on Mondays" also names the day.
+            if rule == .biweekly { break }
             return
         }
         let names = Self.weekdays.joined().joined(separator: "|")
         // "Mondays" is every Monday.
         while let match = text.firstMatch(#"(?<!\w)(?:['’]s\s+)?("# + names + #")s(?!\w)"#) {
-            repeats = .weekly
+            if repeats == nil { repeats = .weekly }
             text.replaceSubrange(match.range, with: match[1])
         }
         // "Every Monday" also names the day, so only the first word goes.

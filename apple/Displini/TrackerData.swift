@@ -11,6 +11,7 @@ struct TrackerItem: Identifiable {
         case dose(Medication, Int?)
         case block(WeeklyBlock)
         case routine(SleepSchedule, SleepSchedule.Routine)
+        case activity(SleepSchedule, RoutineActivity)
         /// Only tells something, such as a payday.
         case notice
     }
@@ -25,6 +26,8 @@ struct TrackerItem: Identifiable {
     var start: Int?
     var duration = 0
     var source = Source.notice
+    /// Whether there is a place to write something down, at the end of the wind down.
+    var hasNote = false
 
     var timelineItem: TimelineItem? {
         start.map {
@@ -35,7 +38,10 @@ struct TrackerItem: Identifiable {
     }
 
     private var isRoutine: Bool {
-        if case .routine = source { true } else { false }
+        switch source {
+        case .routine, .activity: true
+        case .dose, .block, .notice: false
+        }
     }
 
     /// Work, school and a dose can share their time with a task.
@@ -43,14 +49,14 @@ struct TrackerItem: Identifiable {
         switch source {
         case .block(let block): block.kind != .workout
         case .dose, .notice: true
-        case .routine: false
+        case .routine, .activity: false
         }
     }
 
     /// Work, school and notices are not something to tick off.
     var isCheckable: Bool {
         switch source {
-        case .dose, .routine: true
+        case .dose, .routine, .activity: true
         case .block(let block): block.kind == .workout
         case .notice: false
         }
@@ -61,6 +67,7 @@ struct TrackerItem: Identifiable {
         case .dose(let medication, let minute): medication.isTaken(minute, on: day)
         case .block(let block): block.doneDays.contains(day.string)
         case .routine(let schedule, let routine): schedule.isDone(routine, on: day)
+        case .activity(let schedule, let activity): schedule.isDone(activity, on: day)
         case .notice: false
         }
     }
@@ -70,6 +77,7 @@ struct TrackerItem: Identifiable {
         case .dose(let medication, let minute): medication.setTaken(done, minute, on: day)
         case .block(let block): block.doneDays.set(day.string, done)
         case .routine(let schedule, let routine): schedule.setDone(done, routine, on: day)
+        case .activity(let schedule, let activity): schedule.setDone(done, activity, on: day)
         case .notice: break
         }
     }
@@ -79,6 +87,7 @@ struct TrackerItem: Identifiable {
         case .block(let block): block.checklist
         case .routine(let schedule, .startUp): schedule.startUpSteps
         case .routine(let schedule, .windDown): schedule.windDownSteps
+        case .activity(_, let activity): activity.steps
         case .dose, .notice: [ChecklistItem]()
         }
         return steps.filter { !$0.text.isBlank }
@@ -87,7 +96,7 @@ struct TrackerItem: Identifiable {
     var checklistOwner: (any DailyChecklist)? {
         switch source {
         case .block(let block): block
-        case .routine(let schedule, _): schedule
+        case .routine(let schedule, _), .activity(let schedule, _): schedule
         case .dose, .notice: nil
         }
     }
@@ -193,23 +202,39 @@ struct TrackerData {
     }
 
     private func routines(on day: DayKey) -> [TrackerItem] {
+        guard let schedule = sleepSchedule(on: day) else { return [] }
+        // The wind down stays with this evening when it starts after midnight, right before going to sleep.
+        var evening = parts(of: .windDown, in: schedule, from: schedule.plan.windDownStart)
+        if !evening.isEmpty { evening[evening.count - 1].hasNote = true }
+        return parts(of: .startUp, in: schedule, from: schedule.wake) + evening
+    }
+
+    /// The routine and then its activities, one after the other.
+    private func parts(
+        of routine: SleepSchedule.Routine, in schedule: SleepSchedule, from start: Int
+    ) -> [TrackerItem] {
+        let isMorning = routine == .startUp
+        let minutes = isMorning ? schedule.startUp : schedule.windDown
+        let activities = isMorning ? schedule.startUpActivities : schedule.windDownActivities
         var items: [TrackerItem] = []
-        func add(_ routine: SleepSchedule.Routine, of schedule: SleepSchedule, at start: Int) {
-            let isMorning = routine == .startUp
+        var next = start
+        if minutes > 0 {
             items.append(TrackerItem(
                 id: "\(routine.rawValue)-\(schedule.id)", feature: .sleep,
                 title: isMorning ? String(localized: "Start up") : String(localized: "Wind down"),
                 emoji: isMorning ? "🌅" : "🌆",
                 colorHex: isMorning ? schedule.startUpColorHex : schedule.windDownColorHex,
-                start: start, duration: isMorning ? schedule.startUp : schedule.windDown,
-                source: .routine(schedule, routine)
+                start: next, duration: minutes, source: .routine(schedule, routine)
             ))
+            next += minutes
         }
-
-        if let schedule = sleepSchedule(on: day) {
-            if schedule.startUp > 0 { add(.startUp, of: schedule, at: schedule.wake) }
-            // Stays with this evening when it starts after midnight, right before going to sleep.
-            if schedule.windDown > 0 { add(.windDown, of: schedule, at: schedule.plan.windDownStart) }
+        for activity in activities where activity.isActive {
+            items.append(TrackerItem(
+                id: "activity-\(activity.id)", feature: .sleep, title: activity.name, detail: activity.note,
+                emoji: activity.emoji, colorHex: activity.colorHex,
+                start: next, duration: activity.minutes, source: .activity(schedule, activity)
+            ))
+            next += activity.minutes
         }
         return items
     }

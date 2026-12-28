@@ -68,5 +68,24 @@ enum DailyText {
         ("Nothing can be changed until it is faced.", "James Baldwin"),
         ("I am not afraid of storms, for I am learning how to sail my ship.", "Louisa May Alcott"),
         ("It is never too late to be wise.", "Daniel Defoe"),
+        // Walden
+        ("Our life is frittered away by detail. Simplify, simplify.", "Henry David Thoreau"),
+        // Circles
+        ("Nothing great was ever achieved without enthusiasm.", "Ralph Waldo Emerson"),
+        // Hamlet
+        ("This above all: to thine own self be true.", "William Shakespeare"),
+        // West India Emancipation speech, 1857
+        ("If there is no struggle, there is no progress.", "Frederick Douglass"),
+        // Poor Richard's Almanack, 1737
+        ("Well done is better than well said.", "Benjamin Franklin"),
+        // On the Shortness of Life
+        ("It is not that we have a short time to live, but that we waste a lot of it.", "Seneca"),
+        // Jane Eyre
+        ("I am no bird; and no net ensnares me.", "Charlotte Brontë"),
+        // Speech on Labor Day, 1903
+        ("Far and away the best prize that life offers is the chance to work hard at work worth doing.",
+         "Theodore Roosevelt"),
+        // Aeneid, book 5
+        ("They can because they think they can.", "Virgil"),
     ]
 }
