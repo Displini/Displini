@@ -58,19 +58,19 @@ struct FoodTests {
     @Test func amountDecidesWhatIsInAMeal() throws {
         let banana = try #require(FoodLibrary.foods.first { $0.name == "Banana" })
         let meal = Meal(banana, kind: .lunch, day: day)
-        #expect([meal.grams, meal.calories, meal.carbs] == [120, 107, 27])
+        #expect([meal.grams, meal.calories, meal.carbs] as [Int] == [120, 107, 27])
         meal.setGrams(240)
-        #expect([meal.calories, meal.protein] == [214, 3])
+        #expect([meal.calories, meal.protein] as [Int] == [214, 3])
         meal.setGrams(0)
         #expect(meal.calories == 0)
         meal.setGrams(100)
         #expect(meal.calories == 89)
 
         let again = meal.copy(kind: .snack, day: day.adding(days: 1))
-        #expect([again.grams, again.calories] == [100, 89])
+        #expect([again.grams, again.calories] as [Int] == [100, 89])
         #expect(again.kind == .snack && again.dayString == "2026-12-29")
         again.setGrams(200)
-        #expect([again.calories, meal.calories] == [178, 89])
+        #expect([again.calories, meal.calories] as [Int] == [178, 89])
     }
 
     @Test func goalsFollowTheFormula() throws {
@@ -79,7 +79,7 @@ struct FoodTests {
         )
         // 10 x 80 + 6.25 x 180 - 5 x 30 + 5 = 1780, times 1.55 = 2759.
         let keep = try #require(profile.goals)
-        #expect([keep.calories, keep.protein, keep.fat] == [2760, 96, 92])
+        #expect([keep.calories, keep.protein, keep.fat] as [Int] == [2760, 96, 92])
         #expect(abs(keep.protein * 4 + keep.carbs * 4 + keep.fat * 9 - keep.calories) < 15)
         profile.aim = .lose
         #expect(profile.goals?.calories == 2260)
