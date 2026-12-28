@@ -47,11 +47,13 @@ extension PlannerTask: StoredModel {
         copy.startMinute = startMinute
         copy.durationMinutes = durationMinutes
         copy.alertMinutesBefore = alertMinutesBefore
+        copy.extraAlerts = extraAlerts
         copy.calendarID = calendarID
         copy.createdAt = createdAt
         copy.completedAt = completedAt
         copy.repeatRaw = repeatRaw
         copy.repeatEndString = repeatEndString
+        copy.repeatWeekdays = repeatWeekdays
         copy.completedDays = completedDays
         copy.skippedDays = skippedDays
         copy.checklist = checklist
@@ -104,6 +106,7 @@ extension WeeklyBlock: StoredModel {
         copy.alertMinutesBefore = alertMinutesBefore
         copy.remindsToStand = remindsToStand
         copy.remindsToRestEyes = remindsToRestEyes
+        copy.remindsToCheckPosture = remindsToCheckPosture
         copy.firstDay = firstDay
         copy.createdAt = createdAt
         copy.doneDays = doneDays
@@ -128,6 +131,8 @@ extension SleepSchedule: StoredModel {
         copy.windDownColorHex = windDownColorHex
         copy.startUpSteps = startUpSteps
         copy.windDownSteps = windDownSteps
+        copy.startUpActivities = startUpActivities
+        copy.windDownActivities = windDownActivities
         copy.createdAt = createdAt
         copy.doneRoutines = doneRoutines
         copy.checkedItems = checkedItems

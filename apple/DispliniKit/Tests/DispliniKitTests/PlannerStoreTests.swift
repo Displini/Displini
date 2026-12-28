@@ -157,6 +157,7 @@ struct PlannerStoreTests {
         let task = PlannerTask(title: "Dinner", day: day)
         task.emoji = "🍚"; task.colorHex = "111111"; task.notes = "Notes"; task.isImportant = true
         task.startMinute = 1080; task.durationMinutes = 45; task.alertMinutesBefore = 10; task.calendarID = UUID()
+        task.extraAlerts = [60]; task.repeatWeekdays = [2]
         task.createdAt = date; task.completedAt = date; task.repeatRaw = "daily"; task.repeatEndString = "2027-01-01"
         task.completedDays = ["2026-12-27"]; task.skippedDays = ["2026-12-28"]
         task.checklist = [item]; task.checkedItems = [item.id.uuidString]
@@ -172,14 +173,16 @@ struct PlannerStoreTests {
         block.name = "Math"; block.emoji = "📐"; block.colorHex = "111111"; block.detail = "Fall"
         block.start = 600; block.end = 700; block.weekdays = [1]; block.breaks = [TimeSpan(start: 1, end: 2)]
         block.checklist = [item]; block.isActive = false; block.alertMinutesBefore = 5
-        block.remindsToStand = true; block.remindsToRestEyes = true; block.createdAt = date
+        block.remindsToStand = true; block.remindsToRestEyes = true; block.remindsToCheckPosture = true; block.createdAt = date
         block.doneDays = ["2026-12-27"]; block.checkedItems = ["x"]
 
         let sleep = SleepSchedule()
         sleep.name = "Weekend"; sleep.wake = 500; sleep.bedtime = 30; sleep.weekdays = [5]; sleep.isActive = false
         sleep.hasAlerts = true; sleep.startUp = 10; sleep.windDown = 20
         sleep.startUpColorHex = "111111"; sleep.windDownColorHex = "222222"
-        sleep.startUpSteps = [item]; sleep.windDownSteps = [item]; sleep.createdAt = date
+        sleep.startUpSteps = [item]; sleep.windDownSteps = [item];
+        sleep.startUpActivities = [RoutineActivity(colorHex: "111111")]
+        sleep.windDownActivities = [RoutineActivity(colorHex: "222222")]; sleep.createdAt = date
         sleep.doneRoutines = ["startUp@2026-12-27"]; sleep.checkedItems = ["x"]
 
         let entry = JournalEntry(day: day, minute: 600)

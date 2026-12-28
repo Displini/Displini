@@ -41,13 +41,9 @@ public final class PlannerTask {
     public var completedAt: Date?
 
     /// A `RepeatRule`, or nil for a task that happens once.
-<<<<<<< HEAD
     public internal(set) var repeatRaw: String?
-=======
-    public private(set) var repeatRaw: String?
     /// The days of the week for `RepeatRule.picksWeekdays`, or empty for the weekday of the first day.
     public var repeatWeekdays: [Int] = []
->>>>>>> origin/claude/project-thread-hqigay
     /// The last day of a repeating task, or empty for no end.
     public var repeatEndString: String = ""
     public var completedDays: [String] = []

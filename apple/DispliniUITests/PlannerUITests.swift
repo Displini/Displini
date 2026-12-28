@@ -358,13 +358,8 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("Call the bank\n")
-<<<<<<< HEAD
         // Tomorrow always has room. Today has none left late in the evening.
         selectTomorrow(in: app)
-=======
-        // Late in the evening, today has no room left before bedtime.
-        select(Calendar.current.date(byAdding: .day, value: 1, to: Date())!, in: app)
->>>>>>> origin/claude/project-thread-hqigay
         openTab("AI", in: app)
         tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
         let add = app.buttons["Add Call the bank"].firstMatch
@@ -560,7 +555,6 @@ final class PlannerUITests: XCTestCase {
     }
     #endif
 
-<<<<<<< HEAD
     /// Signs in to the sample mail server inside the app, so no real account is needed.
     func testEventsFromEmailAreOnlyAddedWhenAsked() {
         let app = launchEmpty(arguments: ["-sampleMail"])
@@ -611,7 +605,8 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(task.exists)
         XCTAssertFalse(app.buttons["Mark Bistro Example as done"].exists)
         capture("18-email-event-in-calendar")
-=======
+    }
+
     #if os(iOS)
     func testDaysTurnLikeAWheelAndTheTabGoesBackToToday() throws {
         let app = launchEmpty()
@@ -687,7 +682,6 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(app.buttons["filter-other"].firstMatch)
         XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].exists)
->>>>>>> origin/claude/project-thread-hqigay
     }
 
     func testCalendarShowsAWeekAndAList() {
