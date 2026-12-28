@@ -50,7 +50,7 @@ struct RootView: View {
     @State private var assistant = Assistant()
     @State private var section = AppSection.toDo
     @State private var editor: EditorRequest?
-    @State private var opensWater = false
+    @State private var openedFeature: Feature?
     @State private var isTyping = false
     @State private var barHeight = 0.0
     @State private var keyboardHeight = 0.0
@@ -92,7 +92,9 @@ struct RootView: View {
         #endif
             // Sheets stay above the environment. One below it would not get the day or the calendar, and crash.
             .sheet(item: $editor) { TaskEditor(request: $0) }
-            .sheet(isPresented: $opensWater) { FeatureSheet(feature: .water).presentationDetents([.medium, .large]) }
+            .sheet(item: $openedFeature) {
+                FeatureSheet(feature: $0).presentationDetents($0 == .water ? [.medium, .large] : [.large])
+            }
         #if os(macOS)
             .sheet(isPresented: $showsSettings) { SettingsSheet() }
         #endif
@@ -219,14 +221,23 @@ struct RootView: View {
     /// Comes from a tap on a widget.
     private func open(_ url: URL) {
         // What someone is typing stays open.
-        guard let link = WidgetLink(url), editor == nil, !opensWater else { return }
-        section = .toDo
+        guard let link = WidgetLink(url), editor == nil, openedFeature == nil else { return }
+        section = switch link {
+        case .reminders, .addReminder: .reminders
+        case .calendar: .calendar
+        case .assistant: .assistant
+        default: .toDo
+        }
         selection.refreshToday()
         selection.day = selection.today
         switch link {
-        case .today: break
-        case .add: add()
-        case .water: opensWater = true
+        case .today, .reminders, .calendar, .assistant: break
+        case .add, .addReminder: add()
+        case .water: openedFeature = .water
+        case .food: openedFeature = .food
+        case .medication: openedFeature = .medication
+        case .cycle: openedFeature = .cycle
+        case .journal: openedFeature = .journal
         }
     }
 

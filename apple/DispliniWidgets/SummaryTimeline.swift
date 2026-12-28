@@ -23,10 +23,8 @@ struct SummaryProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (SummaryEntry) -> Void) {
-        let summary = WidgetStore.shared?.summary()
-        // The gallery shows an example to someone who has nothing planned.
-        let isEmpty = summary?.days.first?.entries.isEmpty ?? true
-        completion(SummaryEntry(date: Date(), summary: context.isPreview && isEmpty ? .example : summary))
+        // The gallery shows an example, because someone may have nothing planned yet.
+        completion(SummaryEntry(date: Date(), summary: context.isPreview ? .example : WidgetStore.shared?.summary()))
     }
 
     /// One entry for each moment today at which something starts or ends, and one for the start of tomorrow.
@@ -46,21 +44,37 @@ struct SummaryProvider: TimelineProvider {
 extension WidgetSummary {
     /// For the widget gallery.
     static var example: WidgetSummary {
-        let day = DayKey(Date()).string
-        func task(_ title: String, _ emoji: String, _ color: String, _ start: Int?, isDone: Bool = false) -> WidgetEntry {
+        let today = DayKey(Date())
+        let day = today.string
+        func item(
+            _ title: String, _ emoji: String, _ color: String, _ start: Int?, isCheckable: Bool = true, isDone: Bool = false
+        ) -> WidgetEntry {
             WidgetEntry(
                 id: title, title: title, emoji: emoji, colorHex: color,
-                start: start, duration: 60, isCheckable: true, isDone: isDone
+                start: start, duration: 60, isCheckable: isCheckable, isDone: isDone
             )
         }
+        let lunch = item(String(localized: "Lunch with Sam"), "🥗", "FFD400", 22 * 60)
+        let book = item(String(localized: "Read a book"), "📚", "FF7A1D", 23 * 60)
         return WidgetSummary(
-            days: [WidgetDay(day: day, entries: [
-                task(String(localized: "Morning run"), "🏃", "00CC7A", 0, isDone: true),
-                task(String(localized: "Lunch with Sam"), "🥗", "FFD400", 23 * 60),
-                task(String(localized: "Read a book"), "📚", "FF7A1D", 23 * 60 + 30),
-                task(String(localized: "Buy milk"), "🥛", "30C4FF", nil),
-            ])],
+            days: [WidgetDay(
+                day: day,
+                entries: [item(String(localized: "Morning run"), "🏃", "00CC7A", 0, isDone: true), lunch, book],
+                doses: [
+                    item(String(localized: "Vitamin D"), "💊", "00CC7A", 0, isDone: true),
+                    item(String(localized: "Iron"), "💊", "FF7A1D", 21 * 60),
+                ],
+                calendar: [item(String(localized: "Mom's birthday"), "", "FF3B5F", nil, isCheckable: false), lunch, book],
+                prompt: String(localized: "What made you smile today?")
+            )],
+            reminders: [
+                item(String(localized: "Buy milk"), "🥛", "30C4FF", nil), item(String(localized: "Call the bank"), "📞", "FFD400", nil),
+                item(String(localized: "Book hotel"), "🏨", "FF7A1D", nil),
+            ],
+            busyDays: [0, 2, 3, 6, 9].map { today.adding(days: $0).string },
             water: WidgetWater(day: day, ml: 1250, goalMl: 2000, unit: .ml),
+            food: WidgetFood(day: day, calories: 1280, calorieGoal: 2000, protein: 84, proteinGoal: 150),
+            cycle: WidgetCycle(lastStart: today.adding(days: -11).string, nextStart: today.adding(days: 17).string),
             colors: .standard
         )
     }

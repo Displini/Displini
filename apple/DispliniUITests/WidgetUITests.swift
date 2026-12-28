@@ -41,6 +41,19 @@ final class WidgetUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Water the plants as not done"].waitForExistence(timeout: 20))
     }
 
+    func testAWidgetOpensItsOwnScreen() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetData"]
+        for (link, title) in [("reminders", "Reminders"), ("assistant", "AI Assistant"), ("food", "Food")] {
+            app.open(URL(string: "displini://\(link)")!)
+            // The tabs lie next to each other, so only the one on screen can be tapped.
+            let bar = app.navigationBars[title].firstMatch
+            XCTAssertTrue(bar.waitForExistence(timeout: 20), title)
+            let isOnScreen = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: bar)
+            wait(for: [isOnScreen], timeout: 10)
+        }
+    }
+
     private func addWidget() {
         XCTAssertTrue(springboard.wait(for: .runningForeground, timeout: 10))
         let edit = springboard.buttons["Edit"].firstMatch

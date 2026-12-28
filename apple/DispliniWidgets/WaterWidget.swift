@@ -49,13 +49,7 @@ private struct WaterView: View {
         let shade = entry.colors.shade(scheme)
         let glass = water.unit.quickAmounts[0]
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                Text("Water").font(.headline)
-                Spacer(minLength: 4)
-                Ring(fraction: fraction, color: Color(hex: shade.fill), width: 4)
-                    .overlay { Image(systemName: "drop.fill").font(.caption).foregroundStyle(Color.muted) }
-                    .frame(width: 36, height: 36)
-            }
+            RingHeader(title: "Water", symbol: "drop.fill", fraction: fraction, colors: entry.colors)
             Spacer(minLength: 4)
             Text("\(amount) \(water.unit.rawValue)")
                 .font(.title3.weight(.semibold)).monospacedDigit()

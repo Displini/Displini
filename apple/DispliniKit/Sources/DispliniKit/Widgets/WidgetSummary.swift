@@ -4,12 +4,32 @@ import Foundation
 public struct WidgetSummary: Codable, Hashable, Sendable {
     /// Today and the days after it, so that a widget stays right while the app is closed.
     public var days: [WidgetDay]
+    /// Things to do without a day, and unfinished ones from earlier days.
+    public var reminders: [WidgetEntry]
+    /// The days of this month and the next with something planned, see `DayKey.string`.
+    public var busyDays: [String]
+    /// `Calendar.firstWeekday`, or 0 to follow the device.
+    public var firstWeekday: Int
     public var water: WidgetWater
+    public var food: WidgetFood
+    /// Nil until a period was logged.
+    public var cycle: WidgetCycle?
+    /// The last day something was written in the journal, or empty.
+    public var journalDay: String
     public var colors: WidgetColors
 
-    public init(days: [WidgetDay], water: WidgetWater, colors: WidgetColors) {
+    public init(
+        days: [WidgetDay], reminders: [WidgetEntry] = [], busyDays: [String] = [], firstWeekday: Int = 0,
+        water: WidgetWater, food: WidgetFood, cycle: WidgetCycle? = nil, journalDay: String = "", colors: WidgetColors
+    ) {
         self.days = days
+        self.reminders = reminders
+        self.busyDays = busyDays
+        self.firstWeekday = firstWeekday
         self.water = water
+        self.food = food
+        self.cycle = cycle
+        self.journalDay = journalDay
         self.colors = colors
     }
 
@@ -23,9 +43,11 @@ public struct WidgetSummary: Codable, Hashable, Sendable {
         for change in changes {
             switch change.action {
             case .setDone(let done, let entryID, let day):
-                guard let dayIndex = result.days.firstIndex(where: { $0.day == day }),
-                      let index = result.days[dayIndex].entries.firstIndex(where: { $0.id == entryID }) else { continue }
-                result.days[dayIndex].entries[index].isDone = done
+                result.reminders.setDone(done, id: entryID)
+                guard let index = result.days.firstIndex(where: { $0.day == day }) else { continue }
+                result.days[index].entries.setDone(done, id: entryID)
+                result.days[index].doses.setDone(done, id: entryID)
+                result.days[index].calendar.setDone(done, id: entryID)
             case .drink(let ml, let day):
                 result.water.ml = result.water.ml(on: day) + ml
                 result.water.day = day
@@ -35,23 +57,46 @@ public struct WidgetSummary: Codable, Hashable, Sendable {
     }
 }
 
+private extension [WidgetEntry] {
+    mutating func setDone(_ done: Bool, id: String) {
+        for index in indices where self[index].id == id { self[index].isDone = done }
+    }
+}
+
 public struct WidgetDay: Codable, Hashable, Sendable {
     /// See `DayKey.string`.
     public var day: String
+    /// What To Do shows, without medication.
     public var entries: [WidgetEntry]
-    /// Counted in the day's progress, but not shown because anyone can see a widget. This is medication.
-    public var hiddenDone: Int
-    public var hiddenTotal: Int
+    /// Medication. The Today widget only counts it, because anyone can see a home screen. Its names are for the
+    /// Medication widget, which someone adds on purpose.
+    public var doses: [WidgetEntry]
+    /// What the Calendar tab shows.
+    public var calendar: [WidgetEntry]
+    /// The journal's question for this day.
+    public var prompt: String
 
-    public init(day: String, entries: [WidgetEntry], hiddenDone: Int = 0, hiddenTotal: Int = 0) {
+    public init(
+        day: String, entries: [WidgetEntry], doses: [WidgetEntry] = [], calendar: [WidgetEntry] = [], prompt: String = ""
+    ) {
         self.day = day
         self.entries = entries
-        self.hiddenDone = hiddenDone
-        self.hiddenTotal = hiddenTotal
+        self.doses = doses
+        self.calendar = calendar
+        self.prompt = prompt
     }
 
-    public var done: Int { hiddenDone + entries.filter { $0.isCheckable && $0.isDone }.count }
-    public var total: Int { hiddenTotal + entries.filter(\.isCheckable).count }
+    public var done: Int { (entries + doses).filter { $0.isCheckable && $0.isDone }.count }
+    public var total: Int { (entries + doses).filter(\.isCheckable).count }
+
+    /// The minutes after `minute` at which a widget changes by itself.
+    public func turningPoints(after minute: Int) -> [Int] {
+        let all = (entries + doses + calendar).flatMap { entry in entry.start.map { [$0, entry.end ?? $0] } ?? [] }
+        return Set(all).filter { $0 > minute && $0 < Timeline.minutesPerDay }.sorted()
+    }
+}
+
+extension [WidgetEntry] {
 
     /// What matters most at `minute` first: what is going on or still to come, then the whole day, then what was
     /// missed, and last what is done. An appointment that is over is left out.
@@ -62,16 +107,15 @@ public struct WidgetDay: Codable, Hashable, Sendable {
             if !entry.isOver(at: minute) { return 0 }
             return entry.isCheckable ? 2 : nil
         }
-        return entries
+        return self
             .compactMap { entry in rank(entry).map { (rank: $0, entry: entry) } }
             .sorted { ($0.rank, $0.entry.start ?? 0, $0.entry.id) < ($1.rank, $1.entry.start ?? 0, $1.entry.id) }
             .map(\.entry)
     }
 
-    /// The minutes after `minute` at which the agenda changes by itself.
-    public func turningPoints(after minute: Int) -> [Int] {
-        let all = entries.flatMap { entry in entry.start.map { [$0, entry.end ?? $0] } ?? [] }
-        return Set(all).filter { $0 > minute && $0 < Timeline.minutesPerDay }.sorted()
+    /// What a calendar shows on one day: the whole day first, and nothing that is over.
+    public func schedule(after minute: Int) -> [WidgetEntry] {
+        filter { !$0.isOver(at: minute) }.sorted { ($0.start ?? -1, $0.id) < ($1.start ?? -1, $1.id) }
     }
 }
 
@@ -88,10 +132,12 @@ public struct WidgetEntry: Codable, Hashable, Identifiable, Sendable {
     public var duration: Int
     public var isCheckable: Bool
     public var isDone: Bool
+    /// The earlier day a reminder was planned on, see `DayKey.string`.
+    public var missedDay: String?
 
     public init(
         id: String, title: String, emoji: String, colorHex: String,
-        start: Int?, duration: Int, isCheckable: Bool, isDone: Bool
+        start: Int?, duration: Int, isCheckable: Bool, isDone: Bool, missedDay: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -101,6 +147,7 @@ public struct WidgetEntry: Codable, Hashable, Identifiable, Sendable {
         self.duration = duration
         self.isCheckable = isCheckable
         self.isDone = isDone
+        self.missedDay = missedDay
     }
 
     /// Something without a length still lasts a minute, or it would be over when it starts.
@@ -127,6 +174,51 @@ public struct WidgetWater: Codable, Hashable, Sendable {
 
     /// A new day starts at zero, also when the app was not opened yet.
     public func ml(on day: String) -> Int { self.day == day ? ml : 0 }
+}
+
+public struct WidgetFood: Codable, Hashable, Sendable {
+    /// The day it was eaten on, see `DayKey.string`.
+    public var day: String
+    public var calories: Int
+    public var calorieGoal: Int
+    /// In grams.
+    public var protein: Int
+    public var proteinGoal: Int
+
+    public init(day: String, calories: Int, calorieGoal: Int, protein: Int, proteinGoal: Int) {
+        self.day = day
+        self.calories = calories
+        self.calorieGoal = calorieGoal
+        self.protein = protein
+        self.proteinGoal = proteinGoal
+    }
+
+    /// A new day starts at zero, also when the app was not opened yet.
+    public func on(_ day: String) -> WidgetFood {
+        self.day == day
+            ? self : WidgetFood(day: day, calories: 0, calorieGoal: calorieGoal, protein: 0, proteinGoal: proteinGoal)
+    }
+}
+
+/// Enough to tell the day of the cycle while the app is closed. The days are `DayKey.string`.
+public struct WidgetCycle: Codable, Hashable, Sendable {
+    public var lastStart: String
+    public var nextStart: String
+
+    public init(lastStart: String, nextStart: String) {
+        self.lastStart = lastStart
+        self.nextStart = nextStart
+    }
+
+    /// Where 1 is the first day of the period.
+    public func cycleDay(on day: DayKey) -> Int? {
+        DayKey(lastStart).map { day.ordinal - $0.ordinal + 1 }
+    }
+
+    /// Below zero when the period is later than expected.
+    public func daysLeft(on day: DayKey) -> Int? {
+        DayKey(nextStart).map { $0.ordinal - day.ordinal }
+    }
 }
 
 /// The accent colour, as six hexadecimal digits for a light and a dark widget.
@@ -174,12 +266,16 @@ public struct WidgetChange: Codable, Hashable, Identifiable, Sendable {
 }
 
 /// Where a tap on a widget leads.
-public enum WidgetLink: String, Sendable {
-    case today, add, water
+public enum WidgetLink: String, CaseIterable, Sendable {
+    case today, reminders, calendar, assistant
+    /// A new task, and a new reminder.
+    case add, addReminder
+    case water, food, medication, cycle, journal
 
     public init?(_ url: URL) {
-        guard url.scheme == "displini", let host = url.host() else { return nil }
-        self.init(rawValue: host)
+        guard url.scheme == "displini", let name = url.host(),
+              let link = Self.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
+        self = link
     }
 
     public var url: URL { URL(string: "displini://\(rawValue)")! }
