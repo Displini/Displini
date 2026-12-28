@@ -157,6 +157,7 @@ struct PlannerStoreTests {
         let task = PlannerTask(title: "Dinner", day: day)
         task.emoji = "🍚"; task.colorHex = "111111"; task.notes = "Notes"; task.isImportant = true
         task.startMinute = 1080; task.durationMinutes = 45; task.alertMinutesBefore = 10; task.calendarID = UUID()
+        task.reminderID = "reminder"; task.reminderWasDone = true
         task.createdAt = date; task.completedAt = date; task.repeatRaw = "daily"; task.repeatEndString = "2027-01-01"
         task.completedDays = ["2026-12-27"]; task.skippedDays = ["2026-12-28"]
         task.checklist = [item]; task.checkedItems = [item.id.uuidString]

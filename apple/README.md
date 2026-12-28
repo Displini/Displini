@@ -63,6 +63,8 @@ Turning it on, with a paid Apple Developer account:
 4. In the [CloudKit Console](https://icloud.developer.apple.com), check that no health or mail records are there, then deploy the schema to production. TestFlight and the App Store use production. After that, record types and fields can only be added, never renamed or removed.
 5. Update the privacy text on the App Store page and the website.
 
+Before step 2, move `PlannerTask.reminderID` and `reminderWasDone` to a model in `DispliniSchema.local`. They describe the Reminders app on one device. If they sync, another device can show a reminder twice, or take a finished task for unfinished while its own Reminders app is still behind.
+
 If two devices change the same task while offline, the last change to reach iCloud can win. That includes ticking off two different days of one repeating task.
 
 ## What carries over from the web app

@@ -39,7 +39,8 @@ jobs:
   app:
     name: ${{ matrix.device }}
     runs-on: macos-26
-    timeout-minutes: 60
+    # Usually 40 minutes, but a slow Mac was stopped at 60 with the last tests still running.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
