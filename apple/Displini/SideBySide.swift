@@ -5,11 +5,12 @@ extension EnvironmentValues {
     @Entry var isSideBySide = false
 }
 
-/// Cards for things at the same time, next to each other. They share the width when there is room for that.
+/// Cards for things whose times overlap, next to each other. They share the width when there is room for that.
 /// Otherwise the next one looks around the corner, and a swipe brings it closer.
 struct SideBySide<Card: View>: View {
-    let ids: [String]
-    /// Gives the shorter ones the same height as the longest.
+    /// Things in one column follow each other, from top to bottom.
+    let columns: [[String]]
+    /// For a column with one card, so it is as high as its neighbors.
     let minHeight: Double
     /// Whether this one is going on now.
     let isCurrent: (String) -> Bool
@@ -20,18 +21,22 @@ struct SideBySide<Card: View>: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: spacing) {
-                ForEach(ids, id: \.self) { id in
-                    card(id)
-                        .environment(\.isSideBySide, true)
-                        .frame(minHeight: minHeight)
-                        .background {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(isCurrent(id) ? Color("Card") : .clear)
-                                .strokeBorder(Color("Track"))
+                ForEach(columns, id: \.first) { column in
+                    VStack(spacing: spacing) {
+                        ForEach(column, id: \.self) { id in
+                            card(id)
+                                .environment(\.isSideBySide, true)
+                                .frame(minHeight: column.count == 1 ? minHeight : nil)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(isCurrent(id) ? Color("Card") : .clear)
+                                        .strokeBorder(Color("Track"))
+                                }
                         }
-                        .containerRelativeFrame(.horizontal) { width, _ in
-                            cardWidth(in: width)
-                        }
+                    }
+                    .containerRelativeFrame(.horizontal) { width, _ in
+                        columnWidth(in: width)
+                    }
                 }
             }
             .scrollTargetLayout()
@@ -41,12 +46,12 @@ struct SideBySide<Card: View>: View {
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .keepsSwipesFromTabs()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(ids.count) at the same time")
+        .accessibilityLabel("\(columns.joined().count) at the same time")
         .accessibilityIdentifier("sameTime")
     }
 
-    private func cardWidth(in width: CGFloat) -> CGFloat {
-        let count = CGFloat(ids.count)
+    private func columnWidth(in width: CGFloat) -> CGFloat {
+        let count = CGFloat(columns.count)
         let share = (width - spacing * (count - 1)) / count
         return share >= 240 ? share : width * 0.82
     }

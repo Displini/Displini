@@ -30,8 +30,7 @@ struct DayView: View {
 
     var body: some View {
         let tasks = candidates.filter { $0.occurs(on: day) }
-        let allEvents = calendar.entries(on: day)
-        let events = allEvents.filter { calendar.isOnToDo($0) }
+        let events = calendar.entries(on: day).filter { calendar.isOnToDo($0) }
         let trackers = trackers
         let items = trackers.items(on: day)
         let checkable = items.filter(\.isCheckable)
@@ -43,7 +42,6 @@ struct DayView: View {
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         AllDayGrid(day: day, tasks: [], events: [], items: [], editor: $editor)
-                        ToDoEventsButton(day: day, shown: 0, total: allEvents.count)
                         DayHeader(day: day)
                     }
                     .padding([.horizontal, .top], 12)
@@ -64,7 +62,7 @@ struct DayView: View {
                 // Redraws each minute, so the timeline keeps up with the clock.
                 TimelineView(.everyMinute) { clock in
                     content(
-                        tasks: tasks, events: events, eventTotal: allEvents.count, items: items,
+                        tasks: tasks, events: events, items: items,
                         sleepPlan: showsSleep ? trackers.sleepPlan(on: day) : nil, now: clock.date
                     )
                 }
@@ -89,7 +87,7 @@ struct DayView: View {
     }
 
     private func content(
-        tasks: [PlannerTask], events: [CalendarEntry], eventTotal: Int, items: [TrackerItem],
+        tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem],
         sleepPlan: SleepPlan?, now: Date
     ) -> some View {
         let allDayTasks = tasks.filter { $0.startMinute == nil }
@@ -102,7 +100,7 @@ struct DayView: View {
                 + items.compactMap(\.timelineItem),
             wake: sleepPlan?.wake,
             sleep: sleepPlan?.bedtime
-        ))
+        ), parent: { itemsByID[$0]?.parentID })
         let rows = groups.map(\.row)
         let allDayItems = items.filter { $0.start == nil }
         let moment = moment(at: now)
@@ -124,7 +122,6 @@ struct DayView: View {
                     AllDayGrid(
                         day: day, tasks: allDayTasks, events: allDayEvents, items: allDayItems, editor: $editor
                     )
-                    ToDoEventsButton(day: day, shown: events.count, total: eventTotal)
                     DayHeader(day: day)
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         TimelineRowView(
@@ -178,7 +175,7 @@ struct DayView: View {
         if group.isShared {
             let members = Dictionary(group.members.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             SideBySide(
-                ids: group.members.map(\.id),
+                columns: group.columns.map { $0.map(\.id) },
                 // Without the space above and below the cards.
                 minHeight: Timeline.height(forDuration: group.row.end - group.row.start) - 8,
                 isCurrent: { id in members[id].map(moment(at: now).isDuring) ?? false }
