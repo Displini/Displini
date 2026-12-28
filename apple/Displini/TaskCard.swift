@@ -13,6 +13,7 @@ struct TaskCard: View {
     /// Set only while the task is going on.
     let minutesLeft: Int?
     @Binding var editor: EditorRequest?
+    @Environment(\.isSideBySide) private var isSideBySide
     @State private var confirmsDelete = false
 
     private var isDone: Bool { task.isCompleted(on: day) }
@@ -22,18 +23,18 @@ struct TaskCard: View {
             HStack(alignment: .top, spacing: 4) {
                 doneButton
 
-                #if os(macOS)
-                Button { edit() } label: {
-                    Image(systemName: "pencil")
-                        .foregroundStyle(Color.muted)
-                        .frame(width: 36, height: 44)
-                        .contentShape(Rectangle())
+                if showsPencil {
+                    Button { edit() } label: {
+                        Image(systemName: "pencil")
+                            .foregroundStyle(Color.muted)
+                            .frame(width: 36, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(height: CardLayout.badge)
+                    .accessibilityLabel("Edit \(task.title)")
+                    .help("Edit")
                 }
-                .buttonStyle(.plain)
-                .frame(height: CardLayout.badge)
-                .accessibilityLabel("Edit \(task.title)")
-                .help("Edit")
-                #endif
             }
             if !task.checklist.isEmpty { checklist }
         }
@@ -47,8 +48,17 @@ struct TaskCard: View {
             Button("Delete", systemImage: "trash", role: .destructive, action: delete)
         }
         #endif
-        .swipesToEdit(task, onEdit: edit, onDelete: delete)
+        .swipesToEdit(task, isOn: !isSideBySide, onEdit: edit, onDelete: delete)
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
+    }
+
+    /// Next to another card, a swipe goes to that card instead of to the buttons.
+    private var showsPencil: Bool {
+        #if os(macOS)
+        true
+        #else
+        isSideBySide
+        #endif
     }
 
     private var doneButton: some View {
@@ -56,7 +66,9 @@ struct TaskCard: View {
             HStack(alignment: .top, spacing: 12) {
                 // Without it, a title in large text has room for its words.
                 if !size.isAccessibilitySize {
-                    EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                    EmojiBadge(
+                        emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone, isFlagged: task.isImportant
+                    )
                 }
                 details
                 Spacer(minLength: 0)
@@ -98,9 +110,12 @@ struct TaskCard: View {
             if !task.notes.isEmpty {
                 Text(task.notes).font(.footnote).foregroundStyle(Color.muted).lineLimit(2)
             }
-            if !facts.isEmpty {
+            if hasSymbols {
                 HStack(spacing: 8) {
-                    if task.isImportant { Image(systemName: "flag.fill").foregroundStyle(.red) }
+                    // On its icon, unless large text has no room for that.
+                    if task.isImportant, size.isAccessibilitySize {
+                        Image(systemName: "flag.fill").foregroundStyle(.red)
+                    }
                     if task.alertMinutesBefore != nil { Image(systemName: "bell.fill") }
                     if task.repeatRule != nil { Image(systemName: "repeat") }
                     if overlapsEarlier { Label("Overlaps", systemImage: "exclamationmark.triangle") }
@@ -130,6 +145,11 @@ struct TaskCard: View {
             }
         )
         .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
+    }
+
+    private var hasSymbols: Bool {
+        (task.isImportant && size.isAccessibilitySize) || task.alertMinutesBefore != nil || task.repeatRule != nil
+            || overlapsEarlier
     }
 
     /// What the small symbols say, for VoiceOver.
@@ -178,7 +198,7 @@ struct EventCard: View {
     let event: CalendarEntry
 
     var body: some View {
-        EventRow(event: event)
+        EventRow(event: event, alignment: .top)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

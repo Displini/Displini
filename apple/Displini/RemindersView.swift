@@ -12,6 +12,8 @@ struct RemindersView: View {
 
     @State private var newTitle = ""
     @State private var newIsImportant = false
+    /// Set right after flagging, to offer a reminder.
+    @State private var flagged: PlannerTask?
     @State private var page = Page.toSchedule
     @State private var importance = Importance.all
     @AppStorage(Setting.remindersOldestFirst) private var oldestFirst = false
@@ -105,6 +107,7 @@ struct RemindersView: View {
             .onChange(of: editor?.id) { _, id in
                 if id != nil { addFocused = false }
             }
+            .offersReminder(for: $flagged, editor: $editor)
             .navigationTitle("Reminders")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -294,6 +297,7 @@ struct RemindersView: View {
         withAnimation(.move) { context.insert(task) }
         context.saveNow()
         newTitle = ""
+        if newIsImportant { flagged = task }
         newIsImportant = false
         // Focusing again would make the keyboard drop and return, and the bottom bar flash.
         addFocused = false
@@ -303,6 +307,7 @@ struct RemindersView: View {
         Haptics.play(.selection)
         withAnimation(.move) { task.isImportant.toggle() }
         context.saveNow()
+        if task.isImportant { flagged = task }
     }
 
     /// Goes into today's next free time. An all-day task stays all day.

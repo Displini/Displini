@@ -97,19 +97,26 @@ struct DayView: View {
         let tasksByID = Dictionary(tasks.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         let eventsByID = Dictionary(events.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let rows = Timeline.rows(
+        let groups = Timeline.groups(Timeline.rows(
             for: tasks.compactMap(\.timelineItem) + eventsByID.values.compactMap(\.timelineItem)
                 + items.compactMap(\.timelineItem),
             wake: sleepPlan?.wake,
             sleep: sleepPlan?.bedtime
-        )
+        ))
+        let rows = groups.map(\.row)
         let allDayItems = items.filter { $0.start == nil }
         let moment = moment(at: now)
         let line = moment.line(through: rows)
-        let isDone = { (id: String) -> Bool? in
+        let isItemDone = { (id: String) -> Bool? in
             if let item = itemsByID[id] { return item.isCheckable ? item.isDone(on: day) : nil }
             return tasksByID[id]?.isCompleted(on: day)
         }
+        // A row with more than one thing is done when all of them are.
+        let isRowDone = groups.reduce(into: [String: Bool]()) { result, group in
+            let states = group.members.compactMap { isItemDone($0.id) }
+            if !states.isEmpty { result[group.id] = !states.contains(false) }
+        }
+        let isDone = { (id: String) -> Bool? in isRowDone[id] }
         let filled = Timeline.connectedRows(rows, isDone: isDone)
         let lastCheckable = rows.lastIndex { isDone($0.id) != nil } ?? 0
         // The line reaches a task first, then the task fills, and the end of the day comes last.
@@ -133,6 +140,7 @@ struct DayView: View {
                             fillDelay: fillDelays[index],
                             currentMinute: line.isMoving && line.index == index ? moment.minute : nil,
                             isCurrent: moment.isDuring(row),
+                            isShared: groups[index].isShared,
                             isFirst: index == 0,
                             isLast: index == rows.count - 1,
                             // "Wake up" right above it already shows the time.
@@ -142,8 +150,9 @@ struct DayView: View {
                             showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
                             isMissable: isOver(row, now: now) && isDone(row.id) != nil
                         ) {
-                            rowContent(
-                                row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID, now: now
+                            groupContent(
+                                groups[index], tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID,
+                                now: now
                             )
                         } onEditSleep: {
                             editsSleep = true
@@ -159,6 +168,31 @@ struct DayView: View {
                 guard scrollsToNow, case .today(let minute) = moment else { return }
                 scroll.scrollTo(rows.first { $0.end > minute }?.id, anchor: .center)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func groupContent(
+        _ group: TimelineGroup,
+        tasksByID: [String: PlannerTask],
+        eventsByID: [String: CalendarEntry],
+        itemsByID: [String: TrackerItem],
+        now: Date
+    ) -> some View {
+        if group.isShared {
+            let members = Dictionary(group.members.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            SideBySide(
+                ids: group.members.map(\.id),
+                // Without the space above and below the cards.
+                minHeight: Timeline.height(forDuration: group.row.end - group.row.start) - 8,
+                isCurrent: { id in members[id].map(moment(at: now).isDuring) ?? false }
+            ) { id in
+                if let row = members[id] {
+                    rowContent(row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID, now: now)
+                }
+            }
+        } else {
+            rowContent(group.row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID, now: now)
         }
     }
 

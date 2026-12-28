@@ -32,7 +32,7 @@ struct FoodTests {
     private let day = DayKey(year: 2026, month: 12, day: 28)
 
     @Test func everyFoodInTheListCanBeRead() {
-        #expect(FoodLibrary.foods.count == 160)
+        #expect(FoodLibrary.foods.count == 161)
         #expect(Set(FoodLibrary.foods.map(\.name)).count == FoodLibrary.foods.count)
         for food in FoodLibrary.foods {
             #expect((0...900).contains(food.per100.calories), "\(food.name)")
@@ -58,19 +58,19 @@ struct FoodTests {
     @Test func amountDecidesWhatIsInAMeal() throws {
         let banana = try #require(FoodLibrary.foods.first { $0.name == "Banana" })
         let meal = Meal(banana, kind: .lunch, day: day)
-        #expect([meal.grams, meal.calories, meal.carbs] == [120, 107, 27])
+        #expect([meal.grams, meal.calories, meal.carbs] as [Int] == [120, 107, 27])
         meal.setGrams(240)
-        #expect([meal.calories, meal.protein] == [214, 3])
+        #expect([meal.calories, meal.protein] as [Int] == [214, 3])
         meal.setGrams(0)
         #expect(meal.calories == 0)
         meal.setGrams(100)
         #expect(meal.calories == 89)
 
         let again = meal.copy(kind: .snack, day: day.adding(days: 1))
-        #expect([again.grams, again.calories] == [100, 89])
+        #expect([again.grams, again.calories] as [Int] == [100, 89])
         #expect(again.kind == .snack && again.dayString == "2026-12-29")
         again.setGrams(200)
-        #expect([again.calories, meal.calories] == [178, 89])
+        #expect([again.calories, meal.calories] as [Int] == [178, 89])
     }
 
     @Test func goalsFollowTheFormula() throws {
@@ -79,7 +79,7 @@ struct FoodTests {
         )
         // 10 x 80 + 6.25 x 180 - 5 x 30 + 5 = 1780, times 1.55 = 2759.
         let keep = try #require(profile.goals)
-        #expect([keep.calories, keep.protein, keep.fat] == [2760, 96, 92])
+        #expect([keep.calories, keep.protein, keep.fat] as [Int] == [2760, 96, 92])
         #expect(abs(keep.protein * 4 + keep.carbs * 4 + keep.fat * 9 - keep.calories) < 15)
         profile.aim = .lose
         #expect(profile.goals?.calories == 2260)
@@ -178,8 +178,8 @@ struct DayKeyTests {
 }
 
 struct TimelineTests {
-    private func item(_ start: Int, _ duration: Int) -> TimelineItem {
-        TimelineItem(id: UUID().uuidString, start: start, duration: duration)
+    private func item(_ start: Int, _ duration: Int, allowsOverlap: Bool = false) -> TimelineItem {
+        TimelineItem(id: UUID().uuidString, start: start, duration: duration, allowsOverlap: allowsOverlap)
     }
 
     @Test func putsFreeTimeOnlyInLongGaps() {
@@ -323,6 +323,23 @@ struct TimelineTests {
     @Test func theLineStaysInATaskThatGoesOnWhileWakingUp() {
         let rows = Timeline.rows(for: [item(400, 60)], wake: 420)
         #expect(Timeline.line(through: rows, at: 430) == TimelineLine(index: 0, progress: 0.5, isMoving: true))
+    }
+
+    @Test func thingsAtTheSameTimeShareARow() {
+        let work = item(480, 450, allowsOverlap: true), shift = item(480, 60), later = item(600, 30)
+        let rows = Timeline.rows(for: [work, shift, later], wake: 420)
+        let groups = Timeline.groups(rows)
+        #expect(groups.map(\.members.count) == [1, 1, 2, 1])
+        #expect(groups[2].isShared)
+        #expect(groups[2].row.start == 480)
+        #expect(groups[2].row.end == 930)
+        #expect(Set(groups[2].members.map(\.id)) == [work.id, shift.id])
+        #expect(Timeline.groups(Timeline.rows(for: [])).isEmpty)
+
+        // The second one doesn't say that it overlaps the first.
+        let same = Timeline.groups(Timeline.rows(for: [item(480, 60), item(480, 60)]))
+        #expect(same.count == 1)
+        #expect(same[0].members.allSatisfy { $0.content == .item(id: $0.id, overlapsEarlier: false) })
     }
 
     @Test func whatIsDoneConnectsTheLine() {
