@@ -52,13 +52,6 @@ private struct DayProgress {
     var fraction: Double { total == 0 ? 0 : Double(done) / Double(total) }
 }
 
-/// Changes for as long as the wheel turns.
-private struct Resting: Equatable {
-    let middle: Int
-    let isStill: Bool
-    let picked: DayKey
-}
-
 /// The days themselves. Separate from the strip, so that turning it doesn't go through all tasks again.
 private struct DayWheel: View {
     @Binding var selection: DayKey
@@ -73,9 +66,8 @@ private struct DayWheel: View {
     @State private var position = ScrollPosition()
     @State private var width = 0.0
     @State private var isTurnedByHand = false
-    @State private var isStill = true
 
-    private static let reach = 400
+    private static let reach = 60
     private static let shown = 7
 
     init(selection: Binding<DayKey>, today: DayKey, progress: @escaping (DayKey) -> DayProgress) {
@@ -96,25 +88,29 @@ private struct DayWheel: View {
             .onGeometryChange(for: Double.self) { $0.size.width } action: { new in
                 let isNew = width == 0
                 width = new
-                // A new wheel starts in the middle by itself. Turning it there as well can bring it to the far end.
-                if !isNew { position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal)) }
+                if isNew {
+                    position = ScrollPosition(x: Double(selection.ordinal - anchor.ordinal + Self.reach - Self.shown / 2) * new / Double(Self.shown))
+                } else {
+                    position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal))
+                }
             }
             .onChange(of: selection) { turnToSelection() }
     }
 
     private var wheel: some View {
         ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
+            // Not lazy: that kept its old width when the row got its real size, and then showed the last days.
+            HStack(spacing: 0) {
                 ForEach(-Self.reach...Self.reach, id: \.self) { index in
                     day(at: index).frame(width: dayWidth)
                 }
             }
             .scrollTargetLayout()
+            .frame(width: dayWidth * Double(2 * Self.reach + 1), alignment: .leading)
         }
         // One flick can pass many days, and always stops with a day in the middle.
         .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
         .scrollIndicators(.hidden)
-        .defaultScrollAnchor(.center, for: .initialOffset)
         .scrollPosition($position)
         .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in
             middle = new
@@ -122,19 +118,10 @@ private struct DayWheel: View {
         .onScrollPhaseChange { _, phase, context in
             // A quick flick can skip `interacting`. A turn by the app itself is `animating`.
             if phase == .interacting || phase == .decelerating { isTurnedByHand = true }
-            isStill = phase == .idle
             guard phase == .idle, isTurnedByHand else { return }
             isTurnedByHand = false
             // Not `middle`, which can still be a step behind.
             selection = anchor.adding(days: middle(in: context.geometry))
-        }
-        // The row must never rest on other days than the page shows.
-        .task(id: Resting(middle: middle, isStill: isStill, picked: selection)) {
-            try? await Task.sleep(for: .seconds(0.5))
-            let index = selection.ordinal - anchor.ordinal
-            guard !Task.isCancelled, isStill, !isTurnedByHand, middle != index else { return }
-            // Slightly beside it, because asking for the same place twice may do nothing.
-            position.scrollTo(x: offset(of: index) + 0.5)
         }
         // It opens at its anchor, which may not be the picked day when it comes back after a while.
         .onAppear {
@@ -144,14 +131,19 @@ private struct DayWheel: View {
 
     private func day(at index: Int) -> some View {
         let day = anchor.adding(days: index)
-        let progress = progress(day)
-        return Button { selection = day } label: { label(for: day, isMiddle: index == middle, progress: progress) }
+        // Only near the middle: working it out for every day makes a fast turn stutter.
+        let progress = abs(index - middle) <= 10 ? progress(day) : DayProgress(done: 0, total: 0)
+        return Button { selection = day } label: {
+            label(for: day, isMiddle: index == middle, progress: progress)
+                // Otherwise the old number fades out here when the wheel is built around another day.
+                .id(day)
+        }
             .buttonStyle(.press)
             .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
             .accessibilityValue(value(for: day, progress: progress))
             .accessibilityAddTraits(day == selection ? .isSelected : [])
             .accessibilityIdentifier("day")
-            // VoiceOver would otherwise go through a year of days to get to the tasks.
+            // VoiceOver would otherwise go through months of days to get to the tasks.
             .accessibilityHidden(abs(index - middle) > Self.shown / 2)
     }
 
