@@ -192,9 +192,15 @@ struct DateMentionsTests {
 struct MailServerTests {
     @Test func findsTheServer() {
         #expect(MailServer(address: "me@icloud.com")?.userNames == ["me", "me@icloud.com"])
-        #expect(MailServer(address: " Me@Gmail.com ")?.host == "imap.gmail.com")
+        #expect(MailServer(address: " Me@Gmail.com ")?.hosts == ["imap.gmail.com"])
         #expect(MailServer(address: "me@hotmail.nl")?.provider == .microsoft)
-        #expect(MailServer(address: "me@example.nl")?.host == "imap.example.nl")
+        #expect(MailServer(address: "me@example.nl")?.hosts == ["imap.example.nl"])
+        #expect(MailServer(address: "me@yahoo.co.uk")?.provider == .yahoo)
+        #expect(MailServer(address: "me@xs4all.nl")?.hosts == ["imap.mailencloud.kpn.com", "imap.kpnmail.nl"])
+        // An own domain that Google runs, and an address that shows it is not from the chosen provider.
+        #expect(MailServer(address: "me@example.nl", chosen: .gmail)?.hosts == ["imap.gmail.com"])
+        #expect(MailServer(address: "me@hotmail.com", chosen: .gmail)?.provider == .microsoft)
+        #expect(MailServer(address: "me@example.nl", chosen: .iCloud)?.userNames == ["me@example.nl"])
         for wrong in ["me", "me@", "@a.nl", "me@a", "a b@c.nl", "a@b@c.nl", "me@a."] {
             #expect(MailServer(address: wrong) == nil)
         }

@@ -25,37 +25,15 @@ struct MailView: View {
     @Environment(MailStore.self) private var mail
     @Query(sort: \MailAccount.createdAt) private var accounts: [MailAccount]
     @WaitingSuggestions() private var suggestions
-    @State private var isConnecting = false
+    @State private var connecting: MailServer.Provider?
+    @State private var showsProviders = false
     @State private var removing: MailAccount?
 
     var body: some View {
         CardForm {
             if !accounts.isEmpty { found }
-            Section {
-                ForEach(accounts) { account in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(account.address)
-                            if let date = account.lastChecked {
-                                Text("Checked \(date.formatted(.relative(presentation: .named)))")
-                                    .font(.caption)
-                                    .foregroundStyle(Color.muted)
-                            }
-                        }
-                        Spacer()
-                        RemoveButton { removing = account }
-                            .accessibilityLabel("Disconnect \(account.address)")
-                    }
-                }
-                Button("Connect Email", systemImage: "plus") { isConnecting = true }.tint(.primary).fullSeparator()
-            } header: {
-                Text("Accounts")
-            } footer: {
-                Text("""
-                    Displini reads your inbox on this device to find appointments, reservations and tickets. \
-                    It never changes your mail, and your mail is not sent to us or anyone else.
-                    """)
-            }
+            if !accounts.isEmpty { connected }
+            if accounts.isEmpty || showsProviders { providers }
         }
         .formStyle(.grouped)
         .pageLook()
@@ -63,7 +41,8 @@ struct MailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .sheet(isPresented: $isConnecting) { ConnectMailView() }
+        .sheet(item: $connecting) { ConnectMailView(chosen: $0) }
+        .onChange(of: accounts.count) { showsProviders = false }
         .confirmationDialog(
             "Disconnect this account?",
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
@@ -74,6 +53,68 @@ struct MailView: View {
         } message: { _ in
             Text("Events you already added stay in your calendar.")
         }
+    }
+
+    private var connected: some View {
+        Section {
+            ForEach(accounts) { account in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(account.address)
+                        if let date = account.lastChecked {
+                            Text("Checked \(date.formatted(.relative(presentation: .named)))")
+                                .font(.caption)
+                                .foregroundStyle(Color.muted)
+                        }
+                    }
+                    Spacer()
+                    RemoveButton { removing = account }
+                        .accessibilityLabel("Disconnect \(account.address)")
+                }
+            }
+            if !showsProviders {
+                Button("Connect Another", systemImage: "plus") { withAnimation { showsProviders = true } }
+                    .tint(.primary)
+                    .fullSeparator()
+            }
+        } header: {
+            Text("Accounts")
+        } footer: {
+            if !showsProviders { privacy }
+        }
+    }
+
+    private var providers: some View {
+        Section {
+            ForEach(MailServer.Provider.connectable) { provider in
+                Button { connecting = provider } label: {
+                    HStack(spacing: 12) {
+                        FeatureIcon(symbol: provider.symbol)
+                        Text(provider.name)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.muted)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .fullSeparator()
+                .accessibilityLabel("Connect \(provider.name)")
+                .accessibilityIdentifier("connect-\(provider.rawValue)")
+            }
+        } header: {
+            Text("Connect your email")
+        } footer: {
+            privacy
+        }
+    }
+
+    private var privacy: some View {
+        Text("""
+            Displini reads your inbox on this device to find appointments, reservations and tickets. \
+            It never changes your mail, and your mail is not sent to us or anyone else.
+            """)
     }
 
     private var found: some View {
@@ -236,10 +277,64 @@ private extension View {
     func fullSeparator() -> some View { alignmentGuide(.listRowSeparatorLeading) { $0[.leading] } }
 }
 
+private extension MailServer.Provider {
+    var name: String {
+        switch self {
+        case .gmail: "Gmail"
+        case .iCloud: "iCloud"
+        case .yahoo: "Yahoo"
+        case .ziggo: "Ziggo"
+        case .kpn: "KPN"
+        case .microsoft: "Outlook"
+        case .other: String(localized: "Other Email")
+        }
+    }
+
+    var symbol: String { self == .iCloud ? "icloud" : self == .other ? "at" : "envelope" }
+
+    /// Where the person makes a password for this app.
+    var passwordPage: URL? {
+        switch self {
+        case .gmail: URL(string: "https://myaccount.google.com/apppasswords")
+        case .iCloud: URL(string: "https://account.apple.com")
+        case .yahoo: URL(string: "https://login.yahoo.com/account/security")
+        case .kpn: URL(string: "https://instellingen.mailencloud.kpn.com")
+        case .ziggo, .other, .microsoft: nil
+        }
+    }
+
+    var passwordName: LocalizedStringKey { usesAppPassword ? "App password" : "Password" }
+
+    var help: LocalizedStringKey {
+        switch self {
+        case .gmail: """
+            Sign in, type Displini as the name and choose Create. Copy the 16 letters and come back here. \
+            Google only offers this when 2-Step Verification is on, and not for most work and school accounts.
+            """
+        case .iCloud: """
+            Sign in, open App-Specific Passwords and make one for Displini. Copy it and come back here. \
+            Your Apple Account needs two-factor authentication for this.
+            """
+        case .yahoo: """
+            Sign in, choose Create app password and type Displini as the name. Copy it and come back here.
+            """
+        case .kpn: """
+            Only if your mail has moved to KPN Mail en Cloud: open Beheer mailbox, then Geavanceerde instellingen, \
+            and set an IMAP/SMTP password. Otherwise use your normal KPN mail password.
+            """
+        case .ziggo: "Use the password of your Ziggo email address."
+        case .other: "Your email provider can tell you the name of its IMAP server if this one does not work."
+        case .microsoft: "Outlook, Hotmail and Live addresses can't be connected yet."
+        }
+    }
+}
+
+/// Connects one account. The page to make a password on comes first, because most providers need one.
 private struct ConnectMailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(MailStore.self) private var mail
+    let chosen: MailServer.Provider
     @State private var address = ""
     @State private var password = ""
     /// Empty to use the server that belongs to the address.
@@ -247,14 +342,29 @@ private struct ConnectMailView: View {
     @State private var isSigningIn = false
     @State private var problem: MailError?
 
-    private var server: MailServer? { MailServer(address: address) }
+    private var server: MailServer? { MailServer(address: address, chosen: chosen) }
+    /// The address decides when it shows who runs the mail, whichever button was chosen.
+    private var provider: MailServer.Provider { server?.provider ?? chosen }
     private var canConnect: Bool {
-        !isSigningIn && !password.isEmpty && server.map { $0.provider != .microsoft } ?? false
+        !isSigningIn && !password.isEmpty && server != nil && provider != .microsoft
     }
 
     var body: some View {
         NavigationStack {
             CardForm {
+                if let page = provider.passwordPage {
+                    Section {
+                        Link(destination: page) {
+                            Label(
+                                provider.usesAppPassword ? "Make an App Password" : "Open KPN Mail Settings",
+                                systemImage: "arrow.up.right.square"
+                            )
+                        }
+                        .fullSeparator()
+                    } footer: {
+                        Text(provider.help)
+                    }
+                }
                 Section {
                     TextField("Email address", text: $address)
                         .autocorrectionDisabled()
@@ -263,12 +373,23 @@ private struct ConnectMailView: View {
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         #endif
-                    if server?.provider != .microsoft {
-                        SecureField(needsAppPassword ? "App password" : "Password", text: $password)
-                            .accessibilityIdentifier("mailPassword")
+                    if provider != .microsoft {
+                        HStack {
+                            SecureField(provider.passwordName, text: $password)
+                                .accessibilityIdentifier("mailPassword")
+                            if provider.usesAppPassword {
+                                PasteButton(payloadType: String.self) { texts in
+                                    guard let text = texts.first else { return }
+                                    Task { @MainActor in password = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                                }
+                                .labelStyle(.titleOnly)
+                                .buttonBorderShape(.roundedRectangle(radius: 8))
+                                .tint(.brand)
+                            }
+                        }
                     }
-                    if let server, server.provider == .other {
-                        TextField("Mail server", text: $host, prompt: Text(server.host))
+                    if provider == .other {
+                        TextField("Mail server", text: $host, prompt: Text(server?.hosts.first ?? "imap.example.com"))
                             .autocorrectionDisabled()
                             #if os(iOS)
                             .keyboardType(.URL)
@@ -276,19 +397,21 @@ private struct ConnectMailView: View {
                             #endif
                     }
                 } footer: {
-                    if problem == .signInRefused, needsAppPassword {
-                        Text("This was not accepted. Use an app password here, not your normal password.")
-                            .foregroundStyle(.red)
-                    } else if let problem {
-                        Text(problem.explanation).foregroundStyle(.red)
+                    VStack(alignment: .leading, spacing: 6) {
+                        if problem == .signInRefused, provider.usesAppPassword {
+                            Text("This was not accepted. Use an app password here, not your normal password.")
+                                .foregroundStyle(.red)
+                        } else if let problem {
+                            Text(problem.explanation).foregroundStyle(.red)
+                        }
+                        if provider.passwordPage == nil { Text(provider.help) }
                     }
                 }
-                if let server { help(server.provider) }
             }
             .formStyle(.grouped)
             .pageLook()
             .disabled(isSigningIn)
-            .navigationTitle("Connect Email")
+            .navigationTitle("Connect \(chosen.name)")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -308,41 +431,6 @@ private struct ConnectMailView: View {
         #endif
     }
 
-    private var needsAppPassword: Bool { server?.provider == .iCloud || server?.provider == .gmail }
-
-    @ViewBuilder
-    private func help(_ provider: MailServer.Provider) -> some View {
-        switch provider {
-        case .iCloud:
-            Section {
-                Link("Make an app password at Apple", destination: URL(string: "https://account.apple.com")!)
-            } footer: {
-                Text("""
-                    Your normal Apple password does not work here. Sign in at Apple, open App-Specific Passwords, \
-                    and make one for Displini. You can withdraw it there at any time.
-                    """)
-            }
-        case .gmail:
-            Section {
-                Link("Make an app password at Google", destination: URL(string: "https://myaccount.google.com/apppasswords")!)
-            } footer: {
-                Text("""
-                    Your normal Google password does not work here. Google only offers app passwords when \
-                    2-Step Verification is on, and not for most work and school accounts. It is 16 letters. \
-                    Make one for Displini, and remove it at Google at any time.
-                    """)
-            }
-        case .microsoft:
-            Section {} footer: {
-                Text("Outlook, Hotmail and Live addresses can't be connected yet.")
-            }
-        case .other:
-            Section {} footer: {
-                Text("Your email provider can tell you the name of its IMAP server if this one does not work.")
-            }
-        }
-    }
-
     private func connect() {
         guard let server else { return }
         let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -354,7 +442,7 @@ private struct ConnectMailView: View {
                 try await mail.connect(
                     server,
                     address: address.trimmingCharacters(in: .whitespacesAndNewlines),
-                    host: server.provider == .other && !host.isEmpty ? host : server.host,
+                    hosts: server.provider == .other && !host.isEmpty ? [host] : server.hosts,
                     password: password,
                     context: context
                 )

@@ -23,16 +23,11 @@ final class MailStore {
     // MARK: Accounts
 
     /// Signs in once before keeping the account, so that a wrong password shows right away.
-    func connect(_ server: MailServer, address: String, host: String, password: String, context: ModelContext) async throws {
+    func connect(
+        _ server: MailServer, address: String, hosts: [String], password: String, context: ModelContext
+    ) async throws {
         let password = server.cleaned(password: password)
-        let client = IMAPClient(transport: try await Self.open(host: host))
-        do {
-            try await client.signIn(names: server.userNames, password: password)
-        } catch {
-            await client.signOut()
-            throw error
-        }
-        await client.signOut()
+        let host = try await Self.signIn(hosts: hosts, names: server.userNames, password: password)
 
         let known = try? context.fetch(FetchDescriptor<MailAccount>()).first {
             $0.address.localizedCaseInsensitiveCompare(address) == .orderedSame
@@ -43,6 +38,28 @@ final class MailStore {
         if known == nil { context.insert(account) }
         try context.save()
         Task { await check(context: context) }
+    }
+
+    /// Returns the first server that accepts the password.
+    private static func signIn(hosts: [String], names: [String], password: String) async throws -> String {
+        var problem = MailError.unreachable
+        for host in hosts {
+            do {
+                let client = IMAPClient(transport: try await open(host: host))
+                do {
+                    try await client.signIn(names: names, password: password)
+                } catch {
+                    await client.signOut()
+                    throw error
+                }
+                await client.signOut()
+                return host
+            } catch {
+                // A refusal says more than another server that can't be reached.
+                if problem != .signInRefused { problem = error as? MailError ?? .unreachable }
+            }
+        }
+        throw problem
     }
 
     func remove(_ account: MailAccount, context: ModelContext) {

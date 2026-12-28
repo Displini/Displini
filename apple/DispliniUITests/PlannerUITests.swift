@@ -464,7 +464,15 @@ final class PlannerUITests: XCTestCase {
         let link = app.buttons["Events from Email"].firstMatch
         scroll(to: link, in: app)
         link.tap()
-        app.buttons["Connect Email"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["connect-gmail"].firstMatch.waitForExistence(timeout: 5))
+        capture("16-email-providers")
+        app.buttons["connect-gmail"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Make an App Password"].firstMatch.waitForExistence(timeout: 5))
+        capture("16-email-gmail")
+        app.buttons["Cancel"].firstMatch.tap()
+        let other = app.buttons["connect-other"].firstMatch
+        scroll(to: other, in: app)
+        tapWhenStill(other)
 
         let address = app.textFields["mailAddress"].firstMatch
         XCTAssertTrue(address.waitForExistence(timeout: 5))
