@@ -211,9 +211,18 @@ final class PlannerUITests: XCTestCase {
             // A new simulator has a few sample photos.
             let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
             XCTAssertTrue(photos.element(boundBy: 1).waitForExistence(timeout: 60), "The photo library did not open")
-            photos.element(boundBy: 0).tap()
-            photos.element(boundBy: 1).tap()
-            self.tapWhenStill(app.buttons["Add"].firstMatch)
+            // A note about privacy comes in above the photos, and moves them while they are tapped.
+            let note = app.buttons["Close"].firstMatch
+            if note.waitForExistence(timeout: 5) { self.tapWhenStill(note) }
+            for index in 0..<2 {
+                let photo = photos.element(boundBy: index)
+                self.waitUntilStill(photo)
+                // By place, because the picker is a process of its own and its photos don't always count as tappable.
+                photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
+            // "Add" or "Done", depending on the system's version.
+            let add = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'} AND enabled == true"))
+            self.tapWhenStill(add.firstMatch)
             let second = app.buttons["Remove photo 2"].firstMatch
             XCTAssertTrue(second.waitForExistence(timeout: 30))
             XCTAssertTrue(second.isHittable, "The form jumped away from the photos")
@@ -740,6 +749,11 @@ final class PlannerUITests: XCTestCase {
 
     /// A tab slides in after it was picked. A tap during that slide lands on whatever lies next to the element.
     private func tapWhenStill(_ element: XCUIElement) {
+        waitUntilStill(element)
+        element.tap()
+    }
+
+    private func waitUntilStill(_ element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
         var last = CGRect.null
         let deadline = Date(timeIntervalSinceNow: 5)
@@ -751,7 +765,6 @@ final class PlannerUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.25)
         }
         XCTAssertEqual(element.frame, last, "The element keeps moving")
-        element.tap()
     }
 
     /// Taps the control itself, because tapping the middle of the row does nothing.
