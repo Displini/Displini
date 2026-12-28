@@ -66,6 +66,17 @@ public struct TimelineLane: Hashable, Sendable {
     public let count: Int
 }
 
+/// What starts at the same time and shares one row of the timeline, side by side.
+public struct TimelineGroup: Identifiable, Hashable, Sendable {
+    /// The first of them, but as long as the longest.
+    public let row: TimelineRow
+    /// In the order they were added. Only one for most rows.
+    public let members: [TimelineRow]
+
+    public var id: String { row.id }
+    public var isShared: Bool { members.count > 1 }
+}
+
 public enum Timeline {
     public static let minutesPerDay = 24 * 60
     public static let minimumFreeTime = 60
@@ -117,6 +128,26 @@ public enum Timeline {
         if let minute = pendingWake { mark(.wake, at: minute) }
         if let minute = pendingSleep { mark(.sleep, at: minute) }
         return rows
+    }
+
+    /// Puts items that start at the same minute in one row.
+    public static func groups(_ rows: [TimelineRow]) -> [TimelineGroup] {
+        var groups: [TimelineGroup] = []
+        for row in rows {
+            if case .item(let id, _) = row.content, let last = groups.last,
+               case .item(_, let overlaps) = last.row.content, last.row.start == row.start {
+                let first = last.row
+                // Sharing the row already shows that they are at the same time. Only something earlier still counts.
+                let row = TimelineRow(content: .item(id: id, overlapsEarlier: overlaps), start: row.start, end: row.end)
+                groups[groups.count - 1] = TimelineGroup(
+                    row: TimelineRow(content: first.content, start: first.start, end: max(first.end, row.end)),
+                    members: last.members + [row]
+                )
+            } else {
+                groups.append(TimelineGroup(row: row, members: [row]))
+            }
+        }
+        return groups
     }
 
     /// Which rows are full because of what is done, whatever the time is.

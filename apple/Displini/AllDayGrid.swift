@@ -103,11 +103,7 @@ private struct TaskTile: View {
         VStack(spacing: 4) {
             Button(action: toggle) {
                 TileIcon(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
-                    .overlay(alignment: .topTrailing) {
-                        if task.isImportant {
-                            Image(systemName: "flag.fill").font(.caption).dynamicTypeSize(.large).foregroundStyle(.red)
-                        }
-                    }
+                    .overlay(alignment: .topLeading) { if task.isImportant { PriorityFlag().offset(x: -4, y: -4) } }
             }
             .buttonStyle(.press)
             .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")

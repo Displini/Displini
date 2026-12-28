@@ -195,13 +195,16 @@ struct AlertPicker: View {
     var body: some View {
         Picker(selection: $selection) {
             Text("None").tag(Int?.none)
-            ForEach(Reminder.leadTimes, id: \.self) { Text(label($0)).tag(Int?.some($0)) }
+            ForEach(Reminder.leadTimes, id: \.self) { Text(Reminder.leadTitle($0)).tag(Int?.some($0)) }
         } label: {
             if let symbol { FieldLabel("Alert", symbol: symbol) } else { Text("Alert") }
         }
     }
+}
 
-    private func label(_ minutes: Int) -> String {
+extension Reminder {
+    /// "At start" or "15m before".
+    static func leadTitle(_ minutes: Int) -> String {
         switch minutes {
         case 0: String(localized: "At start")
         case 1440: String(localized: "1 day before")
