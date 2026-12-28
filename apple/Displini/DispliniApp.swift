@@ -25,7 +25,7 @@ struct DispliniApp: App {
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            RootView()
+            LaunchCover { RootView() }
                 #if os(macOS)
                 .frame(minWidth: 480, minHeight: 600)
                 .onAppear { AppIcon.showInDock() }

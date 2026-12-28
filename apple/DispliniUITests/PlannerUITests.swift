@@ -165,6 +165,11 @@ final class PlannerUITests: XCTestCase {
             let flag = app.buttons["Important"].firstMatch
             self.tapWhenStill(flag)
             XCTAssertTrue(flag.isSelected, "The flag did not turn on")
+            let remind = app.buttons["15m before"].firstMatch
+            XCTAssertTrue(remind.waitForExistence(timeout: 5), "Nothing offered a reminder")
+            self.capture("60-editor-priority")
+            self.tapWhenStill(remind)
+            XCTAssertTrue(app.buttons["1h before"].firstMatch.waitForNonExistence(timeout: 5), "The offer stayed")
             let length = app.buttons["45m"].firstMatch
             self.scroll(to: length, in: app)
             self.tapWhenStill(length)
@@ -638,6 +643,12 @@ final class PlannerUITests: XCTestCase {
         field.typeText("Pay rent\n")
         XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["flagNewReminder"].firstMatch.isSelected)
+        XCTAssertTrue(app.buttons.matching(tomorrowChoice).firstMatch.waitForExistence(timeout: 5))
+        capture("57-priority-reminder")
+        // As a popover, the question has no button to say no. A tap next to it does the same.
+        let no = app.buttons["No Reminder"].firstMatch
+        if no.exists { no.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap() }
+        XCTAssertTrue(app.buttons.matching(tomorrowChoice).firstMatch.waitForNonExistence(timeout: 5))
         capture("55-reminders-flag")
 
         tapWhenStill(app.buttons["filter-important"].firstMatch)
@@ -647,6 +658,52 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(app.buttons["filter-other"].firstMatch)
         XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].exists)
+    }
+
+    private var tomorrowChoice: NSPredicate { NSPredicate(format: "label BEGINSWITH 'Tomorrow at'") }
+
+    func testFlaggedReminderCanBePlannedRightAway() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        app.buttons["flagNewReminder"].firstMatch.tap()
+        field.tap()
+        field.typeText("Pay rent\n")
+        let tomorrow = app.buttons.matching(tomorrowChoice).firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "Nothing offered a reminder")
+        tapWhenStill(tomorrow)
+        let scheduled = app.buttons["Scheduled (1)"].firstMatch
+        XCTAssertTrue(scheduled.waitForExistence(timeout: 5), "The reminder got no day")
+        tapWhenStill(scheduled)
+        XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForExistence(timeout: 5))
+    }
+
+    func testThingsAtTheSameTimeStandNextToEachOther() {
+        let app = launchEmpty()
+        // Both get the usual hours.
+        for _ in 1...2 {
+            openFeature("work", in: app)
+            app.buttons["Add Work Hours"].firstMatch.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["blockName"].firstMatch.waitForExistence(timeout: 5))
+            app.buttons["Save"].firstMatch.tap()
+            closeFeature(in: app)
+        }
+        // Work is on weekdays only.
+        select(nextWeekday(), in: app)
+        openTab("To Do", in: app)
+        let open = app.buttons.matching(NSPredicate(format: "label == 'Mark Work as done'"))
+        XCTAssertTrue(open.firstMatch.waitForExistence(timeout: 5), "Work can't be ticked off")
+        scroll(to: open.firstMatch, in: app)
+        XCTAssertEqual(open.count, 2)
+        let (first, second) = (open.element(boundBy: 0).frame, open.element(boundBy: 1).frame)
+        XCTAssertEqual(first.minY, second.minY, accuracy: 1, "They stand below each other")
+        XCTAssertGreaterThan(second.minX, first.maxX)
+        capture("58-same-time")
+        tapWhenStill(open.firstMatch)
+        XCTAssertTrue(app.buttons["Mark Work as not done"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(open.count, 1, "Both were ticked off")
+        capture("59-same-time-done")
     }
 
     func testCalendarShowsAWeekAndAList() {

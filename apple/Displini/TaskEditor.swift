@@ -103,6 +103,9 @@ struct TaskEditor: View {
             CardForm {
                 Section {
                     titleRow
+                    if draft.isImportant, draft.alert == nil, draft.hasDay, !draft.isAllDay {
+                        PriorityReminderRow(alert: $draft.alert)
+                    }
                     if picksLook {
                         EmojiGrid(choices: Self.emojis, selection: $draft.emoji)
                         NavigationLink("All emojis") {
@@ -232,7 +235,7 @@ struct TaskEditor: View {
 
             Button {
                 Haptics.play(.selection)
-                draft.isImportant.toggle()
+                withAnimation(.feedback) { draft.isImportant.toggle() }
             } label: {
                 Image(systemName: draft.isImportant ? "flag.fill" : "flag")
                     .font(.title3)

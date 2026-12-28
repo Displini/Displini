@@ -84,7 +84,7 @@ private struct BlockList: View {
             ForEach(all.filter { $0.kind == kind }) { block in
                 HStack {
                     Button { editing = block } label: { row(block) }.buttonStyle(.plain)
-                    if kind == .workout {
+                    if kind == .workout || block.occurs(on: today) {
                         let isDone = block.doneDays.contains(today.string)
                         Button(isDone ? "Done" : "Done today", systemImage: isDone ? "checkmark" : "circle") {
                             Haptics.play(isDone ? .selection : .success)

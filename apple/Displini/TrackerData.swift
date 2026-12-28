@@ -10,6 +10,7 @@ struct TrackerItem: Identifiable {
         /// A dose at a time, or nil for one at any time of the day.
         case dose(Medication, Int?)
         case block(WeeklyBlock)
+        case pause(WeeklyBlock, TimeSpan)
         case routine(SleepSchedule, SleepSchedule.Routine)
         case activity(SleepSchedule, RoutineActivity)
         /// Only tells something, such as a payday.
@@ -40,7 +41,7 @@ struct TrackerItem: Identifiable {
     private var isRoutine: Bool {
         switch source {
         case .routine, .activity: true
-        case .dose, .block, .notice: false
+        case .dose, .block, .pause, .notice: false
         }
     }
 
@@ -48,16 +49,15 @@ struct TrackerItem: Identifiable {
     private var allowsOverlap: Bool {
         switch source {
         case .block(let block): block.kind != .workout
-        case .dose, .notice: true
+        case .dose, .pause, .notice: true
         case .routine, .activity: false
         }
     }
 
-    /// Work, school and notices are not something to tick off.
+    /// A notice only tells something, so there is nothing to tick off.
     var isCheckable: Bool {
         switch source {
-        case .dose, .routine, .activity: true
-        case .block(let block): block.kind == .workout
+        case .dose, .block, .pause, .routine, .activity: true
         case .notice: false
         }
     }
@@ -66,6 +66,7 @@ struct TrackerItem: Identifiable {
         switch source {
         case .dose(let medication, let minute): medication.isTaken(minute, on: day)
         case .block(let block): block.doneDays.contains(day.string)
+        case .pause(let block, let pause): block.isBreakDone(pause, on: day)
         case .routine(let schedule, let routine): schedule.isDone(routine, on: day)
         case .activity(let schedule, let activity): schedule.isDone(activity, on: day)
         case .notice: false
@@ -76,6 +77,7 @@ struct TrackerItem: Identifiable {
         switch source {
         case .dose(let medication, let minute): medication.setTaken(done, minute, on: day)
         case .block(let block): block.doneDays.set(day.string, done)
+        case .pause(let block, let pause): block.setBreakDone(done, pause, on: day)
         case .routine(let schedule, let routine): schedule.setDone(done, routine, on: day)
         case .activity(let schedule, let activity): schedule.setDone(done, activity, on: day)
         case .notice: break
@@ -88,7 +90,7 @@ struct TrackerItem: Identifiable {
         case .routine(let schedule, .startUp): schedule.startUpSteps
         case .routine(let schedule, .windDown): schedule.windDownSteps
         case .activity(_, let activity): activity.steps
-        case .dose, .notice: [ChecklistItem]()
+        case .dose, .pause, .notice: [ChecklistItem]()
         }
         return steps.filter { !$0.text.isBlank }
     }
@@ -97,7 +99,7 @@ struct TrackerItem: Identifiable {
         switch source {
         case .block(let block): block
         case .routine(let schedule, _), .activity(let schedule, _): schedule
-        case .dose, .notice: nil
+        case .dose, .pause, .notice: nil
         }
     }
 }
@@ -194,7 +196,8 @@ struct TrackerData {
             let breaks = block.breaks.enumerated().filter { $1.end > $1.start }.map { index, pause in
                 TrackerItem(
                     id: "break-\(block.id)-\(index)", feature: feature, title: String(localized: "Break"),
-                    emoji: "☕️", colorHex: block.colorHex, start: pause.start, duration: pause.end - pause.start
+                    emoji: "☕️", colorHex: block.colorHex, start: pause.start, duration: pause.end - pause.start,
+                    source: .pause(block, pause)
                 )
             }
             return [item] + breaks

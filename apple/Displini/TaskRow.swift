@@ -13,6 +13,8 @@ struct TaskRow: View {
     /// Shows a button to give it a day.
     var onSchedule: (() -> Void)?
     @State private var confirmsDelete = false
+    /// Set right after flagging, to offer a reminder.
+    @State private var flagged: PlannerTask?
     @Environment(\.dynamicTypeSize) private var size
 
     private var isDone: Bool { task.isCompleted(on: day) }
@@ -24,7 +26,10 @@ struct TaskRow: View {
                 HStack(spacing: 12) {
                     // Without it, a title in large text has room for its words.
                     if !size.isAccessibilitySize {
-                        EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                        EmojiBadge(
+                            emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone,
+                            isFlagged: task.isImportant
+                        )
                     }
                     details
                     Spacer(minLength: 0)
@@ -32,6 +37,7 @@ struct TaskRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityValue(task.isImportant ? Text("Important") : Text(verbatim: ""))
             .accessibilityHint("Opens the task")
 
             if let onSchedule, !isDone {
@@ -69,6 +75,7 @@ struct TaskRow: View {
                 Haptics.play(.selection)
                 withAnimation(.feedback) { task.isImportant.toggle() }
                 context.saveNow()
+                if task.isImportant { flagged = task }
             }
             Button("Edit", systemImage: "pencil") { editor = .edit(task, day: day) }
             Button("Delete", systemImage: "trash", role: .destructive) {
@@ -76,6 +83,7 @@ struct TaskRow: View {
             }
         }
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
+        .offersReminder(for: $flagged, editor: $editor)
     }
 
     private var details: some View {
@@ -106,9 +114,9 @@ struct TaskRow: View {
             .font(.caption)
             .foregroundStyle(Color.muted)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if task.isImportant {
-                    Image(systemName: "flag.fill").font(.caption).foregroundStyle(.red)
-                        .accessibilityLabel("Important")
+                // On its icon, unless large text has no room for that.
+                if task.isImportant, size.isAccessibilitySize {
+                    Image(systemName: "flag.fill").font(.caption).foregroundStyle(.red).accessibilityHidden(true)
                 }
                 Text(task.title)
                     .font(.headline)
@@ -132,9 +140,10 @@ struct TaskRow: View {
 struct EventRow: View {
     @Environment(\.dynamicTypeSize) private var size
     let event: CalendarEntry
+    var alignment = VerticalAlignment.center
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: alignment, spacing: 12) {
             if !size.isAccessibilitySize {
                 Image(systemName: "calendar")
                     .foregroundStyle(event.color)
@@ -143,12 +152,12 @@ struct EventRow: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
+                Text(event.title).font(.headline)
                 if !event.isAllDay {
                     Text("\(TimeText.clock(event.start)) – \(TimeText.clock(event.end))")
                         .font(.caption)
                         .foregroundStyle(Color.muted)
                 }
-                Text(event.title).font(.headline)
                 Text(event.calendarName).font(.caption).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
@@ -162,6 +171,7 @@ struct EmojiBadge: View {
     let emoji: String
     let color: Color
     var isDone = false
+    var isFlagged = false
 
     var body: some View {
         Text(emoji)
@@ -169,6 +179,20 @@ struct EmojiBadge: View {
             .frame(width: CardLayout.badge, height: CardLayout.badge)
             .background(color, in: .circle)
             .opacity(isDone ? 0.45 : 1)
+            .overlay(alignment: .topLeading) { if isFlagged { PriorityFlag().offset(x: -4, y: -4) } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Marks something important, at the top left of its icon.
+struct PriorityFlag: View {
+    var body: some View {
+        Image(systemName: "flag.fill")
+            .font(.system(size: 11))
+            .foregroundStyle(.red)
+            .frame(width: 20, height: 20)
+            .background { Circle().fill(Color("Card")).strokeBorder(Color("Track")) }
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
             .accessibilityHidden(true)
     }
 }
