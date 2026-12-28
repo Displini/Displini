@@ -582,6 +582,7 @@ final class PlannerUITests: XCTestCase {
         let today = cell(Date())
         // An iPad shows a month instead.
         try XCTSkipUnless(app.buttons["Next week"].firstMatch.exists, "This screen has no row of days")
+        XCTAssertTrue(today.waitForExistence(timeout: 5), "Today is not in the row")
         XCTAssertTrue(today.isSelected, "Today is not the picked day")
         let value = today.value as? String ?? ""
         XCTAssertTrue(value.contains("Today"), "Today is not marked, its value is '\(value)'")
@@ -646,8 +647,9 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(tomorrowChoice).firstMatch.waitForExistence(timeout: 5))
         capture("57-priority-reminder")
         // As a popover, the question has no button to say no. A tap next to it does the same.
+        // It lands below the status bar, because the Dynamic Island keeps taps for itself.
         let no = app.buttons["No Reminder"].firstMatch
-        if no.exists { no.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap() }
+        if no.exists { no.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.1)).tap() }
         XCTAssertTrue(app.buttons.matching(tomorrowChoice).firstMatch.waitForNonExistence(timeout: 5))
         capture("55-reminders-flag")
 
