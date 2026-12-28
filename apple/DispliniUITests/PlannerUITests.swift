@@ -262,7 +262,7 @@ final class PlannerUITests: XCTestCase {
 
     func testDailyTextsAreThereAndCanBeShortened() {
         let app = launchEmpty()
-        let texts = app.buttons["dailyText"].firstMatch
+        let texts = app.buttons["quote"].firstMatch
         XCTAssertTrue(texts.waitForExistence(timeout: 5))
         capture("46-daily-texts")
         let height = texts.frame.height
@@ -272,6 +272,24 @@ final class PlannerUITests: XCTestCase {
         }, evaluatedWith: nil)
         wait(for: [isShorter], timeout: 5)
         capture("47-daily-texts-short")
+    }
+
+    func testDailyTextsCanBeRemovedEachOnItsOwn() {
+        let app = launchEmpty()
+        let quote = app.buttons["quote"].firstMatch
+        let affirmation = app.buttons["affirmation"].firstMatch
+        XCTAssertTrue(quote.waitForExistence(timeout: 5))
+        XCTAssertTrue(affirmation.exists)
+        tapWhenStill(app.buttons["remove-quote"].firstMatch)
+        XCTAssertTrue(app.buttons["Remove Every Day"].firstMatch.waitForExistence(timeout: 5))
+        capture("60-remove-quote")
+        tapWhenStill(app.buttons["Remove Every Day"].firstMatch)
+        XCTAssertTrue(quote.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(affirmation.exists, "The inspiration went with the quote")
+        tapWhenStill(app.buttons["remove-affirmation"].firstMatch)
+        tapWhenStill(app.buttons["Remove for Today"].firstMatch)
+        XCTAssertTrue(affirmation.waitForNonExistence(timeout: 5))
+        capture("61-no-daily-texts")
     }
 
     func testWindDownNoteIsKeptInTheJournal() {
@@ -623,6 +641,7 @@ final class PlannerUITests: XCTestCase {
         let today = cell(Date())
         // An iPad shows a month instead.
         try XCTSkipUnless(app.buttons["Next week"].firstMatch.exists, "This screen has no row of days")
+        XCTAssertTrue(today.waitForExistence(timeout: 5), "Today is not in the row")
         XCTAssertTrue(today.isSelected, "Today is not the picked day")
         let value = today.value as? String ?? ""
         XCTAssertTrue(value.contains("Today"), "Today is not marked, its value is '\(value)'")
@@ -687,8 +706,9 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(tomorrowChoice).firstMatch.waitForExistence(timeout: 5))
         capture("57-priority-reminder")
         // As a popover, the question has no button to say no. A tap next to it does the same.
+        // It lands below the status bar, because the Dynamic Island keeps taps for itself.
         let no = app.buttons["No Reminder"].firstMatch
-        if no.exists { no.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap() }
+        if no.exists { no.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.1)).tap() }
         XCTAssertTrue(app.buttons.matching(tomorrowChoice).firstMatch.waitForNonExistence(timeout: 5))
         capture("55-reminders-flag")
 
