@@ -156,6 +156,8 @@ struct TimelineRowView<Content: View>: View {
     private func endEmoji(_ emoji: String) -> some View {
         Text(emoji)
             .font(.system(size: 15))
+            // A thin dark edge, because a sun or a moon can hardly be seen on a yellow dot.
+            .shadow(color: .black.opacity(0.6), radius: 0.75)
             .fixedSize()
             .frame(width: endEmojiSize, height: endEmojiSize)
             // Solid, like the line and the other dots.
