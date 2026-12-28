@@ -81,7 +81,7 @@ public final class WeeklyBlock: DailyChecklist {
     }
 
     public var id: UUID = UUID()
-    public private(set) var kindRaw: String = "work"
+    public internal(set) var kindRaw: String = "work"
     public var name: String = ""
     public var emoji: String = "💼"
     public var colorHex: String = "00FF99"
@@ -305,15 +305,4 @@ public final class SavedTask {
     public var createdAt: Date = Date()
 
     public init(title: String) { self.title = title }
-}
-
-public enum DispliniSchema {
-    public static var models: [any PersistentModel.Type] {
-        [
-            PlannerTask.self, Medication.self, WeeklyBlock.self, SleepSchedule.self,
-            JournalEntry.self, CycleDay.self, Meal.self, WaterDrink.self, StepDay.self,
-            SavedTask.self,
-            TaskCalendar.self,
-        ]
-    }
 }

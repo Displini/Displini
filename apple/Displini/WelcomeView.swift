@@ -94,7 +94,12 @@ private struct WelcomeView: View {
                 point("checkmark.square", "Plan your day", "See your tasks and your free time on one timeline.")
                 point("bell", "Don't forget anything", "Write it down now, and give it a day later.")
                 point("heart", "Look after yourself", "Track water, sleep, medication, sport and more in the menu.")
-                point("lock", "Private", "What you enter stays on this device.")
+                point(
+                    "lock", "Private",
+                    CloudSync.isOn
+                        ? "Your tasks are kept on your devices and in your own iCloud."
+                        : "What you enter stays on this device."
+                )
             }
             .frame(maxWidth: 420, alignment: .leading)
             .padding(24)

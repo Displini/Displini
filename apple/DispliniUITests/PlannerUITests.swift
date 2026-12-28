@@ -358,8 +358,8 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("Call the bank\n")
-        // Late in the evening, today has no room left before bedtime.
-        select(Calendar.current.date(byAdding: .day, value: 1, to: Date())!, in: app)
+        // Tomorrow always has room. Today has none left late in the evening.
+        selectTomorrow(in: app)
         openTab("AI", in: app)
         tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
         let add = app.buttons["Add Call the bank"].firstMatch
@@ -474,11 +474,7 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(waitForValue(of: card, toDifferFrom: before), "Today kept its old time")
         XCTAssertEqual(app.buttons.matching(identifier: "Mark Stretch as done").count, 1)
 
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
-        openTab("Calendar", in: app)
-        let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
-        if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
-        tapWhenStill(day)
+        selectTomorrow(in: app)
         openTab("To Do", in: app)
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(card.value as? String, before, "Tomorrow moved too")
@@ -562,6 +558,58 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected)
     }
     #endif
+
+    /// Signs in to the sample mail server inside the app, so no real account is needed.
+    func testEventsFromEmailAreOnlyAddedWhenAsked() {
+        let app = launchEmpty(arguments: ["-sampleMail"])
+        app.buttons["featuresButton"].firstMatch.tap()
+        let link = app.buttons["Events from Email"].firstMatch
+        scroll(to: link, in: app)
+        link.tap()
+        app.buttons["Connect Email"].firstMatch.tap()
+
+        let address = app.textFields["mailAddress"].firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        address.tap()
+        address.typeText("sample@example.com")
+        let password = app.secureTextFields["mailPassword"].firstMatch
+        password.tap()
+        password.typeText("wrong")
+        app.buttons["Connect"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["The mail server did not accept this address and password."]
+            .waitForExistence(timeout: 5))
+        capture("16-email-refused")
+        password.tap()
+        // A secure field starts over when it is edited again. Deleting covers the case where it does not.
+        password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "sample")
+        app.buttons["Connect"].firstMatch.tap()
+        // iOS can still offer to save the password, on top of the app.
+        let notNow = app.buttons["Not Now"].firstMatch
+        if notNow.waitForExistence(timeout: 10) { notNow.tap() }
+
+        let add = app.buttons["Add Project kickoff"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Microsoft Teams"].firstMatch.waitForExistence(timeout: 15))
+        capture("17-email-suggestions")
+        add.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5))
+        let dismiss = app.buttons["Dismiss Bistro Example"].firstMatch
+        scroll(to: dismiss, in: app)
+        dismiss.tap()
+        XCTAssertTrue(dismiss.waitForNonExistence(timeout: 5))
+        closeFeature(in: app)
+
+        openTab("Calendar", in: app)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
+        if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        day.tap()
+        let task = app.buttons["Mark Project kickoff as done"].firstMatch
+        scroll(to: task, in: app)
+        XCTAssertTrue(task.exists)
+        XCTAssertFalse(app.buttons["Mark Bistro Example as done"].exists)
+        capture("18-email-event-in-calendar")
+    }
 
     #if os(iOS)
     func testDaysTurnLikeAWheelAndTheTabGoesBackToToday() throws {
@@ -764,9 +812,8 @@ final class PlannerUITests: XCTestCase {
         _ = link.waitForExistence(timeout: 2)
         if name == "work" { capture("9-features") }
         scroll(to: link, in: app)
-        XCTAssertTrue(link.exists)
-        link.tap()
-        XCTAssertTrue(link.waitForNonExistence(timeout: 5))
+        tapWhenStill(link)
+        XCTAssertTrue(link.waitForNonExistence(timeout: 5), "\(name) did not open")
     }
 
     /// Goes back to the menu, then closes it.
@@ -780,9 +827,9 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
     }
 
-    private func launchEmpty() -> XCUIApplication {
+    private func launchEmpty(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-resetData"]
+        app.launchArguments = ["-resetData"] + arguments
         app.launch()
         let wakeUp = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
         XCTAssertTrue(wakeUp.waitForExistence(timeout: 20))
@@ -790,6 +837,15 @@ final class PlannerUITests: XCTestCase {
         // The timeline already says how much is free.
         XCTAssertFalse(app.staticTexts["Nothing planned"].exists)
         return app
+    }
+
+    /// In the Calendar tab, because on iPad To Do has Apple's calendar, which names days differently.
+    private func selectTomorrow(in app: XCUIApplication) {
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        openTab("Calendar", in: app)
+        let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
+        if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        tapWhenStill(day)
     }
 
     private func openTab(_ name: String, in app: XCUIApplication) {
@@ -830,7 +886,9 @@ final class PlannerUITests: XCTestCase {
     }
 
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<5 where !(element.exists && element.isHittable) { app.swipeUp() }
+        // A row that is cut off by the bottom edge counts as hittable, but a tap on its middle misses it.
+        let edge = app.frame.maxY - 40
+        for _ in 0..<5 where !(element.exists && element.isHittable && element.frame.midY < edge) { app.swipeUp() }
     }
 
     private func addTask(_ title: String, in app: XCUIApplication, fillIn: () -> Void = {}) {

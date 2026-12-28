@@ -99,6 +99,7 @@ struct SettingsView: View {
                 }
             }
             Section {
+                if CloudSync.isOn { CloudSyncRow() }
                 Button("Reset Settings") { confirmsReset = true }
                     .tint(.primary)
                     .confirmationDialog(
@@ -116,15 +117,21 @@ struct SettingsView: View {
                     ) {
                         Button("Delete Everything", role: .destructive, action: deleteAll)
                     } message: {
-                        Text("This can't be undone.")
+                        if CloudSync.isOn {
+                            Text("This also deletes your tasks on your other devices. It can't be undone.")
+                        } else {
+                            Text("This can't be undone.")
+                        }
                     }
             } header: {
                 Text("Data")
             } footer: {
                 if deleteFailed {
                     Text("Your data could not be deleted. Please try again.")
+                } else if CloudSync.isOn {
+                    Text("Tasks, saved tasks, calendars, work, school, sport, sleep and journal sync through your own iCloud. Medication, cycle, food, water, steps and email stay on this device. Deleting also signs out of your email.")
                 } else {
-                    Text("Everything you enter stays on this device.")
+                    Text("Everything you enter stays on this device. This also signs out of your email.")
                 }
             }
             Section {
@@ -220,8 +227,10 @@ extension ModelContext {
         func deleteAll<Model: PersistentModel>(_ type: Model.Type) throws {
             for model in try fetch(FetchDescriptor<Model>()) { delete(model) }
         }
+        for account in try fetch(FetchDescriptor<MailAccount>()) { MailPassword.delete(for: account.id) }
         for type in DispliniSchema.models { try deleteAll(type) }
         try save()
+        try PlannerStore.app.removeOriginal()
     }
 }
 

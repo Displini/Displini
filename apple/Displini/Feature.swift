@@ -87,6 +87,9 @@ struct FeaturesView: View {
                     }
                 }
                 Section {
+                    NavigationLink { MailView().closesOnMac(dismiss) } label: {
+                        Label { Text("Events from Email") } icon: { FeatureIcon(symbol: "envelope") }
+                    }
                     NavigationLink { StatisticsView().closesOnMac(dismiss) } label: {
                         Label { Text("Statistics") } icon: { FeatureIcon(symbol: "chart.bar") }
                     }
