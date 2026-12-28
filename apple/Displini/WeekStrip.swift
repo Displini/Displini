@@ -136,10 +136,9 @@ private struct DayWheel: View {
             // Slightly beside it, because asking for the same place twice may do nothing.
             position.scrollTo(x: offset(of: index) + 0.5)
         }
-        // It opens at its anchor, which is no longer the picked day when the wheel was away for a while.
+        // It opens at its anchor, which may not be the picked day when it comes back after a while.
         .onAppear {
-            anchor = selection
-            middle = 0
+            if selection != anchor { position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal)) }
         }
     }
 
