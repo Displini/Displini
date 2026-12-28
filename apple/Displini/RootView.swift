@@ -6,6 +6,8 @@ import SwiftUI
 /// What the task editor was opened for.
 enum EditorRequest: Identifiable {
     case newTask(day: DayKey, startMinute: Int)
+    /// Like a new task, from the Calendar tab.
+    case newEvent(day: DayKey, startMinute: Int)
     case newReminder
     /// `day` is the day a repeating task was opened from.
     case edit(PlannerTask, day: DayKey?)
@@ -19,6 +21,7 @@ enum EditorRequest: Identifiable {
     var id: String {
         switch self {
         case .newTask: "task"
+        case .newEvent: "event"
         case .newReminder: "reminder"
         case .edit(let task, _), .schedule(let task): task.id.uuidString
         }
@@ -71,7 +74,7 @@ struct RootView: View {
             .overlay(alignment: .bottom) {
                 // Makes room for the keyboard.
                 if !isTyping {
-                    BottomBar(section: animatedSection, onAdd: add)
+                    BottomBar(section: animatedSection, onAdd: add, onReselect: reselect)
                         .onGeometryChange(for: Double.self) { $0.size.height } action: { barHeight = $0 }
                 }
             }
@@ -103,6 +106,7 @@ struct RootView: View {
         #if os(macOS)
             .focusedSceneValue(\.menuActions, MenuActions(
                 add: add,
+                addTitle: section.newTitle,
                 show: { animatedSection.wrappedValue = $0 },
                 moveDay: { days in
                     withAnimation(.move) {
@@ -122,8 +126,11 @@ struct RootView: View {
                 guard scenePhase == .active else { return }
                 selection.refreshToday()
                 calendar.refresh()
-                // Only the next alerts fit on the device, so opening the app tops them up.
-                Notifications.reschedule(from: context)
+                ReminderStore.shared.forgetFinished()
+                ReminderStore.shared.refresh()
+                // Takes over what changed in the Reminders app. Only the next alerts fit on the device,
+                // so opening the app also tops them up.
+                context.saveNow()
                 Task { await steps.refresh(context) }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
@@ -131,6 +138,8 @@ struct RootView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in
                 calendar.refresh()
+                ReminderStore.shared.refresh()
+                context.saveNow()
             }
     }
 
@@ -207,11 +216,18 @@ struct RootView: View {
 
     private func add() {
         Haptics.play(.tap)
-        if section == .reminders {
+        guard section != .reminders else {
             editor = .newReminder
-        } else {
-            let start = context.suggestedStart(on: selection.day, duration: Setting.newTaskDuration)
-            editor = .newTask(day: selection.day, startMinute: start)
+            return
         }
+        let start = context.suggestedStart(on: selection.day, duration: Setting.newTaskDuration)
+        editor = section == .calendar
+            ? .newEvent(day: selection.day, startMinute: start) : .newTask(day: selection.day, startMinute: start)
+    }
+
+    /// A tap on the tab that is already open goes back to today.
+    private func reselect() {
+        guard section == .toDo || section == .calendar, selection.day != selection.today else { return }
+        withAnimation(.move) { selection.day = selection.today }
     }
 }

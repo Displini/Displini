@@ -51,7 +51,11 @@ struct MedicationView: View {
                 ForEach(medications) { medication in
                     Button { editing = medication } label: { row(medication) }.buttonStyle(.plain)
                 }
-                Button("Add Medication", systemImage: "plus") { editing = Medication(firstDay: today) }
+                Button("Add Medication", systemImage: "plus") {
+                    let medication = Medication(firstDay: today)
+                    medication.colorHex = Setting.newItemColor
+                    editing = medication
+                }
                     .tint(.primary)
             } header: {
                 Text("Your medication")

@@ -166,9 +166,13 @@ enum Invitation {
         }
         let days = Set((fields["BYDAY"] ?? "").split(separator: ",").map(String.init))
         let workdays: Set = ["MO", "TU", "WE", "TH", "FR"]
-        guard fields["INTERVAL"] ?? "1" == "1", fields["BYSETPOS"] == nil else { return (nil, nil) }
+        let interval = fields["INTERVAL"] ?? "1"
+        guard interval == "1" || (interval == "2" && fields["FREQ"] == "WEEKLY"), fields["BYSETPOS"] == nil else {
+            return (nil, nil)
+        }
         let rule: RepeatRule? = switch fields["FREQ"] {
         case "DAILY": days.isEmpty ? .daily : (days == workdays ? .weekdays : nil)
+        case "WEEKLY" where interval == "2": days.count <= 1 ? .biweekly : nil
         case "WEEKLY": days.count <= 1 ? .weekly : (days == workdays ? .weekdays : nil)
         case "MONTHLY": days.isEmpty ? .monthly : nil
         case "YEARLY": days.isEmpty ? .yearly : nil

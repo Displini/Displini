@@ -23,11 +23,20 @@ enum Setting {
     static let remindersOldestFirst = "remindersOldestFirst"
     static let showsQuote = "showsQuote"
     static let showsAffirmation = "showsAffirmation"
+    static let shortensDailyText = "shortensDailyText"
     static let calendarMode = "calendarMode"
     static let showsTasksInCalendar = "showsTasksInCalendar"
     static let showsTrackersInCalendar = "showsTrackersInCalendar"
     /// Identifiers of connected calendars that are turned off. Read them through `CalendarStore`.
     static let hiddenCalendars = "hiddenCalendars"
+    /// Identifiers of connected calendars that stay off To Do.
+    static let calendarsOffToDo = "calendarsOffToDo"
+    /// Single events that stay off To Do: `CalendarEntry.eventKey`, with when each one starts.
+    static let eventsOffToDo = "eventsOffToDo"
+    /// Identifiers of lists in the Reminders app that are turned off. Read them through `ReminderStore`.
+    static let hiddenReminderLists = "hiddenReminderLists"
+    /// Which tasks stand in for which reminders. Read them through `ReminderStore`.
+    static let reminderLinks = "reminderLinks"
 
     static let showsWater = "showsWater"
     static let waterGoalMl = "waterGoalMl"
@@ -55,6 +64,13 @@ enum Setting {
     /// Seconds since 1970, or 0 when the timer is off.
     static let focusEnd = "focusEnd"
     static let focusIsBreak = "focusIsBreak"
+    /// Seconds left while the timer is paused, or 0.
+    static let focusLeft = "focusLeft"
+    /// How many times the person focused since the last long break.
+    static let focusRound = "focusRound"
+    static let focusMinutes = "focusMinutes"
+    static let shortBreakMinutes = "shortBreakMinutes"
+    static let longBreakMinutes = "longBreakMinutes"
 
     private static var startValues: [String: Any] {
         [
@@ -70,11 +86,16 @@ enum Setting {
             haptics: true,
             scrollsToNow: false,
             remindersOldestFirst: false,
-            showsQuote: false,
-            showsAffirmation: false,
+            showsQuote: true,
+            showsAffirmation: true,
+            shortensDailyText: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
             hiddenCalendars: [String](),
+            calendarsOffToDo: [String](),
+            eventsOffToDo: [String: Double](),
+            hiddenReminderLists: [String](),
+            reminderLinks: Data(),
             showsWater: false,
             waterGoalMl: 2000,
             waterUnit: WaterUnit.ml.rawValue,
@@ -94,6 +115,11 @@ enum Setting {
             firstPayday: "",
             focusEnd: 0.0,
             focusIsBreak: false,
+            focusLeft: 0.0,
+            focusRound: 0,
+            focusMinutes: 25,
+            shortBreakMinutes: 5,
+            longBreakMinutes: 15,
             SleepTimes.isOnKey: true,
             SleepTimes.wakeKey: SleepTimes.defaultWake,
             SleepTimes.sleepKey: SleepTimes.defaultSleep,
@@ -106,6 +132,8 @@ enum Setting {
         UserDefaults.standard.register(defaults: startValues)
     }
 
+    /// The color every new item starts with.
+    static var newItemColor: String { UserDefaults.standard.string(forKey: newTaskColor) ?? Color.taskPalette[0] }
     static var newTaskDuration: Int { UserDefaults.standard.integer(forKey: newTaskMinutes) }
 
     @MainActor

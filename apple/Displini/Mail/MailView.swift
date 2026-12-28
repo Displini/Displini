@@ -255,6 +255,7 @@ private struct SuggestionRow: View {
         case .daily: parts.append(String(localized: "every day"))
         case .weekdays: parts.append(String(localized: "every weekday"))
         case .weekly: parts.append(String(localized: "every week"))
+        case .biweekly: parts.append(String(localized: "every 2 weeks"))
         case .monthly: parts.append(String(localized: "every month"))
         case .yearly: parts.append(String(localized: "every year"))
         case nil: break

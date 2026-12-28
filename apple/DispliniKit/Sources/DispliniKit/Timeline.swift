@@ -119,6 +119,30 @@ public enum Timeline {
         return rows
     }
 
+    /// Which rows are full because of what is done, whatever the time is.
+    ///
+    /// A row that can't be ticked off, such as free time, connects what is done above and below it. The start of the
+    /// day counts as done, and the end fills once everything is. `isDone` returns nil for what can't be ticked off.
+    public static func connectedRows(_ rows: [TimelineRow], isDone: (String) -> Bool?) -> [Bool] {
+        let states = rows.map { row -> Bool? in
+            if case .item(let id, _) = row.content { isDone(id) } else { nil }
+        }
+        let checkable = states.compactMap(\.self)
+        guard !checkable.isEmpty else { return rows.map { _ in false } }
+        var isDoneBelow: [Bool] = []
+        var below = checkable.allSatisfy(\.self)
+        for state in states.reversed() {
+            isDoneBelow.append(below)
+            below = state ?? below
+        }
+        isDoneBelow.reverse()
+        var above = true
+        return zip(states, isDoneBelow).map { state, below in
+            defer { above = state ?? above }
+            return state ?? (above && below)
+        }
+    }
+
     /// The first start at or after `earliest` that leaves room for a task.
     ///
     /// Returns `earliest` when the rest of the day is full.

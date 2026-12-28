@@ -99,6 +99,7 @@ public final class WeeklyBlock: DailyChecklist {
     public var alertMinutesBefore: Int?
     public var remindsToStand: Bool = false
     public var remindsToRestEyes: Bool = false
+    public var remindsToCheckPosture: Bool = false
     public var firstDay: String = ""
     public var createdAt: Date = Date()
     public var doneDays: [String] = []
@@ -125,6 +126,20 @@ public final class WeeklyBlock: DailyChecklist {
     }
 }
 
+/// A part of a routine with a length of its own, after the routine's main part.
+public struct RoutineActivity: Codable, Hashable, Identifiable, Sendable {
+    public var id = UUID()
+    public var name = ""
+    public var emoji = "✨"
+    public var minutes = 10
+    public var colorHex: String
+    public var note = ""
+    public var isActive = true
+    public var steps: [ChecklistItem] = []
+
+    public init(colorHex: String) { self.colorHex = colorHex }
+}
+
 @Model
 public final class SleepSchedule: DailyChecklist {
     public enum Routine: String, CaseIterable, Sendable {
@@ -147,14 +162,28 @@ public final class SleepSchedule: DailyChecklist {
     public var windDownColorHex: String = "4B1DDB"
     public var startUpSteps: [ChecklistItem] = []
     public var windDownSteps: [ChecklistItem] = []
+    public var startUpActivities: [RoutineActivity] = []
+    public var windDownActivities: [RoutineActivity] = []
     public var createdAt: Date = Date()
-    /// A routine and a day, joined by "@".
+    /// A routine or the id of an activity, and a day, joined by "@".
     public var doneRoutines: [String] = []
     public var checkedItems: [String] = []
 
     public init() {}
 
-    public var plan: SleepPlan { SleepPlan(wake: wake, bedtime: bedtime, windDown: windDown) }
+    /// The whole wind down, with its activities, ends at bedtime.
+    public var plan: SleepPlan {
+        let activities = windDownActivities.filter(\.isActive).map(\.minutes).reduce(0, +)
+        return SleepPlan(wake: wake, bedtime: bedtime, windDown: windDown + activities)
+    }
+
+    public func isDone(_ activity: RoutineActivity, on day: DayKey) -> Bool {
+        doneRoutines.contains("\(activity.id.uuidString)@\(day.string)")
+    }
+
+    public func setDone(_ done: Bool, _ activity: RoutineActivity, on day: DayKey) {
+        doneRoutines.set("\(activity.id.uuidString)@\(day.string)", done)
+    }
 
     public func isDone(_ routine: Routine, on day: DayKey) -> Bool {
         doneRoutines.contains("\(routine.rawValue)@\(day.string)")

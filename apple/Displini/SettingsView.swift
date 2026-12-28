@@ -13,8 +13,8 @@ struct SettingsView: View {
     @AppStorage(Setting.scrollsToNow) private var scrollsToNow = false
     @AppStorage(Setting.confetti) private var confetti = true
     @AppStorage(Setting.haptics) private var haptics = true
-    @AppStorage(Setting.showsQuote) private var showsQuote = false
-    @AppStorage(Setting.showsAffirmation) private var showsAffirmation = false
+    @AppStorage(Setting.showsQuote) private var showsQuote = true
+    @AppStorage(Setting.showsAffirmation) private var showsAffirmation = true
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.showsFood) private var showsFood = false
     @AppStorage(Setting.showsSteps) private var showsSteps = false
@@ -73,7 +73,7 @@ struct SettingsView: View {
                 Toggle("Food", isOn: $showsFood)
                 Toggle("Steps", isOn: $showsSteps)
                 Toggle("Quote of the day", isOn: $showsQuote)
-                Toggle("Daily affirmation", isOn: $showsAffirmation)
+                Toggle("Daily inspiration", isOn: $showsAffirmation)
             }
             Section("Calendar page") {
                 Picker("Week starts on", selection: $firstWeekday) {
@@ -83,6 +83,7 @@ struct SettingsView: View {
                 Toggle("Show my tasks", isOn: $showsTasks)
                 Toggle("Show my trackers", isOn: $showsTrackers)
                 NavigationLink("Calendars") { CalendarsView() }
+                NavigationLink("Reminders app") { ReminderListsView() }
             }
             Section("Feedback") {
                 Toggle("Confetti when everything is done", isOn: $confetti)
@@ -161,6 +162,7 @@ struct SettingsView: View {
             Haptics.play(.warning)
             Setting.resetAll()
             calendar.refresh()
+            ReminderStore.shared.refresh()
             assistant.clear()
             Notifications.removeDelivered()
             Notifications.reschedule(from: context)

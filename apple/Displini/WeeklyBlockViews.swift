@@ -127,6 +127,7 @@ private struct BlockEditor: View {
 
     private var wantsAlerts: Bool {
         block.alertMinutesBefore != nil || block.remindsToStand || block.remindsToRestEyes
+            || block.remindsToCheckPosture
     }
 
     var body: some View {
@@ -163,10 +164,13 @@ private struct BlockEditor: View {
                 Section {
                     Toggle("Stand up every hour", isOn: $block.remindsToStand)
                     Toggle("Rest your eyes every 20 minutes", isOn: $block.remindsToRestEyes)
+                    Toggle("Check your posture every 30 minutes", isOn: $block.remindsToCheckPosture)
                 } header: {
                     Text("Reminders during work")
                 } footer: {
-                    if alertsAreOff && (block.remindsToStand || block.remindsToRestEyes) { AlertsOffNote() }
+                    if alertsAreOff && (block.remindsToStand || block.remindsToRestEyes || block.remindsToCheckPosture) {
+                        AlertsOffNote()
+                    }
                 }
             }
             Section(block.kind == .workout ? "Exercises" : "Checklist") { StepsEditor(steps: $block.checklist) }
@@ -245,68 +249,18 @@ private extension WeeklyBlock.Kind {
     func newBlock(on day: DayKey) -> WeeklyBlock {
         let block = WeeklyBlock(kind: self, firstDay: day)
         block.emoji = emojis[0]
+        block.colorHex = Setting.newItemColor
         switch self {
         case .work:
             block.name = String(localized: "Work")
-            block.colorHex = Color.taskPalette[0]
             block.weekdays = [0, 1, 2, 3, 4]
         case .school:
-            block.colorHex = Feature.school.colorHex
             (block.start, block.end) = (510, 900)
             block.weekdays = [0, 1, 2, 3, 4]
         case .workout:
-            block.colorHex = Feature.sport.colorHex
             (block.start, block.end) = (1080, 1140)
             block.weekdays = [day.weekdayIndex]
         }
         return block
-    }
-}
-
-/// Works in stretches of 25 minutes with short breaks, known as the Pomodoro method.
-private struct FocusTimer: View {
-    @Environment(\.modelContext) private var context
-    @AppStorage(Setting.focusEnd) private var end = 0.0
-    @AppStorage(Setting.focusIsBreak) private var isBreak = false
-    @State private var now = Date()
-
-    var body: some View {
-        let endDate = Date(timeIntervalSince1970: end)
-        Section {
-            if endDate > now {
-                HStack {
-                    Text(isBreak ? "Break" : "Focus").font(.headline)
-                    Spacer()
-                    Text(timerInterval: now...endDate, countsDown: true)
-                        .font(.title2.monospacedDigit())
-                    Button("Stop", role: .cancel) { start(minutes: 0, isBreak: false) }.tint(.primary)
-                }
-            } else {
-                Button("Focus for 25 minutes", systemImage: "timer") { start(minutes: 25, isBreak: false) }
-                Button("Take a 5 minute break", systemImage: "cup.and.saucer") { start(minutes: 5, isBreak: true) }
-            }
-        } header: {
-            Text("Focus timer")
-        } footer: {
-            Text("Focus for 25 minutes, then take a short break. After four rounds, take a longer one.")
-        }
-        .tint(.primary)
-        // Brings the buttons back when the time is up.
-        .task(id: end) {
-            now = Date()
-            guard endDate > now else { return }
-            try? await Task.sleep(for: .seconds(endDate.timeIntervalSince(now)))
-            now = Date()
-        }
-    }
-
-    private func start(minutes: Int, isBreak: Bool) {
-        Haptics.play(.tap)
-        self.isBreak = isBreak
-        end = minutes == 0 ? 0 : Date().addingTimeInterval(Double(minutes) * 60).timeIntervalSince1970
-        Task {
-            if minutes > 0 { _ = await Notifications.requestPermission() }
-            Notifications.reschedule(from: context)
-        }
     }
 }

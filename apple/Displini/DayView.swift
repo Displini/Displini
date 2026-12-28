@@ -30,7 +30,8 @@ struct DayView: View {
 
     var body: some View {
         let tasks = candidates.filter { $0.occurs(on: day) }
-        let events = calendar.entries(on: day)
+        let allEvents = calendar.entries(on: day)
+        let events = allEvents.filter { calendar.isOnToDo($0) }
         let trackers = trackers
         let items = trackers.items(on: day)
         let checkable = items.filter(\.isCheckable)
@@ -41,8 +42,9 @@ struct DayView: View {
             if tasks.isEmpty && events.isEmpty && items.isEmpty && !showsSleep {
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        DayHeader(day: day)
                         AllDayGrid(day: day, tasks: [], events: [], items: [], editor: $editor)
+                        ToDoEventsButton(day: day, shown: 0, total: allEvents.count)
+                        DayHeader(day: day)
                     }
                     .padding([.horizontal, .top], 12)
                     ContentUnavailableView {
@@ -62,7 +64,7 @@ struct DayView: View {
                 // Redraws each minute, so the timeline keeps up with the clock.
                 TimelineView(.everyMinute) { clock in
                     content(
-                        tasks: tasks, events: events, items: items,
+                        tasks: tasks, events: events, eventTotal: allEvents.count, items: items,
                         sleepPlan: showsSleep ? trackers.sleepPlan(on: day) : nil, now: clock.date
                     )
                 }
@@ -87,7 +89,7 @@ struct DayView: View {
     }
 
     private func content(
-        tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem],
+        tasks: [PlannerTask], events: [CalendarEntry], eventTotal: Int, items: [TrackerItem],
         sleepPlan: SleepPlan?, now: Date
     ) -> some View {
         let allDayTasks = tasks.filter { $0.startMinute == nil }
@@ -104,18 +106,31 @@ struct DayView: View {
         let allDayItems = items.filter { $0.start == nil }
         let moment = moment(at: now)
         let line = moment.line(through: rows)
+        let isDone = { (id: String) -> Bool? in
+            if let item = itemsByID[id] { return item.isCheckable ? item.isDone(on: day) : nil }
+            return tasksByID[id]?.isCompleted(on: day)
+        }
+        let filled = Timeline.connectedRows(rows, isDone: isDone)
+        let lastCheckable = rows.lastIndex { isDone($0.id) != nil } ?? 0
+        // The line reaches a task first, then the task fills, and the end of the day comes last.
+        let fillDelays = rows.indices.map { index -> Double in
+            isDone(rows[index].id) == nil ? (index > lastCheckable ? 0.6 : 0) : index == 0 ? 0 : 0.25
+        }
 
         return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    DayHeader(day: day)
                     AllDayGrid(
                         day: day, tasks: allDayTasks, events: allDayEvents, items: allDayItems, editor: $editor
                     )
+                    ToDoEventsButton(day: day, shown: events.count, total: eventTotal)
+                    DayHeader(day: day)
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         TimelineRowView(
                             row: row,
                             progress: line.fill(ofRow: index),
+                            isFilled: filled[index],
+                            fillDelay: fillDelays[index],
                             currentMinute: line.isMoving && line.index == index ? moment.minute : nil,
                             isCurrent: moment.isDuring(row),
                             isFirst: index == 0,
@@ -125,7 +140,7 @@ struct DayView: View {
                                 || rows[index - 1].start != row.start,
                             // The next row shows the same time, or an earlier one when the two overlap.
                             showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
-                            isMissed: isMissed(row, tasksByID: tasksByID, itemsByID: itemsByID, now: now)
+                            isMissable: isOver(row, now: now) && isDone(row.id) != nil
                         ) {
                             rowContent(
                                 row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID, now: now
@@ -195,16 +210,8 @@ struct DayView: View {
         return row.end - minute
     }
 
-    private func isMissed(
-        _ row: TimelineRow, tasksByID: [String: PlannerTask], itemsByID: [String: TrackerItem], now: Date
-    ) -> Bool {
-        guard case .item(let id, _) = row.content, moment(at: now).progress(of: row) >= 1 else { return false }
-        if let item = itemsByID[id] { return item.isCheckable && !item.isDone(on: day) }
-        return tasksByID[id].map { !$0.isCompleted(on: day) } ?? false
-    }
-
-    private func isOver(_ row: TimelineRow) -> Bool {
-        moment(at: Date()).progress(of: row) >= 1
+    private func isOver(_ row: TimelineRow, now: Date = Date()) -> Bool {
+        moment(at: now).progress(of: row) >= 1
     }
 
     /// Never suggests a time that has already passed.

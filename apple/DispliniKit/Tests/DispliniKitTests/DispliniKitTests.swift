@@ -9,6 +9,25 @@ private func calendar(_ zone: String, firstWeekday: Int = 2) -> Calendar {
     return calendar
 }
 
+struct ReminderLinkTests {
+    @Test(arguments: [
+        // Nothing changed.
+        (false, false, false, ReminderLink.Step.none),
+        (true, true, true, .none),
+        // One of the two changed.
+        (true, false, false, .changeReminder(done: true)),
+        (false, true, true, .changeReminder(done: false)),
+        (false, true, false, .changeTask(done: true)),
+        (true, false, true, .changeTask(done: false)),
+        // Both changed, to the same.
+        (true, true, false, .remember(done: true)),
+        (false, false, true, .remember(done: false)),
+    ])
+    func followsTheOneThatChanged(task: Bool, reminder: Bool, before: Bool, step: ReminderLink.Step) {
+        #expect(ReminderLink.step(taskIsDone: task, reminderIsDone: reminder, wasDone: before) == step)
+    }
+}
+
 struct DayKeyTests {
     @Test func usesTheLocalDayNotTheUTCDay() {
         // 23:30 UTC on the 26th is already the 27th in Amsterdam.
@@ -188,6 +207,25 @@ struct TimelineTests {
         let rows = Timeline.rows(for: [item(400, 60)], wake: 420)
         #expect(Timeline.line(through: rows, at: 430) == TimelineLine(index: 0, progress: 0.5, isMoving: true))
     }
+
+    @Test func whatIsDoneConnectsTheLine() {
+        let first = item(480, 60), second = item(720, 30), third = item(900, 30)
+        let rows = Timeline.rows(for: [first, second, third], wake: 420, sleep: 1380)
+        // Wake, gap, first, gap, second, gap, third, gap, sleep.
+        func filled(_ done: [TimelineItem]) -> [Bool] {
+            let ids = Set(done.map(\.id))
+            return Timeline.connectedRows(rows) { ids.contains($0) }
+        }
+        #expect(filled([]) == Array(repeating: false, count: 9))
+        #expect(filled([first]) == [true, true, true, false, false, false, false, false, false])
+        #expect(filled([first, second]) == [true, true, true, true, true, false, false, false, false])
+        #expect(filled([second]) == [false, false, false, false, true, false, false, false, false])
+        #expect(filled([first, second, third]) == Array(repeating: true, count: 9))
+        // A calendar event can't be ticked off, so the line goes through it.
+        let around = Timeline.connectedRows(rows) { $0 == second.id ? nil : true }
+        #expect(around == Array(repeating: true, count: 9))
+        #expect(Timeline.connectedRows(rows) { _ in nil } == Array(repeating: false, count: 9))
+    }
 }
 
 struct DayMathTests {
@@ -225,6 +263,18 @@ struct ScheduleTests {
         #expect(days(.daily, from: "2026-12-31", count: 2) == ["2026-12-31", "2027-01-01"])
         #expect(days(.weekdays, from: "2026-12-25", count: 3) == ["2026-12-25", "2026-12-28", "2026-12-29"])
         #expect(days(.weekly, from: "2026-12-26", count: 3) == ["2026-12-26", "2027-01-02", "2027-01-09"])
+    }
+
+    @Test func repeatsOnPickedWeekdays() {
+        // Thursday 2026-12-31 comes first, then every Monday and Thursday.
+        let start = DayKey("2026-12-31")!
+        func days(_ rule: RepeatRule) -> [String] {
+            let schedule = Schedule(start: start, rule: rule, weekdays: [0, 3])
+            return (0..<60).map { start.adding(days: $0) }.filter(schedule.occurs).prefix(4).map(\.string)
+        }
+        #expect(days(.weekly) == ["2026-12-31", "2027-01-04", "2027-01-07", "2027-01-11"])
+        #expect(days(.biweekly) == ["2026-12-31", "2027-01-11", "2027-01-14", "2027-01-25"])
+        #expect(self.days(.biweekly, from: "2026-12-26", count: 3) == ["2026-12-26", "2027-01-09", "2027-01-23"])
     }
 
     @Test func shortMonthsUseTheirLastDay() {
@@ -430,5 +480,33 @@ struct TrackerTests {
         #expect(WaterUnit.oz.ml(from: 8) == 237)
         #expect(WaterUnit.oz.amount(fromMl: 237) == 8)
         #expect(WaterUnit.ml.amount(fromMl: 250) == 250)
+    }
+
+    @Test func activitiesMakeTheWindDownLonger() {
+        let schedule = SleepSchedule()
+        schedule.windDown = 30
+        #expect(schedule.plan.windDownStart == 1350)
+        var reading = RoutineActivity(colorHex: "4B1DDB")
+        reading.minutes = 10
+        var paused = RoutineActivity(colorHex: "4B1DDB")
+        paused.isActive = false
+        schedule.windDownActivities = [reading, paused]
+        #expect(schedule.plan.windDownStart == 1340)
+
+        let today = day("2026-12-26")
+        schedule.setDone(true, reading, on: today)
+        #expect(schedule.isDone(reading, on: today))
+        #expect(!schedule.isDone(.windDown, on: today))
+        #expect(!schedule.isDone(reading, on: today.adding(days: 1)))
+    }
+
+    @Test func aTaskCanHaveMoreAlerts() {
+        let task = PlannerTask(title: "Dentist", day: day("2026-12-28"))
+        task.startMinute = 600
+        task.extraAlerts = [60, 15]
+        #expect(task.alertSources.isEmpty)
+        task.alertMinutesBefore = 15
+        #expect(task.alertSources.map(\.minutesBefore) == [15, 60])
+        #expect(Set(task.alertSources.map(\.id)).count == 2)
     }
 }

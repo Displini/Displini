@@ -320,7 +320,10 @@ struct RepeatingInvitationTests {
         #expect(event("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20270131T080000Z")?.repeatRule == .weekdays)
         #expect(event("FREQ=WEEKLY;UNTIL=20270131T080000Z")?.repeatEnd == DayKey(year: 2027, month: 1, day: 31))
         #expect(event("FREQ=WEEKLY;COUNT=3")?.repeatEnd == DayKey(year: 2027, month: 1, day: 19))
-        #expect(event("FREQ=WEEKLY;INTERVAL=2")?.repeatRule == nil)
+        #expect(event("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU")?.repeatRule == .biweekly)
+        #expect(event("FREQ=WEEKLY;INTERVAL=2;COUNT=3")?.repeatEnd == DayKey(year: 2027, month: 2, day: 2))
+        #expect(event("FREQ=WEEKLY;INTERVAL=3")?.repeatRule == nil)
+        #expect(event("FREQ=DAILY;INTERVAL=2")?.repeatRule == nil)
         #expect(event("FREQ=WEEKLY;BYDAY=MO,WE")?.repeatRule == nil)
         #expect(event("FREQ=MONTHLY;BYDAY=1TU")?.repeatRule == nil)
     }
@@ -329,7 +332,7 @@ struct RepeatingInvitationTests {
         let later = DayKey(year: 2027, month: 1, day: 14)
         #expect(event("FREQ=WEEKLY")?.upcoming(from: later)?.day == DayKey(year: 2027, month: 1, day: 19))
         #expect(event("FREQ=WEEKLY;COUNT=2")?.upcoming(from: later) == nil)
-        #expect(event("FREQ=WEEKLY;INTERVAL=2")?.upcoming(from: later) == nil)
+        #expect(event("FREQ=WEEKLY;INTERVAL=3")?.upcoming(from: later) == nil)
         #expect(event("FREQ=WEEKLY")?.upcoming(from: day)?.day == day)
     }
 }
