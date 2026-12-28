@@ -9,9 +9,11 @@ struct LaunchCover<Content: View>: View {
 
     var body: some View {
         ZStack {
-            if isOpen { content }
+            if isOpen { content.accessibilityHidden(isCovered) }
             if isCovered {
                 LaunchView()
+                    // A quick tap while the logo fades is meant for the page below it.
+                    .allowsHitTesting(false)
                     .transition(.opacity)
                     .zIndex(1)
             }
