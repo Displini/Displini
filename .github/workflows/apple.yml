@@ -49,11 +49,13 @@ jobs:
       # A fresh Mac can take minutes to list its simulators, and xcodebuild gives up after one.
       - name: Start the simulator
         run: xcrun simctl bootstatus "${{ matrix.device }}" -b
+      # A test that hangs then fails by itself, with its name, instead of using up the whole hour.
       - name: Run the app in the simulator
         run: >-
           xcodebuild test -quiet -project Displini.xcodeproj -scheme Displini
           -destination 'platform=iOS Simulator,name=${{ matrix.device }}'
           -resultBundlePath result.xcresult
+          -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600
       - name: Collect the screenshots
         if: ${{ !cancelled() }}
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path screenshots
