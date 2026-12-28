@@ -106,16 +106,15 @@ private struct DayWheel: View {
         .scrollIndicators(.hidden)
         .defaultScrollAnchor(.center, for: .initialOffset)
         .scrollPosition($position)
-        .onScrollGeometryChange(for: Int.self) { geometry in
-            Int((geometry.contentOffset.x / dayWidth).rounded()) + Self.shown / 2 - Self.reach
-        } action: { _, new in
+        .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in
             middle = new
         }
-        .onScrollPhaseChange { _, phase in
+        .onScrollPhaseChange { _, phase, context in
             if phase == .interacting { isTurnedByHand = true }
             guard phase == .idle, isTurnedByHand else { return }
             isTurnedByHand = false
-            selection = anchor.adding(days: middle)
+            // Not `middle`, which can still be a step behind.
+            selection = anchor.adding(days: middle(in: context.geometry))
         }
         .onAppear { position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal)) }
     }
@@ -160,6 +159,10 @@ private struct DayWheel: View {
         .animation(.feedback, value: isMiddle)
         .animation(.filling, value: progress.fraction)
         .contentShape(Rectangle())
+    }
+
+    private func middle(in geometry: ScrollGeometry) -> Int {
+        Int((geometry.contentOffset.x / dayWidth).rounded()) + Self.shown / 2 - Self.reach
     }
 
     /// Where the wheel stands with this day in the middle.
