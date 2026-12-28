@@ -13,6 +13,8 @@ struct TrackerItem: Identifiable {
         case pause(WeeklyBlock, TimeSpan)
         case routine(SleepSchedule, SleepSchedule.Routine)
         case activity(SleepSchedule, RoutineActivity)
+        /// A time to eat. It is done once something is logged for it.
+        case meal(Meal.Kind, isLogged: Bool)
         /// Only tells something, such as a payday.
         case notice
     }
@@ -41,15 +43,15 @@ struct TrackerItem: Identifiable {
     private var isRoutine: Bool {
         switch source {
         case .routine, .activity: true
-        case .dose, .block, .pause, .notice: false
+        case .dose, .block, .pause, .meal, .notice: false
         }
     }
 
-    /// Work, school and a dose can share their time with a task.
+    /// Work, school, a meal and a dose can share their time with a task.
     private var allowsOverlap: Bool {
         switch source {
         case .block(let block): block.kind != .workout
-        case .dose, .pause, .notice: true
+        case .dose, .pause, .meal, .notice: true
         case .routine, .activity: false
         }
     }
@@ -57,7 +59,7 @@ struct TrackerItem: Identifiable {
     /// A notice only tells something, so there is nothing to tick off.
     var isCheckable: Bool {
         switch source {
-        case .dose, .block, .pause, .routine, .activity: true
+        case .dose, .block, .pause, .routine, .activity, .meal: true
         case .notice: false
         }
     }
@@ -69,6 +71,7 @@ struct TrackerItem: Identifiable {
         case .pause(let block, let pause): block.isBreakDone(pause, on: day)
         case .routine(let schedule, let routine): schedule.isDone(routine, on: day)
         case .activity(let schedule, let activity): schedule.isDone(activity, on: day)
+        case .meal(_, let isLogged): isLogged
         case .notice: false
         }
     }
@@ -80,8 +83,14 @@ struct TrackerItem: Identifiable {
         case .pause(let block, let pause): block.setBreakDone(done, pause, on: day)
         case .routine(let schedule, let routine): schedule.setDone(done, routine, on: day)
         case .activity(let schedule, let activity): schedule.setDone(done, activity, on: day)
-        case .notice: break
+        // Only logging something finishes a meal.
+        case .meal, .notice: break
         }
+    }
+
+    /// The meal to log something for.
+    var meal: Meal.Kind? {
+        if case .meal(let kind, _) = source { kind } else { nil }
     }
 
     var checklist: [ChecklistItem] {
@@ -90,7 +99,7 @@ struct TrackerItem: Identifiable {
         case .routine(let schedule, .startUp): schedule.startUpSteps
         case .routine(let schedule, .windDown): schedule.windDownSteps
         case .activity(_, let activity): activity.steps
-        case .dose, .pause, .notice: [ChecklistItem]()
+        case .dose, .pause, .meal, .notice: [ChecklistItem]()
         }
         return steps.filter { !$0.text.isBlank }
     }
@@ -99,7 +108,7 @@ struct TrackerItem: Identifiable {
         switch source {
         case .block(let block): block
         case .routine(let schedule, _), .activity(let schedule, _): schedule
-        case .dose, .pause, .notice: nil
+        case .dose, .pause, .meal, .notice: nil
         }
     }
 }
@@ -114,6 +123,9 @@ struct TrackerData {
     var usualWake = SleepTimes.defaultWake
     var usualBedtime = SleepTimes.defaultSleep
     var payday: (frequency: PayFrequency, first: DayKey)?
+    /// Only the meals that are on To Do, in minutes after midnight.
+    var mealTimes: [Meal.Kind: Int] = [:]
+    var meals: [Meal] = []
     var today = DayKey(Date())
 
     /// For code outside a view. Views use `@Trackers`, which follows changes.
@@ -125,6 +137,12 @@ struct TrackerData {
         periodDays = Self.periodDays(in: Self.all(sortedBy: \.dayString, in: context))
         usualWake = settings.integer(forKey: SleepTimes.wakeKey)
         usualBedtime = settings.integer(forKey: SleepTimes.sleepKey)
+        mealTimes = Self.mealTimes(
+            breakfast: settings.bool(forKey: Setting.showsBreakfast) ? settings.integer(forKey: Setting.breakfastMinute) : nil,
+            lunch: settings.bool(forKey: Setting.showsLunch) ? settings.integer(forKey: Setting.lunchMinute) : nil,
+            dinner: settings.bool(forKey: Setting.showsDinner) ? settings.integer(forKey: Setting.dinnerMinute) : nil
+        )
+        if !mealTimes.isEmpty { meals = Self.all(sortedBy: \.createdAt, in: context) }
         payday = Self.payday(
             isOn: settings.bool(forKey: Setting.paydayIsOn),
             frequency: settings.string(forKey: Setting.payFrequency) ?? "",
@@ -143,6 +161,14 @@ struct TrackerData {
 
     fileprivate static func periodDays(in days: [CycleDay]) -> [DayKey] {
         days.filter { $0.flowRaw != nil }.compactMap { DayKey($0.dayString) }
+    }
+
+    fileprivate static func mealTimes(breakfast: Int?, lunch: Int?, dinner: Int?) -> [Meal.Kind: Int] {
+        var times: [Meal.Kind: Int] = [:]
+        times[.breakfast] = breakfast
+        times[.lunch] = lunch
+        times[.dinner] = dinner
+        return times
     }
 
     fileprivate static func payday(
@@ -165,7 +191,7 @@ struct TrackerData {
     // MARK: Days
 
     func items(on day: DayKey) -> [TrackerItem] {
-        doses(on: day) + weekly(on: day) + routines(on: day) + notices(on: day)
+        doses(on: day) + weekly(on: day) + mealItems(on: day) + routines(on: day) + notices(on: day)
     }
 
     private func doses(on day: DayKey) -> [TrackerItem] {
@@ -201,6 +227,25 @@ struct TrackerData {
                 )
             }
             return [item] + breaks
+        }
+    }
+
+    private func mealItems(on day: DayKey) -> [TrackerItem] {
+        guard !mealTimes.isEmpty else { return [] }
+        let eaten = Dictionary(grouping: meals.filter { $0.dayString == day.string }, by: \.kind)
+        return Meal.Kind.allCases.compactMap { kind in
+            guard let start = mealTimes[kind] else { return nil }
+            let logged = eaten[kind] ?? []
+            // Days from before the meal times were set would all look missed.
+            guard day >= today || !logged.isEmpty else { return nil }
+            return TrackerItem(
+                id: "meal-\(kind.rawValue)", feature: .food, title: kind.name,
+                detail: logged.isEmpty
+                    ? String(localized: "Tap to log what you eat")
+                    : "\(logged.reduce(0) { $0 + $1.calories }.formatted()) kcal",
+                emoji: kind.emoji, colorHex: Feature.food.colorHex,
+                start: start, duration: 30, source: .meal(kind, isLogged: !logged.isEmpty)
+            )
         }
     }
 
@@ -278,6 +323,13 @@ struct Trackers: DynamicProperty {
     @Query(sort: \CycleDay.dayString) private var cycleDays: [CycleDay]
     @AppStorage(SleepTimes.wakeKey) private var usualWake = SleepTimes.defaultWake
     @AppStorage(SleepTimes.sleepKey) private var usualBedtime = SleepTimes.defaultSleep
+    @Query(sort: \Meal.createdAt) private var meals: [Meal]
+    @AppStorage(Setting.showsBreakfast) private var showsBreakfast = false
+    @AppStorage(Setting.showsLunch) private var showsLunch = false
+    @AppStorage(Setting.showsDinner) private var showsDinner = false
+    @AppStorage(Setting.breakfastMinute) private var breakfast = MealTimes.breakfast
+    @AppStorage(Setting.lunchMinute) private var lunch = MealTimes.lunch
+    @AppStorage(Setting.dinnerMinute) private var dinner = MealTimes.dinner
     @AppStorage(Setting.paydayIsOn) private var paydayIsOn = false
     @AppStorage(Setting.payFrequency) private var payFrequency = PayFrequency.monthly.rawValue
     @AppStorage(Setting.firstPayday) private var firstPayday = ""
@@ -292,6 +344,10 @@ struct Trackers: DynamicProperty {
         data.periodDays = TrackerData.periodDays(in: cycleDays)
         data.usualWake = usualWake
         data.usualBedtime = usualBedtime
+        data.mealTimes = TrackerData.mealTimes(
+            breakfast: showsBreakfast ? breakfast : nil, lunch: showsLunch ? lunch : nil, dinner: showsDinner ? dinner : nil
+        )
+        if !data.mealTimes.isEmpty { data.meals = meals }
         data.payday = TrackerData.payday(isOn: paydayIsOn, frequency: payFrequency, first: firstPayday)
         return data
     }

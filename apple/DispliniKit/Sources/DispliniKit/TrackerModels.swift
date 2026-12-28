@@ -246,8 +246,10 @@ public final class CycleDay {
 
 @Model
 public final class Meal {
-    public enum Kind: String, CaseIterable, Sendable {
+    public enum Kind: String, CaseIterable, Identifiable, Sendable {
         case breakfast, lunch, dinner, snack
+
+        public var id: Self { self }
     }
 
     public var id: UUID = UUID()
@@ -260,6 +262,13 @@ public final class Meal {
     public var protein: Int = 0
     public var carbs: Int = 0
     public var fat: Int = 0
+    /// How much was eaten, or 0 when the calories were typed in. What is in it then follows from `per100`.
+    public private(set) var grams: Int = 0
+    public var portionGrams: Int = 0
+    public private(set) var caloriesPer100: Double = 0
+    public private(set) var proteinPer100: Double = 0
+    public private(set) var carbsPer100: Double = 0
+    public private(set) var fatPer100: Double = 0
 
     public init(name: String, kind: Kind, day: DayKey) {
         self.name = name
@@ -267,7 +276,70 @@ public final class Meal {
         dayString = day.string
     }
 
+    /// One portion of a food.
+    public convenience init(_ food: FoodItem, kind: Kind, day: DayKey) {
+        self.init(name: food.name, kind: kind, day: day)
+        portionGrams = food.portionGrams
+        caloriesPer100 = food.per100.calories
+        proteinPer100 = food.per100.protein
+        carbsPer100 = food.per100.carbs
+        fatPer100 = food.per100.fat
+        setGrams(food.portionGrams)
+    }
+
     public var kind: Kind { Kind(rawValue: kindRaw) ?? .snack }
+
+    /// Changes the amount, and with it what is in the meal.
+    public func setGrams(_ grams: Int) {
+        self.grams = max(0, grams)
+        let total = Nutrition(calories: caloriesPer100, protein: proteinPer100, carbs: carbsPer100, fat: fatPer100)
+            .amount(grams: self.grams)
+        calories = Int(total.calories.rounded())
+        protein = Int(total.protein.rounded())
+        carbs = Int(total.carbs.rounded())
+        fat = Int(total.fat.rounded())
+    }
+
+    /// The same again at another time.
+    public func copy(kind: Kind, day: DayKey) -> Meal {
+        let copy = Meal(name: name, kind: kind, day: day)
+        (copy.calories, copy.protein, copy.carbs, copy.fat) = (calories, protein, carbs, fat)
+        (copy.grams, copy.portionGrams) = (grams, portionGrams)
+        (copy.caloriesPer100, copy.proteinPer100) = (caloriesPer100, proteinPer100)
+        (copy.carbsPer100, copy.fatPer100) = (carbsPer100, fatPer100)
+        return copy
+    }
+}
+
+/// A food that the person added, or found with a barcode.
+@Model
+public final class SavedFood {
+    public var id: UUID = UUID()
+    public var name: String = ""
+    public var barcode: String = ""
+    /// All for 100 grams.
+    public var calories: Double = 0
+    public var protein: Double = 0
+    public var carbs: Double = 0
+    public var fat: Double = 0
+    public var portionGrams: Int = 100
+    public var createdAt: Date = Date()
+
+    public init(name: String) { self.name = name }
+
+    public convenience init(_ food: FoodItem, barcode: String) {
+        self.init(name: food.name)
+        self.barcode = barcode
+        (calories, protein, carbs, fat) = (food.per100.calories, food.per100.protein, food.per100.carbs, food.per100.fat)
+        portionGrams = food.portionGrams
+    }
+
+    public var item: FoodItem {
+        FoodItem(
+            name: name, per100: Nutrition(calories: calories, protein: protein, carbs: carbs, fat: fat),
+            portionGrams: max(1, portionGrams)
+        )
+    }
 }
 
 @Model
@@ -321,7 +393,7 @@ public enum DispliniSchema {
         [
             PlannerTask.self, Medication.self, WeeklyBlock.self, SleepSchedule.self,
             JournalEntry.self, CycleDay.self, Meal.self, WaterDrink.self, StepDay.self,
-            SavedTask.self,
+            SavedTask.self, SavedFood.self,
             TaskCalendar.self,
             MailAccount.self, EventSuggestion.self,
         ]
