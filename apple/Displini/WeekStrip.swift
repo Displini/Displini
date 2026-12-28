@@ -86,8 +86,10 @@ private struct DayWheel: View {
             .accessibilityHidden(true)
             .overlay { if width > 0 { wheel } }
             .onGeometryChange(for: Double.self) { $0.size.width } action: { new in
+                let isNew = width == 0
                 width = new
-                position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal))
+                // A new wheel starts in the middle by itself. Turning it there as well can bring it to the far end.
+                if !isNew { position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal)) }
             }
             .onChange(of: selection) { turnToSelection() }
     }
@@ -109,13 +111,6 @@ private struct DayWheel: View {
         .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in
             middle = new
         }
-        // A wheel that was asked to turn before its days were laid out would stay at the first one, a year ago.
-        .onScrollGeometryChange(for: Double.self) { $0.contentSize.width } action: { _, _ in
-            guard !isTurnedByHand else { return }
-            let index = selection.ordinal - anchor.ordinal
-            position.scrollTo(x: offset(of: index))
-            middle = index
-        }
         .onScrollPhaseChange { _, phase, context in
             // A quick flick can skip `interacting`. A turn by the app itself is `animating`.
             if phase == .interacting || phase == .decelerating { isTurnedByHand = true }
@@ -124,7 +119,11 @@ private struct DayWheel: View {
             // Not `middle`, which can still be a step behind.
             selection = anchor.adding(days: middle(in: context.geometry))
         }
-        .onAppear { position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal)) }
+        // It opens at its anchor, which is no longer the picked day when the wheel was away for a while.
+        .onAppear {
+            anchor = selection
+            middle = 0
+        }
     }
 
     private func day(at index: Int) -> some View {
