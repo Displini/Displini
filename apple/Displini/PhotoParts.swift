@@ -1,5 +1,4 @@
 import DispliniKit
-import QuickLook
 import SwiftUI
 
 /// A photo to show: one that is stored, or one that was just picked and is stored on Save.
@@ -39,7 +38,7 @@ struct PhotoThumbnail: View {
 }
 
 @MainActor
-private enum Thumbnails {
+enum Thumbnails {
     private final class Entry: @unchecked Sendable {
         let image: CGImage
         init(_ image: CGImage) { self.image = image }
@@ -54,53 +53,5 @@ private enum Thumbnails {
         let entry = await Task.detached { PhotoFile.thumbnail(data, longestSide: longestSide).map(Entry.init) }.value
         if let entry { cache.setObject(entry, forKey: key) }
         return entry?.image
-    }
-}
-
-/// Opens photos in the system's viewer, where they can be zoomed, swiped through and shared.
-private struct PhotoViewer: ViewModifier {
-    let photos: [PhotoDraft]
-    @Binding var opened: UUID?
-    @State private var files: [URL] = []
-    @State private var selected: URL?
-
-    private static let folder = URL.temporaryDirectory.appending(path: "OpenPhotos", directoryHint: .isDirectory)
-
-    func body(content: Content) -> some View {
-        content
-            .quickLookPreview($selected, in: files)
-            .onChange(of: opened) { _, id in
-                if let id { open(id) }
-            }
-            .onChange(of: selected) { _, url in
-                guard url == nil else { return }
-                opened = nil
-                files = []
-                try? FileManager.default.removeItem(at: Self.folder)
-            }
-    }
-
-    /// The viewer only takes files, so there are copies while it is open.
-    private func open(_ id: UUID) {
-        try? FileManager.default.removeItem(at: Self.folder)
-        do {
-            try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-            files = try photos.enumerated().map { index, photo in
-                let url = Self.folder.appending(path: "\(index + 1).jpg")
-                try photo.data.write(to: url, options: .completeFileProtection)
-                return url
-            }
-            selected = photos.firstIndex { $0.id == id }.map { files[$0] }
-        } catch {
-            files = []
-        }
-        if selected == nil { opened = nil }
-    }
-}
-
-extension View {
-    /// Shows the photo whose id is in `opened`, with the others next to it.
-    func opensPhotos(_ photos: [PhotoDraft], opened: Binding<UUID?>) -> some View {
-        modifier(PhotoViewer(photos: photos, opened: opened))
     }
 }

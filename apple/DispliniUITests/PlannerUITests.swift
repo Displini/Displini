@@ -237,14 +237,12 @@ final class PlannerUITests: XCTestCase {
         let first = app.buttons["Photo 1 of 2"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 20))
         tapWhenStill(first)
-        // The viewer has "Done" on older systems and a cross on newer ones.
-        let close = app.buttons.matching(
-            NSPredicate(format: "identifier BEGINSWITH 'QLOverlayDoneButton' OR label == 'Done'")
-        ).firstMatch
-        XCTAssertTrue(close.waitForExistence(timeout: 20), "The photo did not open")
-        // Its buttons are there before the photo is, and then don't respond yet.
-        Thread.sleep(forTimeInterval: 5)
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(app.staticTexts["1 of 2"].firstMatch.waitForExistence(timeout: 10), "The photo did not open")
+        waitUntilStill(close)
         capture("44-photo-open")
+        app.images["Photo 1 of 2"].firstMatch.swipeLeft()
+        XCTAssertTrue(app.staticTexts["2 of 2"].firstMatch.waitForExistence(timeout: 5), "The next photo did not come")
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10), "The photo did not close")
 

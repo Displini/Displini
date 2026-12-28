@@ -11,7 +11,7 @@ struct PhotosSection: View {
     /// Whether picked photos are still being read, which can take a while when they come from iCloud.
     @Binding var isLoading: Bool
     @State private var picked: [PhotosPickerItem] = []
-    @State private var opened: UUID?
+    @State private var opened: PhotoDraft?
     @State private var problem: LocalizedStringKey?
     #if os(iOS)
     @State private var showsCamera = false
@@ -58,7 +58,7 @@ struct PhotosSection: View {
             ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                 Button {
                     Haptics.play(.tap)
-                    opened = photo.id
+                    opened = photo
                 } label: {
                     PhotoThumbnail(photo: photo, side: 80)
                 }

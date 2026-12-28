@@ -7,7 +7,7 @@ struct TaskExtras: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var size
     @Query private var stored: [TaskPhoto]
-    @State private var opened: UUID?
+    @State private var opened: PhotoDraft?
     private let task: PlannerTask
 
     /// More don't fit next to each other on a small iPhone. The last one says how many there are.
@@ -54,7 +54,7 @@ struct TaskExtras: View {
                 let more = index == Self.shown - 1 ? photos.count - Self.shown : 0
                 Button {
                     Haptics.play(.tap)
-                    opened = photo.id
+                    opened = photo
                 } label: {
                     PhotoThumbnail(photo: photo, side: 44)
                         .overlay {
