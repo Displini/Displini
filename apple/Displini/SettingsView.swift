@@ -82,11 +82,8 @@ struct SettingsView: View {
                 }
                 Toggle("Show my tasks", isOn: $showsTasks)
                 Toggle("Show my trackers", isOn: $showsTrackers)
-                switch calendar.access {
-                case .granted: LabeledContent("Apple Calendar", value: String(localized: "Connected"))
-                case .notAsked: Button("Connect Apple Calendar") { calendar.connect() }.tint(.primary)
-                case .refused: LabeledContent("Apple Calendar", value: String(localized: "No access"))
-                }
+                NavigationLink("Calendars") { CalendarsView() }
+                NavigationLink("Reminders app") { ReminderListsView() }
             }
             Section("Feedback") {
                 Toggle("Confetti when everything is done", isOn: $confetti)
@@ -94,12 +91,11 @@ struct SettingsView: View {
                 Toggle("Vibrations", isOn: $haptics)
                 #endif
             }
-            if alertsAreOff || calendar.access == .refused {
+            if alertsAreOff {
                 Section {
                     Button("Open System Settings", systemImage: "gearshape", action: openSystemSettings).tint(.primary)
                 } footer: {
-                    if alertsAreOff { Text("Alerts are turned off for Displini, so it can't remind you.") }
-                    if calendar.access == .refused { Text("Displini has no access to Apple Calendar.") }
+                    Text("Alerts are turned off for Displini, so it can't remind you.")
                 }
             }
             Section {
@@ -150,9 +146,7 @@ struct SettingsView: View {
         #if os(iOS)
         let address = UIApplication.openSettingsURLString
         #else
-        let address = alertsAreOff
-            ? "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
-            : "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
+        let address = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
         #endif
         if let url = URL(string: address) { openURL(url) }
     }
@@ -167,6 +161,8 @@ struct SettingsView: View {
             try context.deleteEverything()
             Haptics.play(.warning)
             Setting.resetAll()
+            calendar.refresh()
+            ReminderStore.shared.refresh()
             assistant.clear()
             Notifications.removeDelivered()
             Notifications.reschedule(from: context)

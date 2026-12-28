@@ -27,6 +27,16 @@ enum Setting {
     static let calendarMode = "calendarMode"
     static let showsTasksInCalendar = "showsTasksInCalendar"
     static let showsTrackersInCalendar = "showsTrackersInCalendar"
+    /// Identifiers of connected calendars that are turned off. Read them through `CalendarStore`.
+    static let hiddenCalendars = "hiddenCalendars"
+    /// Identifiers of connected calendars that stay off To Do.
+    static let calendarsOffToDo = "calendarsOffToDo"
+    /// Single events that stay off To Do: `CalendarEntry.eventKey`, with when each one starts.
+    static let eventsOffToDo = "eventsOffToDo"
+    /// Identifiers of lists in the Reminders app that are turned off. Read them through `ReminderStore`.
+    static let hiddenReminderLists = "hiddenReminderLists"
+    /// Which tasks stand in for which reminders. Read them through `ReminderStore`.
+    static let reminderLinks = "reminderLinks"
 
     static let showsWater = "showsWater"
     static let waterGoalMl = "waterGoalMl"
@@ -81,6 +91,11 @@ enum Setting {
             shortensDailyText: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
+            hiddenCalendars: [String](),
+            calendarsOffToDo: [String](),
+            eventsOffToDo: [String: Double](),
+            hiddenReminderLists: [String](),
+            reminderLinks: Data(),
             showsWater: false,
             waterGoalMl: 2000,
             waterUnit: WaterUnit.ml.rawValue,

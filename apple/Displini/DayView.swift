@@ -30,7 +30,8 @@ struct DayView: View {
 
     var body: some View {
         let tasks = candidates.filter { $0.occurs(on: day) }
-        let events = calendar.entries(on: day)
+        let allEvents = calendar.entries(on: day)
+        let events = allEvents.filter { calendar.isOnToDo($0) }
         let trackers = trackers
         let items = trackers.items(on: day)
         let checkable = items.filter(\.isCheckable)
@@ -42,6 +43,7 @@ struct DayView: View {
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         AllDayGrid(day: day, tasks: [], events: [], items: [], editor: $editor)
+                        ToDoEventsButton(day: day, shown: 0, total: allEvents.count)
                         DayHeader(day: day)
                     }
                     .padding([.horizontal, .top], 12)
@@ -62,7 +64,7 @@ struct DayView: View {
                 // Redraws each minute, so the timeline keeps up with the clock.
                 TimelineView(.everyMinute) { clock in
                     content(
-                        tasks: tasks, events: events, items: items,
+                        tasks: tasks, events: events, eventTotal: allEvents.count, items: items,
                         sleepPlan: showsSleep ? trackers.sleepPlan(on: day) : nil, now: clock.date
                     )
                 }
@@ -87,7 +89,7 @@ struct DayView: View {
     }
 
     private func content(
-        tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem],
+        tasks: [PlannerTask], events: [CalendarEntry], eventTotal: Int, items: [TrackerItem],
         sleepPlan: SleepPlan?, now: Date
     ) -> some View {
         let allDayTasks = tasks.filter { $0.startMinute == nil }
@@ -121,6 +123,7 @@ struct DayView: View {
                     AllDayGrid(
                         day: day, tasks: allDayTasks, events: allDayEvents, items: allDayItems, editor: $editor
                     )
+                    ToDoEventsButton(day: day, shown: events.count, total: eventTotal)
                     DayHeader(day: day)
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         TimelineRowView(

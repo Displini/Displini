@@ -24,6 +24,9 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - `Color("AccentText")` is the brand blue for text. The accent color itself is too light to read on a light page.
 - Give feedback through `Haptics.play`, which follows the setting.
 - Add `-showsWelcome` to `-resetData` to start with the welcome screens.
+- Connected calendars come from EventKit, which has every account in the device's settings (iCloud, Google, Outlook), so Displini needs no sign-in of its own. Turning one off hides its events everywhere. A `TaskCalendar` is made in Displini and groups tasks; turning it off hides them on the Calendar tab only.
+- Everything from a connected calendar is on To Do until the person turns off a calendar or a single event there (`ToDoEventsView`). `CalendarStore.entries(on:)` still returns it, so the Calendar tab and the assistant see it.
+- `ReminderStore` reads Apple's Reminders app and only ever changes whether a reminder is done. Giving one a day makes a `PlannerTask` that stands in for it. The `ReminderLink` between the two stays in this device's settings, because the identifier means nothing on another one, and it decides which of the two follows the other.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan
@@ -50,7 +53,8 @@ The screens are in the `frontend-todo` branch.
 | Brand colors and logo | Reused |
 | Repeating tasks, checklists, importance, reminders inbox, month calendar | Rebuilt, with a flag and a filter for what is important |
 | Quick add | Rebuilt as "Saved tasks" in New Task |
-| Photos, locations, Google and Microsoft import | Later. The Google and Microsoft buttons did nothing in the web app |
+| Google and Microsoft import | Through the accounts on the device, under Calendars |
+| Photos, locations | Later |
 | Sleep, water, medication, cycle, food, sport, journal, work and school trackers | Rebuilt, on the timeline, calendar and alerts. Missing: separate classes with a time and room |
 | Statistics, features menu, dark mode, week start, confetti | Rebuilt |
 | Quote and affirmation of the day | Rebuilt and on by default, only on today. Quotes without a sure source are left out |

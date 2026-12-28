@@ -32,6 +32,8 @@ public final class PlannerTask {
     public var durationMinutes: Int = 30
     /// Minutes before the start, or nil for no alert.
     public var alertMinutesBefore: Int?
+    /// The `TaskCalendar` it belongs to. A calendar that no longer exists counts as none.
+    public var calendarID: UUID?
     /// More alerts, also in minutes before the start. They only count next to the first one.
     public var extraAlerts: [Int] = []
     public var createdAt: Date = Date()
@@ -145,6 +147,7 @@ public final class PlannerTask {
         copy.startMinute = start
         copy.durationMinutes = durationMinutes
         copy.alertMinutesBefore = alertMinutesBefore
+        copy.calendarID = calendarID
         copy.extraAlerts = extraAlerts
         copy.checklist = checklist
         for item in checklist where isChecked(item, on: day) { copy.setChecked(true, item, on: day) }

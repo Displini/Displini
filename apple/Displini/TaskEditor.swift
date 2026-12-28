@@ -42,6 +42,7 @@ struct TaskEditor: View {
         var start = TimeText.date(at: TimeText.nextQuarterHour())
         var duration = Setting.newTaskDuration
         var alert: Int?
+        var calendarID: UUID?
         var extraAlerts: [Int] = []
         var repeatRule: RepeatRule?
         /// Empty for the weekday of the date.
@@ -86,6 +87,7 @@ struct TaskEditor: View {
             if let start = task.startMinute { draft.start = TimeText.date(at: start) }
             draft.duration = task.durationMinutes
             draft.alert = task.alertMinutesBefore
+            draft.calendarID = task.calendarID
             draft.extraAlerts = task.extraAlerts
             draft.repeatRule = task.repeatRule
             draft.repeatWeekdays = task.repeatWeekdays
@@ -113,6 +115,7 @@ struct TaskEditor: View {
                 }
                 if existing == nil { savedSection }
                 scheduleSection
+                CalendarPicker(selection: $draft.calendarID, colorHex: $draft.colorHex)
                 checklistSection
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, prompt: Text("Add notes").foregroundStyle(Color.muted), axis: .vertical)
@@ -497,6 +500,7 @@ struct TaskEditor: View {
         task.startMinute = draft.hasDay && !draft.isAllDay ? TimeText.minute(of: draft.start) : nil
         task.durationMinutes = draft.duration
         task.alertMinutesBefore = task.startMinute == nil ? nil : draft.alert
+        task.calendarID = draft.calendarID
         task.extraAlerts = task.alertMinutesBefore == nil ? [] : draft.extraAlerts
 
         // The rule changes while the old day is still set when repeating stops, and after

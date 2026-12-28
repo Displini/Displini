@@ -47,6 +47,9 @@ jobs:
         device: ["iPhone 17", "iPad (A16)"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # A fresh Mac can take minutes to list its simulators, and xcodebuild gives up after one.
+      - name: Start the simulator
+        run: xcrun simctl bootstatus "${{ matrix.device }}" -b
       - name: Run the app in the simulator
         run: >-
           xcodebuild test -project Displini.xcodeproj -scheme Displini

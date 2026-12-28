@@ -9,6 +9,25 @@ private func calendar(_ zone: String, firstWeekday: Int = 2) -> Calendar {
     return calendar
 }
 
+struct ReminderLinkTests {
+    @Test(arguments: [
+        // Nothing changed.
+        (false, false, false, ReminderLink.Step.none),
+        (true, true, true, .none),
+        // One of the two changed.
+        (true, false, false, .changeReminder(done: true)),
+        (false, true, true, .changeReminder(done: false)),
+        (false, true, false, .changeTask(done: true)),
+        (true, false, true, .changeTask(done: false)),
+        // Both changed, to the same.
+        (true, true, false, .remember(done: true)),
+        (false, false, true, .remember(done: false)),
+    ])
+    func followsTheOneThatChanged(task: Bool, reminder: Bool, before: Bool, step: ReminderLink.Step) {
+        #expect(ReminderLink.step(taskIsDone: task, reminderIsDone: reminder, wasDone: before) == step)
+    }
+}
+
 struct DayKeyTests {
     @Test func usesTheLocalDayNotTheUTCDay() {
         // 23:30 UTC on the 26th is already the 27th in Amsterdam.
@@ -121,7 +140,9 @@ struct TimelineTests {
         task.setChecked(true, task.checklist[0], on: second)
         task.setCompleted(true, on: second)
 
+        task.calendarID = UUID()
         let copy = task.detachedCopy(on: second, start: 600)
+        #expect(copy.calendarID == task.calendarID)
         #expect(task.occurs(on: first) && !task.occurs(on: second) && task.occurs(on: second.adding(days: 1)))
         #expect(task.startMinute == 480)
         #expect(copy.occurs(on: second) && !copy.occurs(on: first) && copy.repeatRule == nil)
