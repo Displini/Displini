@@ -15,7 +15,7 @@ struct SideBySide<Card: View>: View {
     let isCurrent: (String) -> Bool
     @ViewBuilder let card: (String) -> Card
 
-    private let spacing = 8.0
+    private let spacing: CGFloat = 8
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -29,7 +29,9 @@ struct SideBySide<Card: View>: View {
                                 .fill(isCurrent(id) ? Color("Card") : .clear)
                                 .strokeBorder(Color("Track"))
                         }
-                        .containerRelativeFrame(.horizontal) { width, _ in cardWidth(in: width) }
+                        .containerRelativeFrame(.horizontal) { width, _ in
+                            cardWidth(in: width)
+                        }
                 }
             }
             .scrollTargetLayout()
@@ -43,8 +45,8 @@ struct SideBySide<Card: View>: View {
         .accessibilityIdentifier("sameTime")
     }
 
-    private func cardWidth(in width: Double) -> Double {
-        let count = Double(ids.count)
+    private func cardWidth(in width: CGFloat) -> CGFloat {
+        let count = CGFloat(ids.count)
         let share = (width - spacing * (count - 1)) / count
         return share >= 240 ? share : width * 0.82
     }
