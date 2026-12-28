@@ -259,9 +259,7 @@ final class PlannerUITests: XCTestCase {
         field.tap()
         field.typeText("Call the bank\n")
         // Tomorrow always has room. Today has none left late in the evening.
-        openTab("To Do", in: app)
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
-        tapWhenStill(app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch)
+        selectTomorrow(in: app)
         openTab("AI", in: app)
         tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
         let add = app.buttons["Add Call the bank"].firstMatch
@@ -372,11 +370,7 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(waitForValue(of: card, toDifferFrom: before), "Today kept its old time")
         XCTAssertEqual(app.buttons.matching(identifier: "Mark Stretch as done").count, 1)
 
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
-        openTab("Calendar", in: app)
-        let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
-        if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
-        tapWhenStill(day)
+        selectTomorrow(in: app)
         openTab("To Do", in: app)
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(card.value as? String, before, "Tomorrow moved too")
@@ -605,6 +599,15 @@ final class PlannerUITests: XCTestCase {
         // The timeline already says how much is free.
         XCTAssertFalse(app.staticTexts["Nothing planned"].exists)
         return app
+    }
+
+    /// In the Calendar tab, because on iPad To Do has Apple's calendar, which names days differently.
+    private func selectTomorrow(in app: XCUIApplication) {
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        openTab("Calendar", in: app)
+        let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
+        if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        tapWhenStill(day)
     }
 
     private func openTab(_ name: String, in app: XCUIApplication) {
