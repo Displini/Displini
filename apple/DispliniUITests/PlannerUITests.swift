@@ -569,8 +569,9 @@ final class PlannerUITests: XCTestCase {
         let today = app.buttons[Date().formatted(date: .complete, time: .omitted)].firstMatch
         // An iPad shows a month instead.
         try XCTSkipUnless(app.buttons["Next week"].firstMatch.exists, "This screen has no row of days")
-        XCTAssertTrue(today.isSelected)
-        XCTAssertTrue((today.value as? String ?? "").contains("Today"))
+        XCTAssertTrue(today.isSelected, "Today is not the picked day")
+        let value = today.value as? String ?? ""
+        XCTAssertTrue(value.contains("Today"), "Today is not marked, its value is '\(value)'")
         let title = app.descendants(matching: .any)["dayTitle"].firstMatch
         let start = title.label
         today.swipeLeft()

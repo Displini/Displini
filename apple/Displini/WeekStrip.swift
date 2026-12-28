@@ -86,10 +86,8 @@ private struct DayWheel: View {
             .accessibilityHidden(true)
             .overlay { if width > 0 { wheel } }
             .onGeometryChange(for: Double.self) { $0.size.width } action: { new in
-                let isNew = width == 0
                 width = new
-                // A new wheel starts in the middle by itself.
-                if !isNew { position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal)) }
+                position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal))
             }
             .onChange(of: selection) { turnToSelection() }
     }
@@ -106,7 +104,7 @@ private struct DayWheel: View {
         // One flick can pass many days, and always stops with a day in the middle.
         .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
         .scrollIndicators(.hidden)
-        .defaultScrollAnchor(.center)
+        .defaultScrollAnchor(.center, for: .initialOffset)
         .scrollPosition($position)
         .onScrollGeometryChange(for: Int.self) { geometry in
             Int((geometry.contentOffset.x / dayWidth).rounded()) + Self.shown / 2 - Self.reach
@@ -119,6 +117,7 @@ private struct DayWheel: View {
             isTurnedByHand = false
             selection = anchor.adding(days: middle)
         }
+        .onAppear { position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal)) }
     }
 
     private func day(at index: Int) -> some View {
