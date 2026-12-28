@@ -549,6 +549,47 @@ final class PlannerUITests: XCTestCase {
         capture("15-day-done")
     }
 
+    func testLunchIsLoggedFromToDo() {
+        let app = launchEmpty()
+        openFeature("food", in: app)
+        let calculate = app.buttons["Calculate My Goals"].firstMatch
+        for _ in 0..<8 where !(calculate.exists && calculate.isHittable) { app.swipeUp() }
+        calculate.tap()
+        XCTAssertTrue(app.navigationBars["Goal Calculator"].waitForExistence(timeout: 5))
+        capture("food-calculator")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Goal Calculator"].waitForNonExistence(timeout: 5))
+        let lunch = app.switches["shows-lunch"].firstMatch
+        for _ in 0..<5 where !(lunch.exists && lunch.isHittable) { app.swipeDown() }
+        turnOn(lunch)
+        capture("food-meal-times")
+        closeFeature(in: app)
+
+        let log = app.buttons["Log Lunch"].firstMatch
+        XCTAssertTrue(log.waitForExistence(timeout: 5))
+        capture("food-lunch-on-to-do")
+        tapWhenStill(log)
+        let search = app.descendants(matching: .any)["foodSearch"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("banaan")
+        capture("food-search")
+        let banana = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banana'")).firstMatch
+        scroll(to: banana, in: app)
+        banana.tap()
+        let double = app.buttons["2 portions"].firstMatch
+        XCTAssertTrue(double.waitForExistence(timeout: 5))
+        double.tap()
+        XCTAssertTrue(app.staticTexts["214 kcal"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-amount")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        capture("food-lunch-logged")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Lunch, logged"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-lunch-done")
+    }
+
     #if os(iOS)
     func testSwipeMovesBetweenTabs() {
         let app = launchEmpty()

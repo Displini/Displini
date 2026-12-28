@@ -28,6 +28,123 @@ struct ReminderLinkTests {
     }
 }
 
+struct FoodTests {
+    private let day = DayKey(year: 2026, month: 12, day: 28)
+
+    @Test func everyFoodInTheListCanBeRead() {
+        #expect(FoodLibrary.foods.count == 160)
+        #expect(Set(FoodLibrary.foods.map(\.name)).count == FoodLibrary.foods.count)
+        for food in FoodLibrary.foods {
+            #expect((0...900).contains(food.per100.calories), "\(food.name)")
+            #expect(food.per100.protein + food.per100.carbs + food.per100.fat <= 101, "\(food.name)")
+            #expect(food.portionGrams > 0 && !food.portionName.isEmpty, "\(food.name)")
+        }
+    }
+
+    @Test func searchFindsEnglishAndDutchWords() {
+        func names(_ query: String) -> [String] {
+            FoodSearch.matches(query, in: FoodLibrary.foods) { "\($0.name) \($0.otherNames)" }.map(\.name)
+        }
+        #expect(names("banan").first == "Banana")
+        #expect(names("KIPFILET") == ["Chicken breast, cooked"])
+        #expect(names("milk whole").first == "Whole milk")
+        // Whole words come before words that only start the same, and never what has it in the middle.
+        #expect(names("ei").first == "Boiled egg")
+        #expect(!names("kaas").contains("Peanut butter"))
+        #expect(names("xyz").isEmpty)
+        #expect(names(" ").count == FoodLibrary.foods.count)
+    }
+
+    @Test func amountDecidesWhatIsInAMeal() throws {
+        let banana = try #require(FoodLibrary.foods.first { $0.name == "Banana" })
+        let meal = Meal(banana, kind: .lunch, day: day)
+        #expect([meal.grams, meal.calories, meal.carbs] == [120, 107, 27])
+        meal.setGrams(240)
+        #expect([meal.calories, meal.protein] == [214, 3])
+        meal.setGrams(0)
+        #expect(meal.calories == 0)
+        meal.setGrams(100)
+        #expect(meal.calories == 89)
+
+        let again = meal.copy(kind: .snack, day: day.adding(days: 1))
+        #expect([again.grams, again.calories] == [100, 89])
+        #expect(again.kind == .snack && again.dayString == "2026-12-29")
+        again.setGrams(200)
+        #expect([again.calories, meal.calories] == [178, 89])
+    }
+
+    @Test func goalsFollowTheFormula() throws {
+        var profile = BodyProfile(
+            sex: .male, age: 30, heightCm: 180, weightKg: 80, activity: .moderate, aim: .keep
+        )
+        // 10 x 80 + 6.25 x 180 - 5 x 30 + 5 = 1780, times 1.55 = 2759.
+        let keep = try #require(profile.goals)
+        #expect([keep.calories, keep.protein, keep.fat] == [2760, 96, 92])
+        #expect(abs(keep.protein * 4 + keep.carbs * 4 + keep.fat * 9 - keep.calories) < 15)
+        profile.aim = .lose
+        #expect(profile.goals?.calories == 2260)
+        profile.aim = .gain
+        #expect(profile.goals?.calories == 3060)
+    }
+
+    @Test func goalsStaySafe() {
+        // Uses 1329 kcal, so 500 less would be too little.
+        let small = BodyProfile(sex: .female, age: 60, heightCm: 155, weightKg: 60, activity: .sedentary, aim: .lose)
+        #expect(small.goals?.calories == 1200)
+        // The least that is advised is never more than what the body uses.
+        let light = BodyProfile(sex: .unspecified, age: 70, heightCm: 150, weightKg: 50, activity: .sedentary, aim: .lose)
+        #expect((light.goals?.calories ?? .max) < 1500)
+        var thin = BodyProfile(sex: .female, age: 25, heightCm: 175, weightKg: 50, activity: .light, aim: .lose)
+        let losing = thin.goals
+        thin.aim = .keep
+        #expect(thin.isUnderweight && losing == thin.goals)
+        thin.age = 17
+        #expect(thin.goals == nil)
+        thin.age = 25
+        thin.weightKg = 0
+        #expect(thin.goals == nil)
+    }
+
+    @Test(arguments: [
+        ("3017620422003", "3017620422003"), ("3017 6204 22003", "3017620422003"), ("96385074", "96385074"),
+        ("3017620422004", nil), ("301762042200", nil), ("", nil), ("abcdefgh", nil),
+    ])
+    func barcodesAreChecked(text: String, digits: String?) {
+        #expect(Barcode.digits(in: text) == digits)
+    }
+
+    @Test func readsAProduct() throws {
+        let food = try #require(OpenFoodFacts.food(from: Data("""
+        {"code": "3017620422003", "status": 1, "product": {"product_name": "Nutella", "brands": "Nutella,Ferrero",
+        "serving_quantity": "15", "nutriments": {"energy-kcal_100g": 539, "energy-kcal_unit": "kcal",
+        "proteins_100g": 6.3, "carbohydrates_100g": "57.5", "fat_100g": 30.9, "salt_100g": null}}}
+        """.utf8)))
+        #expect(food == FoodItem(
+            name: "Nutella", per100: Nutrition(calories: 539, protein: 6.3, carbs: 57.5, fat: 30.9), portionGrams: 15
+        ))
+    }
+
+    @Test(arguments: [
+        #"{"status": 0, "status_verbose": "product not found"}"#,
+        #"{"product": {"product_name": "Tea", "nutriments": {}}}"#,
+        #"{"product": {"product_name": "", "nutriments": {"energy-kcal_100g": 10}}}"#,
+        #"{"product": {"product_name": "Typo", "nutriments": {"energy-kcal_100g": 5390}}}"#,
+        "<html></html>",
+    ])
+    func ignoresAProductWithoutUsableNumbers(json: String) {
+        #expect(OpenFoodFacts.food(from: Data(json.utf8)) == nil)
+    }
+
+    @Test func fillsInMissingParts() throws {
+        // Only kilojoules, no portion, and a brand that isn't in the name.
+        let json = #"{"product": {"product_name": "Volle kwark", "brands": "Melkunie", "nutriments": {"energy_100g": 418.4}}}"#
+        let food = try #require(OpenFoodFacts.food(from: Data(json.utf8)))
+        #expect(food.name == "Melkunie Volle kwark")
+        #expect(abs(food.per100.calories - 100) < 0.01)
+        #expect(food.portionGrams == 100)
+    }
+}
+
 struct DayKeyTests {
     @Test func usesTheLocalDayNotTheUTCDay() {
         // 23:30 UTC on the 26th is already the 27th in Amsterdam.
