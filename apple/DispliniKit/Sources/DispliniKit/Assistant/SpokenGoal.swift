@@ -101,7 +101,7 @@ public enum SpokenGoal: Sendable {
             }
             if starts("move", "reschedule", "postpone", "shift", "verplaats", "verzet", "verschuif")
                 || has("you move", "you reschedule", "please move", "please reschedule", "verplaatsen", "verzetten", "verschuiven", "uitstellen")
-                || isShifted || (has("can wait", "kan wachten", "kunnen wachten") && !moment.days.isEmpty)
+                || isShifted || (has("can wait", "kan wachten", "kunnen wachten", "doe ik", "this time", "deze keer") && !moment.days.isEmpty)
                 || (starts("change", "switch", "swap", "wijzig", "verander", "wissel") && has("to", "naar") && !(moment.days.isEmpty && moment.times.isEmpty)) {
                 self = .move
                 return
@@ -179,6 +179,10 @@ public enum SpokenGoal: Sendable {
         }
         guard isQuestion, !asksForAction else { return nil }
         defer { if self == .question, starts("when is", "what time is", "wanneer is", "hoe laat is", "when do", "wanneer heb", "how long is", "how long does", "how long will", "hoe lang duurt", "until what time", "till what time", "tot hoe laat") { self = .time } }
+        if starts("wat", "what"), has("vergeten", "forget") {
+            self = .priorities
+            return
+        }
         if has("should i", "do i", "must i", "can i", "moet ik", "zal ik", "heb ik", "kan ik"),
            has("first", "eerst", "important", "belangrijk", "belangrijks", "belangrijke", "priority", "prioriteit") {
             self = .priorities
@@ -197,12 +201,12 @@ public enum SpokenGoal: Sendable {
             self = .left
             return
         }
-        if has("water", "drink", "drank", "drunk", "gedronken", "drinken", "drinking", "steps", "step", "stappen", "stappendoel", "calories", "kcal", "calorieen", "eaten", "gegeten", "workouts"),
-           has("i", "my", "ik", "mijn", "to go", "te gaan"), has("how much", "how many", "hoeveel", "enough", "genoeg", "goal", "doel", "average", "gemiddeld", "gemiddelde", "goed bezig", "on track", "doing well") {
+        if has("water", "waterdoel", "drink", "drank", "drunk", "gedronken", "drinken", "drinking", "steps", "step", "stappen", "stappendoel", "calories", "kcal", "calorieen", "eaten", "gegeten", "workouts"),
+           has("i", "my", "ik", "mijn", "to go", "te gaan"), has("how much", "how many", "hoeveel", "enough", "genoeg", "goal", "doel", "waterdoel", "stappendoel", "average", "gemiddeld", "gemiddelde", "goed bezig", "on track", "doing well") {
             self = .tracker
             return
         }
-        if has("free", "busy", "vrij", "druk") && (namesDay || has("am i free", "ben ik vrij"))
+        if has("free", "busy", "clear", "vrij", "druk") && (namesDay || has("am i free", "ben ik vrij"))
             || has("have time", "is there time", "heb ik tijd", "tijd heb ik") || (namesDay && has("heb ik") && has("tijd")) {
             self = .freeTime
             return
@@ -297,6 +301,10 @@ public enum SpokenGoal: Sendable {
             "paid", "called", "bought", "cleaned", "sent", "emailed", "booked", "washed", "ordered", "cooked", "walked", "did", "went", "made", "wrote",
             "fixed", "ran", "completed", "submitted",
         ]
+        // "Proposal done, finally", but not "Get the proposal done".
+        if parts.contains(where: ["done", "gedaan", "klaar"].contains), ["get", "getting", "need", "not", "niet", "to", "want", "almost", "bijna", "well", "goed", "with"].allSatisfy({ !parts.contains($0) }) {
+            return true
+        }
         return verbs.contains(parts[0]) || (parts[0] == "just" && verbs.contains(parts[1])) || (parts[0] != "is" && participles.contains(parts[parts.count - 1]))
     }
 

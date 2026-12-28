@@ -72,9 +72,7 @@ final class OnDeviceModel {
             case nil: break
             }
         }
-        if ["ok", "okay", "oké", "oke"].contains(question.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))) {
-            return .text(question.lowercased().hasPrefix("ok\u{E9}") || question.lowercased().hasPrefix("oke") ? "Oké!" : "Okay!")
-        }
+        if let answer = ReadyAnswers.smallTalk(question) { return .text(answer) }
         return switch SpokenGoal(question) {
         case .review: .review
         case .agenda: .agenda

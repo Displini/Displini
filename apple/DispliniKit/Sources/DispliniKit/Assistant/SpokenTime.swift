@@ -32,6 +32,7 @@ public struct SpokenTime: Hashable, Sendable {
     public init(_ text: String, today: DayKey) {
         var left = text
         readPart(&left)
+        writeDays(&left)
         writeClock(&left)
         readShift(&left)
         readPerWeek(&left)
@@ -329,6 +330,27 @@ public struct SpokenTime: Hashable, Sendable {
     /// Part of a day, glued to a Dutch weekday or on its own.
     private static let part = #"(?:\s*(?:ochtend|morgen|middag|avond|nacht|morning|afternoon|evening|night))?"#
 
+    /// Writes short days in full, and gives the first day of "12 tot 19 april" its month, before a time is read in it.
+    private func writeDays(_ text: inout String) {
+        let short: [(String, String)] = [
+            ("mon", "monday"), ("tues?", "tuesday"), ("wed", "wednesday"), ("thu(?:rs?)?", "thursday"), ("fri", "friday"),
+        ]
+        // "Sat" and "do" are words too, so those need a time after them.
+        let doubtful: [(String, String)] = [
+            ("sat", "saturday"), ("sun", "sunday"), ("ma", "maandag"), ("di", "dinsdag"), ("wo", "woensdag"), ("do", "donderdag"),
+            ("vr", "vrijdag"), ("za", "zaterdag"), ("zo", "zondag"),
+        ]
+        let time = #"(?=\s+(?:(?:at|om)\s+\d|\d{1,2}(?:[:.]\d{2}|\s*(?:am|pm|uur|u)(?!\w))))"#
+        for (pattern, name) in short.map({ ($0.0 + #"(?![\w'’])"#, $0.1) }) + doubtful.map({ ($0.0 + time, $0.1) }) {
+            guard let match = text.firstMatch(#"(?<![\w'’])"# + pattern) else { continue }
+            text.replaceSubrange(match.range, with: name)
+        }
+        let names = Self.months.joined().sorted { $0.count > $1.count }.joined(separator: "|")
+        if let match = text.firstMatch(#"(?<![\d:.])(\d{1,2})\s*(-|–|to|till|until|tot|tot en met|t/m)\s*(\d{1,2})\s+("# + names + #")(?!\w)"#) {
+            text.replaceSubrange(match.range, with: "\(match[1]) \(match[4]) \(match[2]) \(match[3]) \(match[4])")
+        }
+    }
+
     private mutating func readDays(_ text: inout String, today: DayKey) {
         var found: [(position: Int, end: Int, day: DayKey)] = []
         func take(_ pattern: String, _ read: (Match) -> DayKey?) {
@@ -352,6 +374,11 @@ public struct SpokenTime: Hashable, Sendable {
         }
         take(on + "(" + names + #")\s+(\d{1,2})(?:st|nd|rd|th)?(?!\w)(?:,?\s+(\d{4}))?"#) {
             Self.next(day: Int($0[2]), month: month($0[1]), year: Int($0[3]), after: today)
+        }
+        // "The 20th" is the first one from today, but not in "the 20th floor".
+        take(#"(?<!\w)(?:(?:on|op)\s+)?(?:the|de)\s+(\d{1,2})(?:st|nd|rd|th|ste|de|e)(?=\s*(?:$|[,.!?;]|(?:at|om|from|van|vanaf|for|voor|in the)(?!\w)))"#) { match in
+            guard let number = Int(match[1]), (1...31).contains(number) else { return nil }
+            return (0..<62).map { today.adding(days: $0) }.first { $0.day == number }
         }
         take(#"(?<!\w)(?:the day after tomorrow|day after tomorrow|overmorgen)"# + Self.part + #"(?!\w)"#) { _ in
             today.adding(days: 2)

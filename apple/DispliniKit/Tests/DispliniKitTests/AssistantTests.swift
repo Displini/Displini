@@ -15,14 +15,15 @@ struct SpokenTimeTests {
         ("Gym on Friday", "2027-01-01"), ("Boodschappen vrijdagmiddag", "2027-01-01"),
         ("Church sunday", "2027-01-03"), ("Wat deed ik afgelopen maandag", "2026-12-21"),
         ("Verjaardag 5 januari", "2027-01-05"), ("Party on January 5th", "2027-01-05"),
-        ("Pakket over 3 dagen", "2026-12-30"), ("Taxes 2027-04-01", "2027-04-01"),
+        ("Parent teacher meeting Wed 7pm", "2026-12-30"), ("Kapper vr 14:00", "2027-01-01"), ("Flight to Rome on the 20th at 6:45", "2027-01-20"),
+        ("Huur betalen op de 1e", "2027-01-01"), ("Pakket over 3 dagen", "2026-12-30"), ("Taxes 2027-04-01", "2027-04-01"),
         ("Hardlopen vanavond", "2026-12-27"), ("Plan morgenochtend een wandeling", "2026-12-28"),
     ])
     func findsTheDay(text: String, day: String) {
         #expect(read(text).days.map(\.string) == [day])
     }
 
-    @Test(arguments: ["Goede morgen", "I do want to run", "Maybe later", "Buy 2 marmalade", "Read a book"])
+    @Test(arguments: ["Goede morgen", "I do want to run", "Maybe later", "Buy 2 marmalade", "Read a book", "Clean the 2nd floor", "Do 20 pushups", "I sat down"])
     func findsNoDay(text: String) {
         #expect(read(text).days.isEmpty)
     }
@@ -88,6 +89,12 @@ struct SpokenTimeTests {
         #expect(read("Hardlopen 3x per week").perWeek == 3)
         #expect(read("Hardlopen 3x per week").repeats == .weekly)
         #expect(read("I want to start running, can you put it in my week?").perWeek == 3)
+    }
+
+    @Test func readsAHoliday() {
+        let holiday = read("Vakantie van 12 tot 19 april")
+        #expect(holiday.days.map(\.string) == ["2027-04-12", "2027-04-19"])
+        #expect(holiday.times.isEmpty && !holiday.listsDays)
     }
 
     @Test func readsShiftedDays() {
@@ -171,6 +178,8 @@ struct SpokenGoalTests {
         ("Wat stond er nog open van vrijdag?", .missed), ("How many steps to go?", .tracker), ("Bring the groceries forward to 3", .move),
         ("Every other thing aside, I want to read 20 minutes daily", .add), ("Skip piano this week", .delete),
         ("Ik ga morgen toch niet sporten", .delete), ("Groceries: check!", .finish), ("Heb de bank gesproken", .finish),
+        ("De boodschappen doe ik morgen wel", .move), ("Let's do piano on Friday this time", .move), ("Proposal done, finally", .finish),
+        ("Is my evening clear tonight?", .freeTime), ("Wat moet ik deze week echt niet vergeten?", .priorities), ("Heb ik mijn waterdoel gehaald?", .tracker),
         ("Kan ik vanavond nog ergens een uurtje studeren kwijt?", .freeTime), ("Run me through my Friday", .agenda),
     ])
     func findsMoreGoals(text: String, goal: SpokenGoal) {
@@ -243,6 +252,12 @@ struct ReadyAnswersTests {
         #expect(answers(isDutch: false).wasDone("Did I go running this morning?", in: state) == "Yes, \u{201C}Run\u{201D} is ticked off.")
         #expect(answers(isDutch: true).wasDone("Heb ik Groceries gedaan?", in: state) == "Nog niet, \u{201C}Groceries\u{201D} staat nog open.")
         #expect(answers(isDutch: false).wasDone("Did I call mom?", in: state) == nil)
+    }
+
+    @Test func answersGreetings() {
+        #expect(ReadyAnswers.smallTalk("Welterusten!") == "Welterusten, slaap lekker!")
+        #expect(ReadyAnswers.smallTalk("Oké") == "Oké!")
+        #expect(ReadyAnswers.smallTalk("Thanks for moving the gym") == nil)
     }
 
     @Test func tellsWhatIsNext() {
@@ -540,6 +555,20 @@ struct ProposalTests {
         maker.plan(snapshot().missed + snapshot().reminders, on: tomorrow, limit: 5)
         #expect(maker.proposals.map(\.start) == [420, 600])
         #expect(maker.proposals.first?.change == .move(report, from: today.adding(days: -2)))
+    }
+
+    @Test func plansTomorrowWhenTodayIsFull() {
+        let late = PlannerSnapshot(now: WallTime(day: today, minute: 1370), selected: today, days: [day(today), day(tomorrow)])
+        var maker = ProposalMaker(snapshot: late, load: day)
+        #expect(maker.planSoon(snapshot().reminders, on: today, limit: 5) == tomorrow)
+        #expect(maker.proposals.map(\.day) == [tomorrow])
+        func added(_ question: String) -> ProposalMaker {
+            var maker = ProposalMaker(snapshot: late, load: day)
+            maker.add([AssistantRequest(kind: .addTask, title: "Read", minutes: 30)], question: question, defaultDuration: 30)
+            return maker
+        }
+        #expect(added("I want to read").proposals.map(\.day) == [tomorrow])
+        #expect(added("I want to read today").problems == [.noRoom("Read")])
     }
 
     @Test func readsATypedTask() {

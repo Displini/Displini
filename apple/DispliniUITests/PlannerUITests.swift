@@ -258,6 +258,10 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("Call the bank\n")
+        // Tomorrow always has room. Today has none left late in the evening.
+        openTab("To Do", in: app)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        tapWhenStill(app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch)
         openTab("AI", in: app)
         tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
         let add = app.buttons["Add Call the bank"].firstMatch

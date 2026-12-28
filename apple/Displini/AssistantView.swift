@@ -7,6 +7,7 @@ struct AssistantView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
     @Environment(CalendarStore.self) private var calendar
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let assistant: Assistant
@@ -97,34 +98,24 @@ struct AssistantView: View {
 
     private var controls: some View {
         VStack(spacing: 12) {
-            ScrollView(.horizontal) {
-                HStack {
-                    chip("What is left today?") {
-                        assistant.tellWhatIsLeft(calendar: calendar, context: context)
-                    }
-                    chip("Plan my reminders") {
-                        assistant.planReminders(on: selection.day, calendar: calendar, context: context)
-                    }
-                    chip("Catch up on missed tasks") {
-                        assistant.planMissed(calendar: calendar, context: context)
-                    }
-                    chip("When am I free?") {
-                        assistant.tellFreeTime(on: selection.day, calendar: calendar, context: context)
-                    }
-                    chip("Help me plan my day") {
-                        assistant.planDay(selection.day, calendar: calendar, context: context)
-                    }
-                    chip("How was my week?") {
-                        assistant.lookBack(calendar: calendar, context: context)
-                    }
+            if size.isAccessibilitySize {
+                // At this size one button fills the width, so nobody would find the ones beside it.
+                Menu("Suggestions") { suggestions }
+                    .buttonStyle(.quiet)
+                    .disabled(assistant.isThinking)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack { suggestions }
+                        .buttonStyle(.quiet)
+                        .disabled(assistant.isThinking)
+                        .padding(.horizontal)
                 }
-                .padding(.horizontal)
+                .scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
             HStack {
                 TextField(
                     "Message", text: $question,
-                    prompt: Text(isReady ? "Ask or plan anything" : "Plan something, like Lunch at 12:30").foregroundStyle(Color.muted),
+                    prompt: Text(hint).foregroundStyle(Color.muted),
                     axis: .vertical
                 )
                 .lineLimit(1...4)
@@ -152,10 +143,32 @@ struct AssistantView: View {
         .background(Color("Page"))
     }
 
-    private func chip(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.quiet)
-            .disabled(assistant.isThinking)
+    @ViewBuilder
+    private var suggestions: some View {
+        Button("What is left today?") {
+            assistant.tellWhatIsLeft(calendar: calendar, context: context)
+        }
+        Button("Plan my reminders") {
+            assistant.planReminders(on: selection.day, calendar: calendar, context: context)
+        }
+        Button("Catch up on missed tasks") {
+            assistant.planMissed(calendar: calendar, context: context)
+        }
+        Button("When am I free?") {
+            assistant.tellFreeTime(on: selection.day, calendar: calendar, context: context)
+        }
+        Button("Help me plan my day") {
+            assistant.planDay(selection.day, calendar: calendar, context: context)
+        }
+        Button("How was my week?") {
+            assistant.lookBack(calendar: calendar, context: context)
+        }
+    }
+
+    /// Short with large text, because a hint can't wrap.
+    private var hint: LocalizedStringKey {
+        if size.isAccessibilitySize { return isReady ? "Ask" : "Plan" }
+        return isReady ? "Ask or plan anything" : "Plan something, like Lunch at 12:30"
     }
 
     @ViewBuilder
