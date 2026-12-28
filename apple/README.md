@@ -23,6 +23,8 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - On iPhone and iPad the four tabs are pages, so all of them stay alive next to each other. Anything that must happen on one tab only can't rely on `onAppear`. They sit in a horizontal `ScrollView`, because a paged `TabView` crashed when an iPad rotated.
 - `Color("AccentText")` is the brand blue for text. The accent color itself is too light to read on a light page.
 - Give feedback through `Haptics.play`, which follows the setting.
+- Email is read over IMAP, straight from the device to the mail server, with an app password from the keychain. The inbox is opened read-only. Nothing from an email reaches a day until the person taps Add, and a date found by the language model counts only if the email itself contains it (`DateMentions`). Without the model, `AppointmentFinder` finds appointments by rules.
+- `-sampleMail` is a launch argument that replaces every mail server with a sample one. Sign in as `sample@example.com` with the password `sample`. It exists only in debug builds.
 - Add `-showsWelcome` to `-resetData` to start with the welcome screens.
 - Connected calendars come from EventKit, which has every account in the device's settings (iCloud, Google, Outlook), so Displini needs no sign-in of its own. Turning one off hides its events everywhere. A `TaskCalendar` is made in Displini and groups tasks; turning it off hides them on the Calendar tab only.
 - Everything from a connected calendar is on To Do until the person turns off a calendar or a single event there (`ToDoEventsView`). `CalendarStore.entries(on:)` still returns it, so the Calendar tab and the assistant see it.
@@ -36,11 +38,12 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 3. **Calendar**: a month with tasks and Apple Calendar events. Built.
 4. **AI**: plans reminders into free time on every device, and chats through Apple's on-device model where Apple Intelligence is available. Built.
 5. **Trackers**: work, school, cycle, medication, water, food, sport, sleep and journal, with statistics and settings. Built.
-6. **Widgets**.
-7. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
-8. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
-9. **TestFlight and the App Store.** Needs the same paid account.
-10. **Web**.
+6. **Events from email**: suggests appointments, reservations, tickets and online meetings (Teams, Zoom, Google Meet, Webex) from Gmail, iCloud, Yahoo, Ziggo, KPN and other IMAP inboxes. Built. Outlook signs in on Microsoft's own page and is read with Microsoft Graph (`Mail.Read` only). Its button shows once the app's registration number is in `MicrosoftAccount.clientID`.
+7. **Widgets**.
+8. **Sync**: the same tasks on every device through iCloud. Needs a paid Apple Developer account.
+9. **Apple Watch**: today's tasks and marking them done. Comes after sync, because without it the Watch has nothing to show.
+10. **TestFlight and the App Store.** Needs the same paid account.
+11. **Web**.
 
 ## What carries over from the web app
 

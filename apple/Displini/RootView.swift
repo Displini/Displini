@@ -100,6 +100,7 @@ struct RootView: View {
             .modifier(WelcomeSheet())
             .environment(selection)
             .environment(calendar)
+            .checksMail()
             .environment(steps)
             .environment(assistant)
         #if os(macOS)

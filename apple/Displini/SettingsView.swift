@@ -129,7 +129,7 @@ struct SettingsView: View {
                 if deleteFailed {
                     Text("Your data could not be deleted. Please try again.")
                 } else {
-                    Text("Everything you enter stays on this device.")
+                    Text("Everything you enter stays on this device. This also signs out of your email.")
                 }
             }
             Section {
@@ -225,6 +225,7 @@ extension ModelContext {
         func deleteAll<Model: PersistentModel>(_ type: Model.Type) throws {
             for model in try fetch(FetchDescriptor<Model>()) { delete(model) }
         }
+        for account in try fetch(FetchDescriptor<MailAccount>()) { MailPassword.delete(for: account.id) }
         for type in DispliniSchema.models { try deleteAll(type) }
         try save()
     }

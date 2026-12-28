@@ -591,6 +591,66 @@ final class PlannerUITests: XCTestCase {
     }
     #endif
 
+    /// Signs in to the sample mail server inside the app, so no real account is needed.
+    func testEventsFromEmailAreOnlyAddedWhenAsked() {
+        let app = launchEmpty(arguments: ["-sampleMail"])
+        app.buttons["featuresButton"].firstMatch.tap()
+        let link = app.buttons["Events from Email"].firstMatch
+        scroll(to: link, in: app)
+        link.tap()
+        XCTAssertTrue(app.buttons["connect-gmail"].firstMatch.waitForExistence(timeout: 5))
+        capture("16-email-providers")
+        app.buttons["connect-gmail"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Make an App Password"].firstMatch.waitForExistence(timeout: 5))
+        capture("16-email-gmail")
+        app.buttons["Cancel"].firstMatch.tap()
+        let other = app.buttons["connect-other"].firstMatch
+        scroll(to: other, in: app)
+        tapWhenStill(other)
+
+        let address = app.textFields["mailAddress"].firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        address.tap()
+        address.typeText("sample@example.com")
+        let password = app.secureTextFields["mailPassword"].firstMatch
+        password.tap()
+        password.typeText("wrong")
+        app.buttons["Connect"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["The mail server did not accept this address and password."]
+            .waitForExistence(timeout: 5))
+        capture("16-email-refused")
+        password.tap()
+        // A secure field starts over when it is edited again. Deleting covers the case where it does not.
+        password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "sample")
+        app.buttons["Connect"].firstMatch.tap()
+        // iOS can still offer to save the password, on top of the app.
+        let notNow = app.buttons["Not Now"].firstMatch
+        if notNow.waitForExistence(timeout: 10) { notNow.tap() }
+
+        let add = app.buttons["Add Project kickoff"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Microsoft Teams"].firstMatch.waitForExistence(timeout: 15))
+        capture("17-email-suggestions")
+        add.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5))
+        let dismiss = app.buttons["Dismiss Bistro Example"].firstMatch
+        scroll(to: dismiss, in: app)
+        dismiss.tap()
+        XCTAssertTrue(dismiss.waitForNonExistence(timeout: 5))
+        closeFeature(in: app)
+
+        openTab("Calendar", in: app)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
+        if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        day.tap()
+        let task = app.buttons["Mark Project kickoff as done"].firstMatch
+        scroll(to: task, in: app)
+        XCTAssertTrue(task.exists)
+        XCTAssertFalse(app.buttons["Mark Bistro Example as done"].exists)
+        capture("18-email-event-in-calendar")
+    }
+
     #if os(iOS)
     func testDaysTurnLikeAWheelAndTheTabGoesBackToToday() throws {
         let app = launchEmpty()
@@ -862,9 +922,9 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
     }
 
-    private func launchEmpty() -> XCUIApplication {
+    private func launchEmpty(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-resetData"]
+        app.launchArguments = ["-resetData"] + arguments
         app.launch()
         let wakeUp = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
         XCTAssertTrue(wakeUp.waitForExistence(timeout: 20))
