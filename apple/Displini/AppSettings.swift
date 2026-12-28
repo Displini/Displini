@@ -34,6 +34,8 @@ enum Setting {
     static let eventsOffToDo = "eventsOffToDo"
     /// Identifiers of lists in the Reminders app that are turned off. Read them through `ReminderStore`.
     static let hiddenReminderLists = "hiddenReminderLists"
+    /// Which tasks stand in for which reminders. Read them through `ReminderStore`.
+    static let reminderLinks = "reminderLinks"
 
     static let showsWater = "showsWater"
     static let waterGoalMl = "waterGoalMl"
@@ -84,6 +86,7 @@ enum Setting {
             calendarsOffToDo: [String](),
             eventsOffToDo: [String: Double](),
             hiddenReminderLists: [String](),
+            reminderLinks: Data(),
             showsWater: false,
             waterGoalMl: 2000,
             waterUnit: WaterUnit.ml.rawValue,

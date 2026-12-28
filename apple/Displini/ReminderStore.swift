@@ -56,8 +56,8 @@ final class ReminderStore {
     private var open: [DeviceReminder] = []
     /// Ticked off just now. They stay on screen, so a mistake can be undone.
     private var finished: [DeviceReminder] = []
-    /// Reminders that have become a task, which stands in for them.
-    private var linked: Set<String> = []
+    /// By the identifier of the task that stands in for the reminder.
+    private var links: [UUID: ReminderLink] = [:]
     /// Identifiers of the lists that are turned off.
     private var hidden: Set<String> = []
     /// Changes when lists do, so views that read them are redrawn.
@@ -74,6 +74,8 @@ final class ReminderStore {
         }
         if access != current { access = current }
         hidden = Set(UserDefaults.standard.stringArray(forKey: Setting.hiddenReminderLists) ?? [])
+        links = UserDefaults.standard.data(forKey: Setting.reminderLinks)
+            .flatMap { try? JSONDecoder().decode([UUID: ReminderLink].self, from: $0) } ?? [:]
         revision += 1
         guard access == .granted else {
             open = []
@@ -129,6 +131,7 @@ final class ReminderStore {
     /// The first due first, and those without a day last.
     var shown: [DeviceReminder] {
         let done = Set(finished.map(\.id))
+        let linked = Set(links.values.map(\.reminderID))
         return (open.filter { !done.contains($0.id) } + finished)
             .filter { !linked.contains($0.id) && !hidden.contains($0.listID) }
             .sorted {
@@ -164,43 +167,54 @@ final class ReminderStore {
         }
     }
 
-    /// Makes a task that stands in for the reminder. It has no day yet.
+    /// Makes a task that stands in for the reminder. It has no day yet. Save right after.
     func makeTask(from reminder: DeviceReminder, in context: ModelContext) -> PlannerTask {
         let task = PlannerTask(title: reminder.title)
         task.notes = reminder.notes
         task.isImportant = reminder.isImportant
         task.colorHex = UserDefaults.standard.string(forKey: Setting.newTaskColor) ?? task.colorHex
-        task.reminderID = reminder.id
         context.insert(task)
+        var updated = links
+        updated[task.id] = ReminderLink(reminderID: reminder.id)
+        setLinks(updated)
         return task
     }
 
     /// Makes linked tasks and their reminders equally done. Call it after saving.
     func sync(_ context: ModelContext) {
-        guard access == .granted else { return }
-        let descriptor = FetchDescriptor<PlannerTask>(predicate: #Predicate { $0.reminderID != nil })
-        let tasks = (try? context.fetch(descriptor)) ?? []
-        let ids = Set(tasks.compactMap(\.reminderID))
-        if ids != linked { linked = ids }
+        guard access == .granted, !links.isEmpty else { return }
+        let ids = Array(links.keys)
+        let descriptor = FetchDescriptor<PlannerTask>(predicate: #Predicate { ids.contains($0.id) })
+        guard let tasks = try? context.fetch(descriptor) else { return }
+        // The reminder of a deleted task shows up again.
+        let existing = Set(tasks.map(\.id))
+        var updated = links.filter { existing.contains($0.key) }
         // A task that was given a repeat is done one day at a time, which a reminder can't follow.
         for task in tasks where task.repeatRule == nil {
-            guard let id = task.reminderID, let item = store.calendarItem(withIdentifier: id) as? EKReminder else {
-                continue
-            }
+            guard let link = updated[task.id],
+                  let item = store.calendarItem(withIdentifier: link.reminderID) as? EKReminder
+            else { continue }
             let step = ReminderLink.step(
-                taskIsDone: task.completedAt != nil, reminderIsDone: item.isCompleted, wasDone: task.reminderWasDone
+                taskIsDone: task.completedAt != nil, reminderIsDone: item.isCompleted, wasDone: link.wasDone
             )
             switch step {
             case .none: break
             case .changeReminder(let done):
-                if setDone(done, id: id) { task.reminderWasDone = done }
+                if setDone(done, id: link.reminderID) { updated[task.id]?.wasDone = done }
             case .changeTask(let done):
                 task.setCompleted(done, on: nil)
-                task.reminderWasDone = done
+                updated[task.id]?.wasDone = done
             case .remember(let done):
-                task.reminderWasDone = done
+                updated[task.id]?.wasDone = done
             }
         }
         if context.hasChanges { try? context.save() }
+        setLinks(updated)
+    }
+
+    private func setLinks(_ new: [UUID: ReminderLink]) {
+        guard new != links else { return }
+        links = new
+        UserDefaults.standard.set(try? JSONEncoder().encode(new), forKey: Setting.reminderLinks)
     }
 }

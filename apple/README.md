@@ -26,7 +26,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - Add `-showsWelcome` to `-resetData` to start with the welcome screens.
 - Connected calendars come from EventKit, which has every account in the device's settings (iCloud, Google, Outlook), so Displini needs no sign-in of its own. Turning one off hides its events everywhere. A `TaskCalendar` is made in Displini and groups tasks; turning it off hides them on the Calendar tab only.
 - Everything from a connected calendar is on To Do until the person turns off a calendar or a single event there (`ToDoEventsView`). `CalendarStore.entries(on:)` still returns it, so the Calendar tab and the assistant see it.
-- `ReminderStore` reads Apple's Reminders app and only ever changes whether a reminder is done. Giving one a day makes a `PlannerTask` with its `reminderID`, which then stands in for it. `ReminderLink` decides which of the two follows the other.
+- `ReminderStore` reads Apple's Reminders app and only ever changes whether a reminder is done. Giving one a day makes a `PlannerTask` that stands in for it. The `ReminderLink` between the two stays in this device's settings, because the identifier means nothing on another one, and it decides which of the two follows the other.
 - `-resetData` is a launch argument that deletes all data and settings. It exists only in debug builds, for the UI tests.
 
 ## Plan
