@@ -16,6 +16,7 @@ struct GoalCalculator: View {
     @AppStorage(Setting.proteinGoal) private var proteinGoal = 150
     @AppStorage(Setting.carbsGoal) private var carbsGoal = 0
     @AppStorage(Setting.fatGoal) private var fatGoal = 0
+    @AppStorage(Setting.showsFood) private var showsFood = false
     private let usesPounds = Locale.current.measurementSystem == .us
     private let thisYear = DayKey(Date()).year
 
@@ -83,6 +84,7 @@ struct GoalCalculator: View {
                 Button("Use These Goals") {
                     Haptics.play(.success)
                     (calorieGoal, proteinGoal, carbsGoal, fatGoal) = (goals.calories, goals.protein, goals.carbs, goals.fat)
+                    showsFood = true
                     dismiss()
                 }
                 .buttonStyle(.brand)

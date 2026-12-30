@@ -16,7 +16,7 @@ struct PrivacyView: View {
             Section("What Displini stores") {
                 Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks. We take out of a photo where it was taken.")
                 Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password is in the keychain of your device.")
-                Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your age, sex, height and weight for the goal calculator. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
+                Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your age, sex, height and weight for the goal calculator and the calories you burn. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
                 Text("If you make backups of your device, for example with iCloud, your Displini data is part of them.")
             }
             Section("What leaves your device") {
@@ -62,7 +62,7 @@ struct PrivacyView: View {
             } header: {
                 Text("Who is responsible")
             } footer: {
-                Text("Last changed on 28 December 2026.")
+                Text("Last changed on 30 December 2026.")
             }
         }
         .formStyle(.grouped)
@@ -96,6 +96,10 @@ struct SourcesView: View {
                 source("NHS: calorie counting", "https://www.nhs.uk/better-health/lose-weight/calorie-counting/")
                 Text("Protein is 1.2 g for each kilo you weigh, or 1.6 g if you want to lose or gain weight. Research on people who exercise advises 1.4 to 2 g. Fat is 30% of the calories, and carbs are the rest.")
                 source("Sports nutrition society, 2017", "https://pubmed.ncbi.nlm.nih.gov/28642676/")
+            }
+            Section("Calories burned") {
+                Text("This is what your steps use on top of what your body uses at rest. It comes from the walking equation of the American College of Sports Medicine, which is about half a calorie for each kilo and each kilometer on flat ground. A step is counted as 41% of your height, a rule of thumb. Your own number can be a good deal higher or lower.")
+                source("The walking equation, in a 2020 study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC7356312/")
             }
             Section("Foods") {
                 Text("The foods in the list come from the nutrient database of the US Department of Agriculture. The portions are our own round numbers.")
