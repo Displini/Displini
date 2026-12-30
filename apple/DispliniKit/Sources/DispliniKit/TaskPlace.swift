@@ -60,3 +60,15 @@ public extension SavedTask {
         }
     }
 }
+
+public extension JournalEntry {
+    var place: TaskPlace? {
+        get { TaskPlace(name: placeName, address: placeAddress, latitude: placeLatitude, longitude: placeLongitude) }
+        set {
+            placeName = newValue?.name ?? ""
+            placeAddress = newValue?.address ?? ""
+            placeLatitude = newValue?.latitude
+            placeLongitude = newValue?.longitude
+        }
+    }
+}

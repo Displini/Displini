@@ -590,18 +590,6 @@ struct TaskEditor: View {
         original.photos = draft.photos
     }
 
-    private func savePhotos(of task: PlannerTask) {
-        let stored = context.photos(of: task.id)
-        for photo in stored where !draft.photos.contains(where: { $0.id == photo.id }) { context.delete(photo) }
-        for (index, photo) in draft.photos.enumerated() {
-            if let old = stored.first(where: { $0.id == photo.id }) {
-                if old.position != index { old.position = index }
-            } else {
-                context.insert(TaskPhoto(id: photo.id, taskID: task.id, position: index, data: photo.data))
-            }
-        }
-    }
-
     private var lastDay: Binding<Date> {
         Binding(get: { max(draft.endDate, draft.date) }, set: { draft.endDate = $0 })
     }
@@ -684,7 +672,7 @@ struct TaskEditor: View {
             UserDefaults.standard.set(true, forKey: Setting.showsTasksInCalendar)
             eventCalendar.wrappedValue.remember()
         }
-        savePhotos(of: task)
+        context.savePhotos(draft.photos, of: task.id)
         Haptics.play(.success)
         context.saveNow()
         dismiss()

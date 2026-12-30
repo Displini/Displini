@@ -330,7 +330,7 @@ private struct GoalTile: View {
                     title: Text(feature.title),
                     detail: Text("\(value) \(unit)")
                 )
-                .contentTransition(.numericText())
+                .rolls(value)
             }
             .contentShape(.rect)
         }

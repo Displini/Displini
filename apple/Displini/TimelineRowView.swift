@@ -178,6 +178,7 @@ struct TimelineRowView<Content: View>: View {
             if let currentMinute, let nowTop {
                 label(currentMinute)
                     .fontWeight(.semibold)
+                    .rolls(currentMinute)
                     .frame(height: 18)
                     .offset(y: nowTop)
                     .accessibilityLabel("Now \(TimeText.clock(currentMinute))")

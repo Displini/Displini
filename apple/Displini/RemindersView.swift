@@ -335,6 +335,8 @@ struct RemindersView: View {
             Button("Delete", systemImage: "trash", role: .destructive) { context.remove(task) }
                 // Otherwise it takes over the accent color.
                 .tint(.red)
+            Button("Edit", systemImage: "pencil") { editor = .edit(task, day: day) }
+                .tint(Color.brandDark)
         }
     }
 

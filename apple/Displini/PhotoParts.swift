@@ -1,4 +1,5 @@
 import DispliniKit
+import SwiftData
 import SwiftUI
 
 /// A photo to show: one that is stored, or one that was just picked and is stored on Save.
@@ -53,5 +54,21 @@ enum Thumbnails {
         let entry = await Task.detached { PhotoFile.thumbnail(data, longestSide: longestSide).map(Entry.init) }.value
         if let entry { cache.setObject(entry, forKey: key) }
         return entry?.image
+    }
+}
+
+extension ModelContext {
+    /// Stores the photos of a task or journal entry, and deletes the ones that were taken off it.
+    @MainActor
+    func savePhotos(_ drafts: [PhotoDraft], of id: UUID) {
+        let stored = photos(of: id)
+        for photo in stored where !drafts.contains(where: { $0.id == photo.id }) { delete(photo) }
+        for (index, photo) in drafts.enumerated() {
+            if let old = stored.first(where: { $0.id == photo.id }) {
+                if old.position != index { old.position = index }
+            } else {
+                insert(TaskPhoto(id: photo.id, taskID: id, position: index, data: photo.data))
+            }
+        }
     }
 }

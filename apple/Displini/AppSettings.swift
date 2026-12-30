@@ -86,6 +86,8 @@ enum Setting {
     static let showsSteps = "showsSteps"
     static let stepGoal = "stepGoal"
 
+    /// The language someone talks in for the journal. Empty for the one of the device.
+    static let speechLanguage = "speechLanguage"
     /// Whether the journal shows a question of the day. New entries are always empty.
     static let journalAsks = "journalAsks"
     static let journalReminds = "journalReminds"
@@ -164,6 +166,7 @@ enum Setting {
             showsSteps: false,
             stepGoal: 10_000,
             journalAsks: false,
+            speechLanguage: "",
             journalReminds: false,
             journalTimes: "1200",
             journalDays: "0,1,2,3,4,5,6",
