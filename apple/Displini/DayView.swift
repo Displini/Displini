@@ -27,6 +27,7 @@ struct DayView: View {
     @State private var opened = 1.0
     @State private var allDayHeight = 0.0
     @State private var hidesAllDay = false
+    @State private var isMovingToNow = false
     private let day: DayKey
 
     init(day: DayKey, editor: Binding<EditorRequest?>) {
@@ -208,6 +209,7 @@ struct DayView: View {
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
+            .scrollDisabled(isMovingToNow)
             .onScrollPhaseChange { _, phase in
                 if phase == .idle { selection.isScrolling = false } else if selection.day == day { selection.isScrolling = true }
             }
@@ -246,7 +248,13 @@ struct DayView: View {
         try? await Task.sleep(for: .milliseconds(250))
         withAnimation(.smooth(duration: 1.4)) { opened = 1 }
         try? await Task.sleep(for: .milliseconds(350))
+        // Someone who scrolls already goes where they want.
+        guard scrollsToNow, !selection.isScrolling else { return }
+        // A finger that comes down halfway would make the page jump back to where it started.
+        isMovingToNow = true
         withAnimation(.smooth(duration: 1)) { scrollToNow(scroll, rows: rows) }
+        try? await Task.sleep(for: .seconds(1))
+        isMovingToNow = false
     }
 
     private func scrollToNow(_ scroll: ScrollViewProxy, rows: [TimelineRow]) {
