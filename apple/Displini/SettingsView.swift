@@ -121,8 +121,9 @@ struct SettingsView: View {
             } footer: {
                 Text("What you already have stays.")
             }
-            Section("Privacy and sources") {
+            Section("Privacy, terms and sources") {
                 NavigationLink("Privacy") { PrivacyView() }
+                NavigationLink("Terms of Use") { TermsView() }
                 NavigationLink("Where the numbers come from") { SourcesView() }
             }
             Section {
