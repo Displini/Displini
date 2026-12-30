@@ -759,10 +759,21 @@ final class PlannerUITests: XCTestCase {
 
     func testTheDayOpensAtTheCurrentTime() {
         let app = launchEmpty(arguments: ["-opensAtNow"])
+        // On an empty day it is in sight anyway.
+        openFeature("work", in: app)
+        app.buttons["Add Work Hours"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["blockName"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Save"].firstMatch.tap()
+        closeFeature(in: app)
+        for title in ["One", "Two", "Three", "Four"] { addTask(title, in: app) }
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
         let now = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Now '")).firstMatch
         XCTAssertTrue(now.waitForExistence(timeout: 5))
         waitUntilStill(now)
-        XCTAssertTrue(app.frame.contains(now.frame), "The current time is out of sight")
+        XCTAssertLessThan(now.frame.maxY, app.buttons["addButton"].firstMatch.frame.minY, "The current time is out of sight")
+        XCTAssertGreaterThan(now.frame.minY, 0)
         capture("63-opened-at-now")
     }
     #endif

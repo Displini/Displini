@@ -52,6 +52,18 @@ private struct DayProgress {
     var fraction: Double { total == 0 ? 0 : Double(done) / Double(total) }
 }
 
+/// Stops with a day in the middle, and at most a week further than where the finger came down.
+private struct FewDays: ScrollTargetBehavior {
+    let dayWidth: Double
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        guard dayWidth > 0 else { return }
+        let start = context.originalTarget.rect.minX
+        let limited = min(max(target.rect.minX, start - 7 * dayWidth), start + 7 * dayWidth)
+        target.rect.origin.x = (limited / dayWidth).rounded() * dayWidth
+    }
+}
+
 /// The days themselves. Separate from the strip, so that turning it doesn't go through all tasks again.
 private struct DayWheel: View {
     @Binding var selection: DayKey
@@ -109,7 +121,7 @@ private struct DayWheel: View {
             .frame(width: dayWidth * Double(2 * Self.reach + 1), alignment: .leading)
         }
         // One flick passes a few days at most, and always stops with a day in the middle.
-        .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByFew))
+        .scrollTargetBehavior(FewDays(dayWidth: dayWidth))
         .scrollIndicators(.hidden)
         .scrollPosition($position)
         .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in

@@ -21,10 +21,11 @@ struct LineOpening {
     var total = 0.0
 }
 
-/// The filled part of the line in one row. All rows follow the same movement, so together they are one line.
-private struct FilledLine: View, Animatable {
+/// The colored part of the line in one row. All rows follow the same movement, so together they are one line.
+private struct GrowingLine<Line: View>: View, Animatable {
     let height: Double
     var opening: LineOpening
+    @ViewBuilder let line: Line
 
     nonisolated var animatableData: Double {
         get { opening.progress }
@@ -36,7 +37,7 @@ private struct FilledLine: View, Animatable {
         return min(1, max(0, (opening.progress * opening.total - opening.above) / opening.own))
     }
 
-    var body: some View { Color.brand.frame(height: height * part) }
+    var body: some View { line.frame(height: height * part, alignment: .top).clipped() }
 }
 
 /// One stretch of the day: the time on the left, the bar, and what is planned on the right.
@@ -107,16 +108,16 @@ struct TimelineRowView<Content: View>: View {
                 let endX = timeWidth + 8 + barWidth / 2 - endDotSize / 2
                 if isFirst { endDot(isReached: fill > 0).offset(x: endX) }
                 if isLast { endDot(isReached: fill >= 1).offset(x: endX, y: height - endDotSize) }
-                ForEach(marks) { mark in
-                    dot(for: mark).offset(
-                        x: timeWidth + 8 + barWidth / 2 - markSize / 2,
-                        y: min(max(height * mark.position - markSize / 2, 0), height - markSize)
-                    )
-                }
                 if currentMinute != nil {
                     nowDot.opacity(opening.progress).offset(
                         x: timeWidth + 8 + barWidth / 2 - nowDotSize / 2,
                         y: min(max(height * progress - nowDotSize / 2, 0), height - nowDotSize)
+                    )
+                }
+                // On top of the current time, which also stands to the left of the line.
+                ForEach(marks) { mark in
+                    dot(for: mark).offset(
+                        x: timeWidth + 8 + barWidth / 2 - markSize / 2, y: top(of: mark, height: height)
                     )
                 }
                 times(height: height).frame(width: timeWidth, alignment: .trailing)
@@ -137,7 +138,13 @@ struct TimelineRowView<Content: View>: View {
             .accessibilityHidden(true)
     }
 
-    private let markSize = 24.0
+    private let markSize = 22.0
+
+    /// Below the time that something starts. Next to it, the mark would seem to be at that time.
+    private func top(of mark: TimelineMark, height: Double) -> Double {
+        let label = CardLayout.titleTop + titleLine / 2 + 9
+        return max(min(max(height * mark.position - markSize / 2, label + 4), height - markSize), 0)
+    }
 
     private func dot(for mark: TimelineMark) -> some View {
         Text(mark.emoji)
@@ -164,8 +171,8 @@ struct TimelineRowView<Content: View>: View {
         ZStack(alignment: .top) {
             Color("Track")
             // Stays below the fill, which slides over it when the task is done after all.
-            if isMissable { Stripes().fill(Color.brand) }
-            FilledLine(height: height * fill, opening: opening)
+            if isMissable { GrowingLine(height: height, opening: opening) { Stripes().fill(Color.brand) } }
+            GrowingLine(height: height * fill, opening: opening) { Color.brand }
                 // What is going on is full up to now already, so it fills again when it is ticked off.
                 .keyframeAnimator(initialValue: 1.0, trigger: sweeps) { line, part in
                     line.scaleEffect(y: part, anchor: .top)

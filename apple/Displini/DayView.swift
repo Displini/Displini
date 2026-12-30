@@ -12,6 +12,7 @@ struct DayView: View {
     @AppStorage(Setting.scrollsToNow) private var scrollsToNow = true
     @AppStorage(Setting.encourages) private var encourages = false
     @Environment(DaySelection.self) private var selection
+    @Environment(\.isCoveredByLogo) private var isCovered
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Trackers() private var trackers
     @Query private var candidates: [PlannerTask]
@@ -93,7 +94,7 @@ struct DayView: View {
         .onChange(of: DoneCount(day: day, count: done)) { old, new in
             guard old.day == new.day, new.count > old.count else { return }
             if encourages {
-                let words = DailyText.encouragement(after: encouragement)
+                let words = DailyText.encouragement(after: encouragement, on: day)
                 encouragement = words
                 AccessibilityNotification.Announcement(words).post()
             }
@@ -150,7 +151,6 @@ struct DayView: View {
         return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Color.clear.frame(height: 0).id(Self.top)
                     AllDayGrid(
                         day: day, tasks: allDayTasks, events: allDayEvents, items: allDayItems, editor: $editor
                     )
@@ -175,7 +175,9 @@ struct DayView: View {
                                 ? row.content == .freeTime && rows[index - 1].end < row.start
                                 : rows[index - 1].content != .wake || rows[index - 1].start != row.start),
                             // The next row shows the same time, or an earlier one when the two overlap.
-                            showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
+                            // A moment, such as taking medication, has none.
+                            showsEnd: (index == rows.count - 1 || rows[index + 1].isGap)
+                                && itemsByID[row.id]?.isMark != true,
                             isMissable: isOver(row, now: now) && isDone(row.id) != nil,
                             marks: marks(in: groups[index], itemsByID: itemsByID),
                             opening: openings[index]
@@ -186,7 +188,12 @@ struct DayView: View {
                                     now: now
                                 )
                                 ForEach(groups[index].marks) { mark in
-                                    if let item = itemsByID[mark.id] { TrackerMark(item: item, day: day) }
+                                    if let item = itemsByID[mark.id] {
+                                        TrackerMark(item: item, day: day)
+                                            // Clear of the card around what is going on now.
+                                            .padding(.horizontal, groups[index].isShared ? 0 : 12)
+                                            .padding(.bottom, groups[index].isShared ? 0 : 12)
+                                    }
                                 }
                             }
                         } onEditSleep: {
@@ -196,6 +203,7 @@ struct DayView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 20)
+                .id(Self.top)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
@@ -218,8 +226,8 @@ struct DayView: View {
             .onAppear {
                 if day == selection.today, !selection.willFill { scrollToNow(scroll, rows: rows) }
             }
-            .task(id: selection.openings) {
-                guard day == selection.today, selection.day == day, selection.willFill else { return }
+            .task(id: Opening(number: selection.openings, isSeen: selection.day == day && !isCovered)) {
+                guard day == selection.today, selection.day == day, selection.willFill, !isCovered else { return }
                 selection.startFilling()
                 if reduceMotion { scrollToNow(scroll, rows: rows) } else { await open(scroll, rows: rows) }
             }
@@ -238,14 +246,20 @@ struct DayView: View {
 
     private func scrollToNow(_ scroll: ScrollViewProxy, rows: [TimelineRow]) {
         guard scrollsToNow, let minute = moment(at: Date()).minute else { return }
-        scroll.scrollTo(rows.first { $0.end > minute }?.id, anchor: .center)
+        // An optional id is another id, and scrolls to nothing.
+        guard let row = rows.first(where: { $0.end > minute }) ?? rows.last else { return }
+        scroll.scrollTo(row.id, anchor: .center)
     }
 
     private static let top = "top"
 
+    /// The line stays empty until the day can be seen.
+    private var waitsToFill: Bool { day == selection.today && selection.willFill && !reduceMotion }
+
     /// Splits the movement of the line over the rows, by how high each of them is at least.
     private func openings(of rows: [TimelineRow], line: TimelineLine) -> [LineOpening] {
-        guard opened < 1 || line.isMoving else { return rows.map { _ in LineOpening() } }
+        let progress = waitsToFill ? 0 : opened
+        guard progress < 1 || line.isMoving else { return rows.map { _ in LineOpening() } }
         let lengths = rows.enumerated().map { index, row in
             let minutes = row.end - row.start
             let height = switch row.content {
@@ -259,7 +273,7 @@ struct DayView: View {
         var above = 0.0
         return lengths.map { own in
             defer { above += own }
-            return LineOpening(progress: opened, above: above, own: own, total: total)
+            return LineOpening(progress: progress, above: above, own: own, total: total)
         }
     }
 
@@ -398,6 +412,12 @@ private struct KindWords: View {
         .accessibilityHint("Closes this")
         .accessibilityIdentifier("kindWords")
     }
+}
+
+/// Starts the opening movement again each time today's page can be seen.
+private struct Opening: Equatable {
+    let number: Int
+    let isSeen: Bool
 }
 
 /// Tells finishing something apart from opening another day.

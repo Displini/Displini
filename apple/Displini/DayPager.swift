@@ -11,6 +11,7 @@ struct DayPager<Page: View>: View {
     @State private var build: Build
     /// The day on screen. It is the picked one, except for a moment after another one is picked.
     @State private var shown: DayKey
+    @State private var isHidden = false
 
     private struct Build: Hashable {
         let anchor: DayKey
@@ -25,22 +26,35 @@ struct DayPager<Page: View>: View {
     }
 
     var body: some View {
-        // The stack keeps the old pages from pushing the new ones aside.
-        ZStack {
-            DayPages(anchor: build.anchor, shown: $shown, page: page)
-                .id(build)
-                .transition(.asymmetric(insertion: .opacity, removal: .identity))
-        }
-        .animation(.move, value: build)
-        .onChange(of: shown) { if selection != shown { selection = shown } }
-        .onChange(of: selection) {
-            guard selection != shown else { return }
-            // Only a neighbor slides in. A day further away fades in.
-            let isNeighbor = abs(selection.ordinal - shown.ordinal) == 1
-            if !isNeighbor || abs(selection.ordinal - build.anchor.ordinal) > DayPages<Page>.reach {
-                build = Build(anchor: selection, number: build.number + 1)
+        DayPages(anchor: build.anchor, shown: $shown, page: page)
+            .id(build)
+            .opacity(isHidden ? 0 : 1)
+            .onChange(of: shown) { if selection != shown { selection = shown } }
+            .onChange(of: selection) {
+                guard selection != shown else { return }
+                // Only a neighbor slides in. A day further away fades in.
+                let isNeighbor = abs(selection.ordinal - shown.ordinal) == 1
+                if isNeighbor, abs(selection.ordinal - build.anchor.ordinal) <= DayPages<Page>.reach {
+                    shown = selection
+                } else {
+                    jumpToSelection()
+                }
             }
+    }
+
+    /// Builds the pages again around the picked day. Nothing may slide, or the old and the new day are seen together.
+    private func jumpToSelection() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            isHidden = true
+            build = Build(anchor: selection, number: build.number + 1)
             shown = selection
+        }
+        Task {
+            // The new day has to be drawn once before it can fade in.
+            try? await Task.sleep(for: .milliseconds(30))
+            withAnimation(.move) { isHidden = false }
         }
     }
 }
