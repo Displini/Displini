@@ -7,6 +7,30 @@ extension EnvironmentValues {
     @Entry var isCompactCard = false
 }
 
+/// Where the check mark stands on a card.
+struct MarkBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+extension View {
+    /// A tap anywhere on a card ticks it off. Once it is done, only a tap on its check mark takes that back, because a
+    /// light touch while scrolling would do it unnoticed. It matters most for medication.
+    func untickedByMark(isDone: Bool, title: String, action: @escaping () -> Void) -> some View {
+        overlayPreferenceValue(MarkBounds.self) { anchor in
+            GeometryReader { space in
+                if isDone, let anchor {
+                    let bounds = space[anchor]
+                    Button(action: action) { Color.clear.frame(width: 40, height: 44).contentShape(.rect) }
+                        .buttonStyle(.plain)
+                        .position(x: bounds.midX, y: bounds.midY)
+                        .accessibilityLabel("Mark \(title) as not done")
+                }
+            }
+        }
+    }
+}
+
 /// The icon, the texts and the check mark of a card.
 struct CardLine<Badge: View, Details: View>: View {
     @Environment(\.isCompactCard) private var isCompact
@@ -40,7 +64,10 @@ struct CardLine<Badge: View, Details: View>: View {
 
     @ViewBuilder
     private var mark: some View {
-        if let isDone { CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge) }
+        if let isDone {
+            CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
+                .anchorPreference(key: MarkBounds.self, value: .bounds) { $0 }
+        }
     }
 }
 

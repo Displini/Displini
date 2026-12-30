@@ -44,6 +44,7 @@ struct TaskCard: View {
             if !task.checklist.isEmpty { checklist }
             TaskExtras(task: task)
         }
+        .untickedByMark(isDone: isDone, title: task.title, action: toggle)
         .overlayPreferenceValue(PlaceBounds.self) { anchor in
             GeometryReader { space in
                 if let anchor, let place = task.place { PlaceButton(place: place, bounds: space[anchor]) }
@@ -88,7 +89,8 @@ struct TaskCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressCard)
-        .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
+        .allowsHitTesting(!isDone)
+        .accessibilityLabel(isDone ? "\(task.title), done" : "Mark \(task.title) as done")
         .accessibilityValue(time)
         .modifier(SpokenDetails(facts: facts, notes: task.notes))
         .accessibilityAction(named: "Move earlier") { step(later: false) }
