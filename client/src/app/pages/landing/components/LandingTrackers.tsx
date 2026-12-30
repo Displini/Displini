@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { TRACKERS } from "../constants";
 
 /** The trackers, as a plain list. */
@@ -12,9 +13,19 @@ export function LandingTrackers() {
           </p>
         </div>
         <ul className="grid sm:grid-cols-2 sm:gap-x-8 lg:col-span-8">
-          {TRACKERS.map(({ title, description, icon: Icon }) => (
-            <li key={title} className="flex gap-4 border-t border-gray-200 py-4 dark:border-gray-700">
-              <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          {TRACKERS.map(({ title, description, icon: Icon, color }) => (
+            <li
+              key={title}
+              style={{ "--tracker": color } as CSSProperties}
+              className="group flex gap-4 border-t border-gray-200 py-4 dark:border-gray-700"
+            >
+              {/* A touch screen has no hover, so there the color always shows. */}
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 transition-colors group-hover:border-[var(--tracker)] group-hover:text-[var(--tracker)] motion-reduce:transition-none dark:border-gray-700 [@media(hover:none)]:text-[var(--tracker)]"
+              >
+                <Icon className="h-5 w-5" />
+              </span>
               <div>
                 <h3 className="font-semibold">{title}</h3>
                 <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">{description}</p>

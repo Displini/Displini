@@ -6,6 +6,7 @@ import {
   LandingFeatures,
   LandingFooter,
   LandingHero,
+  LandingPrivacy,
   LandingTrackers,
 } from "./components";
 
@@ -23,8 +24,9 @@ export default function Landing() {
         <LandingHero />
         <LandingFeatures />
         <LandingTrackers />
-        <LandingAvailability />
+        <LandingPrivacy />
         <LandingFAQ />
+        <LandingAvailability />
       </main>
       <LandingFooter />
     </div>

@@ -86,6 +86,8 @@ export const colors = {
     journal: '#C69C6D',      // Brown - Journal
     medication: '#00CC7A',  // Darker green, distinct from office   // Green - Medication (same as office/calendar)
     school: '#FFD400',       // Yellow - School
+    food: '#F59E0B',         // Amber - Food
+    steps: '#8B5CF6',        // Violet - Steps
   },
 
   // Gradient Combinations

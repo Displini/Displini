@@ -14,7 +14,7 @@ const FAQS = [
   {
     question: "Where is my data stored?",
     answer:
-      "The web planner keeps your tasks in your own browser. They don't move to your other devices, and clearing your browser data deletes them. We only use Google Analytics on this site if you accept it.",
+      "The web planner keeps your tasks in your own browser. They don't move to your other devices, and clearing your browser data deletes them. The iPhone app keeps them on your phone.",
   },
   {
     question: "How do I ask a question or suggest something?",
