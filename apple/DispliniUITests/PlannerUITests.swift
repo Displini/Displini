@@ -723,12 +723,12 @@ final class PlannerUITests: XCTestCase {
         let quote = app.buttons["quote"].firstMatch
         XCTAssertTrue(quote.exists)
         waitUntilStill(run)
-        app.swipeLeft()
+        swipeDay(to: 0.5, from: 0.9, in: app)
         XCTAssertTrue(run.waitForNonExistence(timeout: 5), "The swipe stayed on today")
         XCTAssertFalse(quote.exists)
         XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected, "The swipe opened another tab")
         capture("17-next-day")
-        app.swipeRight()
+        swipeDay(to: 0.9, from: 0.5, in: app)
         XCTAssertTrue(run.waitForExistence(timeout: 5), "The swipe did not go back to today")
         XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected)
         // A day further away.
@@ -737,6 +737,13 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(run.waitForNonExistence(timeout: 5))
         app.buttons["To Do"].firstMatch.tap()
         XCTAssertTrue(run.waitForExistence(timeout: 5))
+    }
+
+    /// On an iPad, the month takes the left part of the screen. A swipe there turns the month instead.
+    private func swipeDay(to end: Double, from start: Double, in app: XCUIApplication) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
     }
 
     func testKindWordsFollowATickWhenTurnedOn() {

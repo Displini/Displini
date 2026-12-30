@@ -167,6 +167,7 @@ struct TrackerMark: View {
                         .strikethrough(isDone)
                         .foregroundStyle(isDone ? Color.muted : .primary)
                         .lineLimit(size.isAccessibilitySize ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let start = item.start {
                         Text(TimeText.clock(start)).monospacedDigit().foregroundStyle(Color.muted).layoutPriority(1)
                     }
