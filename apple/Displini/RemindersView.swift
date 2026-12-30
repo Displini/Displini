@@ -330,6 +330,8 @@ struct RemindersView: View {
         }
         .swipeActions(edge: .trailing) {
             Button("Delete", systemImage: "trash", role: .destructive) { context.remove(task) }
+                // Otherwise it takes over the accent color.
+                .tint(.red)
         }
     }
 
