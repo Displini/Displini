@@ -208,7 +208,7 @@ private struct SleepScheduleFields: View {
     ) -> some View {
         Section {
             Picker(selection: minutes) {
-                Text(activities.isEmpty ? "Off" : "Only activities").tag(0)
+                Text(activities.wrappedValue.isEmpty ? "Off" : "Only activities").tag(0)
                 ForEach([10, 15, 20, 30, 45, 60, 90], id: \.self) { Text(TimeText.duration($0)).tag($0) }
             } label: {
                 FieldLabel(title, symbol: symbol)
