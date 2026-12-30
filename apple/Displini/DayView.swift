@@ -209,7 +209,7 @@ struct DayView: View {
                 .frame(maxWidth: .infinity)
             }
             .onScrollPhaseChange { _, phase in
-                if selection.day == day { selection.isScrolling = phase != .idle }
+                if phase == .idle { selection.isScrolling = false } else if selection.day == day { selection.isScrolling = true }
             }
             .onDisappear { if selection.day == day { selection.isScrolling = false } }
             // The all-day things shrink to small icons that stay in view. Zero means that there are none.
