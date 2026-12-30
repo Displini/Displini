@@ -1101,8 +1101,8 @@ final class PlannerUITests: XCTestCase {
     private func openFeature(_ name: String, in app: XCUIApplication) {
         app.buttons["featuresButton"].firstMatch.tap()
         let link = app.descendants(matching: .any)["feature-\(name)"].firstMatch
-        // Links below the edge of the menu don't exist until it scrolls.
-        _ = link.waitForExistence(timeout: 2)
+        // While the menu slides in, a link below its edge can count as tappable, and then the tap misses.
+        waitUntilStill(app.descendants(matching: .any)["feature-work"].firstMatch)
         if name == "work" { capture("9-features") }
         scroll(to: link, in: app)
         tapWhenStill(link)

@@ -40,6 +40,11 @@ struct TrackerItem: Identifiable {
         }
     }
 
+    /// The work day or class a break is in.
+    var parentID: String? {
+        if case .pause(let block, _) = source { "block-\(block.id)" } else { nil }
+    }
+
     private var isRoutine: Bool {
         switch source {
         case .routine, .activity: true

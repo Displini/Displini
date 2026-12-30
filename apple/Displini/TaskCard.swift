@@ -203,5 +203,7 @@ struct EventCard: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .contentShape(.rect)
+            .canLeaveToDo(event)
     }
 }

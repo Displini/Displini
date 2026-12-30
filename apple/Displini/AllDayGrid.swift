@@ -200,6 +200,7 @@ private struct EventTile: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(event.title)
         .accessibilityValue(event.calendarName)
+        .canLeaveToDo(event)
     }
 }
 

@@ -7,6 +7,8 @@ struct CalendarsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.openURL) private var openURL
     @Environment(CalendarStore.self) private var store
+    /// So the list has the events of the day that was on screen.
+    @Environment(DaySelection.self) private var selection: DaySelection?
     @Query(sort: \TaskCalendar.createdAt) private var calendars: [TaskCalendar]
     @State private var edited: TaskCalendar?
 
@@ -68,7 +70,7 @@ struct CalendarsView: View {
             switch store.access {
             case .granted:
                 Label("Connected", systemImage: "checkmark")
-                NavigationLink("Choose what shows on To Do") { ToDoEventsView(day: DayKey(Date())) }
+                NavigationLink("Choose what shows on To Do") { ToDoEventsView(day: selection?.day ?? DayKey(Date())) }
             case .notAsked:
                 Button("Connect Calendars", systemImage: "link") { store.connect() }.tint(.primary)
             case .refused:
