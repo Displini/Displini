@@ -30,15 +30,13 @@
     <meta name="twitter:image:alt" content="Displini - Productivity and Health Tracking App" />
     
     
-    <!-- Preload LCP Image (Hero Video Poster) -->
-    <link rel="preload" href="/images/OG_Image.png" as="image" fetchpriority="high" />
+    <!-- Preload the homepage photo -->
+    <link rel="preload" href="/images/hero-walk-portrait.webp" as="image" type="image/webp" media="(max-aspect-ratio: 3/4)" fetchpriority="high" />
+    <link rel="preload" href="/images/hero-walk.webp" as="image" type="image/webp" media="not all and (max-aspect-ratio: 3/4)" fetchpriority="high" />
     
     <!-- Preload Critical Fonts -->
     <link rel="preload" href="/fonts/Satoshi-Variable.woff2" as="font" crossorigin />
     <link rel="preload" href="/fonts/Manrope-VariableFont_wght.ttf" as="font" crossorigin />
-    
-    <!-- Preload Critical Logo -->
-    <link rel="preload" href="/logos/Displini_text_black.svg" as="image" />
     
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
