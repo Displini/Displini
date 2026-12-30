@@ -23,6 +23,8 @@ enum Setting {
     /// Whether ticking something off shows a few kind words.
     static let encourages = "encourages"
     static let remindersOldestFirst = "remindersOldestFirst"
+    /// Whether Reminders also has the tasks from To Do that weren't done on their day.
+    static let remindersShowMissed = "remindersShowMissed"
     static let showsQuote = "showsQuote"
     static let showsAffirmation = "showsAffirmation"
     /// `DayKey.ordinal` of the day it was removed for, or 0.
@@ -82,6 +84,8 @@ enum Setting {
     static let showsSteps = "showsSteps"
     static let stepGoal = "stepGoal"
 
+    /// Whether the journal shows a question of the day. New entries are always empty.
+    static let journalAsks = "journalAsks"
     static let journalReminds = "journalReminds"
     static let journalTimes = "journalTimes"
     static let journalDays = "journalDays"
@@ -117,6 +121,7 @@ enum Setting {
             scrollsToNow: true,
             encourages: false,
             remindersOldestFirst: false,
+            remindersShowMissed: false,
             showsQuote: true,
             showsAffirmation: true,
             quoteRemovedOn: 0,
@@ -155,6 +160,7 @@ enum Setting {
             hidesMedicationInAlerts: false,
             showsSteps: false,
             stepGoal: 10_000,
+            journalAsks: false,
             journalReminds: false,
             journalTimes: "1200",
             journalDays: "0,1,2,3,4,5,6",
@@ -197,7 +203,7 @@ enum Setting {
     static func resetLook() {
         reset([
             appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
-            scrollsToNow, encourages, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
+            scrollsToNow, encourages, remindersShowMissed, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
             showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, SleepTimes.isOnKey,
             quoteRemovedOn, affirmationRemovedOn,
         ])

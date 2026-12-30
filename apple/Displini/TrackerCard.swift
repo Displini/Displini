@@ -27,6 +27,7 @@ struct TrackerRow: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.isCompactCard) private var isCompact
     @Environment(\.isSideBySide) private var isSideBySide
+    @Environment(\.cardPiece) private var piece
 
     private static let compactButton = 32.0
 
@@ -75,7 +76,7 @@ struct TrackerRow: View {
                 .frame(height: CardLayout.badge)
                 .accessibilityLabel(Text("Open \(Text(item.feature.title))"))
             }
-            if let owner = item.checklistOwner, !item.checklist.isEmpty {
+            if piece?.isFirst != false, let owner = item.checklistOwner, !item.checklist.isEmpty {
                 ChecklistView(
                     items: item.checklist,
                     isChecked: { owner.isChecked($0, on: day) },
@@ -86,7 +87,7 @@ struct TrackerRow: View {
                 )
                 .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
-            if item.hasNote {
+            if piece?.isFirst != false, item.hasNote {
                 WindDownNote(day: day, minute: item.start ?? 0)
                     .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
@@ -105,6 +106,7 @@ struct TrackerRow: View {
     }
 
     private var time: String {
+        if let piece { return piece.text }
         guard let time = item.timelineItem else { return "" }
         return item.duration > 5
             ? "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))" : TimeText.clock(time.start)
@@ -136,67 +138,6 @@ struct TrackerRow: View {
             }
         }
         .multilineTextAlignment(.leading)
-    }
-
-    private func toggle() {
-        Haptics.play(isDone ? .selection : .success)
-        withAnimation(.feedback) { item.setDone(!isDone, on: day) }
-        context.saveNow()
-    }
-}
-
-/// Something short during other things, such as medication at work. It is one line instead of a card.
-struct TrackerMark: View {
-    @Environment(\.dynamicTypeSize) private var size
-    @Environment(\.modelContext) private var context
-    let item: TrackerItem
-    let day: DayKey
-    @State private var opensFeature = false
-
-    private var isDone: Bool { item.isDone(on: day) }
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack(spacing: 8) {
-                // Without it, a name in large text has room for its words.
-                if !size.isAccessibilitySize { Text(item.emoji).accessibilityHidden(true) }
-                let line = size.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
-                line {
-                    Text(item.title)
-                        .fontWeight(.medium)
-                        .strikethrough(isDone)
-                        .foregroundStyle(isDone ? Color.muted : .primary)
-                        .lineLimit(size.isAccessibilitySize ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let start = item.start {
-                        Text(TimeText.clock(start)).monospacedDigit().foregroundStyle(Color.muted).layoutPriority(1)
-                    }
-                }
-                .padding(.vertical, size.isAccessibilitySize ? 8 : 0)
-                Spacer(minLength: 0)
-                CheckMark(isDone: isDone).anchorPreference(key: MarkBounds.self, value: .bounds) { $0 }
-            }
-            .font(.subheadline)
-            .multilineTextAlignment(.leading)
-            .padding(.leading, 12)
-            .padding(.trailing, 8)
-            .frame(minHeight: 44)
-            .cardBackground()
-            .contentShape(.rect)
-        }
-        .buttonStyle(.pressCard)
-        .allowsHitTesting(!isDone)
-        .accessibilityLabel(isDone ? Text("\(item.title), done") : Text("Mark \(item.title) as done"))
-        .accessibilityValue([item.start.map(TimeText.clock) ?? "", item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
-        .untickedByMark(isDone: isDone, title: item.title, action: toggle)
-        .contentShape(.rect)
-        .contextMenu {
-            Button { opensFeature = true } label: {
-                Label { Text("Open \(Text(item.feature.title))") } icon: { Image(systemName: "chevron.right") }
-            }
-        }
-        .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
     }
 
     private func toggle() {

@@ -75,6 +75,7 @@ private struct DayPages<Page: View>: View {
     /// The days that were on screen, so that one that slides away doesn't go blank.
     @State private var seen: Set<Int> = [0]
     @Environment(\.buildsAhead) private var buildsAhead
+    @Environment(DaySelection.self) private var selection
 
     private var isAhead: Bool { buildsAhead || hasMoved }
 
@@ -98,10 +99,21 @@ private struct DayPages<Page: View>: View {
         .scrollPosition($position)
         .onScrollPhaseChange { _, phase, context in
             isSwiping = phase == .interacting || phase == .decelerating
-            if isSwiping { hasMoved = true }
+            if isSwiping {
+                hasMoved = true
+            } else if selection.swipedTo != nil {
+                // The page can come to rest a moment before the day follows.
+                let number = number(in: context.geometry)
+                if phase == .idle, abs(number) <= Self.reach { shown = anchor.adding(days: number) }
+                selection.swipedTo = nil
+            }
             // Another day was picked while the pages still moved.
             if phase == .idle, number(in: context.geometry) != index { position.scrollTo(id: index) }
         }
+        .onScrollGeometryChange(for: Double.self) { place(in: $0) } action: { _, place in
+            if isSwiping { selection.swipedTo = Double(anchor.ordinal) + place }
+        }
+        .onDisappear { selection.swipedTo = nil }
         .onScrollGeometryChange(for: Int.self) { number(in: $0) } action: { _, number in
             // Only a swipe picks the day. Picking one scrolls here by itself.
             if isSwiping, abs(number) <= Self.reach { shown = anchor.adding(days: number) }
@@ -114,8 +126,11 @@ private struct DayPages<Page: View>: View {
         .onGeometryChange(for: Double.self) { $0.size.width } action: { _ in position.scrollTo(id: index) }
     }
 
-    private func number(in geometry: ScrollGeometry) -> Int {
-        Int((geometry.contentOffset.x / max(1, geometry.containerSize.width)).rounded()) - Self.reach
+    private func number(in geometry: ScrollGeometry) -> Int { Int(place(in: geometry).rounded()) }
+
+    /// The same with the part of a page that a swipe has moved.
+    private func place(in geometry: ScrollGeometry) -> Double {
+        geometry.contentOffset.x / max(1, geometry.containerSize.width) - Double(Self.reach)
     }
 }
 #endif
