@@ -19,22 +19,6 @@ enum AssistantWords {
         }
     }
 
-    static func planDay(isEmpty: Bool, isTomorrow: Bool, _ isDutch: Bool) -> String {
-        if isTomorrow, !isEmpty {
-            return isDutch
-                ? "Vandaag is er geen ruimte meer. Dit staat nog open en past morgen in je vrije tijd."
-                : "Today has no room left. This is still open and fits into your free time tomorrow."
-        }
-        if isEmpty {
-            return isDutch
-                ? "Je hebt geen open herinneringen of gemiste taken die nog passen. Vertel me wat je wilt doen, dan zoek ik er tijd voor."
-                : "You have no open reminders or missed tasks that still fit. Tell me what you want to do, and I'll find time for it."
-        }
-        return isDutch
-            ? "Dit staat nog open en past in je vrije tijd. Wil je nog iets anders doen? Typ het, dan zoek ik er tijd voor."
-            : "This is still open and fits into your free time. Want to do something else too? Type it, and I'll find time for it."
-    }
-
     static func explain(_ problem: ProposalMaker.Problem, _ isDutch: Bool) -> String {
         switch problem {
         case .notFound(let title):

@@ -26,6 +26,12 @@ struct AssistantView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         welcome
+                        ForEach(assistant.ideas) { idea in
+                            IdeaCard(idea: idea) {
+                                withAnimation(.move) { assistant.carryOut(idea, calendar: calendar, context: context) }
+                            }
+                            .disabled(assistant.isThinking)
+                        }
                         MailCard()
                         ForEach(assistant.messages) { message in
                             bubble(message)
@@ -57,6 +63,8 @@ struct AssistantView: View {
             .clearsBottomBar()
             .pageLook()
             .navigationTitle("AI Assistant")
+            // What was accepted no longer needs an idea.
+            .onChange(of: assistant.messages.map(\.accepted.count)) { assistant.refresh(calendar: calendar, context: context) }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -66,12 +74,19 @@ struct AssistantView: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("I can help you plan your day.", systemImage: "sparkles").font(.headline)
+            Label(headline, systemImage: "sparkles").font(.headline)
             Text(status).font(.subheadline).foregroundStyle(Color.muted)
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardBackground()
+    }
+
+    private var headline: LocalizedStringKey {
+        let today = assistant.today
+        guard today.left > 0 else { return "I can help you plan your day." }
+        let free = TimeText.duration(today.freeMinutes)
+        return today.freeMinutes < 15 ? "\(today.left) left today" : "\(today.left) left today, and \(free) free"
     }
 
     private func scrollToEnd(_ scroll: ScrollViewProxy) {

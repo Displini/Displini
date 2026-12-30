@@ -444,17 +444,22 @@ public struct ProposalMaker {
         }.map(\.element)
         let canWait = ordered.filter { !$0.isImportant }
         for entry in canWait.isEmpty ? Array(ordered.prefix(1)) : Array(canWait.prefix(limit)) {
-            guard let id = entry.taskID else { continue }
-            let soon = (1...3).map { day.adding(days: $0) }.map { (day: $0, minutes: minutes(on: $0)) }
-                .sorted { ($0.minutes, $0.day.ordinal) < ($1.minutes, $1.day.ordinal) }.map(\.day)
-            for target in soon + (4...6).map({ day.adding(days: $0) }) {
-                let start = entry.start.flatMap { start in
-                    freeStart(on: target, from: start, duration: entry.duration) ?? freeStart(on: target, from: 0, duration: entry.duration)
-                }
-                if entry.start != nil, start == nil { continue }
-                propose(.move(id, from: day), title: entry.title, emoji: entry.emoji, day: target, start: start, duration: entry.duration)
-                break
+            moveLater(entry, from: day)
+        }
+    }
+
+    /// To the quietest of the next three days that has room, or else a day soon after.
+    mutating func moveLater(_ entry: PlannerSnapshot.Entry, from day: DayKey) {
+        guard let id = entry.taskID else { return }
+        let soon = (1...3).map { day.adding(days: $0) }.map { (day: $0, minutes: minutes(on: $0)) }
+            .sorted { ($0.minutes, $0.day.ordinal) < ($1.minutes, $1.day.ordinal) }.map(\.day)
+        for target in soon + (4...6).map({ day.adding(days: $0) }) {
+            let start = entry.start.flatMap { start in
+                freeStart(on: target, from: start, duration: entry.duration) ?? freeStart(on: target, from: 0, duration: entry.duration)
             }
+            if entry.start != nil, start == nil { continue }
+            propose(.move(id, from: day), title: entry.title, emoji: entry.emoji, day: target, start: start, duration: entry.duration)
+            break
         }
     }
 
@@ -505,7 +510,7 @@ public struct ProposalMaker {
         load(day).freeTime(now: snapshot.now, adding: proposed(on: day).map(\.span), minimum: duration).last.map { $0.end - duration }
     }
 
-    private func freeStart(on day: DayKey, from: Int, duration: Int, ignoring id: UUID? = nil, until: Int = .max) -> Int? {
+    func freeStart(on day: DayKey, from: Int, duration: Int, ignoring id: UUID? = nil, until: Int = .max) -> Int? {
         let loaded = load(day)
         let others = PlannerSnapshot.Day(
             day: day, wake: loaded.wake, bedtime: loaded.bedtime,
@@ -533,7 +538,7 @@ public struct ProposalMaker {
         }
     }
 
-    private mutating func propose(
+    mutating func propose(
         _ change: AssistantProposal.Change, title: String, emoji: String, day: DayKey?, start: Int?, duration: Int,
         deadline: DayKey? = nil, payday: DayKey? = nil
     ) {
