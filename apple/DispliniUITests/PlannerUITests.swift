@@ -841,7 +841,8 @@ final class PlannerUITests: XCTestCase {
         field.typeText("Pay rent\n")
         XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["flagNewReminder"].firstMatch.isSelected)
-        XCTAssertTrue(app.buttons.matching(tomorrowChoice).firstMatch.waitForExistence(timeout: 5))
+        // While the question still slides in, a tap next to it does nothing.
+        waitUntilStill(app.buttons.matching(tomorrowChoice).firstMatch)
         capture("57-priority-reminder")
         // As a popover, the question has no button to say no. A tap next to it does the same.
         // It lands below the status bar, because the Dynamic Island keeps taps for itself.
