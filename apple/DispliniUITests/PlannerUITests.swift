@@ -398,6 +398,42 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5))
     }
 
+    func testJournalEntryKeepsItsMoodAndQuestion() {
+        let app = launchEmpty()
+        openFeature("journal", in: app)
+        tapWhenStill(app.buttons["New Entry"].firstMatch)
+        let calm = app.buttons["mood-calm"].firstMatch
+        tapWhenStill(calm)
+        XCTAssertTrue(calm.isSelected)
+        // It starts empty. A question is only there for who asks for one.
+        XCTAssertFalse(app.buttons["Remove the question"].exists)
+        app.buttons["journalQuestion"].firstMatch.tap()
+        capture("70-journal-entry")
+        app.buttons["Save"].firstMatch.tap()
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS 'grateful' AND label CONTAINS 'Calm'")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "The entry has no question or no mood")
+        capture("71-journal")
+    }
+
+    func testUnfinishedTaskMovesFromAPastDay() {
+        let app = launchEmpty()
+        select(Calendar.current.date(byAdding: .day, value: -1, to: Date())!, in: app)
+        openTab("To Do", in: app)
+        addTask("Morning run", in: app)
+        // Reminders only has it when someone asks for that.
+        openTab("Reminders", in: app)
+        XCTAssertFalse(app.staticTexts["Not done on earlier days"].waitForExistence(timeout: 2))
+        openTab("To Do", in: app)
+        let move = app.buttons["moveMissed"].firstMatch
+        waitUntilStill(move)
+        capture("72-past-day")
+        move.tap()
+        tapWhenStill(app.buttons["Today"].firstMatch)
+        XCTAssertTrue(move.waitForNonExistence(timeout: 5), "The task is still on the day that has passed")
+        app.buttons["To Do"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark Morning run as done"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testWindDownActivityShowsOnTheDay() {
         let app = launchEmpty()
         openFeature("sleep", in: app)

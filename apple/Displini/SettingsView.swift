@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage(Setting.firstWeekday) private var firstWeekday = 0
     @AppStorage(Setting.scrollsToNow) private var scrollsToNow = true
     @AppStorage(Setting.encourages) private var encourages = false
+    @AppStorage(Setting.remindersShowMissed) private var showsMissed = false
     @AppStorage(Setting.confetti) private var confetti = true
     @AppStorage(Setting.haptics) private var haptics = true
     @AppStorage(Setting.showsQuote) private var showsQuote = true
@@ -90,6 +91,13 @@ struct SettingsView: View {
                 Toggle("Show my trackers", isOn: $showsTrackers)
                 NavigationLink("Calendars") { CalendarsView() }
                 NavigationLink("Reminders app") { ReminderListsView() }
+            }
+            Section {
+                Toggle("Show unfinished To Do tasks", isOn: $showsMissed)
+            } header: {
+                Text("Reminders")
+            } footer: {
+                Text("Tasks from earlier days that aren't done. You can also move them from their day on To Do.")
             }
             Section("Feedback") {
                 Toggle("Kind words when you finish something", isOn: $encourages)
