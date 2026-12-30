@@ -142,6 +142,7 @@ struct TrackerRow: View {
 
 /// Something short during other things, such as medication at work. It is one line instead of a card.
 struct TrackerMark: View {
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.modelContext) private var context
     let item: TrackerItem
     let day: DayKey
@@ -156,15 +157,21 @@ struct TrackerMark: View {
             context.saveNow()
         } label: {
             HStack(spacing: 8) {
-                Text(item.emoji).accessibilityHidden(true)
-                Text(item.title)
-                    .fontWeight(.medium)
-                    .strikethrough(isDone)
-                    .foregroundStyle(isDone ? Color.muted : .primary)
-                    .lineLimit(2)
-                if let start = item.start {
-                    Text(TimeText.clock(start)).monospacedDigit().foregroundStyle(Color.muted).layoutPriority(1)
+                // Without it, a name in large text has room for its words.
+                if !size.isAccessibilitySize { Text(item.emoji).accessibilityHidden(true) }
+                let line = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
+                line {
+                    Text(item.title)
+                        .fontWeight(.medium)
+                        .strikethrough(isDone)
+                        .foregroundStyle(isDone ? Color.muted : .primary)
+                        .lineLimit(size.isAccessibilitySize ? nil : 2)
+                    if let start = item.start {
+                        Text(TimeText.clock(start)).monospacedDigit().foregroundStyle(Color.muted).layoutPriority(1)
+                    }
                 }
+                .padding(.vertical, size.isAccessibilitySize ? 8 : 0)
                 Spacer(minLength: 0)
                 CheckMark(isDone: isDone)
             }

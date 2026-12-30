@@ -107,7 +107,7 @@ struct RemindersView: View {
                     }
                 }
                 .scrollDismissesKeyboard(.immediately)
-                .keepsRowSwipesFromTabs()
+                .keepsOpenRowsFromTabs()
                 .clearsBottomBar()
                 .animation(.move, value: page)
                 .animation(.move, value: filter)

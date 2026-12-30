@@ -13,6 +13,7 @@ struct DayView: View {
     @AppStorage(Setting.encourages) private var encourages = false
     @Environment(DaySelection.self) private var selection
     @Environment(\.isCoveredByLogo) private var isCovered
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Trackers() private var trackers
     @Query private var candidates: [PlannerTask]
@@ -338,7 +339,9 @@ struct DayView: View {
         case .freeTime:
             let left = minutesLeft(in: row, now: now)
             let free = left ?? row.end - row.start
-            HStack(spacing: 8) {
+            let line = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+            line {
                 HStack(spacing: 4) {
                     Image(systemName: "clock").accessibilityHidden(true)
                     // Not the whole of it, so it says so.

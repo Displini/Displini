@@ -4,12 +4,13 @@ import SwiftUI
 
 /// Where a task is, right below its title.
 struct PlaceLine: View {
+    @Environment(\.dynamicTypeSize) private var size
     let place: TaskPlace
 
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "mappin.and.ellipse").accessibilityHidden(true)
-            Text(place.name).lineLimit(1)
+            Text(place.name).lineLimit(size.isAccessibilitySize ? 3 : 1)
         }
         .foregroundStyle(Color.muted)
         .accessibilityElement(children: .combine)
