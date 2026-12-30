@@ -119,7 +119,7 @@ final class MailStore {
             return
         }
         guard let server = MailServer(address: account.address) else { return }
-        guard let password = MailPassword.read(for: id) else { throw MailError.signInRefused }
+        guard let password = MailPassword.read(for: id) else { throw MailError.passwordMissing }
         let client = IMAPClient(transport: try await Self.open(host: account.host))
         do {
             try await client.signIn(names: server.userNames, password: password)
