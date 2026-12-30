@@ -28,6 +28,11 @@ enum EditorRequest: Identifiable {
     }
 }
 
+extension EnvironmentValues {
+    /// Whether the pages next to the one on screen are built already.
+    @Entry var buildsAhead = true
+}
+
 /// The day on screen, shared by the To Do and Calendar tabs.
 @MainActor
 @Observable
@@ -80,6 +85,9 @@ struct RootView: View {
     #if os(iOS)
     @State private var pagePosition = ScrollPosition(id: AppSection.toDo)
     @State private var isSwiping = false
+    /// False until the page on screen had time to open. Building the pages next to it as well makes that slower.
+    @State private var buildsAhead = false
+    @Environment(\.isCoveredByLogo) private var isCovered
     #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Setting.appearance) private var appearance = Appearance.system
@@ -181,7 +189,8 @@ struct RootView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 ForEach(AppSection.allCases, id: \.self) { item in
-                    page(item)
+                    ZStack { if buildsAhead || item == section { page(item) } }
+                        .frame(maxHeight: .infinity)
                         .containerRelativeFrame(.horizontal)
                         .accessibilityHidden(item != section)
                 }
@@ -193,7 +202,17 @@ struct RootView: View {
         // Otherwise the next page peeks out beside the notch when an iPhone lies on its side.
         .ignoresSafeArea(.container, edges: .horizontal)
         .scrollPosition($pagePosition)
-        .onScrollPhaseChange { _, phase in isSwiping = phase == .interacting || phase == .decelerating }
+        .environment(\.buildsAhead, buildsAhead)
+        .onScrollPhaseChange { _, phase in
+            isSwiping = phase == .interacting || phase == .decelerating
+            if isSwiping { buildsAhead = true }
+        }
+        .task(id: isCovered) {
+            guard !isCovered, !buildsAhead else { return }
+            // After the timeline filled up.
+            guard (try? await Task.sleep(for: .seconds(2.5))) != nil else { return }
+            buildsAhead = true
+        }
         .onScrollGeometryChange(for: Int.self) { geometry in
             Int((geometry.contentOffset.x / max(1, geometry.containerSize.width)).rounded())
         } action: { _, index in
@@ -201,6 +220,7 @@ struct RootView: View {
             if isSwiping, AppSection.allCases.indices.contains(index) { section = AppSection.allCases[index] }
         }
         .onChange(of: section) {
+            buildsAhead = true
             guard !isSwiping else { return }
             withAnimation(reduceMotion ? nil : .move) { pagePosition.scrollTo(id: section) }
         }

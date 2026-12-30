@@ -70,6 +70,12 @@ private struct DayPages<Page: View>: View {
     @State private var position = ScrollPosition(id: 0)
     @State private var isSwiping = false
 
+    /// Set at the first swipe or tap, when the days next to this one can't wait.
+    @State private var hasMoved = false
+    @Environment(\.buildsAhead) private var buildsAhead
+
+    private var isAhead: Bool { buildsAhead || hasMoved }
+
     private var index: Int { shown.ordinal - anchor.ordinal }
 
     var body: some View {
@@ -77,7 +83,7 @@ private struct DayPages<Page: View>: View {
             HStack(spacing: 0) {
                 ForEach(-Self.reach...Self.reach, id: \.self) { number in
                     // The others are empty, until they are next to the day on screen.
-                    ZStack { if abs(number - index) <= 1 { page(anchor.adding(days: number)) } }
+                    ZStack { if abs(number - index) <= (isAhead ? 1 : 0) { page(anchor.adding(days: number)) } }
                         .frame(maxHeight: .infinity)
                         .containerRelativeFrame(.horizontal)
                         .accessibilityHidden(number != index)
@@ -90,6 +96,7 @@ private struct DayPages<Page: View>: View {
         .scrollPosition($position)
         .onScrollPhaseChange { _, phase, context in
             isSwiping = phase == .interacting || phase == .decelerating
+            if isSwiping { hasMoved = true }
             // Another day was picked while the pages still moved.
             if phase == .idle, number(in: context.geometry) != index { position.scrollTo(id: index) }
         }
@@ -98,6 +105,7 @@ private struct DayPages<Page: View>: View {
             if isSwiping, abs(number) <= Self.reach { shown = anchor.adding(days: number) }
         }
         .onChange(of: shown) {
+            hasMoved = true
             guard !isSwiping else { return }
             withAnimation(reduceMotion ? nil : .turning) { position.scrollTo(id: index) }
         }
