@@ -85,7 +85,10 @@ struct RootView: View {
     #if os(iOS)
     @State private var pagePosition = ScrollPosition(id: AppSection.toDo)
     @State private var isSwiping = false
-    /// False until the page on screen had time to open. Building the pages next to it as well makes that slower.
+    /// The pages that exist. The one on screen comes first, and the others follow one by one, because building them
+    /// all at once makes the app stand still.
+    @State private var built: Set<AppSection> = []
+    /// Whether the days next to the one on To Do are built as well.
     @State private var buildsAhead = false
     @Environment(\.isCoveredByLogo) private var isCovered
     #endif
@@ -189,7 +192,7 @@ struct RootView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 ForEach(AppSection.allCases, id: \.self) { item in
-                    ZStack { if buildsAhead || item == section { page(item) } }
+                    ZStack { if item == section || built.contains(item) { page(item) } }
                         .frame(maxHeight: .infinity)
                         .containerRelativeFrame(.horizontal)
                         .accessibilityHidden(item != section)
@@ -205,13 +208,18 @@ struct RootView: View {
         .environment(\.buildsAhead, buildsAhead)
         .onScrollPhaseChange { _, phase in
             isSwiping = phase == .interacting || phase == .decelerating
-            if isSwiping { buildsAhead = true }
+            // The next page is coming into view.
+            if isSwiping { built = Set(AppSection.allCases) }
         }
         .task(id: isCovered) {
             guard !isCovered, !buildsAhead else { return }
             // After the timeline filled up.
             guard (try? await Task.sleep(for: .seconds(2.5))) != nil else { return }
             buildsAhead = true
+            for item in AppSection.allCases where !built.contains(item) {
+                guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+                built.insert(item)
+            }
         }
         .onScrollGeometryChange(for: Int.self) { geometry in
             Int((geometry.contentOffset.x / max(1, geometry.containerSize.width)).rounded())
@@ -219,8 +227,9 @@ struct RootView: View {
             // Only a swipe picks the tab. A tap already did, and turning the device must not.
             if isSwiping, AppSection.allCases.indices.contains(index) { section = AppSection.allCases[index] }
         }
-        .onChange(of: section) {
-            buildsAhead = true
+        .onChange(of: section, initial: true) { old, new in
+            built.formUnion([old, new])
+            guard old != new else { return }
             guard !isSwiping else { return }
             withAnimation(reduceMotion ? nil : .move) { pagePosition.scrollTo(id: section) }
         }
