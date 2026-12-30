@@ -37,7 +37,7 @@ export function CalendarDemo({ tasks }: { tasks: DemoTask[] }) {
   const agenda = entriesFor(selected);
 
   return (
-    <>
+    <div className="h-full overflow-y-auto px-4 py-3 sm:px-6">
       <p className="font-semibold">{today.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</p>
       <div aria-hidden="true" className="mt-2 grid grid-cols-7 text-center text-xs text-gray-600 dark:text-gray-300">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => (
@@ -57,7 +57,7 @@ export function CalendarDemo({ tasks }: { tasks: DemoTask[] }) {
               aria-label={`${new Date(year, month, day).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${entries.length} planned`}
               onClick={() => setSelected(day)}
               style={day === 1 ? { gridColumnStart: emptyCells + 1 } : undefined}
-              className="group flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-900 dark:focus-visible:outline-white"
+              className="group flex h-10 flex-col items-center justify-center gap-0.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-900 dark:focus-visible:outline-white"
             >
               <span
                 className={`flex h-7 w-7 items-center justify-center rounded-full text-sm tabular-nums ${
@@ -97,6 +97,6 @@ export function CalendarDemo({ tasks }: { tasks: DemoTask[] }) {
         ))}
         {agenda.length === 0 && <li className="py-1 text-sm text-gray-600 dark:text-gray-300">Nothing planned</li>}
       </ul>
-    </>
+    </div>
   );
 }

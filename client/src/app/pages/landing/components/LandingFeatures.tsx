@@ -5,7 +5,7 @@ import { AssistantDemo, type Suggestion } from "../demo/AssistantDemo";
 import { CalendarDemo } from "../demo/CalendarDemo";
 import { RemindersDemo } from "../demo/RemindersDemo";
 import { ToDoDemo } from "../demo/ToDoDemo";
-import { FIRST_REMINDERS, clock, startDay, useClock } from "../demo/day";
+import { FIRST_REMINDERS, clock, extraTask, randomEmoji, startDay, useClock } from "../demo/day";
 
 /** The four tabs of the planner. All of them work on the same example day. */
 export function LandingFeatures() {
@@ -41,12 +41,22 @@ export function LandingFeatures() {
       <RemindersDemo
         reminders={reminders}
         onToggle={(id) => setReminders((current) => flip(current, id))}
-        onAdd={(title) =>
-          setReminders((current) => [{ id: `${Date.now()}`, emoji: "📌", title, isDone: false }, ...current].slice(0, 6))
+        onAdd={(title, isImportant) =>
+          setReminders((current) => [
+            { id: `${Date.now()}`, emoji: randomEmoji(current), title, isImportant, isDone: false },
+            ...current,
+          ])
         }
       />
     ),
-    todo: <ToDoDemo tasks={tasks} now={now} onToggle={(id) => setTasks((current) => flip(current, id))} />,
+    todo: (
+      <ToDoDemo
+        tasks={tasks}
+        now={now}
+        onToggle={(id) => setTasks((current) => flip(current, id))}
+        onAdd={(start) => setTasks((current) => [...current, extraTask(current.length, start)])}
+      />
+    ),
     calendar: <CalendarDemo tasks={tasks} />,
     ai: <AssistantDemo tasks={tasks} reminders={reminders} now={now} onPlan={plan} />,
   };
@@ -102,22 +112,22 @@ export function LandingFeatures() {
         </div>
 
         <div className="lg:col-span-6">
-          <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 sm:p-6">
-            <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-gray-200 pb-4 dark:border-gray-700">
+          <div className="flex h-[28rem] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+            <div className="mx-4 flex shrink-0 items-baseline justify-between gap-4 border-b border-gray-200 py-4 dark:border-gray-700 sm:mx-6">
               <span className="font-semibold">{activePart.title}</span>
               <span className="text-sm tabular-nums text-gray-600 dark:text-gray-300">
                 {clock(now)}, {doneCount} of {tasks.length} done
               </span>
             </div>
-            {/* The panels share one cell, so the page doesn't jump between tabs of different heights. */}
-            <div className="grid">
+            {/* The panels lie on top of each other, and each one scrolls by itself. */}
+            <div className="relative flex-1">
               {PLANNER_PARTS.map(({ id }) => (
                 <div
                   key={id}
                   role="tabpanel"
                   id={`panel-${id}`}
                   aria-labelledby={`tab-${id}`}
-                  className={`col-start-1 row-start-1 min-w-0 transition-opacity duration-200 motion-reduce:transition-none ${
+                  className={`absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none ${
                     id === active ? "opacity-100" : "invisible opacity-0"
                   }`}
                 >
@@ -126,9 +136,6 @@ export function LandingFeatures() {
               ))}
             </div>
           </div>
-          <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">
-            An example day. Try it out, nothing you do here is saved.
-          </p>
         </div>
       </div>
     </section>

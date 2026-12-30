@@ -10,12 +10,14 @@ export interface DemoTask {
   start: number;
   end: number;
   isDone: boolean;
+  isImportant?: boolean;
 }
 
 export interface DemoReminder {
   id: string;
   emoji: string;
   title: string;
+  isImportant: boolean;
   isDone: boolean;
 }
 
@@ -28,16 +30,37 @@ const DAY: Omit<DemoTask, "isDone">[] = [
   { id: "run", emoji: "🏃", color: features.medication, title: "Morning run", start: 480, end: 510 },
   { id: "plan", emoji: "📝", color: features.sport, title: "Project plan", start: 600, end: 690 },
   { id: "lunch", emoji: "🍽️", color: features.school, title: "Lunch with Sam", start: 750, end: 795 },
-  { id: "dentist", emoji: "🦷", color: brand.primary, title: "Dentist", start: 900, end: 930 },
+  { id: "dentist", emoji: "🦷", color: brand.primary, title: "Dentist", start: 900, end: 930, isImportant: true },
   { id: "groceries", emoji: "🛒", color: features.food, title: "Groceries", start: 1050, end: 1095 },
   { id: "read", emoji: "📖", color: features.journal, title: "Read a book", start: 1260, end: 1290 },
 ];
 
 export const FIRST_REMINDERS: DemoReminder[] = [
-  { id: "passport", emoji: "🛂", title: "Renew passport", isDone: false },
-  { id: "gift", emoji: "🎁", title: "Buy a gift for Noor", isDone: false },
-  { id: "bike", emoji: "🚲", title: "Fix the bike light", isDone: false },
+  { id: "passport", emoji: "🛂", title: "Renew passport", isImportant: true, isDone: false },
+  { id: "gift", emoji: "🎁", title: "Buy a gift for Noor", isImportant: false, isDone: false },
+  { id: "bike", emoji: "🚲", title: "Fix the bike light", isImportant: false, isDone: false },
 ];
+
+/** What "Add task" puts in the day, one after the other. */
+const EXTRA_TASKS = [
+  { emoji: "📞", color: features.steps, title: "Call grandma" },
+  { emoji: "🪴", color: features.medication, title: "Water the plants" },
+  { emoji: "🧺", color: features.food, title: "Do the laundry" },
+  { emoji: "✉️", color: brand.primary, title: "Answer emails" },
+];
+
+export function extraTask(count: number, start: number): DemoTask {
+  return { ...EXTRA_TASKS[count % EXTRA_TASKS.length], id: `extra-${count}`, start, end: start + 30, isDone: false };
+}
+
+const REMINDER_EMOJIS = ["🎈", "🌵", "🦊", "🍋", "🚀", "🧩", "🎧", "🐙", "🌈", "🥑", "🪁", "🍩", "🦉", "⛵", "🍀", "🎨"];
+
+/** A random one that isn't in the list yet, as long as there are any left. */
+export function randomEmoji(reminders: DemoReminder[]) {
+  const unused = REMINDER_EMOJIS.filter((emoji) => !reminders.some((reminder) => reminder.emoji === emoji));
+  const choices = unused.length > 0 ? unused : REMINDER_EMOJIS;
+  return choices[Math.floor(Math.random() * choices.length)];
+}
 
 /** The visitor's own clock. Late at night the example day would be empty, so then it shows an afternoon. */
 function readClock() {
@@ -63,7 +86,7 @@ export function startDay(now: number): DemoTask[] {
 }
 
 export function clock(minute: number) {
-  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+  return `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}`;
 }
 
 export function duration(minutes: number) {

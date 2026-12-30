@@ -93,13 +93,6 @@ export const PRIVACY_FACTS = [
   },
 ] as const;
 
-export const SOCIAL_LINKS = [
-  { label: "Instagram", href: "https://www.instagram.com/displini/" },
-  { label: "TikTok", href: "https://www.tiktok.com/@displini?lang=en" },
-  { label: "X", href: "https://x.com/displini_" },
-  { label: "YouTube", href: "https://www.youtube.com/@Displini" },
-] as const;
-
 export const BREAKPOINTS = {
   MOBILE: 768,
   TABLET: 1024,

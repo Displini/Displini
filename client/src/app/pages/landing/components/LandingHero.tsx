@@ -1,11 +1,35 @@
-/** Full-screen photo with a curved lower edge and the tagline in the empty sky above the person. */
+import { useEffect, useRef } from "react";
+import { ArrowDown } from "lucide-react";
+
+/** Full-screen photo with the tagline in the empty sky. Its lower corners get rounder while it scrolls away. */
 export function LandingHero() {
+  const photo = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const update = () => {
+      const element = photo.current;
+      if (!element) return;
+      const { top, width } = element.getBoundingClientRect();
+      const progress = Math.min(Math.max(-top / (window.innerHeight * 0.6), 0), 1);
+      const radius = progress * Math.min(160, width * 0.16);
+      element.style.borderRadius = `0 0 ${radius}px ${radius}px`;
+    };
+    update();
+    // The body scrolls, not the window, and its scroll events don't bubble.
+    document.addEventListener("scroll", update, { passive: true, capture: true });
+    window.addEventListener("resize", update);
+    return () => {
+      document.removeEventListener("scroll", update, { capture: true });
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
   return (
     <section
       data-section="hero"
-      className="relative h-[100svh] min-h-[760px] md:min-h-[600px] overflow-hidden text-white"
+      className="relative h-[100svh] min-h-[760px] overflow-hidden text-white md:min-h-[600px]"
     >
-      <div className="absolute inset-0 bg-gray-900 [clip-path:ellipse(150%_100%_at_50%_0%)] lg:[clip-path:ellipse(120%_100%_at_50%_0%)]">
+      <div ref={photo} className="absolute inset-0 overflow-hidden bg-gray-900">
         <picture>
           <source media="(max-aspect-ratio: 3/4)" srcSet="/images/hero-walk-portrait.webp" width="710" height="941" />
           <img
@@ -24,7 +48,7 @@ export function LandingHero() {
         />
       </div>
 
-      <div className="relative mx-auto flex h-full max-w-6xl flex-col px-6 pb-14 pt-24 md:pb-24 md:pt-[max(7rem,16svh)]">
+      <div className="relative mx-auto max-w-6xl px-6 pt-24 md:pt-[max(7rem,16svh)]">
         <h1 className="text-4xl font-medium leading-tight tracking-tight md:text-6xl lg:text-7xl lg:leading-none">
           Stay focused.
           <br />
@@ -39,8 +63,24 @@ export function LandingHero() {
         >
           Open the web planner
         </a>
-        <p className="mt-auto text-sm md:text-base">The iPhone app is in development.</p>
       </div>
+      {/* Placed from the top, because on a low phone the photo is taller than the screen. */}
+      <a
+        href="#features"
+        aria-label="Scroll down"
+        onClick={(event) => {
+          event.preventDefault();
+          const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          document.getElementById("features")?.scrollIntoView({ behavior: isCalm ? "auto" : "smooth" });
+        }}
+        className="absolute left-1/2 top-[calc(100svh-4.5rem)] flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-white active:opacity-70"
+      >
+        <ArrowDown
+          aria-hidden="true"
+          strokeWidth={2.5}
+          className="h-10 w-10 animate-nudge-down drop-shadow-[0_1px_2px_rgb(0_0_0/0.6)] motion-reduce:animate-none"
+        />
+      </a>
     </section>
   );
 }

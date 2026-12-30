@@ -1,5 +1,3 @@
-import { SOCIAL_LINKS } from "../constants";
-
 const LINK_STYLE =
   "inline-flex min-h-11 items-center text-gray-300 underline-offset-4 hover:text-white hover:underline active:text-gray-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white md:min-h-8";
 
@@ -27,7 +25,6 @@ const LINK_GROUPS = [
       { label: "Terms of service", href: "/terms" },
     ],
   },
-  { title: "Follow", links: SOCIAL_LINKS },
 ];
 
 /** Site footer, shared by every public page. */
@@ -43,7 +40,7 @@ export function LandingFooter() {
           >
             <img src="/logos/Displini_Logo_text_white.svg" alt="" width="200" height="48" className="h-12 w-auto" loading="lazy" />
           </a>
-          <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:col-span-8">
+          <div className="grid grid-cols-2 gap-8 md:grid-cols-3 lg:col-span-8">
             {LINK_GROUPS.map((group) => (
               <div key={group.title}>
                 <h2 className="mb-2 font-semibold">{group.title}</h2>
@@ -53,7 +50,6 @@ export function LandingFooter() {
                       <a
                         href={link.href}
                         className={LINK_STYLE}
-                        {...(link.href.startsWith("https") && { target: "_blank", rel: "noopener noreferrer" })}
                       >
                         {link.label}
                       </a>

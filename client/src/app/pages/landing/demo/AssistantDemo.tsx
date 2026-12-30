@@ -39,7 +39,7 @@ export function AssistantDemo({ tasks, reminders, now, onPlan }: AssistantDemoPr
   const free = freeTime(tasks, now);
 
   return (
-    <>
+    <div className="h-full overflow-y-auto p-4 sm:px-6">
       <p className="text-gray-600 dark:text-gray-300">Pick a question to see what the assistant does.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         {QUESTIONS.map((item) => (
@@ -111,6 +111,6 @@ export function AssistantDemo({ tasks, reminders, now, onPlan }: AssistantDemoPr
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }
