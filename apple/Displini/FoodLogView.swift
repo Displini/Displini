@@ -12,13 +12,15 @@ struct FoodLogView: View {
     @State private var query = ""
     @State private var editing: Meal?
     @State private var editingFood: SavedFood?
-    @State private var scans = false
+    @State private var scans: Bool
     /// Opens once the sheet before it has closed.
     @State private var next: FoodItem?
     private let kind: Meal.Kind
     private let day: DayKey
 
-    init(kind: Meal.Kind, day: DayKey) {
+    /// `scans` starts with the barcode.
+    init(kind: Meal.Kind, day: DayKey, scans: Bool = false) {
+        _scans = State(initialValue: scans)
         self.kind = kind
         self.day = day
         let key = day.string, kindRaw = kind.rawValue

@@ -97,13 +97,15 @@ enum CardLayout {
 struct ProgressRing: View {
     let fraction: Double
     let width: Double
+    var color = Color.brand
+    var track = Color("Track")
 
     var body: some View {
         ZStack {
-            Circle().inset(by: width / 2).stroke(Color("Track"), lineWidth: width)
+            Circle().inset(by: width / 2).stroke(track, lineWidth: width)
             // Always there, so that the first step also grows from the top. Its round end would show at zero.
             Circle().inset(by: width / 2).trim(from: 0, to: fraction)
-                .stroke(Color.brand, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .opacity(fraction > 0 ? 1 : 0)
         }
