@@ -38,7 +38,7 @@ struct PrivacyView: View {
             Section("What Displini asks for") {
                 Text("Each of these is your choice, and the rest of the app works without it. You can change it in your device's settings.")
                 permission("Notifications", "To remind you.")
-                permission("Calendar", "To show your events. Displini doesn't change them.")
+                permission("Calendar", "To show your events, and to add or change one when you do. An event you put in a calendar of iCloud, Google or another account also goes to that account.")
                 permission("Reminders", "To show them, and to tick them off when you do.")
                 #if os(iOS)
                 permission("Motion & Fitness", "To count your steps.")

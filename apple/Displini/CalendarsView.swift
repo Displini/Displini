@@ -83,7 +83,7 @@ struct CalendarsView: View {
                 if store.access == .refused {
                     Text("Displini has no access to your calendars. Give it full access to Calendars to see them here.")
                 }
-                Text("Displini reads the calendars on this device, such as iCloud, Google and Outlook. It never changes them.")
+                Text("Displini reads the calendars on this device, such as iCloud, Google and Outlook. It only adds or changes an event there when you do.")
                 #if os(iOS)
                 Text("To add Google or Outlook, open the Settings app, then Apps, Calendar, Calendar Accounts and Add Account.")
                 #else

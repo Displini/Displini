@@ -1,3 +1,4 @@
+import CoreLocation
 import DispliniKit
 import EventKit
 import SwiftUI
@@ -7,6 +8,8 @@ struct CalendarEntry: Identifiable {
     let id: String
     /// The same on each day of an event that takes several.
     let eventKey: String
+    /// Finds the event again in the device's calendars.
+    let eventID: String?
     let startDate: Date
     let title: String
     let calendarID: String
@@ -39,7 +42,23 @@ struct CalendarAccount: Identifiable {
     let calendars: [Item]
 }
 
-/// Reads events from every calendar account on the device. It never changes them.
+/// An event for one of the connected calendars.
+struct NewEvent {
+    var title: String
+    var notes: String
+    var place: TaskPlace?
+    var start: Date
+    /// For a whole day, any time on the last day.
+    var end: Date
+    var isAllDay: Bool
+    /// Minutes before the start.
+    var alerts: [Int]
+    var repeatRule: RepeatRule?
+    /// See `DayKey.weekdayIndex`. Empty for the weekday of the start.
+    var weekdays: [Int]
+}
+
+/// Reads events from every calendar account on the device, and adds the ones that the person makes for them.
 @MainActor
 @Observable
 final class CalendarStore {
@@ -70,10 +89,15 @@ final class CalendarStore {
         revision += 1
     }
 
-    var accounts: [CalendarAccount] {
+    var accounts: [CalendarAccount] { accounts { _ in true } }
+
+    /// Without calendars that only show events, such as birthdays and holidays.
+    var writableAccounts: [CalendarAccount] { accounts(where: \.allowsContentModifications) }
+
+    private func accounts(where isIncluded: (EKCalendar) -> Bool) -> [CalendarAccount] {
         _ = revision
         guard access == .granted else { return [] }
-        let groups = Dictionary(grouping: store.calendars(for: .event)) { $0.source?.sourceIdentifier ?? "" }
+        let groups = Dictionary(grouping: store.calendars(for: .event).filter(isIncluded)) { $0.source?.sourceIdentifier ?? "" }
         return groups.map { id, calendars in
             let source = calendars.first?.source
             let name = source?.title ?? ""
@@ -130,6 +154,45 @@ final class CalendarStore {
         }
     }
 
+    func canAdd(to calendarID: String) -> Bool {
+        access == .granted && store.calendar(withIdentifier: calendarID)?.allowsContentModifications == true
+    }
+
+    func add(_ new: NewEvent, to calendarID: String) throws {
+        guard let calendar = store.calendar(withIdentifier: calendarID) else { throw EKError(.noCalendar) }
+        let event = EKEvent(eventStore: store)
+        event.calendar = calendar
+        event.title = new.title
+        event.notes = new.notes.isEmpty ? nil : new.notes
+        event.isAllDay = new.isAllDay
+        event.startDate = new.start
+        event.endDate = new.end
+        if let place = new.place {
+            let location = EKStructuredLocation(title: place.address.isEmpty ? place.name : "\(place.name), \(place.address)")
+            if let latitude = place.latitude, let longitude = place.longitude {
+                location.geoLocation = CLLocation(latitude: latitude, longitude: longitude)
+            }
+            event.structuredLocation = location
+        }
+        for minutes in new.alerts { event.addAlarm(EKAlarm(relativeOffset: Double(-minutes * 60))) }
+        if let rule = new.repeatRule { event.addRecurrenceRule(EKRecurrenceRule(rule, weekdays: new.weekdays)) }
+        try store.save(event, span: .futureEvents, commit: true)
+        // Otherwise the new event would not show.
+        if hidden.remove(calendarID) != nil {
+            UserDefaults.standard.set(hidden.sorted(), forKey: Setting.hiddenCalendars)
+        }
+        revision += 1
+    }
+
+    /// The event itself, on the day it was opened from when it repeats.
+    func event(for entry: CalendarEntry) -> EKEvent? {
+        guard access == .granted, let id = entry.eventID else { return nil }
+        let predicate = store.predicateForEvents(
+            withStart: entry.startDate, end: entry.startDate.addingTimeInterval(60), calendars: nil
+        )
+        return store.events(matching: predicate).first { $0.eventIdentifier == id && $0.startDate == entry.startDate }
+    }
+
     func entries(on day: DayKey) -> [CalendarEntry] {
         entries(on: [day])[day] ?? []
     }
@@ -156,6 +219,7 @@ final class CalendarStore {
                 result[day, default: []].append(CalendarEntry(
                     id: "\(key)-\(day.string)",
                     eventKey: key,
+                    eventID: event.eventIdentifier,
                     startDate: start,
                     title: event.title ?? String(localized: "Untitled event"),
                     calendarID: event.calendar?.calendarIdentifier ?? "",
@@ -172,5 +236,24 @@ final class CalendarStore {
             }
         }
         return result
+    }
+}
+
+private extension EKRecurrenceRule {
+    convenience init(_ rule: RepeatRule, weekdays: [Int]) {
+        let frequency: EKRecurrenceFrequency = switch rule {
+        case .daily: .daily
+        case .weekdays, .weekly, .biweekly: .weekly
+        case .monthly: .monthly
+        case .yearly: .yearly
+        }
+        let picked = rule == .weekdays ? Array(0..<5) : rule.picksWeekdays ? weekdays : []
+        // Apple counts from Sunday, which is 1.
+        let days = picked.compactMap { EKWeekday(rawValue: ($0 + 1) % 7 + 1) }.map { EKRecurrenceDayOfWeek($0) }
+        self.init(
+            recurrenceWith: frequency, interval: rule == .biweekly ? 2 : 1, daysOfTheWeek: days.isEmpty ? nil : days,
+            daysOfTheMonth: nil, monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil,
+            end: nil
+        )
     }
 }

@@ -2,7 +2,7 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// The Calendar tab: a month with the selected day, a week, a day by the hour, or a list of what is coming.
+/// The Calendar tab: a list of what is coming, a day, three days or a week by the hour, or a month with the selected day.
 struct CalendarView: View {
     @Environment(DaySelection.self) private var selection
     @Environment(CalendarStore.self) private var calendar
@@ -16,6 +16,7 @@ struct CalendarView: View {
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
     @AppStorage(Setting.calendarMode) private var mode = CalendarMode.month
     @State private var isSearching = false
+    @State private var openedEvent: CalendarEntry?
     @Binding var editor: EditorRequest?
     let onOpenDay: () -> Void
 
@@ -30,14 +31,15 @@ struct CalendarView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 Picker("View", selection: $mode) {
-                    Text("Month").tag(CalendarMode.month)
-                    Text("Week").tag(CalendarMode.week)
-                    Text("Day").tag(CalendarMode.day)
                     Text("List").tag(CalendarMode.list)
+                    Text("Day").tag(CalendarMode.day)
+                    Text("3 Days").tag(CalendarMode.threeDays)
+                    Text("Week").tag(CalendarMode.week)
+                    Text("Month").tag(CalendarMode.month)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(maxWidth: 420)
+                .frame(maxWidth: 480)
                 .padding(.horizontal)
                 .padding(.vertical, 8)
                 .onChange(of: mode) { Haptics.play(.selection) }
@@ -46,6 +48,7 @@ struct CalendarView: View {
                     switch mode {
                     case .month: month.transition(.opacity)
                     case .week: week.transition(.opacity)
+                    case .threeDays: threeDays.transition(.opacity)
                     case .day: dayHours.transition(.opacity)
                     case .list: list.transition(.opacity)
                     }
@@ -84,6 +87,7 @@ struct CalendarView: View {
             }
         }
         .sheet(isPresented: $showsCalendars) { CalendarsSheet() }
+        .eventSheet($openedEvent)
         .sheet(isPresented: $isSearching) {
             CalendarSearch(tasks: tasks, today: selection.today, onOpen: show)
         }
@@ -118,10 +122,27 @@ struct CalendarView: View {
     }
 
     private var week: some View {
-        let days = selection.day.week(calendar: weekCalendar), tasks = TaskIndex(tasks)
+        columns(
+            selection.day.week(calendar: weekCalendar), header: header("Previous week", "Next week") {
+                show(selection.day.adding(days: $0 * 7))
+            }
+        )
+    }
+
+    /// The selected day and the two after it.
+    private var threeDays: some View {
+        columns(
+            (0..<3).map { selection.day.adding(days: $0) }, header: header("Three days earlier", "Three days later") {
+                show(selection.day.adding(days: $0 * 3))
+            }
+        )
+    }
+
+    private func columns(_ days: [DayKey], header: some View) -> some View {
+        let tasks = TaskIndex(tasks)
         let events = calendar.entries(on: days)
         return VStack(spacing: 0) {
-            header("Previous week", "Next week") { show(selection.day.adding(days: $0 * 7)) }
+            header
                 .padding(.horizontal)
             WeekGrid(
                 days: days, today: selection.today, selected: selection.day,
@@ -193,7 +214,7 @@ struct CalendarView: View {
 
     private var title: String {
         switch mode {
-        case .month, .week: selection.day.date().formatted(.dateTime.month(.wide).year())
+        case .month, .week, .threeDays: selection.day.date().formatted(.dateTime.month(.wide).year())
         case .day, .list: selection.day.title(today: selection.today)
         }
     }
@@ -204,6 +225,9 @@ struct CalendarView: View {
         switch mode {
         case .month, .list: return nil
         case .day: return "Week \(number)"
+        case .threeDays:
+            let last = selection.day.adding(days: 2).date().formatted(.dateTime.day().month())
+            return "Week \(number) · \(selection.day.date().formatted(.dateTime.day().month())) – \(last)"
         case .week:
             let days = selection.day.week(calendar: weekCalendar).map { $0.date().formatted(.dateTime.day().month()) }
             return "Week \(number) · \(days[0]) – \(days[6])"
@@ -211,22 +235,14 @@ struct CalendarView: View {
     }
 
     private func monthGrid(days: [DayKey], events: [DayKey: [CalendarEntry]], tasks: TaskIndex) -> some View {
-        let trackers = trackers
-        return MonthGrid(days: days, selected: selection.day, today: selection.today, onSelect: show) { day in
-            let dayTasks = tasks.on(day)
-            let dayEvents = events[day] ?? []
-            let items = showsTrackers ? trackers.items(on: day) : []
+        MonthGrid(days: days, selected: selection.day, today: selection.today, onSelect: show) { day in
+            let items = agendaItems(on: day, events: events[day] ?? [], tasks: tasks)
+            let used = Set(items.compactMap(\.feature))
             return DayMarks(
-                dots: dots(tasks: dayTasks, events: dayEvents, items: items),
-                count: dayTasks.count + dayEvents.count + items.count
+                items: items.filter { $0.feature == nil }, dots: Feature.allCases.filter(used.contains).map(\.color),
+                count: items.count
             )
         }
-    }
-
-    /// One for each task and event, and one for each tracker.
-    private func dots(tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem]) -> [Color] {
-        let features = Feature.allCases.filter { feature in items.contains { $0.feature == feature } }
-        return tasks.map { Color(hex: $0.colorHex) } + events.map(\.color) + features.map(\.color)
     }
 
     @ViewBuilder
@@ -239,7 +255,7 @@ struct CalendarView: View {
                 Button("Connect Calendars", systemImage: "link") { calendar.connect() }
                     .tint(.primary)
             } footer: {
-                Text("Displini only reads your events. It never changes them.")
+                Text("Displini shows your events, and only adds or changes one when you do.")
             }
         case .refused:
             Section {} footer: {
@@ -263,7 +279,9 @@ struct CalendarView: View {
             }
             ForEach(items) { item in
                 switch item.content {
-                case .event(let event): EventRow(event: event)
+                case .event(let event):
+                    Button { openedEvent = event } label: { EventRow(event: event).contentShape(.rect) }
+                        .buttonStyle(.plain)
                 case .task(let task): TaskRow(task: task, day: day, editor: $editor)
                 case .tracker(let item): TrackerRow(item: item, day: day)
                 }
@@ -273,11 +291,33 @@ struct CalendarView: View {
                 Button("Open Day Timeline", systemImage: "arrow.right", action: onOpenDay).tint(.primary)
             }
         } header: {
-            Text(day.title(today: selection.today))
+            if opensDay { Text(day.title(today: selection.today)) } else { listHeading(day) }
         }
+    }
+
+    /// A big day number, with how far away the day is.
+    private func listHeading(_ day: DayKey) -> some View {
+        let date = day.date()
+        let away = day.ordinal - selection.today.ordinal
+        let relative = RelativeDateTimeFormatter()
+        relative.dateTimeStyle = .named
+        let distance = relative.localizedString(from: DateComponents(day: away))
+        return HStack(spacing: 12) {
+            Text(day.day, format: .number)
+                .font(.largeTitle.weight(.semibold))
+                .foregroundStyle(away == 0 ? Color.brandText : .primary)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(date.formatted(.dateTime.weekday(.wide))).font(.headline).foregroundStyle(.primary)
+                Text("\(date.formatted(.dateTime.month(.wide).year())) · Week \(weekCalendar.component(.weekOfYear, from: date)) · \(distance)")
+                    .font(.caption)
+                    .foregroundStyle(Color.muted)
+            }
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
     }
 }
 
 enum CalendarMode: String {
-    case month, week, day, list
+    case month, week, threeDays, day, list
 }

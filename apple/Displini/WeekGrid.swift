@@ -21,6 +21,11 @@ struct AgendaItem {
     /// Minutes after midnight, or nil for the whole day.
     var start: Int? { timelineItem?.start }
 
+    /// Nil for a task or an event.
+    var feature: Feature? {
+        if case .tracker(let item) = content { item.feature } else { nil }
+    }
+
     func isDone(on day: DayKey) -> Bool {
         switch content {
         case .event: false
@@ -56,6 +61,7 @@ struct WeekGrid: View {
     let onSelectDay: (DayKey) -> Void
     let onEdit: (PlannerTask, DayKey) -> Void
     @State private var openedFeature: Feature?
+    @State private var openedEvent: CalendarEntry?
 
     private let hourHeight = 48.0
     private let timeWidth = 44.0
@@ -68,6 +74,7 @@ struct WeekGrid: View {
                     ForEach(days, id: \.self) { dayHeader($0) }
                 }
                 .padding(.vertical, 8)
+                if days.count <= 3 { allDayColumns }
             } else {
                 // One day has room for the names of what has no time.
                 ForEach(days, id: \.self) { allDayRow($0) }
@@ -90,6 +97,7 @@ struct WeekGrid: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .sheet(item: $openedFeature) { FeatureSheet(feature: $0) }
+        .eventSheet($openedEvent)
     }
 
     /// An hour before the first thing of the week, but 7:00 at the latest.
@@ -128,11 +136,55 @@ struct WeekGrid: View {
         .keepsSwipesFromTabs()
     }
 
+    /// A few days next to each other have room for the names of what has no time.
+    private var allDayColumns: some View {
+        let rows = days.map { day in (items[day] ?? []).filter { $0.start == nil } }
+        let shown = min(3, rows.map(\.count).max() ?? 0)
+        return HStack(alignment: .top, spacing: 0) {
+            Color.clear.frame(width: timeWidth, height: 1)
+            ForEach(Array(zip(days, rows)), id: \.0) { day, all in
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(all.count > shown ? Array(all.prefix(shown - 1)) : all) { item in
+                        Button { open(item, on: day) } label: {
+                            Text("\(item.emoji) \(item.title)")
+                                .strikethrough(item.isDone(on: day))
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(item.isDone(on: day) ? Color.muted : .primary)
+                                .lineLimit(1)
+                                .padding(.horizontal, 6)
+                                .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                                .background(item.color.opacity(item.isDone(on: day) ? 0.15 : 0.4), in: .rect(cornerRadius: 6))
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.press)
+                        .accessibilityLabel(item.title)
+                        .accessibilityValue(item.isDone(on: day) ? Text("Done") : Text(verbatim: ""))
+                    }
+                    if all.count > shown {
+                        Button { onSelectDay(day) } label: {
+                            Text("\(all.count - shown + 1) more")
+                                .font(.caption2)
+                                .foregroundStyle(Color.muted)
+                                .padding(.horizontal, 6)
+                                .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.press)
+                        .accessibilityHint("Opens the day")
+                    }
+                }
+                .padding(.horizontal, 1)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.bottom, 6)
+    }
+
     private func dayHeader(_ day: DayKey) -> some View {
         let allDay = (items[day] ?? []).filter { $0.start == nil }
         return Button { onSelectDay(day) } label: {
             VStack(spacing: 4) {
-                Text(day.date().formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(Color.muted)
+                Text(day.date().formatted(.dateTime.weekday(days.count > 3 ? .narrow : .abbreviated))).font(.caption2).foregroundStyle(Color.muted)
                 Text(day.day, format: .number)
                     .font(.callout.weight(day == today ? .semibold : .regular))
                     .foregroundStyle(day == selected ? Color("Page") : Color.primary)
@@ -142,7 +194,8 @@ struct WeekGrid: View {
                         Circle().strokeBorder(day == today && day != selected ? Color.brand : .clear, lineWidth: 2)
                     }
                 HStack(spacing: 4) {
-                    ForEach(allDay.prefix(3)) { Circle().fill($0.color).frame(width: 4, height: 4) }
+                    // With a few days, their names are below.
+                    ForEach(days.count > 3 ? allDay.prefix(3) : []) { Circle().fill($0.color).frame(width: 4, height: 4) }
                 }
                 .frame(height: 4)
             }
@@ -228,20 +281,34 @@ struct WeekGrid: View {
         let isDone = item.isDone(on: day)
         let start = item.start.map(TimeText.clock) ?? ""
         return Button { open(item, on: day) } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                if isDone && !isNarrow { Image(systemName: "checkmark").imageScale(.small) }
-                // Words don't fit in a narrow block.
-                Text(isNarrow && !item.emoji.isEmpty ? item.emoji : "\(item.emoji) \(item.title)").strikethrough(isDone)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    if isDone && !isNarrow { Image(systemName: "checkmark").imageScale(.small) }
+                    // Words don't fit in a narrow block.
+                    Text(isNarrow && !item.emoji.isEmpty ? item.emoji : "\(item.emoji) \(item.title)")
+                        .strikethrough(isDone)
+                }
+                if days.count <= 3, !isNarrow, let time = item.timelineItem, time.duration >= 45 {
+                    Text("\(TimeText.clock(time.start)) – \(TimeText.clock(time.end % Timeline.minutesPerDay))")
+                        .font(.caption2)
+                        .foregroundStyle(Color.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
             }
                 .font(days.count > 1 ? .caption2.weight(.medium) : .footnote.weight(.medium))
                 .foregroundStyle(isDone ? Color.muted : .primary)
                 .multilineTextAlignment(.leading)
                 // Less than elsewhere, because a day is only 48 points wide on an iPhone.
                 .padding(2)
+                .padding(.leading, 3)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(item.color.opacity(isBehind || isDone ? 0.15 : 0.4), in: .rect(cornerRadius: 6))
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(item.color.opacity(isDone ? 0.4 : 1)).frame(width: 3)
+                }
                 .background(isBehind ? Color.clear : Color("Card"), in: .rect(cornerRadius: 6))
-                .clipped()
+                .clipShape(.rect(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press)
@@ -253,7 +320,7 @@ struct WeekGrid: View {
         switch item.content {
         case .task(let task): onEdit(task, day)
         case .tracker(let tracker): openedFeature = tracker.feature
-        case .event: onSelectDay(day)
+        case .event(let event): openedEvent = event
         }
     }
 }
