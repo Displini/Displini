@@ -133,6 +133,33 @@ public final class WeeklyBlock: DailyChecklist {
     public func setBreakDone(_ done: Bool, _ pause: TimeSpan, on day: DayKey) {
         checkedItems.set("break-\(pause.start)@\(day.string)", done)
     }
+
+    /// The hours between the breaks.
+    public var parts: [TimeSpan] { Timeline.parts(from: start, to: start + duration, breaks: breaks) }
+
+    public func isDone(on day: DayKey) -> Bool { doneDays.contains(day.string) }
+
+    /// All of it, whatever was done in parts.
+    public func setDone(_ done: Bool, on day: DayKey) {
+        doneDays.set(day.string, done)
+        for part in parts { checkedItems.set(key(part, on: day), false) }
+    }
+
+    /// It can be done before a break and not yet after it.
+    public func isPartDone(_ part: TimeSpan, on day: DayKey) -> Bool {
+        isDone(on: day) || checkedItems.contains(key(part, on: day))
+    }
+
+    /// The whole is done once each of its parts is.
+    public func setPartDone(_ done: Bool, _ part: TimeSpan, on day: DayKey) {
+        var finished = parts.filter { isPartDone($0, on: day) }
+        finished.set(part, done)
+        setDone(finished.count == parts.count, on: day)
+        guard !isDone(on: day) else { return }
+        for part in finished { checkedItems.set(key(part, on: day), true) }
+    }
+
+    private func key(_ part: TimeSpan, on day: DayKey) -> String { "part-\(part.start)@\(day.string)" }
 }
 
 /// A part of a routine with a length of its own, after the routine's main part.

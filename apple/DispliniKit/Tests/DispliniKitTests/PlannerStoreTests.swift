@@ -8,6 +8,25 @@ struct PlannerStoreTests {
     private let day = DayKey("2026-12-27")!
     private let date = Date(timeIntervalSince1970: 1_000_000)
 
+    @Test func workIsDoneOnceEachPartIs() {
+        let day = DayKey("2026-12-29")!, other = DayKey("2026-12-30")!
+        let work = WeeklyBlock(kind: .work, firstDay: day)
+        work.start = 480; work.end = 930; work.breaks = [TimeSpan(start: 720, end: 750)]
+        let parts = work.parts
+        #expect(parts.count == 2)
+        work.setPartDone(true, parts[0], on: day)
+        #expect(work.isPartDone(parts[0], on: day) && !work.isPartDone(parts[1], on: day) && !work.isDone(on: day))
+        #expect(!work.isPartDone(parts[0], on: other))
+        work.setPartDone(true, parts[1], on: day)
+        #expect(work.isDone(on: day))
+        #expect(work.checkedItems.isEmpty)
+        // Taking one back leaves the other.
+        work.setPartDone(false, parts[0], on: day)
+        #expect(!work.isDone(on: day) && !work.isPartDone(parts[0], on: day) && work.isPartDone(parts[1], on: day))
+        work.setDone(true, on: day)
+        #expect(work.isPartDone(parts[0], on: day) && work.isPartDone(parts[1], on: day))
+    }
+
     /// iCloud refuses a database that breaks one of these rules.
     @Test func everyModelFitsICloud() {
         let schema = Schema(DispliniSchema.models)

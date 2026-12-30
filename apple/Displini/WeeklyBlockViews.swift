@@ -85,10 +85,10 @@ private struct BlockList: View {
                 HStack {
                     Button { editing = block } label: { row(block) }.buttonStyle(.plain)
                     if kind == .workout || block.occurs(on: today) {
-                        let isDone = block.doneDays.contains(today.string)
+                        let isDone = block.isDone(on: today)
                         Button(isDone ? "Done" : "Done today", systemImage: isDone ? "checkmark" : "circle") {
                             Haptics.play(isDone ? .selection : .success)
-                            block.doneDays.set(today.string, !isDone)
+                            block.setDone(!isDone, on: today)
                             context.saveNow()
                         }
                         .labelStyle(.titleOnly)

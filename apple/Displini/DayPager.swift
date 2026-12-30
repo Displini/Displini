@@ -1,0 +1,97 @@
+#if os(iOS)
+import DispliniKit
+import SwiftUI
+
+/// The days next to each other, so a swipe goes to the next or previous one. It always stops at a whole day.
+struct DayPager<Page: View>: View {
+    @Binding var selection: DayKey
+    @ViewBuilder let page: (DayKey) -> Page
+
+    /// The day the pages are built around, and how often that was done.
+    @State private var build: Build
+    /// The day on screen. It is the picked one, except for a moment after another one is picked.
+    @State private var shown: DayKey
+
+    private struct Build: Hashable {
+        let anchor: DayKey
+        var number = 0
+    }
+
+    init(selection: Binding<DayKey>, @ViewBuilder page: @escaping (DayKey) -> Page) {
+        _selection = selection
+        self.page = page
+        _build = State(initialValue: Build(anchor: selection.wrappedValue))
+        _shown = State(initialValue: selection.wrappedValue)
+    }
+
+    var body: some View {
+        // The stack keeps the old pages from pushing the new ones aside.
+        ZStack {
+            DayPages(anchor: build.anchor, shown: $shown, page: page)
+                .id(build)
+                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+        }
+        .animation(.move, value: build)
+        .onChange(of: shown) { if selection != shown { selection = shown } }
+        .onChange(of: selection) {
+            guard selection != shown else { return }
+            // Only a neighbor slides in. A day further away fades in.
+            let isNeighbor = abs(selection.ordinal - shown.ordinal) == 1
+            if !isNeighbor || abs(selection.ordinal - build.anchor.ordinal) > DayPages<Page>.reach {
+                build = Build(anchor: selection, number: build.number + 1)
+            }
+            shown = selection
+        }
+    }
+}
+
+private struct DayPages<Page: View>: View {
+    static var reach: Int { 60 }
+
+    let anchor: DayKey
+    @Binding var shown: DayKey
+    let page: (DayKey) -> Page
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The page's number, counted from `anchor`.
+    @State private var position = ScrollPosition(id: 0)
+    @State private var isSwiping = false
+
+    private var index: Int { shown.ordinal - anchor.ordinal }
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(-Self.reach...Self.reach, id: \.self) { number in
+                    // The others are empty, until they are next to the day on screen.
+                    ZStack { if abs(number - index) <= 1 { page(anchor.adding(days: number)) } }
+                        .frame(maxHeight: .infinity)
+                        .containerRelativeFrame(.horizontal)
+                        .accessibilityHidden(number != index)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollPosition($position)
+        .onScrollPhaseChange { _, phase, context in
+            isSwiping = phase == .interacting || phase == .decelerating
+            // Another day was picked while the pages still moved.
+            if phase == .idle, number(in: context.geometry) != index { position.scrollTo(id: index) }
+        }
+        .onScrollGeometryChange(for: Int.self) { number(in: $0) } action: { _, number in
+            // Only a swipe picks the day. Picking one scrolls here by itself.
+            if isSwiping, abs(number) <= Self.reach { shown = anchor.adding(days: number) }
+        }
+        .onChange(of: shown) {
+            guard !isSwiping else { return }
+            withAnimation(reduceMotion ? nil : .turning) { position.scrollTo(id: index) }
+        }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { _ in position.scrollTo(id: index) }
+    }
+
+    private func number(in geometry: ScrollGeometry) -> Int {
+        Int((geometry.contentOffset.x / max(1, geometry.containerSize.width)).rounded()) - Self.reach
+    }
+}
+#endif

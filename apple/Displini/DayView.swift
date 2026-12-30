@@ -1,3 +1,4 @@
+import Accessibility
 import DispliniKit
 import SwiftData
 import SwiftUI
@@ -8,7 +9,9 @@ struct DayView: View {
     @Environment(CalendarStore.self) private var calendar
     @AppStorage(SleepTimes.isOnKey) private var showsSleep = true
     @AppStorage(Setting.confetti) private var usesConfetti = true
-    @AppStorage(Setting.scrollsToNow) private var scrollsToNow = false
+    @AppStorage(Setting.scrollsToNow) private var scrollsToNow = true
+    @AppStorage(Setting.encourages) private var encourages = false
+    @Environment(DaySelection.self) private var selection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Trackers() private var trackers
     @Query private var candidates: [PlannerTask]
@@ -16,6 +19,12 @@ struct DayView: View {
     @State private var editsSleep = false
     @State private var celebrates = false
     @State private var drag = TaskDrag()
+    /// Kind words after something is ticked off.
+    @State private var encouragement: String?
+    /// How far the line has come while the app opens.
+    @State private var opened = 1.0
+    @State private var allDayHeight = 0.0
+    @State private var hidesAllDay = false
     private let day: DayKey
 
     init(day: DayKey, editor: Binding<EditorRequest?>) {
@@ -74,9 +83,27 @@ struct DayView: View {
         )
         .environment(drag)
         .overlay { if celebrates { Confetti() } }
+        .overlay(alignment: .bottom) {
+            if let encouragement {
+                KindWords(text: encouragement) { self.encouragement = nil }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.move, value: encouragement)
         .onChange(of: DoneCount(day: day, count: done)) { old, new in
-            guard usesConfetti, !reduceMotion, old.day == new.day, new.count > old.count, done == total else { return }
-            celebrates = true
+            guard old.day == new.day, new.count > old.count else { return }
+            if encourages {
+                let words = DailyText.encouragement(after: encouragement)
+                encouragement = words
+                AccessibilityNotification.Announcement(words).post()
+            }
+            if usesConfetti, !reduceMotion, done == total { celebrates = true }
+        }
+        .task(id: encouragement) {
+            guard encouragement != nil else { return }
+            // Long enough to read it twice.
+            guard (try? await Task.sleep(for: .seconds(4))) != nil else { return }
+            encouragement = nil
         }
         .task(id: celebrates) {
             guard celebrates else { return }
@@ -94,13 +121,15 @@ struct DayView: View {
         let allDayEvents = events.filter(\.isAllDay)
         let tasksByID = Dictionary(tasks.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         let eventsByID = Dictionary(events.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Work stops for its breaks.
+        let pieces = items.flatMap(\.pieces)
+        let itemsByID = Dictionary(pieces.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let groups = Timeline.groups(Timeline.rows(
             for: tasks.compactMap(\.timelineItem) + eventsByID.values.compactMap(\.timelineItem)
-                + items.compactMap(\.timelineItem),
+                + pieces.compactMap(\.timelineItem),
             wake: sleepPlan?.wake,
             sleep: sleepPlan?.bedtime
-        ), parent: { itemsByID[$0]?.parentID })
+        ), parent: { itemsByID[$0]?.parentID }, isMark: { itemsByID[$0]?.isMark ?? false })
         let rows = groups.map(\.row)
         let allDayItems = items.filter { $0.start == nil }
         let moment = moment(at: now)
@@ -116,12 +145,16 @@ struct DayView: View {
         }
         let isDone = { (id: String) -> Bool? in isRowDone[id] }
 
+        let openings = openings(of: rows, line: line)
+
         return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    Color.clear.frame(height: 0).id(Self.top)
                     AllDayGrid(
                         day: day, tasks: allDayTasks, events: allDayEvents, items: allDayItems, editor: $editor
                     )
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: { allDayHeight = $0 }
                     DayHeader(day: day)
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         TimelineRowView(
@@ -143,12 +176,19 @@ struct DayView: View {
                                 : rows[index - 1].content != .wake || rows[index - 1].start != row.start),
                             // The next row shows the same time, or an earlier one when the two overlap.
                             showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
-                            isMissable: isOver(row, now: now) && isDone(row.id) != nil
+                            isMissable: isOver(row, now: now) && isDone(row.id) != nil,
+                            marks: marks(in: groups[index], itemsByID: itemsByID),
+                            opening: openings[index]
                         ) {
-                            groupContent(
-                                groups[index], tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID,
-                                now: now
-                            )
+                            VStack(alignment: .leading, spacing: 8) {
+                                groupContent(
+                                    groups[index], tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID,
+                                    now: now
+                                )
+                                ForEach(groups[index].marks) { mark in
+                                    if let item = itemsByID[mark.id] { TrackerMark(item: item, day: day) }
+                                }
+                            }
                         } onEditSleep: {
                             editsSleep = true
                         }
@@ -159,10 +199,78 @@ struct DayView: View {
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
-            .onAppear {
-                guard scrollsToNow, case .today(let minute) = moment else { return }
-                scroll.scrollTo(rows.first { $0.end > minute }?.id, anchor: .center)
+            // The all-day things shrink to small icons that stay in view. Zero means that there are none.
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                allDayHeight > 0 && geometry.contentOffset.y + geometry.contentInsets.top > allDayHeight
+            } action: { _, isPast in
+                withAnimation(.feedback) { hidesAllDay = isPast }
             }
+            .overlay(alignment: .top) {
+                if hidesAllDay {
+                    AllDayGrid(
+                        day: day, tasks: allDayTasks, events: allDayEvents, items: allDayItems, editor: $editor,
+                        isSmall: true
+                    )
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .clipped()
+            .onAppear {
+                if day == selection.today, !selection.willFill { scrollToNow(scroll, rows: rows) }
+            }
+            .task(id: selection.openings) {
+                guard day == selection.today, selection.day == day, selection.willFill else { return }
+                selection.startFilling()
+                if reduceMotion { scrollToNow(scroll, rows: rows) } else { await open(scroll, rows: rows) }
+            }
+        }
+    }
+
+    /// Fills the line from the top of the day to now, and moves along to it.
+    private func open(_ scroll: ScrollViewProxy, rows: [TimelineRow]) async {
+        opened = 0
+        if scrollsToNow { scroll.scrollTo(Self.top, anchor: .top) }
+        try? await Task.sleep(for: .milliseconds(250))
+        withAnimation(.smooth(duration: 1.4)) { opened = 1 }
+        try? await Task.sleep(for: .milliseconds(350))
+        withAnimation(.smooth(duration: 1)) { scrollToNow(scroll, rows: rows) }
+    }
+
+    private func scrollToNow(_ scroll: ScrollViewProxy, rows: [TimelineRow]) {
+        guard scrollsToNow, let minute = moment(at: Date()).minute else { return }
+        scroll.scrollTo(rows.first { $0.end > minute }?.id, anchor: .center)
+    }
+
+    private static let top = "top"
+
+    /// Splits the movement of the line over the rows, by how high each of them is at least.
+    private func openings(of rows: [TimelineRow], line: TimelineLine) -> [LineOpening] {
+        guard opened < 1 || line.isMoving else { return rows.map { _ in LineOpening() } }
+        let lengths = rows.enumerated().map { index, row in
+            let minutes = row.end - row.start
+            let height = switch row.content {
+            case .wake, .sleep: 40.0
+            case .item: Timeline.height(forDuration: minutes)
+            case .freeTime, .shortBreak: Timeline.height(forGap: minutes)
+            }
+            return height * line.fill(ofRow: index)
+        }
+        let total = lengths.reduce(0, +)
+        var above = 0.0
+        return lengths.map { own in
+            defer { above += own }
+            return LineOpening(progress: opened, above: above, own: own, total: total)
+        }
+    }
+
+    private func marks(in group: TimelineGroup, itemsByID: [String: TrackerItem]) -> [TimelineMark] {
+        let length = Double(max(1, group.row.end - group.row.start))
+        return group.marks.compactMap { mark in
+            guard let item = itemsByID[mark.id] else { return nil }
+            return TimelineMark(
+                id: mark.id, position: min(1, max(0, Double(mark.start - group.row.start) / length)),
+                emoji: item.emoji, color: Color(hex: item.colorHex), isDone: item.isDone(on: day)
+            )
         }
     }
 
@@ -214,7 +322,12 @@ struct DayView: View {
         case .freeTime:
             let free = freeMinutes(in: row, now: now)
             HStack(spacing: 8) {
-                Text("\(TimeText.duration(free)) free").foregroundStyle(Color.muted)
+                HStack(spacing: 4) {
+                    Image(systemName: "clock").accessibilityHidden(true)
+                    Text("\(TimeText.duration(free)) free")
+                }
+                .foregroundStyle(Color.muted)
+                .accessibilityElement(children: .combine)
                 // Tasks start on a quarter, and most don't fit in a few minutes.
                 if free >= 15, !isOver(row) {
                     Button("Add task", systemImage: "plus") {
@@ -258,6 +371,31 @@ struct DayView: View {
         let today = DayKey(date)
         if day == today { return .today(minute: TimeText.minute(of: date)) }
         return day < today ? .past : .future
+    }
+}
+
+/// A few kind words at the bottom of the day. A tap puts them away.
+private struct KindWords: View {
+    let text: String
+    let onClose: () -> Void
+
+    var body: some View {
+        Button(action: onClose) {
+            HStack(spacing: 12) {
+                Image(systemName: "hands.clap.fill").foregroundStyle(Color.brandText).accessibilityHidden(true)
+                Text(text).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .frame(minHeight: 44)
+            .cardBackground()
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressCard)
+        .frame(maxWidth: 480)
+        .padding(12)
+        .accessibilityHint("Closes this")
+        .accessibilityIdentifier("kindWords")
     }
 }
 

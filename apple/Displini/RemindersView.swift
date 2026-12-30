@@ -8,14 +8,17 @@ struct RemindersView: View {
     @Environment(DaySelection.self) private var selection
     @Query(filter: #Predicate<PlannerTask> { $0.repeatRaw == nil }, sort: \PlannerTask.createdAt, order: .reverse)
     private var tasks: [PlannerTask]
+    /// The person's own calendars. Here they are groups.
+    @Query(sort: \TaskCalendar.createdAt) private var groups: [TaskCalendar]
     @Binding var editor: EditorRequest?
 
+    @State private var editedGroup: TaskCalendar?
     @State private var newTitle = ""
     @State private var newIsImportant = false
     /// Set right after flagging, to offer a reminder.
     @State private var flagged: PlannerTask?
     @State private var page = Page.toSchedule
-    @State private var importance = Importance.all
+    @State private var picked = Filter.all
     @AppStorage(Setting.remindersOldestFirst) private var oldestFirst = false
     @State private var showsDone = false
     @FocusState private var addFocused: Bool
@@ -24,29 +27,40 @@ struct RemindersView: View {
         case toSchedule, scheduled
     }
 
-    private enum Importance: CaseIterable {
+    private enum Filter: Hashable {
         case all, important, other
-
-        var title: LocalizedStringKey {
-            switch self {
-            case .all: "All"
-            case .important: "Important"
-            case .other: "Not important"
-            }
-        }
+        case group(UUID)
 
         func includes(_ task: PlannerTask) -> Bool {
             switch self {
             case .all: true
             case .important: task.isImportant
             case .other: !task.isImportant
+            case .group(let id): task.calendarID == id
+            }
+        }
+
+        func includes(_ reminder: DeviceReminder) -> Bool {
+            switch self {
+            case .all: true
+            case .important: reminder.isImportant
+            case .other: !reminder.isImportant
+            // Those have lists of their own in the Reminders app.
+            case .group: false
             }
         }
     }
 
+    /// The picked filter, unless its group is gone.
+    private var filter: Filter {
+        if case .group(let id) = picked, !groups.contains(where: { $0.id == id }) { .all } else { picked }
+    }
+
+    private func group(of task: PlannerTask) -> TaskCalendar? { groups.first { $0.id == task.calendarID } }
+
     var body: some View {
         // The query has the newest first.
-        let shown = (oldestFirst ? tasks.reversed() : tasks).filter(importance.includes)
+        let shown = (oldestFirst ? tasks.reversed() : tasks).filter { filter.includes($0) }
         let inbox = shown.filter { $0.day == nil }
         let open = inbox.filter { $0.completedAt == nil }
         let done = inbox.filter { $0.completedAt != nil }
@@ -58,13 +72,7 @@ struct RemindersView: View {
             .filter { $0.dayString >= selection.today.string }
             .sorted { ($0.dayString, $0.startMinute ?? -1) < ($1.dayString, $1.startMinute ?? -1) }
 
-        let fromApp = ReminderStore.shared.shown.filter {
-            switch importance {
-            case .all: true
-            case .important: $0.isImportant
-            case .other: !$0.isImportant
-            }
-        }
+        let fromApp = ReminderStore.shared.shown.filter { filter.includes($0) }
         let fromAppLater = fromApp.filter { $0.day.map { $0 >= selection.today } ?? false }
         let fromAppNow = fromApp.filter { $0.day.map { $0 < selection.today } ?? true }
 
@@ -83,14 +91,15 @@ struct RemindersView: View {
                     addFocused = false
                     Haptics.play(.selection)
                 }
-                filter
+                filters
 
                 CardList {
                     switch page {
                     case .toSchedule:
                         toSchedule(open: open, missed: missed, done: done)
                         DeviceReminders(
-                            reminders: fromAppNow, today: selection.today, offersToConnect: true, editor: $editor
+                            reminders: fromAppNow, today: selection.today, offersToConnect: filter == .all,
+                            editor: $editor
                         )
                     case .scheduled:
                         self.scheduled(scheduled)
@@ -100,7 +109,7 @@ struct RemindersView: View {
                 .scrollDismissesKeyboard(.immediately)
                 .clearsBottomBar()
                 .animation(.move, value: page)
-                .animation(.move, value: importance)
+                .animation(.move, value: filter)
             }
             .pageLook()
             // Otherwise the keyboard returns when the editor closes, and hides the bottom bar.
@@ -108,6 +117,7 @@ struct RemindersView: View {
                 if id != nil { addFocused = false }
             }
             .offersReminder(for: $flagged, editor: $editor)
+            .sheet(item: $editedGroup) { CalendarEditor(calendar: $0, isGroup: true) }
             .navigationTitle("Reminders")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -122,46 +132,61 @@ struct RemindersView: View {
     /// Those that were just ticked off stay on screen for a while.
     private func openCount(_ reminders: [DeviceReminder]) -> Int { reminders.count { !$0.isDone } }
 
-    /// Three buttons, like in the web app, so that it shows which reminders are left out.
-    private var filter: some View {
-        HStack(spacing: 8) {
-            ForEach(Importance.allCases, id: \.self) { choice in
-                let isSelected = importance == choice
+    /// Buttons, like in the web app, so that it shows which reminders are left out.
+    private var filters: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                chip(.all, id: "filter-all") { Text("All") }
+                chip(.important, id: "filter-important") {
+                    Image(systemName: "flag.fill").foregroundStyle(.red).accessibilityHidden(true)
+                    Text("Important")
+                }
+                chip(.other, id: "filter-other") { Text("Not important") }
+                ForEach(groups) { group in
+                    chip(.group(group.id), id: "filter-group") {
+                        Circle().fill(Color(hex: group.colorHex)).frame(width: 10, height: 10)
+                        Text(group.name)
+                    }
+                    .contextMenu {
+                        Button("Edit Group", systemImage: "pencil") { editedGroup = group }
+                    }
+                }
                 Button {
-                    Haptics.play(.selection)
-                    importance = choice
+                    addFocused = false
+                    editedGroup = TaskCalendar(colorHex: groups.unusedColor)
                 } label: {
-                    HStack(spacing: 4) {
-                        if choice == .important {
-                            Image(systemName: "flag.fill").foregroundStyle(.red).accessibilityHidden(true)
-                        }
-                        Text(choice.title).foregroundStyle(isSelected ? .primary : Color.muted)
+                    ChipLabel(isSelected: false) {
+                        Image(systemName: "folder.badge.plus").accessibilityHidden(true)
+                        Text("New Group")
                     }
-                    .font(.footnote.weight(isSelected ? .semibold : .regular))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 32)
-                    .background {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(isSelected ? Color("Track") : Color("Card"))
-                            .strokeBorder(Color("Track"))
-                    }
-                    // Easy to hit, although it looks lower.
-                    .padding(.vertical, 6)
-                    .contentShape(.rect)
                 }
                 .buttonStyle(.press)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityIdentifier("filter-\(choice)")
+                .accessibilityIdentifier("newGroup")
             }
+            .padding(.horizontal)
         }
-        .animation(.feedback, value: importance)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .keepsSwipesFromTabs()
+        .animation(.feedback, value: filter)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .padding(.horizontal)
         .padding(.bottom, 4)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Show")
+    }
+
+    private func chip(_ choice: Filter, id: String, @ViewBuilder label: () -> some View) -> some View {
+        let isSelected = filter == choice
+        let content = label()
+        return Button {
+            Haptics.play(.selection)
+            picked = choice
+        } label: {
+            ChipLabel(isSelected: isSelected) { content }
+        }
+        .buttonStyle(.press)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 
     private var orderMenu: some View {
@@ -186,8 +211,10 @@ struct RemindersView: View {
         let days = Dictionary(grouping: tasks, by: \.dayString)
         ForEach(days.keys.sorted(), id: \.self) { key in
             if let day = DayKey(key) {
-                Section(day.title(today: selection.today)) {
+                Section {
                     ForEach(days[key] ?? []) { row($0, day: day) }
+                } header: {
+                    Label(day.title(today: selection.today), systemImage: "calendar").labelStyle(HeaderLabelStyle())
                 }
             }
         }
@@ -222,20 +249,40 @@ struct RemindersView: View {
                     .accessibilityLabel("Add reminder")
             }
         }
-        Section {
-            ForEach(open) { row($0, day: nil) }
-        } header: {
-            Text("To schedule")
-        } footer: {
-            if open.isEmpty {
-                Text(importance != .all
-                     ? "No reminders like this."
-                     : "Write down anything you don't want to forget. Give it a day when you know one.")
+        let byGroup = Dictionary(grouping: open) { group(of: $0)?.id }
+        let loose = byGroup[nil] ?? []
+        if !loose.isEmpty || open.isEmpty {
+            Section {
+                ForEach(loose) { row($0, day: nil) }
+            } header: {
+                Label("To schedule", systemImage: "tray").labelStyle(HeaderLabelStyle())
+            } footer: {
+                if open.isEmpty {
+                    Text(filter != .all
+                         ? "No reminders like this."
+                         : "Write down anything you don't want to forget. Give it a day when you know one.")
+                }
+            }
+        }
+        ForEach(groups) { group in
+            if let tasks = byGroup[group.id] {
+                Section {
+                    ForEach(tasks) { row($0, day: nil) }
+                } header: {
+                    Label {
+                        Text(group.name)
+                    } icon: {
+                        Image(systemName: "folder.fill").foregroundStyle(Color(hex: group.colorHex))
+                    }
+                    .labelStyle(HeaderLabelStyle())
+                }
             }
         }
         if !missed.isEmpty {
-            Section("Not done on earlier days") {
+            Section {
                 ForEach(missed) { row($0, day: $0.day) }
+            } header: {
+                Label("Not done on earlier days", systemImage: "clock.arrow.circlepath").labelStyle(HeaderLabelStyle())
             }
         }
         if !done.isEmpty {
@@ -264,7 +311,8 @@ struct RemindersView: View {
             TaskRow(
                 task: task, day: day, editor: $editor,
                 onMoveToToday: day == selection.today ? nil : { moveToToday(task) },
-                onSchedule: day == nil ? { editor = .schedule(task) } : nil
+                onSchedule: day == nil ? { editor = .schedule(task) } : nil,
+                groups: groups
             )
         }
         .keepsSwipesFromTabs()
@@ -290,9 +338,10 @@ struct RemindersView: View {
         guard !trimmedTitle.isEmpty else { return }
         let task = PlannerTask(title: trimmedTitle)
         task.colorHex = Setting.newItemColor
-        task.isImportant = newIsImportant || importance == .important
+        task.isImportant = newIsImportant || filter == .important
+        if case .group(let id) = filter { task.join(groups.first { $0.id == id }) }
         // Otherwise it would not show up.
-        if task.isImportant, importance == .other { importance = .all }
+        if task.isImportant, filter == .other { picked = .all }
         Haptics.play(.success)
         withAnimation(.move) { context.insert(task) }
         context.saveNow()
@@ -319,5 +368,47 @@ struct RemindersView: View {
         Haptics.play(.success)
         withAnimation(.move) { task.day = selection.today }
         context.saveNow()
+    }
+}
+
+/// One of the buttons that pick what is shown.
+private struct ChipLabel<Content: View>: View {
+    let isSelected: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 4) { content }
+            .foregroundStyle(isSelected ? .primary : Color.muted)
+            .font(.footnote.weight(isSelected ? .semibold : .regular))
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 32)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isSelected ? Color("Track") : Color("Card"))
+                    .strokeBorder(Color("Track"))
+            }
+            // Easy to hit, although it looks lower.
+            .padding(.vertical, 6)
+            .contentShape(.rect)
+    }
+}
+
+/// An icon close to the name above a part of a list.
+private struct HeaderLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon.accessibilityHidden(true)
+            configuration.title
+        }
+    }
+}
+
+extension PlannerTask {
+    /// Puts it in a group and gives it that color, or takes it out of its group.
+    @MainActor
+    func join(_ group: TaskCalendar?) {
+        calendarID = group?.id
+        if let group { colorHex = group.colorHex }
     }
 }

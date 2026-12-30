@@ -138,6 +138,54 @@ struct TrackerRow: View {
     }
 }
 
+/// Something short during other things, such as medication at work. It is one line instead of a card.
+struct TrackerMark: View {
+    @Environment(\.modelContext) private var context
+    let item: TrackerItem
+    let day: DayKey
+    @State private var opensFeature = false
+
+    private var isDone: Bool { item.isDone(on: day) }
+
+    var body: some View {
+        Button {
+            Haptics.play(isDone ? .selection : .success)
+            withAnimation(.feedback) { item.setDone(!isDone, on: day) }
+            context.saveNow()
+        } label: {
+            HStack(spacing: 8) {
+                Text(item.emoji).accessibilityHidden(true)
+                Text(item.title)
+                    .fontWeight(.medium)
+                    .strikethrough(isDone)
+                    .foregroundStyle(isDone ? Color.muted : .primary)
+                    .lineLimit(2)
+                if let start = item.start {
+                    Text(TimeText.clock(start)).monospacedDigit().foregroundStyle(Color.muted).layoutPriority(1)
+                }
+                Spacer(minLength: 0)
+                CheckMark(isDone: isDone)
+            }
+            .font(.subheadline)
+            .multilineTextAlignment(.leading)
+            .padding(.leading, 12)
+            .padding(.trailing, 8)
+            .frame(minHeight: 44)
+            .cardBackground()
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressCard)
+        .accessibilityLabel(isDone ? Text("Mark \(item.title) as not done") : Text("Mark \(item.title) as done"))
+        .accessibilityValue([item.start.map(TimeText.clock) ?? "", item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
+        .contextMenu {
+            Button { opensFeature = true } label: {
+                Label { Text("Open \(Text(item.feature.title))") } icon: { Image(systemName: "chevron.right") }
+            }
+        }
+        .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
+    }
+}
+
 /// Steps that can be ticked off on a card.
 struct ChecklistView: View {
     let items: [ChecklistItem]

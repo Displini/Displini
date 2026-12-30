@@ -10,7 +10,8 @@ struct SettingsView: View {
     @Environment(CalendarStore.self) private var calendar
     @AppStorage(Setting.appearance) private var appearance = Appearance.system
     @AppStorage(Setting.firstWeekday) private var firstWeekday = 0
-    @AppStorage(Setting.scrollsToNow) private var scrollsToNow = false
+    @AppStorage(Setting.scrollsToNow) private var scrollsToNow = true
+    @AppStorage(Setting.encourages) private var encourages = false
     @AppStorage(Setting.confetti) private var confetti = true
     @AppStorage(Setting.haptics) private var haptics = true
     @AppStorage(Setting.showsQuote) private var showsQuote = true
@@ -94,6 +95,7 @@ struct SettingsView: View {
                 NavigationLink("Reminders app") { ReminderListsView() }
             }
             Section("Feedback") {
+                Toggle("Kind words when you finish something", isOn: $encourages)
                 Toggle("Confetti when everything is done", isOn: $confetti)
                 #if os(iOS)
                 Toggle("Vibrations", isOn: $haptics)

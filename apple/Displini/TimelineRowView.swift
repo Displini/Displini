@@ -1,6 +1,44 @@
 import DispliniKit
 import SwiftUI
 
+/// Something short on the line.
+struct TimelineMark: Identifiable {
+    let id: String
+    /// How far down the row it is, from 0 to 1.
+    let position: Double
+    let emoji: String
+    let color: Color
+    let isDone: Bool
+}
+
+/// How far the line has come while the app opens, measured over all rows together.
+struct LineOpening {
+    /// From 0 to 1.
+    var progress = 1.0
+    /// The filled length above this row, and of all rows. Only what they are to each other counts.
+    var above = 0.0
+    var own = 0.0
+    var total = 0.0
+}
+
+/// The filled part of the line in one row. All rows follow the same movement, so together they are one line.
+private struct FilledLine: View, Animatable {
+    let height: Double
+    var opening: LineOpening
+
+    var animatableData: Double {
+        get { opening.progress }
+        set { opening.progress = newValue }
+    }
+
+    private var part: Double {
+        guard opening.progress < 1, opening.own > 0 else { return 1 }
+        return min(1, max(0, (opening.progress * opening.total - opening.above) / opening.own))
+    }
+
+    var body: some View { Color.brand.frame(height: height * part) }
+}
+
 /// One stretch of the day: the time on the left, the bar, and what is planned on the right.
 ///
 /// Rows have no space between them, so their pieces of bar join into one line.
@@ -23,6 +61,10 @@ struct TimelineRowView<Content: View>: View {
     let showsEnd: Bool
     /// Its time has passed, so it is missed for as long as it isn't done.
     let isMissable: Bool
+    /// Short things on the line, such as taking medication.
+    let marks: [TimelineMark]
+    /// While the app opens, the line grows from the top of the day to this row's part of it.
+    let opening: LineOpening
     @ViewBuilder let content: Content
     let onEditSleep: () -> Void
     @Environment(\.dynamicTypeSize) private var size
@@ -65,8 +107,14 @@ struct TimelineRowView<Content: View>: View {
                 let endX = timeWidth + 8 + barWidth / 2 - endDotSize / 2
                 if isFirst { endDot(isReached: fill > 0).offset(x: endX) }
                 if isLast { endDot(isReached: fill >= 1).offset(x: endX, y: height - endDotSize) }
+                ForEach(marks) { mark in
+                    dot(for: mark).offset(
+                        x: timeWidth + 8 + barWidth / 2 - markSize / 2,
+                        y: min(max(height * mark.position - markSize / 2, 0), height - markSize)
+                    )
+                }
                 if currentMinute != nil {
-                    nowDot.offset(
+                    nowDot.opacity(opening.progress).offset(
                         x: timeWidth + 8 + barWidth / 2 - nowDotSize / 2,
                         y: min(max(height * progress - nowDotSize / 2, 0), height - nowDotSize)
                     )
@@ -89,6 +137,20 @@ struct TimelineRowView<Content: View>: View {
             .accessibilityHidden(true)
     }
 
+    private let markSize = 24.0
+
+    private func dot(for mark: TimelineMark) -> some View {
+        Text(mark.emoji)
+            .font(.system(size: 12))
+            .fixedSize()
+            .frame(width: markSize, height: markSize)
+            .background(mark.color, in: .circle)
+            .opacity(mark.isDone ? 0.6 : 1)
+            // The line doesn't shine through, and stops just around it.
+            .background { Circle().fill(Color("Page")).padding(-2) }
+            .accessibilityHidden(true)
+    }
+
     /// Marks the current time on the bar.
     private var nowDot: some View {
         Circle()
@@ -103,7 +165,7 @@ struct TimelineRowView<Content: View>: View {
             Color("Track")
             // Stays below the fill, which slides over it when the task is done after all.
             if isMissable { Stripes().fill(Color.brand) }
-            Color.brand.frame(height: height * fill)
+            FilledLine(height: height * fill, opening: opening)
                 // What is going on is full up to now already, so it fills again when it is ticked off.
                 .keyframeAnimator(initialValue: 1.0, trigger: sweeps) { line, part in
                     line.scaleEffect(y: part, anchor: .top)

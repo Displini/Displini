@@ -29,7 +29,7 @@ struct PlannerView: View {
             Group {
                 if isWide {
                     HStack(spacing: 0) {
-                        sidebar
+                        sidebar.clearsBottomBar()
                         Divider()
                         VStack(spacing: 0) {
                             DayTitle(day: selection.day).padding(.vertical, 8)
@@ -50,7 +50,6 @@ struct PlannerView: View {
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
             #endif
-            .clearsBottomBar()
             .pageLook()
             .navigationTitle("To Do")
             #if os(iOS)
@@ -62,14 +61,21 @@ struct PlannerView: View {
         }
     }
 
-    /// A new day fades in from its top. The stack keeps the old one from pushing it aside.
+    /// On iPhone and iPad a swipe goes to the next day. On a Mac a new day fades in from its top.
+    @ViewBuilder
     private var dayPage: some View {
+        #if os(iOS)
+        DayPager(selection: Bindable(selection).day) { DayView(day: $0, editor: $editor).clearsBottomBar() }
+        #else
+        // The stack keeps the old one from pushing it aside.
         ZStack {
             DayView(day: selection.day, editor: $editor)
+                .clearsBottomBar()
                 .id(selection.day)
                 .transition(.asymmetric(insertion: .opacity, removal: .identity))
         }
         .animation(.move, value: selection.day)
+        #endif
     }
 
     @ViewBuilder

@@ -6,6 +6,11 @@ enum DailyText {
     static func prompt(on day: DayKey) -> String { pick(from: prompts, on: day) }
     static func affirmation(on day: DayKey) -> String { pick(from: affirmations, on: day) }
 
+    /// Never the same one twice in a row.
+    static func encouragement(after last: String?) -> String {
+        affirmations.filter { $0 != last }.randomElement() ?? affirmations[0]
+    }
+
     static func quote(on day: DayKey) -> (text: String, author: String) {
         quotes[day.ordinal % quotes.count]
     }

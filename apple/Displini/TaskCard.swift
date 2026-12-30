@@ -44,6 +44,11 @@ struct TaskCard: View {
             if !task.checklist.isEmpty { checklist }
             TaskExtras(task: task)
         }
+        .overlayPreferenceValue(PlaceBounds.self) { anchor in
+            GeometryReader { space in
+                if let anchor, let place = task.place { PlaceButton(place: place, bounds: space[anchor]) }
+            }
+        }
         .padding(.vertical, 12)
         .padding(.horizontal, isCompact ? 8 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -105,6 +110,9 @@ struct TaskCard: View {
                 .strikethrough(isDone)
                 .foregroundStyle(isDone ? Color.muted : .primary)
                 .fixedSize(horizontal: false, vertical: true)
+            if let place = task.place {
+                PlaceLine(place: place).font(.footnote).anchorPreference(key: PlaceBounds.self, value: .bounds) { $0 }
+            }
             if let time = task.timelineItem {
                 Text(timeText(time))
                     .font(.footnote)

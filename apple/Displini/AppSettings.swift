@@ -20,6 +20,8 @@ enum Setting {
     static let confetti = "confetti"
     static let haptics = "haptics"
     static let scrollsToNow = "scrollsToNow"
+    /// Whether ticking something off shows a few kind words.
+    static let encourages = "encourages"
     static let remindersOldestFirst = "remindersOldestFirst"
     static let showsQuote = "showsQuote"
     static let showsAffirmation = "showsAffirmation"
@@ -109,7 +111,8 @@ enum Setting {
             firstWeekday: 0,
             confetti: true,
             haptics: true,
-            scrollsToNow: false,
+            scrollsToNow: true,
+            encourages: false,
             remindersOldestFirst: false,
             showsQuote: true,
             showsAffirmation: true,
@@ -191,7 +194,7 @@ enum Setting {
     static func resetLook() {
         reset([
             appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
-            scrollsToNow, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
+            scrollsToNow, encourages, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
             showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, SleepTimes.isOnKey,
             quoteRemovedOn, affirmationRemovedOn,
         ])
@@ -269,5 +272,5 @@ enum SleepTimes {
     static let wakeEmojiKey = "wakeEmoji"
     static let sleepEmojiKey = "sleepEmoji"
     static let defaultWakeEmoji = "☀️"
-    static let defaultSleepEmoji = "🌙"
+    static let defaultSleepEmoji = "🌕"
 }

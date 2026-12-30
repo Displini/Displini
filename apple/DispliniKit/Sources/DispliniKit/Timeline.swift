@@ -72,10 +72,18 @@ public struct TimelineGroup: Identifiable, Hashable, Sendable {
     public let row: TimelineRow
     /// What starts first is on the left. Things in one column follow each other. Most rows have only one thing.
     public let columns: [[TimelineRow]]
+    /// Short things during the rest, such as taking medication. They are a dot on the line instead of a column.
+    public let marks: [TimelineRow]
 
     public var id: String { row.id }
     public var members: [TimelineRow] { columns.flatMap(\.self) }
     public var isShared: Bool { members.count > 1 }
+
+    public init(row: TimelineRow, columns: [[TimelineRow]], marks: [TimelineRow] = []) {
+        self.row = row
+        self.columns = columns
+        self.marks = marks
+    }
 }
 
 public enum Timeline {
@@ -133,28 +141,56 @@ public enum Timeline {
 
     /// Puts items whose times overlap in one row, also when only something between them overlaps both.
     ///
-    /// `parent` tells what an item belongs to, such as the work day a break is in. They stay in one column.
-    public static func groups(_ rows: [TimelineRow], parent: (String) -> String? = { _ in nil }) -> [TimelineGroup] {
-        var groups: [TimelineGroup] = []
+    /// `parent` tells what an item belongs to, such as the work day a break is in. They stay in one column. `isMark`
+    /// tells what is too short for a column of its own next to something else.
+    public static func groups(
+        _ rows: [TimelineRow],
+        parent: (String) -> String? = { _ in nil },
+        isMark: (String) -> Bool = { _ in false }
+    ) -> [TimelineGroup] {
+        var clusters: [(rows: [TimelineRow], end: Int)] = []
         for row in rows {
-            if case .item(let id, _) = row.content, let last = groups.last, case .item(_, let overlaps) = last.row.content,
-               row.start < last.row.end || row.start == last.row.start {
-                let first = last.row
-                // For the same start, sharing the row already says enough. Only something earlier still counts.
-                let member = row.start == first.start
-                    ? TimelineRow(content: .item(id: id, overlapsEarlier: overlaps), start: row.start, end: row.end)
-                    : row
-                groups[groups.count - 1] = TimelineGroup(
-                    row: TimelineRow(content: first.content, start: first.start, end: max(first.end, row.end)),
-                    columns: place(member, in: last.columns, under: parent(id))
-                )
+            if case .item = row.content, let last = clusters.last, let first = last.rows.first, case .item = first.content,
+               row.start < last.end || row.start == first.start {
+                clusters[clusters.count - 1] = (last.rows + [row], max(last.end, row.end))
             } else {
-                groups.append(TimelineGroup(row: row, columns: [[row]]))
+                clusters.append(([row], row.end))
             }
         }
-        // Work with only its own breaks has nothing next to it, so each keeps its own row.
-        return groups.flatMap { group in
-            group.columns.count > 1 ? [group] : group.members.map { TimelineGroup(row: $0, columns: [[$0]]) }
+        return clusters.flatMap { group($0.rows, parent: parent, isMark: isMark) }
+    }
+
+    private static func group(
+        _ rows: [TimelineRow], parent: (String) -> String?, isMark: (String) -> Bool
+    ) -> [TimelineGroup] {
+        let marks = rows.filter { isMark($0.id) }
+        let others = rows.filter { !isMark($0.id) }
+        guard let first = others.first else { return rows.map { TimelineGroup(row: $0, columns: [[$0]]) } }
+
+        var columns = [[first]]
+        for row in others.dropFirst() {
+            var member = row
+            // For the same start, sharing the row already says enough. Only something earlier still counts.
+            if row.start == first.start, case .item(_, let overlaps) = first.content {
+                member = TimelineRow(
+                    content: .item(id: row.id, overlapsEarlier: overlaps), start: row.start, end: row.end
+                )
+            }
+            columns = place(member, in: columns, under: parent(row.id))
+        }
+        if columns.count > 1 {
+            let end = others.map(\.end).max() ?? first.end
+            return [TimelineGroup(
+                row: TimelineRow(content: first.content, start: first.start, end: end), columns: columns, marks: marks
+            )]
+        }
+        // Nothing stands next to each other, so each keeps its own row, with what happens during it.
+        return columns[0].enumerated().map { index, row in
+            let next = index + 1 < columns[0].count ? columns[0][index + 1].start : Int.max
+            return TimelineGroup(
+                row: row, columns: [[row]],
+                marks: marks.filter { (index == 0 || $0.start >= row.start) && $0.start < next }
+            )
         }
     }
 
@@ -244,6 +280,19 @@ public enum Timeline {
         guard row.end > row.start else { return minute >= row.start ? 1 : 0 }
         let fraction = Double(minute - row.start) / Double(row.end - row.start)
         return min(1, max(0, fraction))
+    }
+
+    /// The time between the breaks of something that starts and ends at these minutes. Breaks outside it don't count.
+    public static func parts(from start: Int, to end: Int, breaks: [TimeSpan]) -> [TimeSpan] {
+        var parts: [TimeSpan] = []
+        var from = start
+        for pause in breaks.sorted(by: { $0.start < $1.start })
+        where pause.end > pause.start && pause.start >= from && pause.end <= end {
+            if pause.start > from { parts.append(TimeSpan(start: from, end: pause.start)) }
+            from = pause.end
+        }
+        if end > from { parts.append(TimeSpan(start: from, end: end)) }
+        return parts
     }
 
     /// How far the day's line has come at `minute`, for all rows together.

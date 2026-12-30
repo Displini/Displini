@@ -34,6 +34,23 @@ enum EditorRequest: Identifiable {
 final class DaySelection {
     var day = DayKey(Date())
     private(set) var today = DayKey(Date())
+    /// How often the app came on screen. Today's timeline fills up each time.
+    private(set) var openings = 1
+    @ObservationIgnored private var filledFor = 0
+    @ObservationIgnored private var isAway = false
+
+    func leave() { isAway = true }
+
+    func returnToApp() {
+        guard isAway else { return }
+        isAway = false
+        openings += 1
+    }
+
+    /// True until the timeline did so.
+    var willFill: Bool { filledFor != openings }
+
+    func startFilling() { filledFor = openings }
 
     /// Moves along at midnight, but only for someone who was looking at today.
     func refreshToday() {
@@ -130,10 +147,14 @@ struct RootView: View {
             .onOpenURL(perform: open)
             .onChange(of: scenePhase, initial: true) {
                 // Also brings settings to the widgets, such as the accent colour and the water goal.
-                if scenePhase == .background { WidgetUpdates.write(from: context) }
+                if scenePhase == .background {
+                    WidgetUpdates.write(from: context)
+                    selection.leave()
+                }
                 guard scenePhase == .active else { return }
                 WidgetUpdates.carryOutChanges(in: context)
                 selection.refreshToday()
+                selection.returnToApp()
                 calendar.refresh()
                 ReminderStore.shared.forgetFinished()
                 ReminderStore.shared.refresh()

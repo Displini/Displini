@@ -2,49 +2,65 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// The place and photos of a task, below it on the timeline. Each opens with a tap.
-struct TaskExtras: View {
-    @Environment(\.openURL) private var openURL
-    @Environment(\.dynamicTypeSize) private var size
-    @Query private var stored: [TaskPhoto]
-    @State private var opened: PhotoDraft?
-    private let task: PlannerTask
-
-    /// More don't fit next to each other on a small iPhone. The last one says how many there are.
-    private static let shown = 4
-
-    init(task: PlannerTask) {
-        self.task = task
-        _stored = Query(TaskPhoto.of(task.id))
-    }
+/// Where a task is, right below its title.
+struct PlaceLine: View {
+    let place: TaskPlace
 
     var body: some View {
-        if task.place != nil || !stored.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                if let place = task.place { placeButton(place) }
-                if !stored.isEmpty { photos }
-            }
-            .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
+        HStack(spacing: 4) {
+            Image(systemName: "mappin.and.ellipse").accessibilityHidden(true)
+            Text(place.name).lineLimit(1)
         }
+        .foregroundStyle(Color.muted)
+        .accessibilityElement(children: .combine)
     }
+}
 
-    private func placeButton(_ place: TaskPlace) -> some View {
+/// Where the place stands on a card.
+struct PlaceBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// Opens Maps with a tap on the place. The place itself is on the button that ticks off the task, and a button can't
+/// hold another one, so this one lies on top of it.
+struct PlaceButton: View {
+    @Environment(\.openURL) private var openURL
+    let place: TaskPlace
+    let bounds: CGRect
+
+    var body: some View {
         Button {
             Haptics.play(.tap)
             openURL(place.mapsURL)
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.muted)
-                Text(place.name).lineLimit(2).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-            }
-            .font(.subheadline)
-            .frame(minHeight: 44)
-            .contentShape(.rect)
+            Color.clear
+                .frame(width: max(bounds.width, 44), height: max(bounds.height, 32))
+                .contentShape(.rect)
         }
-        .buttonStyle(.pressCard)
+        .buttonStyle(.plain)
+        .position(x: bounds.minX + max(bounds.width, 44) / 2, y: bounds.midY)
         .accessibilityLabel("Open \(place.name) in Maps")
         .accessibilityValue(place.address)
+    }
+}
+
+/// The photos of a task, below it on the timeline. Each opens with a tap.
+struct TaskExtras: View {
+    @Environment(\.dynamicTypeSize) private var size
+    @Query private var stored: [TaskPhoto]
+    @State private var opened: PhotoDraft?
+    /// More don't fit next to each other on a small iPhone. The last one says how many there are.
+    private static let shown = 4
+
+    init(task: PlannerTask) {
+        _stored = Query(TaskPhoto.of(task.id))
+    }
+
+    var body: some View {
+        if !stored.isEmpty {
+            photos.padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
+        }
     }
 
     private var photos: some View {

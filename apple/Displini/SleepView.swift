@@ -141,7 +141,7 @@ private struct SleepIcons: View {
                 title: "Wake up", choices: ["☀️", "🌅", "🌞", "⏰", "🐓", "☕", "👋", "💪"], selection: $wake
             )
             EmojiPicker(
-                title: "Sleep", choices: ["🌙", "😴", "🛌", "🛏️", "💤", "🌜", "🌃", "🦉"], selection: $sleep
+                title: "Sleep", choices: ["🌕", "🌙", "😴", "🛌", "🛏️", "💤", "🌜", "🦉"], selection: $sleep
             )
         }
     }

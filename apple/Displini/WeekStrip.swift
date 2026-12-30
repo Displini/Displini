@@ -108,8 +108,8 @@ private struct DayWheel: View {
             .scrollTargetLayout()
             .frame(width: dayWidth * Double(2 * Self.reach + 1), alignment: .leading)
         }
-        // One flick can pass many days, and always stops with a day in the middle.
-        .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
+        // One flick passes a few days at most, and always stops with a day in the middle.
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByFew))
         .scrollIndicators(.hidden)
         .scrollPosition($position)
         .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in
@@ -162,11 +162,13 @@ private struct DayWheel: View {
             Text(day.day, format: .number)
                 .font(isMiddle ? .title3.weight(.bold) : .body.weight(day == today ? .semibold : .regular))
                 .foregroundStyle(isMiddle ? .primary : day == today ? Color.brandText : Color.muted)
+                // Always marks today, wherever the wheel is.
+                .overlay(alignment: .bottom) {
+                    if day == today { Circle().fill(Color.brand).frame(width: 5, height: 5).offset(y: 3) }
+                }
                 .frame(width: 40, height: 40)
                 // Empty on a day without tasks. Without it, a new day looks as if its progress is missing.
                 .background { ProgressRing(fraction: progress.fraction, width: 3) }
-            // Always marks today, wherever the wheel is.
-            Circle().fill(day == today ? Color.brand : .clear).frame(width: 6, height: 6)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
@@ -191,7 +193,7 @@ private struct DayWheel: View {
             middle = 0
             position.scrollTo(x: offset(of: 0))
         } else if index != middle {
-            withAnimation(reduceMotion ? nil : .move) { position.scrollTo(x: offset(of: index)) }
+            withAnimation(reduceMotion ? nil : .turning) { position.scrollTo(x: offset(of: index)) }
         }
     }
 }
