@@ -123,6 +123,7 @@ extension WeeklyBlock: StoredModel {
         copy.remindsToStand = remindsToStand
         copy.remindsToRestEyes = remindsToRestEyes
         copy.remindsToCheckPosture = remindsToCheckPosture
+        copy.daysOff = daysOff
         copy.firstDay = firstDay
         copy.createdAt = createdAt
         copy.doneDays = doneDays

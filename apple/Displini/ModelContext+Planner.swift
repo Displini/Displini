@@ -26,6 +26,20 @@ extension ModelContext {
         saveNow()
     }
 
+    /// Puts tasks on another day. They keep their time, unless it has passed already.
+    @MainActor
+    func move(_ tasks: [PlannerTask], to day: DayKey) {
+        let now = Date()
+        for task in tasks {
+            if let start = task.startMinute, day == DayKey(now), start < TimeText.minute(of: now) {
+                task.startMinute = suggestedStart(on: day, duration: task.durationMinutes)
+            }
+            // Only now, so that it isn't in its own way.
+            task.day = day
+        }
+        saveNow()
+    }
+
     /// Where a new task goes: from now on today or 9:00 on other days, in the first free time.
     @MainActor
     func suggestedStart(on day: DayKey, duration: Int = PlannerTask.defaultDuration) -> Int {

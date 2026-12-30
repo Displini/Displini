@@ -16,6 +16,8 @@ struct CalendarEntry: Identifiable {
     let calendarName: String
     let color: Color
     let isAllDay: Bool
+    /// Whether it has a link to a video call, so it can be done anywhere.
+    let isOnline: Bool
     /// A birthday or holiday, or nil for any other event.
     let special: SpecialDay?
     /// Minutes after midnight, cut off where the event continues on another day.
@@ -215,6 +217,9 @@ final class CalendarStore {
             // An event that ends at midnight does not belong to the next day.
             let lastDay = max(firstDay, DayKey(end.addingTimeInterval(-1)))
             let key = "event-\(event.eventIdentifier ?? event.title ?? "")-\(start.timeIntervalSince1970)"
+            let isOnline = !event.isAllDay && VideoCall.first(
+                in: [event.url?.absoluteString, event.location, event.notes].compactMap(\.self).joined(separator: " ")
+            ) != nil
             for day in days where day >= firstDay && day <= lastDay {
                 result[day, default: []].append(CalendarEntry(
                     id: "\(key)-\(day.string)",
@@ -226,6 +231,7 @@ final class CalendarStore {
                     calendarName: event.calendar?.title ?? "",
                     color: event.calendar?.cgColor.map { Color(cgColor: $0) } ?? .gray,
                     isAllDay: event.isAllDay,
+                    isOnline: isOnline,
                     special: SpecialDay(
                         title: event.title ?? "", calendar: event.calendar?.title ?? "", isAllDay: event.isAllDay,
                         isFromContacts: event.calendar?.type == .birthday || event.birthdayContactIdentifier != nil

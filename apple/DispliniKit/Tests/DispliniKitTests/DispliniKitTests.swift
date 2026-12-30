@@ -31,6 +31,22 @@ struct ReminderLinkTests {
 struct FoodTests {
     private let day = DayKey(year: 2026, month: 12, day: 28)
 
+    @Test func stepsBecomeCalories() {
+        // 10,000 steps of 72 cm are 7.2 km.
+        #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 175, weightKg: 70) == 254)
+        #expect(WalkingEnergy.calories(steps: 0, heightCm: 175, weightKg: 70) == 0)
+        #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 0, weightKg: 70) == nil)
+        #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 175, weightKg: 0) == nil)
+    }
+
+    @Test func theTimeDecidesTheUsualMeal() {
+        #expect(Meal.Kind.usual(at: 8 * 60) == .breakfast)
+        #expect(Meal.Kind.usual(at: 12 * 60 + 30) == .lunch)
+        #expect(Meal.Kind.usual(at: 16 * 60) == .snack)
+        #expect(Meal.Kind.usual(at: 18 * 60) == .dinner)
+        #expect(Meal.Kind.usual(at: 0) == .snack)
+    }
+
     @Test func everyFoodInTheListCanBeRead() {
         #expect(FoodLibrary.foods.count == 161)
         #expect(Set(FoodLibrary.foods.map(\.name)).count == FoodLibrary.foods.count)
@@ -360,21 +376,40 @@ struct TimelineTests {
         #expect(columns([]).isEmpty)
     }
 
-    @Test func shortThingsDuringTheRestAreMarks() {
-        let work = named("work", 540, 1020), dose = named("dose", 600, 605), run = named("run", 960, 1020)
-        let isMark = { (id: String) in id.hasPrefix("dose") }
-        let shared = Timeline.groups(Timeline.rows(for: [work, dose, run]), isMark: isMark)
-        #expect(shared.map { $0.columns.map { $0.map(\.id) } } == [[["work"], ["run"]]])
-        #expect(shared[0].marks.map(\.id) == ["dose"])
-        // On its own, it keeps its row.
-        let alone = Timeline.groups(Timeline.rows(for: [dose]), isMark: isMark)
-        #expect(alone.map { $0.columns.map { $0.map(\.id) } } == [[["dose"]]])
-        #expect(alone[0].marks.isEmpty)
-        // It starts just before the work it is next to.
-        let early = named("dose early", 538, 543)
-        let before = Timeline.groups(Timeline.rows(for: [work, early]), isMark: isMark)
-        #expect(before.map(\.row.start) == [540])
-        #expect(before[0].marks.map(\.id) == ["dose early"])
+    @Test func medicationComesFirstAndSplitsWhatItIsIn() {
+        let work = named("work", 480, 1020), run = named("run", 590, 660)
+        let dose = { (id: String, start: Int) in TimelineItem(id: id, start: start, duration: 5, isMoment: true) }
+        let groups = { (items: [TimelineItem]) in
+            Timeline.groups(Timeline.rows(for: items), isMoment: { $0.hasPrefix("dose") })
+        }
+        // Above what starts at the same time, without taking any of its time.
+        let first = groups([work, dose("dose", 480)])
+        #expect(first.map(\.id) == ["dose", "work"])
+        #expect(first.map(\.row.end) == [480, 1020])
+        // In the middle of something, that goes on below it. Things side by side both stop.
+        let split = groups([work, run, dose("dose", 600), dose("dose b", 600)])
+        #expect(split.map { $0.columns.map { $0.map(\.id) } } == [
+            [["work"], ["run"]], [["dose"]], [["dose b"]], [["work#1"], ["run#1"]],
+        ])
+        #expect(split.map(\.row.start) == [480, 600, 600, 600])
+        #expect(split.map(\.row.end) == [600, 600, 600, 1020])
+        #expect(split[3].members.map(\.itemID) == ["work", "run"])
+        // Nothing is split at its edges.
+        #expect(groups([run, dose("dose", 660)]).map(\.id) == ["run", "dose"])
+        // Before going to sleep, and after waking up.
+        let day = Timeline.rows(for: [dose("a", 420), dose("b", 1380)], wake: 420, sleep: 1380)
+        #expect(day.map(\.id) == ["wake", "a", "gap-420", "b", "sleep"])
+    }
+
+    @Test func aBreakStaysWithItsWorkAfterASplit() {
+        let items = [
+            named("work", 480, 720), named("break", 720, 750), named("meeting", 660, 780),
+            TimelineItem(id: "dose", start: 690, duration: 5, isMoment: true),
+        ]
+        let groups = Timeline.groups(
+            Timeline.rows(for: items), parent: { $0 == "break" ? "work" : nil }, isMoment: { $0 == "dose" }
+        )
+        #expect(groups.last?.columns.map { $0.map(\.id) } == [["work#1", "break"], ["meeting#1"]])
     }
 
     @Test func workStopsForItsBreaks() {

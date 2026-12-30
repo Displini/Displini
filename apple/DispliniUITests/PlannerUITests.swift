@@ -337,6 +337,18 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(longer)
         XCTAssertTrue(overlap.waitForExistence(timeout: 5))
         capture("52-overlap")
+        // The warning stays on the day, with ways out.
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        let notice = app.buttons["clashNotice"].firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        capture("66-clash")
+        tapWhenStill(notice)
+        let move = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move Lunch to'")).firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 5))
+        capture("67-clash-ways-out")
+        tapWhenStill(move)
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Lunch as done"].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testDailyTextsAreThereAndCanBeShortened() {
@@ -396,6 +408,42 @@ final class PlannerUITests: XCTestCase {
         openFeature("journal", in: app)
         XCTAssertTrue(app.navigationBars["Journal"].waitForExistence(timeout: 5))
         XCTAssertTrue(note.waitForExistence(timeout: 5))
+    }
+
+    func testJournalEntryKeepsItsMoodAndQuestion() {
+        let app = launchEmpty()
+        openFeature("journal", in: app)
+        tapWhenStill(app.buttons["New Entry"].firstMatch)
+        let calm = app.buttons["mood-calm"].firstMatch
+        tapWhenStill(calm)
+        XCTAssertTrue(calm.isSelected)
+        // It starts empty. A question is only there for who asks for one.
+        XCTAssertFalse(app.buttons["Remove the question"].exists)
+        app.buttons["journalQuestion"].firstMatch.tap()
+        capture("70-journal-entry")
+        app.buttons["Save"].firstMatch.tap()
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS 'grateful' AND label CONTAINS 'Calm'")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "The entry has no question or no mood")
+        capture("71-journal")
+    }
+
+    func testUnfinishedTaskMovesFromAPastDay() {
+        let app = launchEmpty()
+        select(Calendar.current.date(byAdding: .day, value: -1, to: Date())!, in: app)
+        openTab("To Do", in: app)
+        addTask("Morning run", in: app)
+        // Reminders only has it when someone asks for that.
+        openTab("Reminders", in: app)
+        XCTAssertFalse(app.staticTexts["Not done on earlier days"].waitForExistence(timeout: 2))
+        openTab("To Do", in: app)
+        let move = app.buttons["moveMissed"].firstMatch
+        waitUntilStill(move)
+        capture("72-past-day")
+        move.tap()
+        tapWhenStill(app.buttons["Today"].firstMatch)
+        XCTAssertTrue(move.waitForNonExistence(timeout: 5), "The task is still on the day that has passed")
+        app.buttons["To Do"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark Morning run as done"].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testWindDownActivityShowsOnTheDay() {
@@ -710,6 +758,15 @@ final class PlannerUITests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Lunch, logged"].firstMatch.waitForExistence(timeout: 5))
         capture("food-lunch-done")
+
+        // The round icon at the top opens the day's food.
+        tapWhenStill(app.buttons["Food"].firstMatch)
+        let summary = app.descendants(matching: .any)["calorieSummary"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.label.contains("214 eaten"), "The summary says '\(summary.label)'")
+        capture("food-summary")
+        app.buttons["scanFood"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Barcode"].waitForExistence(timeout: 5))
     }
 
     #if os(iOS)
@@ -1120,6 +1177,7 @@ final class PlannerUITests: XCTestCase {
         openSettings(in: app)
         for (link, title, text) in [
             ("Privacy", "Privacy", "What you enter in Displini is stored"),
+            ("Terms of Use", "Terms of Use", "These terms are an agreement"),
             ("Where the numbers come from", "Sources", "Displini gives estimates"),
         ] {
             let button = app.buttons[link].firstMatch

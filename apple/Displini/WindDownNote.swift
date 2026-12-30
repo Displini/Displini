@@ -44,8 +44,6 @@ struct WindDownNote: View {
 
     private func write() {
         let isToday = day == DayKey(Date())
-        let entry = JournalEntry(day: day, minute: isToday ? TimeText.minute(of: Date()) : minute)
-        entry.title = DailyText.prompt(on: day)
-        editing = entry
+        editing = JournalEntry(day: day, minute: isToday ? TimeText.minute(of: Date()) : minute)
     }
 }

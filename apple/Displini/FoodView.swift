@@ -21,6 +21,7 @@ struct FoodView: View {
     @State private var editing: Meal?
     @State private var logging: Meal.Kind?
     @State private var calculates = false
+    @State private var scans = false
 
     var body: some View {
         let day = selection.day
@@ -30,15 +31,20 @@ struct FoodView: View {
         CardForm {
             Section {
                 DayStepper()
-                GoalBar(title: "Calories", symbol: Feature.food.symbol, value: calories, goal: calorieGoal, unit: "kcal")
-                LabeledContent(
-                    calories > calorieGoal ? "Over your goal" : "Left today",
-                    value: "\(abs(calorieGoal - calories).formatted()) kcal"
+                CalorieSummary(eaten: calories, goal: calorieGoal)
+                BurnedRow(day: day) { calculates = true }
+            } footer: {
+                Text("What you burn doesn't change your goal.")
+            }
+            Section {
+                NutrientRings(
+                    carbs: Nutrient(dayMeals.reduce(0) { $0 + $1.carbs }, of: carbsGoal),
+                    protein: Nutrient(dayMeals.reduce(0) { $0 + $1.protein }, of: proteinGoal),
+                    fat: Nutrient(dayMeals.reduce(0) { $0 + $1.fat }, of: fatGoal)
                 )
-                GoalBar(title: "Protein", symbol: "fish.fill", value: dayMeals.reduce(0) { $0 + $1.protein }, goal: proteinGoal,
-                        unit: "g")
-                nutrient("Carbs", symbol: "leaf.fill", value: dayMeals.reduce(0) { $0 + $1.carbs }, goal: carbsGoal)
-                nutrient("Fat", symbol: "drop.halffull", value: dayMeals.reduce(0) { $0 + $1.fat }, goal: fatGoal)
+                if carbsGoal == 0 || proteinGoal == 0 || fatGoal == 0 {
+                    Button("Set Your Goals", systemImage: "function") { calculates = true }.tint(.primary)
+                }
             }
             ForEach(Meal.Kind.allCases, id: \.self) { kind in
                 let eaten = dayMeals.filter { $0.kind == kind }
@@ -84,18 +90,18 @@ struct FoodView: View {
                 AmountField("Fat", value: $fatGoal, unit: "g")
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Scan a Barcode", systemImage: "barcode.viewfinder") { scans = true }
+                    .accessibilityIdentifier("scanFood")
+            }
+        }
         .sheet(item: $editing) { MealEditor(meal: $0) }
+        .sheet(isPresented: $scans) {
+            FoodLogView(kind: .usual(at: TimeText.minute(of: Date())), day: day, scans: true)
+        }
         .sheet(item: $logging) { FoodLogView(kind: $0, day: day) }
         .sheet(isPresented: $calculates) { GoalCalculator() }
-    }
-
-    @ViewBuilder
-    private func nutrient(_ title: LocalizedStringKey, symbol: String, value: Int, goal: Int) -> some View {
-        if goal > 0 {
-            GoalBar(title: title, symbol: symbol, value: value, goal: goal, unit: "g")
-        } else {
-            LabeledContent(title, value: "\(value) g")
-        }
     }
 
     @ViewBuilder

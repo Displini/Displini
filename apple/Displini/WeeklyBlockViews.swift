@@ -160,6 +160,7 @@ private struct BlockEditor: View {
                 }
             }
             if block.kind != .workout { breaks }
+            daysOff
             if block.kind == .work {
                 Section {
                     Toggle("Stand up every hour", isOn: $block.remindsToStand)
@@ -179,6 +180,23 @@ private struct BlockEditor: View {
         .onChange(of: wantsAlerts) { _, new in
             guard new else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }
+        }
+    }
+
+    /// The days that were taken off, to take one back.
+    @ViewBuilder
+    private var daysOff: some View {
+        let today = DayKey(Date())
+        let coming = block.daysOff.compactMap { DayKey($0) }.filter { $0 >= today }.sorted()
+        if !coming.isEmpty {
+            Section("Days off") {
+                ForEach(coming, id: \.self) { day in
+                    HStack {
+                        Text(day.title(today: today)).frame(maxWidth: .infinity, alignment: .leading)
+                        RemoveButton { block.setDayOff(false, on: day) }
+                    }
+                }
+            }
         }
     }
 
