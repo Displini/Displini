@@ -1082,6 +1082,12 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 20))
         capture("21-welcome")
         XCTAssertFalse(app.buttons["Back"].exists)
+        for page in ["Terms of Use", "Privacy"] {
+            tapWhenStill(app.links[page].firstMatch)
+            XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5), "\(page) did not open")
+            tapWhenStill(app.navigationBars[page].buttons["Done"].firstMatch)
+            XCTAssertTrue(app.navigationBars[page].waitForNonExistence(timeout: 5))
+        }
         tapWhenStill(app.buttons["Continue"].firstMatch)
         answer("When does your day start", with: "Continue", in: app)
         waitForStep("Do you work on fixed days", in: app)

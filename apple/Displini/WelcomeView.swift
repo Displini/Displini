@@ -59,6 +59,7 @@ struct WelcomeView: View {
                 page(step).id(step).transition(.opacity)
             }
             .frame(maxHeight: .infinity)
+            if step == .hello { LegalLine() }
             buttons
         }
         .pageLook()
@@ -182,6 +183,52 @@ private struct WelcomeHello: View {
             .padding(24)
             .frame(maxWidth: .infinity)
         }
+    }
+}
+
+/// Agreeing to the terms and reading about privacy stay two sentences: using the app is no consent to use data.
+private struct LegalLine: View {
+    private enum Page: String, Identifiable {
+        case terms, privacy
+        var id: Self { self }
+    }
+
+    @State private var page: Page?
+
+    var body: some View {
+        // The addresses only tell the two links apart. Nothing is opened outside the app.
+        Text("By continuing you agree to the [Terms of Use](displini:terms). [Privacy](displini:privacy) says what happens with your data.")
+            .font(.footnote)
+            .foregroundStyle(Color.muted)
+            .tint(Color.brandText)
+            .frame(maxWidth: 420, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .environment(\.openURL, OpenURLAction { url in
+                page = url.absoluteString.hasSuffix("terms") ? .terms : .privacy
+                return .handled
+            })
+            .sheet(item: $page) { LegalSheet(showsTerms: $0 == .terms) }
+    }
+}
+
+private struct LegalSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let showsTerms: Bool
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if showsTerms { TermsView() } else { PrivacyView() }
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        #if os(macOS)
+        .frame(width: 480, height: 560)
+        #endif
     }
 }
 
