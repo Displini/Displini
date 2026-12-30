@@ -13,6 +13,7 @@ struct PlannerView: View {
     #endif
     @Binding var editor: EditorRequest?
     @State private var showsFeatures = false
+    @State private var showsPartner = false
 
     private var isWide: Bool {
         #if os(iOS)
@@ -58,7 +59,13 @@ struct PlannerView: View {
             .toolbar(isWide ? .automatic : .hidden, for: .navigationBar)
             #endif
             .featuresMenu()
+            .toolbar {
+                if PartnerLink.isReady {
+                    ToolbarItem(placement: .primaryAction) { PartnerButton(isPresented: $showsPartner).tint(.primary) }
+                }
+            }
         }
+        .sheet(isPresented: $showsPartner) { PartnerView() }
     }
 
     /// On iPhone and iPad a swipe goes to the next day. On a Mac a new day fades in from its top.
@@ -139,6 +146,17 @@ struct PlannerView: View {
                     .contentShape(Rectangle())
                     .navigationBarLook()
                     .padding(.leading, 12)
+            }
+            .overlay(alignment: .topTrailing) {
+                if PartnerLink.isReady {
+                    PartnerButton(isPresented: $showsPartner)
+                        .labelStyle(.iconOnly)
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                        .navigationBarLook()
+                        .padding(.trailing, 12)
+                }
             }
             .buttonStyle(.plain)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)

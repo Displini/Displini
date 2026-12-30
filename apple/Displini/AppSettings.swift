@@ -45,6 +45,11 @@ enum Setting {
     /// Which tasks stand in for which reminders. Read them through `ReminderStore`.
     static let reminderLinks = "reminderLinks"
 
+    /// Whether the partner sees work and school hours.
+    static let sharesHours = "sharesHours"
+    /// Ids of tasks and own calendars the partner doesn't see. Read them through `PartnerSharing`.
+    static let hiddenFromPartner = "hiddenFromPartner"
+
     static let showsWater = "showsWater"
     static let waterGoalMl = "waterGoalMl"
     static let waterUnit = "waterUnit"
@@ -129,6 +134,8 @@ enum Setting {
             eventsOffToDo: [String: Double](),
             hiddenReminderLists: [String](),
             reminderLinks: Data(),
+            sharesHours: false,
+            hiddenFromPartner: "",
             showsWater: false,
             waterGoalMl: 2000,
             waterUnit: WaterUnit.ml.rawValue,
