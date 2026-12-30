@@ -19,6 +19,8 @@ private enum WelcomeStep: Hashable {
     /// Asks whether the person uses it, and sets it up.
     case feature(Feature)
     case look, connect
+    /// Shows what the answers add up to.
+    case plan
     /// Shows how a tab works.
     case tab(AppSection)
 
@@ -28,12 +30,12 @@ private enum WelcomeStep: Hashable {
         ]
         // The page the app opens on comes first.
         let tabs: [AppSection] = [.toDo, .reminders, .calendar, .assistant]
-        return [.hello] + features.map { WelcomeStep.feature($0) } + [.look, .connect]
+        return [.hello] + features.map { WelcomeStep.feature($0) } + [.look, .connect, .plan]
             + tabs.map { WelcomeStep.tab($0) }
     }()
 }
 
-/// First a question for each feature, then how each tab works. Everything can be skipped, and changed later.
+/// First a question for each feature, then the plan that follows from the answers, then how each tab works. Everything can be skipped, and changed later.
 ///
 /// Settings opens it again, so it may never overwrite or repeat what someone already has.
 struct WelcomeView: View {
@@ -98,6 +100,7 @@ struct WelcomeView: View {
         case .feature(let feature): FeatureQuestion(feature: feature, answers: answers, existing: existing(feature))
         case .look: LookQuestion()
         case .connect: ConnectQuestion()
+        case .plan: WelcomePlan(answers: answers, blocks: blocks, medications: medications)
         case .tab(let section): ScrollView { TabTour(section: section).padding(24) }
         }
     }
@@ -171,7 +174,7 @@ private struct WelcomeHello: View {
                 InfoPoint("bell", "Don't forget anything", "Write it down now, and give it a day later.")
                 InfoPoint("heart", "Look after yourself", "Track water, sleep, medication, sport and more in the menu.")
                 InfoPoint("lock", "Private", CloudSync.isOn ? "Your tasks are kept on your devices and in your own iCloud." : "What you enter stays on your own devices.")
-                Text("First a few questions about what you use. Skip what isn't for you. Then you see how each tab works.")
+                Text("First a few questions about what you use. Skip what isn't for you. Then you see your own plan, and how each tab works.")
                     .font(.subheadline)
                     .foregroundStyle(Color.muted)
             }

@@ -1108,6 +1108,11 @@ final class PlannerUITests: XCTestCase {
         answer("Do you want to keep a journal", with: "Skip", in: app)
         answer("Make it yours", with: "Continue", in: app)
         answer("Alerts and your other apps", with: "Continue", in: app)
+        waitForStep("This is your plan", in: app)
+        let week = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Work' AND label CONTAINS 'for yourself'")).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "The work days are not in the plan")
+        answer("This is your plan", with: "Continue", in: app)
         answer("Your whole day on one line", with: "Continue", in: app)
         answer("For everything you don't want to forget", with: "Continue", in: app)
         answer("Look further ahead than today", with: "Continue", in: app)
