@@ -32,6 +32,8 @@ public struct SpokenTime: Hashable, Sendable {
     public private(set) var latest: Int?
     /// "When I get paid".
     public private(set) var isAfterPayday = false
+    /// "Asap", so the first free moment.
+    public private(set) var isSoon = false
     /// "Another day".
     public private(set) var wantsOther = false
     /// The text without the words above.
@@ -90,6 +92,10 @@ public struct SpokenTime: Hashable, Sendable {
     private mutating func readDeadline(_ text: inout String, today: DayKey) {
         if let match = text.firstMatch(#"(?<!\w)(?:another|a different|some other|een andere?|andere?)\s+(?:day|time|moment|dag|tijd|keer)(?!\w)"#) {
             wantsOther = true
+            text.replaceSubrange(match.range, with: " ")
+        }
+        if let match = text.firstMatch(#"(?<!\w)(?:asap|as soon as possible|right away|zo snel mogelijk|zsm|z\.s\.m\.)(?!\w)"#) {
+            isSoon = true
             text.replaceSubrange(match.range, with: " ")
         }
         if let match = text.firstMatch(#"(?<!\w)(?:within|binnen)\s+(\d{1,2}|a|an|one|two|three|een|twee|drie)\s+(day|days|dag|dagen|week|weeks|weken|month|maand)(?!\w)"#) {

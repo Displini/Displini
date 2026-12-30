@@ -137,6 +137,11 @@ public struct ProposalMaker {
             }
             if !several.isEmpty { (requests, adds) = ([first], 1) }
         }
+        // A birthday lasts all day and comes back every year.
+        if adding.count == 1, requests.count == 1, spoken.days.count == 1, spoken.times.isEmpty, SpokenGoal.isBirthday(question) {
+            return propose(.add(steps: [], repeats: .yearly), title: typedTitle(question), emoji: "🎂", day: max(spoken.days[0], snapshot.now.day),
+                           start: nil, duration: defaultDuration)
+        }
         for (index, request) in requests.prefix(8).enumerated() {
             var title = request.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard request.kind == .logWater || !title.isEmpty else { continue }
@@ -196,7 +201,7 @@ public struct ProposalMaker {
         } else if let suggested = time {
             isFixed = spoken.mentions(time: suggested)
         }
-        if !isFixed { time = Self.within(spoken.part, time) }
+        if !isFixed { time = spoken.isSoon ? nil : Self.within(spoken.part, time) }
         var target = snapshot.selected
         if let wanted {
             target = wanted
@@ -207,6 +212,10 @@ public struct ProposalMaker {
         } else if isFixed, let time, snapshot.selected <= snapshot.now.day, time <= snapshot.now.minute {
             // "At 8" said in the evening is about tomorrow, but "at 6" said in the afternoon is about tonight.
             if !(spoken.isVague && time + 12 * 60 > snapshot.now.minute) { target = snapshot.now.day.adding(days: 1) }
+        }
+        // "Each morning" said after breakfast starts tomorrow, not somewhere later today.
+        if spoken.repeats != nil, !isFixed, wanted == nil, spoken.days.isEmpty, (time ?? 9 * 60) <= snapshot.now.minute {
+            target = max(target, snapshot.now.day.adding(days: 1))
         }
         target = max(target, snapshot.now.day)
         if isFixed, spoken.isVague, let morning = time, target == snapshot.now.day, morning <= snapshot.now.minute,
@@ -221,7 +230,8 @@ public struct ProposalMaker {
 
         // The person's own length for new tasks. A small model gives a dentist two hours, so its guess only counts for a
         // project with steps, and never an extreme one.
-        var duration = request.minutes > 0 && !request.steps.isEmpty ? min(max(request.minutes, 10), 2 * 60) : defaultDuration
+        var duration = request.minutes > 0 && !request.steps.isEmpty ? min(max(request.minutes, 10), 2 * 60)
+            : max(Self.usualLength(title) ?? 0, defaultDuration)
         if let spoken = spoken.duration, isOnly { duration = spoken } else if let reminder { duration = reminder.duration }
         let notBefore = spoken.part?.start ?? 0
         if !isFixed {
@@ -251,6 +261,14 @@ public struct ProposalMaker {
             propose(.add(steps: Self.clean(request.steps), repeats: spoken.repeats), title: title,
                     emoji: request.emoji, day: target, start: start, duration: duration)
         }
+    }
+
+    /// For the few things that never fit in the usual length of a task.
+    private static func usualLength(_ title: String) -> Int? {
+        let words = Set(plain(title).split(separator: " ").map(String.init))
+        if !words.isDisjoint(with: ["movie", "film", "cinema", "bioscoop", "concert", "flight", "vlucht", "party", "feest"]) { return 120 }
+        if !words.isDisjoint(with: ["dinner", "diner", "borrel", "drinks", "bbq"]) { return 90 }
+        return nil
     }
 
     /// Keeps a suggested time inside the part of the day that was named.

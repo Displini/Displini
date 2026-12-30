@@ -33,16 +33,31 @@ public struct AssistantMemory: Sendable {
     private var isList = false
     private var overview: SpokenGoal?
     public var waiting: Waiting?
+    /// The last answer was about anything but the planner.
+    private var isChat = false
 
     public init() {}
 
+    public mutating func chatted() { isChat = true }
+
+    /// "Why is that?" or "give me another one", after such an answer.
+    public func continuesChat(_ text: String) -> Bool {
+        guard isChat, SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1)).days.isEmpty else { return false }
+        let words = Set(ProposalMaker.plain(text).split(separator: " ").map(String.init))
+        let back: Set = [
+            "that", "this", "it", "its", "why", "more", "shorter", "longer", "simpler", "example", "examples", "another", "explain", "else",
+            "dat", "dit", "het", "die", "waarom", "meer", "korter", "langer", "makkelijker", "voorbeeld", "voorbeelden", "uitleggen", "anders", "nog",
+        ]
+        return words.count <= 9 && !words.isDisjoint(with: back)
+    }
+
     public mutating func talkedAbout(_ titles: [String]) {
         guard !titles.isEmpty else { return }
-        (things, isList, overview) = (titles, false, nil)
+        (things, isList, overview, isChat) = (titles, false, nil, false)
     }
 
     public mutating func showed(_ goal: SpokenGoal, titles: [String]) {
-        (things, isList, overview) = (titles, true, goal)
+        (things, isList, overview, isChat) = (titles, true, goal, false)
     }
 
     /// `pending` are suggestions that were not accepted, and `isAnswering` tells that they were the last thing said.

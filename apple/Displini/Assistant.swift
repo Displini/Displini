@@ -84,7 +84,9 @@ final class Assistant {
             let spokenDays = SpokenTime(question, today: snapshot.now.day).days
             let ready = ReadyAnswers(now: snapshot.now, isDutch: isDutch, clock: TimeText.clock)
             switch reply {
-            case .text(let text): show(text)
+            case .text(let text):
+                if ReadyAnswers.smallTalk(question) == nil { memory.chatted() }
+                show(text)
             case .left:
                 let days = (spokenDays.isEmpty ? [day] : spokenDays).map(planner.day)
                 show(days.map { ready.left(on: $0) }.joined(separator: "\n\n"))

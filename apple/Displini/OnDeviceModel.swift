@@ -113,6 +113,9 @@ final class OnDeviceModel {
         ) { return reply }
         guard #available(iOS 26, macOS 26, *) else { throw Failure.other }
         do {
+            if memory.continuesChat(question) {
+                return try await .text(tell(question, about: nil, history: history, onText: onText))
+            }
             switch try await goal(of: question, about: snapshot, history: history) {
             case .askAboutPlanner:
                 return try await .text(tell(question, about: snapshot, history: history, onText: onText))
@@ -321,13 +324,14 @@ final class OnDeviceModel {
     private func newTasks(
         in question: String, snapshot: PlannerSnapshot, kind: AssistantRequest.Kind
     ) async throws -> [AssistantRequest] {
-        let session = LanguageModelSession(instructions: """
+        let rules = """
             Read which tasks someone wants in their planner. Only tasks they name, usually one. Never add your own ideas.
             A title is short, in \(Self.language(of: question)), and has no day, time, length or deadline in it.
             Example: "Lunch with Sam on Tuesday at 12:30" is one task with the title "Lunch with Sam".
             Example: "Plan hardlopen en strijken voor zaterdag" is two tasks: "Hardlopen" and "Strijken".
             Example: "Don't let me forget to buy milk" is one task with the title "Buy milk".
-            """)
+            """
+        let session = LanguageModelSession(instructions: rules)
         var prompt = "They say: \"\(question)\""
         let days = SpokenTime(question, today: snapshot.now.day).days
         if days.count > 1 { prompt += "\nDays they name, in order: \(days.map(\.string).joined(separator: ", "))" }
@@ -336,13 +340,24 @@ final class OnDeviceModel {
                 + snapshot.reminders.prefix(10).map { "\"\($0.title.prefix(60))\"" }.joined(separator: ", ")
         }
         let options = GenerationOptions(temperature: 0, maximumResponseTokens: 700)
+        func isInvented(_ title: String) async throws -> Bool {
+            guard snapshot.reminders.contains(where: { $0.title == title }), !ProposalMaker.names([title], in: question) else { return false }
+            return try await !isSame(title, as: question)
+        }
         if Self.asksForSteps(question) {
             let made = try await session.respond(
                 to: prompt + "\nSplit it into steps that are each a small action.", generating: GeneratedProject.self, options: options
             ).content
             return [AssistantRequest(kind: kind, title: made.title, emoji: made.emoji, minutes: made.minutes, steps: made.steps)]
         }
-        return try await session.respond(to: prompt, generating: GeneratedTasks.self, options: options).content.tasks.map {
+        var tasks = try await session.respond(to: prompt, generating: GeneratedTasks.self, options: options).content.tasks
+        for task in tasks where try await isInvented(task.title) {
+            // It took a reminder that nobody mentioned, so it has to do without that list.
+            tasks = try await LanguageModelSession(instructions: rules)
+                .respond(to: "They say: \"\(question)\"", generating: GeneratedTasks.self, options: options).content.tasks
+            break
+        }
+        return tasks.map {
             AssistantRequest(kind: kind, title: $0.title, emoji: $0.emoji, day: $0.day ?? "", time: $0.time ?? "", minutes: $0.minutes)
         }
     }

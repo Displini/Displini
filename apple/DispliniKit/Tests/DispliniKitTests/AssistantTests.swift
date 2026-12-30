@@ -233,6 +233,7 @@ struct SpokenGoalTests {
 
     @Test(arguments: [
         "What should I reschedule?", "My day is quite packed", "Wat zou ik kunnen verzetten?", "Mijn dag zit behoorlijk vol", "Today is really busy",
+        "Is there anything that could go to another day?", "I need some breathing space today", "Waar kan ik vandaag ruimte winnen?",
         "Welke taken kan ik beter verplaatsen?", "What can I move to another day?", "My week is packed",
     ])
     func hearsThatADayIsFull(text: String) {
@@ -380,10 +381,24 @@ struct AssistantMemoryTests {
         #expect(memory.followUp("Make it an hour later", pending: [], isAnswering: false) == .change(.moveTask, ["Haircut"]))
         #expect(memory.followUp("Verwijder die maar", pending: [], isAnswering: false) == .change(.deleteTask, ["Haircut"]))
         #expect(memory.followUp("Done!", pending: [], isAnswering: false) == .change(.finishTask, ["Haircut"]))
+        #expect(memory.followUp("Actually, get rid of it", pending: [], isAnswering: false) == .change(.deleteTask, ["Haircut"]))
+        #expect(memory.followUp("I already did that one", pending: [], isAnswering: false) == .change(.finishTask, ["Haircut"]))
+        #expect(memory.followUp("Hoe laat was dat ook alweer?", pending: [], isAnswering: false) == .time("Haircut"))
         #expect(memory.followUp("When is it?", pending: [], isAnswering: false) == .time("Haircut"))
         #expect(memory.followUp("Move the gym to Friday", pending: [], isAnswering: false) == nil)
         #expect(memory.followUp("Thanks!", pending: [], isAnswering: false) == nil)
         #expect(memory.followUp("Delete the piano lesson", pending: [], isAnswering: false) == nil)
+    }
+
+    @Test func goesOnWithAChat() {
+        var memory = AssistantMemory()
+        #expect(!memory.continuesChat("Why is that?"))
+        memory.chatted()
+        for text in ["Why is that?", "Give me another one", "Can you say that shorter?", "Kun je dat uitleggen?"] { #expect(memory.continuesChat(text)) }
+        #expect(!memory.continuesChat("Dentist tomorrow 14:00"))
+        #expect(!memory.continuesChat("Call the bank"))
+        memory.talkedAbout(["Gym"])
+        #expect(!memory.continuesChat("Why is that?"))
     }
 
     @Test func answersSuggestions() {
@@ -569,6 +584,22 @@ struct ProposalTests {
         let dentist = make(AssistantRequest(kind: .addTask, title: "Dentist", minutes: 120), question: "Add dentist tomorrow at 10").proposals
         #expect(dentist.first?.duration == 30)
         #expect(work.first?.start == 480)
+    }
+
+    @Test func aBirthdayLastsAllDayAndComesBack() {
+        let made = make(AssistantRequest(kind: .addTask, title: "Birthday card"), question: "Mam jarig 22 maart").proposals
+        #expect(made.map(\.title) == ["Mam jarig"])
+        #expect(made.first?.change == .add(steps: [], repeats: .yearly))
+        #expect(made.first?.start == nil)
+        #expect(made.first?.day?.string == "2027-03-22")
+        #expect(!SpokenGoal.isBirthday("Buy a birthday card on Friday"))
+    }
+
+    @Test func aHabitStartsTomorrowWhenItsTimeHasPassed() {
+        let made = make(AssistantRequest(kind: .addTask, title: "Take vitamins", time: "08:00"), question: "Take vitamins each morning").proposals
+        #expect(made.first?.day == tomorrow)
+        #expect(make(AssistantRequest(kind: .addTask, title: "Movie night"), question: "Movie night tomorrow at 20:15").proposals.first?.duration == 120)
+        #expect(make(AssistantRequest(kind: .addTask, title: "Call plumber", time: "15:00"), question: "Call the plumber asap").proposals.first?.start == 615)
     }
 
     @Test func plansRightBeforeBed() {

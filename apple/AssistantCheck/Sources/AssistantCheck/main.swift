@@ -193,6 +193,14 @@ let newChecks = [
 func isFinish(_ proposal: AssistantProposal) -> Bool { if case .finish = proposal.change { true } else { false } }
 func isDelete(_ proposal: AssistantProposal) -> Bool { if case .delete = proposal.change { true } else { false } }
 
+/// A conversation about these titles.
+func talk(_ titles: String...) -> AssistantMemory {
+    var memory = AssistantMemory()
+    memory.talkedAbout(titles)
+    return memory
+}
+func isBefore(_ days: Int, _ proposal: AssistantProposal) -> Bool { proposal.day.map { $0 >= today && $0 < today.adding(days: days) } ?? false }
+
 /// The later lists of unseen questions. The assistant has been improved with it since.
 let laterChecks = [
     Check(question: "Got any plans for me this Thursday?", says: ["piano"], proposes: none),
@@ -289,19 +297,6 @@ let laterChecks = [
     Check(question: "Ik heb een rotdag", proposes: none),
     Check(question: "lol", proposes: none),
     Check(question: "Wat is een goede manier om nee te zeggen?", proposes: none),
-]
-
-/// A conversation about these titles.
-func talk(_ titles: String...) -> AssistantMemory {
-    var memory = AssistantMemory()
-    memory.talkedAbout(titles)
-    return memory
-}
-func isBefore(_ days: Int, _ proposal: AssistantProposal) -> Bool { proposal.day.map { $0 >= today && $0 < today.adding(days: days) } ?? false }
-
-/// Not used to improve the assistant yet, so this list says how it does with words it was not made for.
-/// Move it up after using it, and write a new one.
-let freshChecks = [
     Check(question: "What should I reschedule?", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
     Check(question: "My day is quite packed", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
     Check(question: "Pff, vandaag is echt propvol, help me", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
@@ -331,6 +326,28 @@ let freshChecks = [
           says: ["plant", "light", "sun"], proposes: none),
 ]
 
+/// Not used to improve the assistant yet, so this list says how it does with words it was not made for.
+/// Move it up after using it, and write a new one.
+let freshChecks = [
+    Check(question: "There's way too much going on today", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
+    Check(question: "Ik loop vandaag helemaal vast in mijn planning", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
+    Check(question: "Which of my tasks isn't urgent?", says: ["Groceries"]),
+    Check(question: "Renew my gym membership, deadline 1 May", proposes: { one($0) { isAdd($0) && $0.day.map { $0 > today && $0 <= DayKey(year: 2027, month: 5, day: 1) } ?? false } }),
+    Check(question: "Voor het weekend moet ik nog een keer stofzuigen", proposes: { one($0) { isAdd($0) && isBefore(5, $0) } }),
+    Check(question: "After payday I want to order a new phone", proposes: none),
+    Check(question: "Oma jarig op 3 mei", proposes: { one($0) { isAdd($0) && $0.start == nil && $0.day == DayKey(year: 2027, month: 5, day: 3) } }),
+    Check(question: "Push that one back a week", memory: talk("Gym"), proposes: { one($0) { isMove($0) && $0.title == "Gym" && $0.day == today.adding(days: 8) } }),
+    Check(question: "Laat die maar vervallen", memory: talk("Piano lesson"), proposes: { one($0) { isDelete($0) && $0.title == "Piano lesson" } }),
+    Check(question: "How long does it last?", memory: talk("Piano lesson"), says: ["16:45"], proposes: none),
+    Check(question: "Doe toch maar op zaterdag", memory: talk("Groceries"), proposes: { one($0) { isMove($0) && $0.day == today.adding(days: 5) } }),
+    Check(question: "What about for kids?", history: ["Person: How much sleep do adults need?", "You: Most adults need seven to nine hours."],
+          says: ["hours", "nine", "ten"], proposes: none),
+    Check(question: "Kun je dat uitleggen?", history: ["Person: Waarom is de lucht blauw?", "You: Door de verstrooiing van zonlicht."],
+          says: ["licht", "blauw"], proposes: none),
+    Check(question: "And in Dutch?", history: ["Person: How do you say good morning in French?", "You: Bonjour."], says: ["goedemorgen"], proposes: none),
+    Check(question: "Any other ideas?", history: ["Person: What can I cook with eggs?", "You: You can make an omelette."], proposes: none),
+]
+
 let model = OnDeviceModel()
 guard model.availability == .ready else { fatalError("Apple Intelligence is not ready on this Mac") }
 let times = CommandLine.arguments.dropFirst().first.flatMap { Int($0) } ?? 1
@@ -342,7 +359,9 @@ for check in asked {
         var firstText: Double?
         do {
             let state = snapshot(for: check.question)
-            let reply = try await model.answer(check.question, about: state, history: check.history, pending: check.pending, memory: check.memory) { _ in
+            var memory = check.memory
+            if !check.history.isEmpty, check.pending.isEmpty { memory.chatted() }
+            let reply = try await model.answer(check.question, about: state, history: check.history, pending: check.pending, memory: memory) { _ in
                 firstText = firstText ?? Date().timeIntervalSince(begin)
             }
             var maker = ProposalMaker(snapshot: state) { key in MainActor.assumeIsolated { day(key) } }
