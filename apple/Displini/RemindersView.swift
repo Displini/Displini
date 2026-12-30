@@ -2,7 +2,8 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// The Reminders tab: things to do that have no day yet and unfinished tasks from earlier days, or what is planned.
+/// The Reminders tab: things to do that have no day yet, or what is planned. Unfinished tasks from earlier days are a
+/// choice.
 struct RemindersView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
@@ -20,6 +21,7 @@ struct RemindersView: View {
     @State private var page = Page.toSchedule
     @State private var picked = Filter.all
     @AppStorage(Setting.remindersOldestFirst) private var oldestFirst = false
+    @AppStorage(Setting.remindersShowMissed) private var showsMissed = false
     @State private var showsDone = false
     @FocusState private var addFocused: Bool
 
@@ -66,7 +68,7 @@ struct RemindersView: View {
         let done = inbox.filter { $0.completedAt != nil }
         let planned = shown.filter { $0.day != nil && $0.completedAt == nil }
         let missed = planned
-            .filter { $0.dayString < selection.today.string }
+            .filter { showsMissed && $0.dayString < selection.today.string }
             .sorted { oldestFirst ? $0.dayString < $1.dayString : $0.dayString > $1.dayString }
         let scheduled = planned
             .filter { $0.dayString >= selection.today.string }
@@ -196,6 +198,7 @@ struct RemindersView: View {
                 Text("Newest first").tag(false)
                 Text("Oldest first").tag(true)
             }
+            Toggle("Show unfinished To Do tasks", systemImage: "clock.arrow.circlepath", isOn: $showsMissed.animation(.move))
         } label: {
             Label("Order", systemImage: "arrow.up.arrow.down")
         }

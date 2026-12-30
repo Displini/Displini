@@ -59,7 +59,8 @@ final class Assistant {
     func refresh(calendar: CalendarStore, context: ModelContext) {
         let planner = AssistantSnapshot(calendar: calendar, context: context)
         let now = planner.now
-        ideas = planner.read(question: "", selected: now.day).ideas(usual: planner.usual(on: now.day))
+        let clash = planner.nextClash().map { DayIdea(.clash($0.day, $0.first.title, $0.second.title)) }
+        ideas = [clash].compactMap(\.self) + planner.read(question: "", selected: now.day).ideas(usual: planner.usual(on: now.day))
         let day = planner.day(now.day)
         today = TodayCount(
             left: day.entries.filter { $0.taskID != nil && !$0.isDone }.count,
@@ -75,6 +76,7 @@ final class Assistant {
         var maker = ProposalMaker(snapshot: planner.read(question: "", selected: day)) { planner.day($0) }
         let ready = ReadyAnswers(now: planner.now, isDutch: false, clock: TimeText.clock)
         switch idea.kind {
+        case .clash: solveClash(with: &maker, planner: planner)
         case .planToday: planDay(day, with: &maker, planner: planner, isDutch: false)
         case .prepareTomorrow: planDay(day.adding(days: 1), with: &maker, planner: planner, isDutch: false)
         case .makeRoom:
@@ -94,6 +96,18 @@ final class Assistant {
     func show(_ idea: DayIdea, calendar: CalendarStore, context: ModelContext) {
         carryOut(idea, calendar: calendar, context: context)
         requestsToShow += 1
+    }
+
+    private func solveClash(with maker: inout ProposalMaker, planner: AssistantSnapshot) {
+        guard let clash = planner.nextClash() else { return answer(String(localized: "Nothing is at the same time anymore.")) }
+        let items = [clash.first, clash.second]
+        let free = items.compactMap { item in clash.freeStarts[item.id].map { (item.title, $0) } }
+        maker.solveClash(on: clash.day, titles: items.map(\.title), freeStarts: Dictionary(free) { first, _ in first })
+        memory.talkedAbout(maker.proposals.map(\.title))
+        let what = String(localized: "\(clash.day.title(today: planner.now.day)): \(clash.first.title) and \(clash.second.title) are at the same time.")
+        let advice = maker.proposals.first.map { String(localized: "\($0.title) can best move. Shall I do that?") }
+            ?? String(localized: "I can't move these myself. Open that day on the To Do page and tap the triangle to change one of them, or to take the day off.")
+        answer("\(what) \(advice)", maker.proposals)
     }
 
     /// Says how the day could look, with a time for what is open.

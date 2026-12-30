@@ -12,6 +12,9 @@ public struct TimelineItem: Hashable, Sendable {
     public let allowsOverlap: Bool
     /// True for something that belongs to the evening, also when that lasts past midnight.
     public let runsPastMidnight: Bool
+    /// True for something that can't wait and takes no time, such as medication. It goes above what starts at the same
+    /// time, and what is going on stops for it.
+    public let isMoment: Bool
 
     public init(
         id: String,
@@ -19,7 +22,8 @@ public struct TimelineItem: Hashable, Sendable {
         duration: Int,
         createdAt: Date = .distantPast,
         allowsOverlap: Bool = false,
-        runsPastMidnight: Bool = false
+        runsPastMidnight: Bool = false,
+        isMoment: Bool = false
     ) {
         self.id = id
         self.start = start
@@ -27,6 +31,7 @@ public struct TimelineItem: Hashable, Sendable {
         self.createdAt = createdAt
         self.allowsOverlap = allowsOverlap
         self.runsPastMidnight = runsPastMidnight
+        self.isMoment = isMoment
     }
 
     /// A task stops at midnight. Only the way to bed goes on.
@@ -48,10 +53,24 @@ public struct TimelineRow: Identifiable, Hashable, Sendable {
     public let content: Content
     public let start: Int
     public let end: Int
+    /// More than 0 for what goes on after a moment that split it.
+    public let piece: Int
+
+    public init(content: Content, start: Int, end: Int, piece: Int = 0) {
+        self.content = content
+        self.start = start
+        self.end = end
+        self.piece = piece
+    }
+
+    /// The item it shows. Pieces of the same item share it.
+    public var itemID: String? {
+        if case .item(let id, _) = content { id } else { nil }
+    }
 
     public var id: String {
         switch content {
-        case .item(let id, _): id
+        case .item(let id, _): piece == 0 ? id : "\(id)#\(piece)"
         case .freeTime, .shortBreak: "gap-\(start)"
         case .wake: "wake"
         case .sleep: "sleep"
@@ -72,17 +91,14 @@ public struct TimelineGroup: Identifiable, Hashable, Sendable {
     public let row: TimelineRow
     /// What starts first is on the left. Things in one column follow each other. Most rows have only one thing.
     public let columns: [[TimelineRow]]
-    /// Short things during the rest, such as taking medication. They are a dot on the line instead of a column.
-    public let marks: [TimelineRow]
 
     public var id: String { row.id }
     public var members: [TimelineRow] { columns.flatMap(\.self) }
     public var isShared: Bool { members.count > 1 }
 
-    public init(row: TimelineRow, columns: [[TimelineRow]], marks: [TimelineRow] = []) {
+    public init(row: TimelineRow, columns: [[TimelineRow]]) {
         self.row = row
         self.columns = columns
-        self.marks = marks
     }
 }
 
@@ -94,9 +110,7 @@ public enum Timeline {
     ///
     /// `sleep` is past `minutesPerDay` for someone who goes to bed after midnight.
     public static func rows(for items: [TimelineItem], wake: Int? = nil, sleep: Int? = nil) -> [TimelineRow] {
-        let sorted = items.sorted {
-            ($0.start, $0.createdAt, $0.id) < ($1.start, $1.createdAt, $1.id)
-        }
+        let sorted = pieces(of: items)
         var rows: [TimelineRow] = []
         var busyUntil: Int?
         /// Like `busyUntil`, for items that can't share their time.
@@ -115,83 +129,94 @@ public enum Timeline {
 
         var pendingWake = wake
         var pendingSleep = sleep
-        for item in sorted {
-            if let minute = pendingWake, minute <= item.start {
+        for piece in sorted {
+            let item = piece.item
+            if let minute = pendingWake, minute <= piece.start {
                 mark(.wake, at: minute)
                 pendingWake = nil
             }
-            if let minute = pendingSleep, minute <= item.start {
+            // Medication at bedtime comes before going to sleep.
+            if let minute = pendingSleep, minute < piece.start || (minute == piece.start && !item.isMoment) {
                 mark(.sleep, at: minute)
                 pendingSleep = nil
             }
-            fillGap(until: item.start)
-            let overlaps = !item.allowsOverlap && item.start < takenUntil
+            fillGap(until: piece.start)
+            let overlaps = !item.allowsOverlap && !item.isMoment && piece.start < takenUntil
             rows.append(TimelineRow(
                 content: .item(id: item.id, overlapsEarlier: overlaps),
-                start: item.start,
-                end: item.end
+                start: piece.start,
+                end: piece.end,
+                piece: piece.number
             ))
-            busyUntil = max(busyUntil ?? 0, item.end)
-            if !item.allowsOverlap { takenUntil = max(takenUntil, item.end) }
+            busyUntil = max(busyUntil ?? 0, piece.end)
+            if !item.allowsOverlap, !item.isMoment { takenUntil = max(takenUntil, piece.end) }
         }
         if let minute = pendingWake { mark(.wake, at: minute) }
         if let minute = pendingSleep { mark(.sleep, at: minute) }
         return rows
     }
 
+    /// In the order of the day, with everything split at the moments it goes through.
+    private static func pieces(of items: [TimelineItem]) -> [(item: TimelineItem, start: Int, end: Int, number: Int)] {
+        let moments = Set(items.filter(\.isMoment).map(\.start)).sorted()
+        return items.flatMap { item in
+            if item.isMoment { return [(item: item, start: item.start, end: item.start, number: 0)] }
+            let cuts = [item.start] + moments.filter { $0 > item.start && $0 < item.end } + [item.end]
+            return (0..<cuts.count - 1).map { (item: item, start: cuts[$0], end: cuts[$0 + 1], number: $0) }
+        }
+        .sorted { a, b in
+            if a.start != b.start { return a.start < b.start }
+            if a.item.isMoment != b.item.isMoment { return a.item.isMoment }
+            // What was going on already stays on the left.
+            return (a.item.start, a.item.createdAt, a.item.id) < (b.item.start, b.item.createdAt, b.item.id)
+        }
+    }
+
     /// Puts items whose times overlap in one row, also when only something between them overlaps both.
     ///
-    /// `parent` tells what an item belongs to, such as the work day a break is in. They stay in one column. `isMark`
-    /// tells what is too short for a column of its own next to something else.
+    /// `parent` tells what an item belongs to, such as the work day a break is in. They stay in one column. `isMoment`
+    /// tells what always has a row of its own.
     public static func groups(
         _ rows: [TimelineRow],
         parent: (String) -> String? = { _ in nil },
-        isMark: (String) -> Bool = { _ in false }
+        isMoment: (String) -> Bool = { _ in false }
     ) -> [TimelineGroup] {
+        func isAlone(_ row: TimelineRow) -> Bool { row.itemID.map { isMoment($0) } ?? true }
         var clusters: [(rows: [TimelineRow], end: Int)] = []
         for row in rows {
-            if case .item = row.content, let last = clusters.last, let first = last.rows.first, case .item = first.content,
+            if !isAlone(row), let last = clusters.last, let first = last.rows.first, !isAlone(first),
                row.start < last.end || row.start == first.start {
                 clusters[clusters.count - 1] = (last.rows + [row], max(last.end, row.end))
             } else {
                 clusters.append(([row], row.end))
             }
         }
-        return clusters.flatMap { group($0.rows, parent: parent, isMark: isMark) }
+        return clusters.flatMap { group($0.rows, parent: parent) }
     }
 
-    private static func group(
-        _ rows: [TimelineRow], parent: (String) -> String?, isMark: (String) -> Bool
-    ) -> [TimelineGroup] {
-        let marks = rows.filter { isMark($0.id) }
-        let others = rows.filter { !isMark($0.id) }
-        guard let first = others.first else { return rows.map { TimelineGroup(row: $0, columns: [[$0]]) } }
+    private static func group(_ rows: [TimelineRow], parent: (String) -> String?) -> [TimelineGroup] {
+        guard let first = rows.first else { return [] }
 
         var columns = [[first]]
-        for row in others.dropFirst() {
+        for row in rows.dropFirst() {
             var member = row
             // For the same start, sharing the row already says enough. Only something earlier still counts.
-            if row.start == first.start, case .item(_, let overlaps) = first.content {
+            if row.start == first.start, case .item(_, let overlaps) = first.content, let id = row.itemID {
                 member = TimelineRow(
-                    content: .item(id: row.id, overlapsEarlier: overlaps), start: row.start, end: row.end
+                    content: .item(id: id, overlapsEarlier: overlaps), start: row.start, end: row.end, piece: row.piece
                 )
             }
-            columns = place(member, in: columns, under: parent(row.id))
+            columns = place(member, in: columns, under: row.itemID.flatMap(parent))
         }
         if columns.count > 1 {
-            let end = others.map(\.end).max() ?? first.end
+            let end = rows.map(\.end).max() ?? first.end
             return [TimelineGroup(
-                row: TimelineRow(content: first.content, start: first.start, end: end), columns: columns, marks: marks
+                row: TimelineRow(content: first.content, start: first.start, end: end, piece: first.piece),
+                columns: columns
             )]
         }
-        // Nothing stands next to each other, so each keeps its own row, with what happens during it.
-        return columns[0].enumerated().map { index, row in
-            let next = index + 1 < columns[0].count ? columns[0][index + 1].start : Int.max
-            return TimelineGroup(
-                row: row, columns: [[row]],
-                marks: marks.filter { (index == 0 || $0.start >= row.start) && $0.start < next }
-            )
-        }
+        // Nothing stands next to each other, so each keeps its own row.
+        return columns[0].map { TimelineGroup(row: $0, columns: [[$0]]) }
     }
 
     /// Below what it belongs to, or else in the first column that is free by then.
@@ -202,7 +227,7 @@ public enum Timeline {
             // Something without a length still takes its place.
             column.allSatisfy { max($0.end, $0.start + 1) <= row.start }
         }
-        let home = parent.flatMap { parent in columns.firstIndex { $0.contains { $0.id == parent } } }
+        let home = parent.flatMap { parent in columns.firstIndex { $0.contains { $0.itemID == parent } } }
         guard let index = home ?? columns.firstIndex(where: isFree) else { return columns + [[row]] }
         var columns = columns
         columns[index].append(row)

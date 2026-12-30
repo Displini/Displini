@@ -34,7 +34,7 @@ public struct VideoCall: Hashable, Sendable {
     }
 
     /// The first meeting link in a text or a page.
-    static func first(in text: String) -> VideoCall? {
+    public static func first(in text: String) -> VideoCall? {
         var rest = text[...]
         while let start = rest.range(of: "https://", options: .caseInsensitive) {
             let link = rest[start.lowerBound...].prefix { !$0.isWhitespace && !"<>\"'\\()[]".contains($0) }

@@ -5,6 +5,8 @@ import SwiftUI
 extension DayIdea {
     var title: String {
         switch kind {
+        case .clash(let day, let first, let second):
+            String(localized: "\(day.title(today: DayKey(Date()))): \(first) and \(second) are at the same time")
         case .planToday(let missed, let reminders):
             missed == 0 ? String(localized: "Reminders without a time: \(reminders)")
                 : reminders == 0 ? String(localized: "Not finished on earlier days: \(missed)")
@@ -18,6 +20,7 @@ extension DayIdea {
     /// On the button, and as what the person said once it is tapped.
     var request: String {
         switch kind {
+        case .clash: String(localized: "Find a way out")
         case .planToday: String(localized: "Make today's plan")
         case .makeRoom: String(localized: "Make some room")
         case .usual: String(localized: "Add it to today")
@@ -27,6 +30,7 @@ extension DayIdea {
 
     var symbol: String {
         switch kind {
+        case .clash: "exclamationmark.triangle"
         case .planToday: "calendar.badge.plus"
         case .makeRoom: "arrow.uturn.right"
         case .usual: "arrow.clockwise"
@@ -68,9 +72,16 @@ struct IdeaLine: View {
         let openings: Int
     }
 
+    /// Today's clash has its own notice right above this.
+    private var idea: DayIdea? {
+        assistant.ideas.first { idea in
+            if case .clash(let on, _, _) = idea.kind { on != day } else { true }
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            if showsIdeas, removedOn != day.ordinal, let idea = assistant.ideas.first {
+            if showsIdeas, removedOn != day.ordinal, let idea {
                 HStack(spacing: 0) {
                     Button { assistant.show(idea, calendar: calendar, context: context) } label: {
                         HStack(spacing: 12) {

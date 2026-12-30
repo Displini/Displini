@@ -15,6 +15,7 @@ struct TaskCard: View {
     @Binding var editor: EditorRequest?
     @Environment(\.isSideBySide) private var isSideBySide
     @Environment(\.isCompactCard) private var isCompact
+    @Environment(\.cardPiece) private var piece
     @State private var confirmsDelete = false
 
     private static let compactButton = 32.0
@@ -41,8 +42,10 @@ struct TaskCard: View {
                     .help("Edit")
                 }
             }
-            if !task.checklist.isEmpty { checklist }
-            TaskExtras(task: task)
+            if piece?.isFirst != false {
+                if !task.checklist.isEmpty { checklist }
+                TaskExtras(task: task)
+            }
         }
         .untickedByMark(isDone: isDone, title: task.title, action: toggle)
         .overlayPreferenceValue(PlaceBounds.self) { anchor in
@@ -146,10 +149,11 @@ struct TaskCard: View {
     }
 
     private func timeText(_ time: TimelineItem) -> String {
-        let span = "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))"
+        let start = piece?.start ?? time.start, end = piece?.end ?? time.end
+        let span = "\(TimeText.clock(start)) – \(TimeText.clock(end))"
         if isCompact { return span }
         if let minutesLeft, !isDone { return String(localized: "\(span), \(TimeText.duration(minutesLeft)) left") }
-        return "\(span), \(TimeText.duration(time.end - time.start))"
+        return "\(span), \(TimeText.duration(end - start))"
     }
 
     private var checklist: some View {
@@ -183,7 +187,7 @@ struct TaskCard: View {
     }
 
     private var time: String {
-        task.timelineItem.map { "\(TimeText.clock($0.start)) – \(TimeText.clock($0.end))" } ?? ""
+        piece?.text ?? task.timelineItem.map { "\(TimeText.clock($0.start)) – \(TimeText.clock($0.end))" } ?? ""
     }
 
     private func step(later: Bool) {

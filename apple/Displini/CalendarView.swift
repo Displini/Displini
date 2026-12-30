@@ -14,6 +14,7 @@ struct CalendarView: View {
     @State private var showsCalendars = false
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
+    @AppStorage(Setting.acceptedClashes) private var acceptedClashes = ""
     @AppStorage(Setting.calendarMode) private var mode = CalendarMode.month
     @State private var isSearching = false
     @State private var openedEvent: CalendarEntry?
@@ -115,7 +116,8 @@ struct CalendarView: View {
             calendarAccess
             agenda(
                 on: selection.day, opensDay: true,
-                items: agendaItems(on: selection.day, events: events[selection.day] ?? [], tasks: tasks)
+                items: agendaItems(on: selection.day, events: events[selection.day] ?? [], tasks: tasks),
+                clashes: clashes(on: selection.day, events: events[selection.day] ?? [])
             )
         }
         .clearsBottomBar()
@@ -149,6 +151,7 @@ struct CalendarView: View {
                 items: Dictionary(uniqueKeysWithValues: days.map {
                     ($0, agendaItems(on: $0, events: events[$0] ?? [], tasks: tasks))
                 }),
+                clashes: days.flatMap { clashes(on: $0, events: events[$0] ?? []) },
                 onSelectDay: { day in
                     selection.day = day
                     onOpenDay()
@@ -163,11 +166,13 @@ struct CalendarView: View {
     /// One day by the hour.
     private var dayHours: some View {
         let day = selection.day
-        let items = agendaItems(on: day, events: calendar.entries(on: [day])[day] ?? [], tasks: TaskIndex(tasks))
+        let events = calendar.entries(on: day)
+        let items = agendaItems(on: day, events: events, tasks: TaskIndex(tasks))
         return VStack(spacing: 0) {
             header("Previous day", "Next day") { show(day.adding(days: $0)) }.padding(.horizontal)
             WeekGrid(
                 days: [day], today: selection.today, selected: day, items: [day: items],
+                clashes: clashes(on: day, events: events),
                 onSelectDay: { _ in onOpenDay() },
                 onEdit: { editor = .edit($0, day: $1) }
             )
@@ -185,7 +190,11 @@ struct CalendarView: View {
         return CardList {
             Section { header("Four weeks earlier", "Four weeks later") { show(selection.day.adding(days: $0 * 28)) } }
             calendarAccess
-            ForEach(agendas, id: \.day) { agenda(on: $0.day, opensDay: false, items: $0.items) }
+            ForEach(agendas, id: \.day) {
+                agenda(
+                    on: $0.day, opensDay: false, items: $0.items, clashes: clashes(on: $0.day, events: events[$0.day] ?? [])
+                )
+            }
         }
         .clearsBottomBar()
     }
@@ -240,7 +249,7 @@ struct CalendarView: View {
             let used = Set(items.compactMap(\.feature))
             return DayMarks(
                 items: items.filter { $0.feature == nil }, dots: Feature.allCases.filter(used.contains).map(\.color),
-                count: items.count
+                count: items.count, clashes: !clashes(on: day, events: events[day] ?? []).isEmpty
             )
         }
     }
@@ -272,8 +281,20 @@ struct CalendarView: View {
         return contents.map(AgendaItem.init).sorted { ($0.start ?? -1, $0.id) < ($1.start ?? -1, $1.id) }
     }
 
-    private func agenda(on day: DayKey, opensDay: Bool, items: [AgendaItem]) -> some View {
+    /// Also with tasks and trackers that this page hides, because the person still has to be there.
+    private func clashes(on day: DayKey, events: [CalendarEntry]) -> [DayClash] {
+        guard day >= selection.today else { return [] }
+        let items = events.map { AgendaItem(.event($0)) }
+            + allTasks.filter { $0.occurs(on: day) }.map { AgendaItem(.task($0)) }
+            + trackers.items(on: day).map { AgendaItem(.tracker($0)) }
+        return ClashFinder.find(on: day, among: items, sleep: trackers.sleepPlan(on: day), accepted: acceptedClashes)
+    }
+
+    private func agenda(
+        on day: DayKey, opensDay: Bool, items: [AgendaItem], clashes: [DayClash]
+    ) -> some View {
         Section {
+            ClashNotice(clashes: clashes)
             if items.isEmpty {
                 Text("Nothing planned").foregroundStyle(Color.muted)
             }

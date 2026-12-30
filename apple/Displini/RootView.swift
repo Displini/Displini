@@ -39,6 +39,9 @@ extension EnvironmentValues {
 final class DaySelection {
     var day = DayKey(Date())
     private(set) var today = DayKey(Date())
+    /// Where a swipe over the day's page is, between two days: 0.5 more than a day's number is halfway to the next one.
+    /// Nil when nobody swipes. The row of days moves along with it.
+    var swipedTo: Double?
     /// How often the app came on screen. Today's timeline fills up each time.
     private(set) var openings = 1
     private var filledFor = 0

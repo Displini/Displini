@@ -867,6 +867,24 @@ struct DayIdeasTests {
         #expect(text.hasPrefix("This is how today could look:\n• 615  Taxes (new)\n• 655  Report (new)\n• 720  Lunch\n• 780  Milk (new)"))
     }
 
+    @Test func solvesAClash() {
+        let entries = [
+            Entry(source: .event, title: "Dentist", day: today, start: 700, duration: 60),
+            task("Gym", day: today, start: 720, duration: 60),
+        ]
+        var sameDay = maker(snapshot(minute: 600, today: entries))
+        sameDay.solveClash(on: today, titles: ["Dentist", "Gym"], freeStarts: ["Gym": 765, "Dentist": 780])
+        #expect(sameDay.proposals.map(\.title) == ["Gym"])
+        #expect(sameDay.proposals.first?.start == 765)
+        var otherDay = maker(snapshot(minute: 600, today: entries))
+        otherDay.solveClash(on: today, titles: ["Dentist", "Gym"], freeStarts: [:])
+        #expect(otherDay.proposals.first?.day == tomorrow)
+        #expect(otherDay.proposals.first?.start == 720)
+        var fixed = maker(snapshot(minute: 600, today: [entries[0]]))
+        fixed.solveClash(on: today, titles: ["Dentist", "Work"], freeStarts: ["Dentist": 780])
+        #expect(fixed.proposals.isEmpty)
+    }
+
     @Test func plansTomorrowWhenTodayIsOver() {
         var made = maker(snapshot(minute: 1350, reminders: [task("Milk")]))
         #expect(made.planDay(today) == tomorrow)

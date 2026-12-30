@@ -3,6 +3,8 @@ import Foundation
 /// Something the assistant offers by itself, worked out from the planner without a language model.
 public struct DayIdea: Identifiable, Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
+        /// Two things that can't both happen, by their titles.
+        case clash(DayKey, String, String)
         /// Give what is still open a time today.
         case planToday(missed: Int, reminders: Int)
         /// Too much is left for the time there is.
@@ -17,6 +19,7 @@ public struct DayIdea: Identifiable, Hashable, Sendable {
 
     public var id: String {
         switch kind {
+        case .clash: "clash"
         case .planToday: "planToday"
         case .makeRoom: "makeRoom"
         case .usual: "usual"
@@ -76,6 +79,22 @@ extension PlannerSnapshot {
 }
 
 extension ProposalMaker {
+    /// Takes one thing out of a clash: to a time that is free that day, or else to a quieter day. `freeStarts` are the
+    /// free times by the title of what could move. What repeats or comes from a calendar stays, and something important
+    /// only moves when the other one can't.
+    public mutating func solveClash(on day: DayKey, titles: [String], freeStarts: [String: Int]) {
+        let movable = load(day).entries.filter { entry in
+            entry.taskID != nil && !entry.isDone && !entry.repeats && entry.start != nil && titles.contains(entry.title)
+        }
+        // The one that starts last goes, because the other one was probably there first.
+        guard let entry = movable.last(where: { !$0.isImportant }) ?? movable.last, let id = entry.taskID else { return }
+        if let start = freeStarts[entry.title] {
+            propose(.move(id, from: day), title: entry.title, emoji: entry.emoji, day: day, start: start, duration: entry.duration)
+        } else {
+            moveLater(entry, from: day)
+        }
+    }
+
     /// Gives what is open a time on this day: important things first, a pause in between, and an hour that stays free.
     /// When today has no room left it plans tomorrow. Gives the day it became.
     @discardableResult
