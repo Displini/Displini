@@ -360,6 +360,35 @@ struct TimelineTests {
         #expect(columns([]).isEmpty)
     }
 
+    @Test func shortThingsDuringTheRestAreMarks() {
+        let work = named("work", 540, 1020), dose = named("dose", 600, 605), run = named("run", 960, 1020)
+        let isMark = { (id: String) in id.hasPrefix("dose") }
+        let shared = Timeline.groups(Timeline.rows(for: [work, dose, run]), isMark: isMark)
+        #expect(shared.map { $0.columns.map { $0.map(\.id) } } == [[["work"], ["run"]]])
+        #expect(shared[0].marks.map(\.id) == ["dose"])
+        // On its own, it keeps its row.
+        let alone = Timeline.groups(Timeline.rows(for: [dose]), isMark: isMark)
+        #expect(alone.map { $0.columns.map { $0.map(\.id) } } == [[["dose"]]])
+        #expect(alone[0].marks.isEmpty)
+        // It starts just before the work it is next to.
+        let early = named("dose early", 538, 543)
+        let before = Timeline.groups(Timeline.rows(for: [work, early]), isMark: isMark)
+        #expect(before.map(\.row.start) == [540])
+        #expect(before[0].marks.map(\.id) == ["dose early"])
+    }
+
+    @Test func workStopsForItsBreaks() {
+        let lunch = TimeSpan(start: 720, end: 750), tea = TimeSpan(start: 900, end: 910)
+        #expect(Timeline.parts(from: 480, to: 930, breaks: [tea, lunch]) == [
+            TimeSpan(start: 480, end: 720), TimeSpan(start: 750, end: 900), TimeSpan(start: 910, end: 930),
+        ])
+        #expect(Timeline.parts(from: 480, to: 930, breaks: []) == [TimeSpan(start: 480, end: 930)])
+        // Breaks at the edges leave one part, and one outside the hours doesn't count.
+        #expect(Timeline.parts(from: 480, to: 930, breaks: [
+            TimeSpan(start: 480, end: 500), TimeSpan(start: 900, end: 930), TimeSpan(start: 1000, end: 1010),
+        ]) == [TimeSpan(start: 500, end: 900)])
+    }
+
     @Test func theSameStartIsNoWarning() {
         let same = Timeline.groups(Timeline.rows(for: [item(480, 60), item(480, 60)]))
         #expect(same.count == 1)

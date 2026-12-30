@@ -2,6 +2,11 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Whether all-day things are only small icons, which stay in view when the day is scrolled.
+    @Entry var isSmallTile = false
+}
+
 /// Everything without a time: today's goals, trackers, calendar events and tasks, as round icons with a name below.
 struct AllDayGrid: View {
     @Environment(\.dynamicTypeSize) private var size
@@ -13,25 +18,54 @@ struct AllDayGrid: View {
     let events: [CalendarEntry]
     let items: [TrackerItem]
     @Binding var editor: EditorRequest?
+    /// One row of small icons, for the top of a day that is scrolled down.
+    var isSmall = false
+
+    private var isEmpty: Bool {
+        !showsWater && !showsFood && !showsSteps && tasks.isEmpty && events.isEmpty && items.isEmpty
+    }
 
     var body: some View {
-        if showsWater || showsFood || showsSteps || !tasks.isEmpty || !events.isEmpty || !items.isEmpty {
+        if isEmpty {
+            EmptyView()
+        } else if isSmall {
+            VStack(spacing: 0) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 0) { tiles }.padding(.horizontal, 12)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .environment(\.isSmallTile, true)
+                Divider()
+            }
+            .background(Color("Page"))
+            // VoiceOver already has the large ones.
+            .accessibilityHidden(true)
+        } else {
             VStack(alignment: .leading, spacing: 8) {
-                Text("All day").font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 4) {
+                    Image(systemName: "sun.max").accessibilityHidden(true)
+                    Text("All day")
+                }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 68), spacing: 8, alignment: .top)],
                     alignment: .leading, spacing: 12
-                ) {
-                    GoalTiles(day: day, showsWater: showsWater, showsFood: showsFood, showsSteps: showsSteps)
-                    ForEach(sortedEvents) { EventTile(event: $0) }
-                    ForEach(items) { TrackerTile(item: $0, day: day) }
-                    ForEach(tasks) { TaskTile(task: $0, day: day, editor: $editor) }
-                }
+                ) { tiles }
                 Divider().padding(.top, 8)
             }
             .padding(.bottom, 16)
         }
+    }
+
+    @ViewBuilder
+    private var tiles: some View {
+        GoalTiles(day: day, showsWater: showsWater, showsFood: showsFood, showsSteps: showsSteps)
+        ForEach(sortedEvents) { EventTile(event: $0) }
+        ForEach(items) { TrackerTile(item: $0, day: day) }
+        ForEach(tasks) { TaskTile(task: $0, day: day, editor: $editor) }
     }
 
     /// Birthdays and holidays come first.
@@ -43,15 +77,30 @@ struct AllDayGrid: View {
 /// The measures that all tiles share.
 private enum Tile {
     static let icon = 52.0
+    static let smallIcon = 32.0
+
+    static func size(isSmall: Bool) -> Double { isSmall ? smallIcon : icon }
+}
+
+private extension View {
+    /// Leaves room for a finger around a small icon.
+    func tileTapArea(isSmall: Bool) -> some View {
+        frame(minWidth: isSmall ? 44 : nil, minHeight: isSmall ? 44 : nil).contentShape(.rect)
+    }
 }
 
 private struct TileName: View {
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.isSmallTile) private var isSmall
     let title: Text
     var detail: Text?
     var isDone = false
 
     var body: some View {
+        if !isSmall { name }
+    }
+
+    private var name: some View {
         VStack(spacing: 0) {
             title
                 .font(.caption.weight(.medium))
@@ -72,26 +121,28 @@ private struct TileName: View {
 
 /// The round icon of something that can be ticked off. The icon itself is the button.
 private struct TileIcon: View {
+    @Environment(\.isSmallTile) private var isSmall
     let emoji: String
     let color: Color
     let isDone: Bool
 
     var body: some View {
         Text(emoji)
-            .font(.title)
+            .font(isSmall ? .body : .title)
             .dynamicTypeSize(.large)
-            .frame(width: Tile.icon, height: Tile.icon)
+            .frame(width: Tile.size(isSmall: isSmall), height: Tile.size(isSmall: isSmall))
             .background(color, in: .circle)
             .opacity(isDone ? 0.45 : 1)
             .overlay(alignment: .bottomTrailing) {
                 if isDone {
                     CheckMark(isDone: true)
                         .dynamicTypeSize(.large)
-                        .background(Color("Page"), in: .circle)
+                        .scaleEffect(isSmall ? 0.7 : 1, anchor: .bottomTrailing)
+                        .background(Color("Page"), in: Circle().scale(isSmall ? 0.7 : 1, anchor: .bottomTrailing))
                         .offset(x: 4, y: 4)
                 }
             }
-            .contentShape(.circle)
+            .tileTapArea(isSmall: isSmall)
     }
 }
 
@@ -187,14 +238,16 @@ private struct TrackerTile: View {
 }
 
 private struct EventTile: View {
+    @Environment(\.isSmallTile) private var isSmall
     let event: CalendarEntry
 
     var body: some View {
         VStack(spacing: 4) {
-            EventIcon(event: event, emojiFont: .title, symbolFont: .title3)
+            EventIcon(event: event, emojiFont: isSmall ? .body : .title, symbolFont: isSmall ? .footnote : .title3)
                 .dynamicTypeSize(.large)
-                .frame(width: Tile.icon, height: Tile.icon)
+                .frame(width: Tile.size(isSmall: isSmall), height: Tile.size(isSmall: isSmall))
                 .background(event.color.opacity(0.18), in: .circle)
+                .tileTapArea(isSmall: isSmall)
             TileName(title: Text(event.title), detail: Text(event.calendarName))
         }
         .accessibilityElement(children: .ignore)
@@ -252,6 +305,7 @@ private struct GoalTiles: View {
 
 private struct GoalTile: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isSmallTile) private var isSmall
     let feature: Feature
     let value: Int
     let goal: Int
@@ -265,12 +319,13 @@ private struct GoalTile: View {
         Button { isOpen = true } label: {
             VStack(spacing: 4) {
                 Image(systemName: feature.symbol)
-                    .font(.title3)
+                    .font(isSmall ? .footnote : .title3)
                     .dynamicTypeSize(.large)
                     .foregroundStyle(Color.brandText)
                     .symbolEffect(.bounce, value: reduceMotion ? 0 : value)
-                    .frame(width: Tile.icon, height: Tile.icon)
-                    .background { ProgressRing(fraction: isShown ? fraction : 0, width: 4) }
+                    .frame(width: Tile.size(isSmall: isSmall), height: Tile.size(isSmall: isSmall))
+                    .background { ProgressRing(fraction: isShown ? fraction : 0, width: isSmall ? 3 : 4) }
+                    .tileTapArea(isSmall: isSmall)
                 TileName(
                     title: Text(feature.title),
                     detail: Text("\(value) \(unit)")

@@ -14,20 +14,25 @@ struct TaskCard: View {
     let minutesLeft: Int?
     @Binding var editor: EditorRequest?
     @Environment(\.isSideBySide) private var isSideBySide
+    @Environment(\.isCompactCard) private var isCompact
     @State private var confirmsDelete = false
+
+    private static let compactButton = 32.0
 
     private var isDone: Bool { task.isCompleted(on: day) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 4) {
+            let line = isCompact
+                ? AnyLayout(ZStackLayout(alignment: .topTrailing)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+            line {
                 doneButton
 
                 if showsPencil {
                     Button { edit() } label: {
                         Image(systemName: "pencil")
                             .foregroundStyle(Color.muted)
-                            .frame(width: 36, height: 44)
+                            .frame(width: isCompact ? Self.compactButton : 36, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -39,7 +44,13 @@ struct TaskCard: View {
             if !task.checklist.isEmpty { checklist }
             TaskExtras(task: task)
         }
-        .padding(12)
+        .overlayPreferenceValue(PlaceBounds.self) { anchor in
+            GeometryReader { space in
+                if let anchor, let place = task.place { PlaceButton(place: place, bounds: space[anchor]) }
+            }
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, isCompact ? 8 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(.rect)
         .movesInTime(task)
@@ -64,16 +75,15 @@ struct TaskCard: View {
 
     private var doneButton: some View {
         Button(action: toggle) {
-            HStack(alignment: .top, spacing: 12) {
+            CardLine(isDone: isDone, buttonWidth: showsPencil ? Self.compactButton : 0) {
                 // Without it, a title in large text has room for its words.
                 if !size.isAccessibilitySize {
                     EmojiBadge(
                         emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone, isFlagged: task.isImportant
                     )
                 }
+            } details: {
                 details
-                Spacer(minLength: 0)
-                CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
             }
             .contentShape(Rectangle())
         }
@@ -100,6 +110,9 @@ struct TaskCard: View {
                 .strikethrough(isDone)
                 .foregroundStyle(isDone ? Color.muted : .primary)
                 .fixedSize(horizontal: false, vertical: true)
+            if let place = task.place {
+                PlaceLine(place: place).font(.footnote).anchorPreference(key: PlaceBounds.self, value: .bounds) { $0 }
+            }
             if let time = task.timelineItem {
                 Text(timeText(time))
                     .font(.footnote)
@@ -119,7 +132,7 @@ struct TaskCard: View {
                     }
                     if task.alertMinutesBefore != nil { Image(systemName: "bell.fill") }
                     if task.repeatRule != nil { Image(systemName: "repeat") }
-                    if overlapsEarlier { Label("Overlaps", systemImage: "exclamationmark.triangle") }
+                    if showsOverlap { Label("Overlaps", systemImage: "exclamationmark.triangle") }
                 }
                 .font(.caption)
                 .foregroundStyle(Color.muted)
@@ -132,6 +145,7 @@ struct TaskCard: View {
 
     private func timeText(_ time: TimelineItem) -> String {
         let span = "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))"
+        if isCompact { return span }
         if let minutesLeft, !isDone { return String(localized: "\(span), \(TimeText.duration(minutesLeft)) left") }
         return "\(span), \(TimeText.duration(time.end - time.start))"
     }
@@ -145,13 +159,16 @@ struct TaskCard: View {
                 context.saveNow()
             }
         )
-        .padding(.leading, size.isAccessibilitySize ? 0 : CardLayout.titleLeading)
+        .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
     }
 
     private var hasSymbols: Bool {
         (task.isImportant && size.isAccessibilitySize) || task.alertMinutesBefore != nil || task.repeatRule != nil
-            || overlapsEarlier
+            || showsOverlap
     }
+
+    /// Next to each other, it can be seen.
+    private var showsOverlap: Bool { overlapsEarlier && !isSideBySide }
 
     /// What the small symbols say, for VoiceOver.
     private var facts: String {
@@ -196,11 +213,12 @@ private struct SpokenDetails: ViewModifier {
 
 /// A calendar event on the timeline.
 struct EventCard: View {
+    @Environment(\.isCompactCard) private var isCompact
     let event: CalendarEntry
 
     var body: some View {
         EventRow(event: event, alignment: .top)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, isCompact ? 8 : 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .contentShape(.rect)

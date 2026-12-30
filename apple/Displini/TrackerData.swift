@@ -11,6 +11,8 @@ struct TrackerItem: Identifiable {
         case dose(Medication, Int?)
         case block(WeeklyBlock)
         case pause(WeeklyBlock, TimeSpan)
+        /// Work or a class between two breaks.
+        case part(WeeklyBlock, TimeSpan)
         case routine(SleepSchedule, SleepSchedule.Routine)
         case activity(SleepSchedule, RoutineActivity)
         /// A time to eat. It is done once something is logged for it.
@@ -19,7 +21,7 @@ struct TrackerItem: Identifiable {
         case notice
     }
 
-    let id: String
+    private(set) var id: String
     let feature: Feature
     let title: String
     var detail = ""
@@ -40,22 +42,44 @@ struct TrackerItem: Identifiable {
         }
     }
 
-    /// The work day or class a break is in.
+    /// The work day or class that a break or a later part is in.
     var parentID: String? {
-        if case .pause(let block, _) = source { "block-\(block.id)" } else { nil }
+        switch source {
+        case .pause(let block, _), .part(let block, _): "block-\(block.id)"
+        default: nil
+        }
+    }
+
+    /// For the timeline, where work stops for its breaks. Most things are one piece.
+    var pieces: [TrackerItem] {
+        guard case .block(let block) = source, block.parts.count > 1 else { return [self] }
+        return block.parts.map { part in
+            var piece = self
+            piece.source = .part(block, part)
+            piece.start = part.start
+            piece.duration = part.end - part.start
+            // The first one keeps the id, because the breaks look for it.
+            if part.start != block.start { piece.id += "-\(part.start)" }
+            return piece
+        }
+    }
+
+    /// Too short for a card next to something else.
+    var isMark: Bool {
+        if case .dose = source { true } else { false }
     }
 
     private var isRoutine: Bool {
         switch source {
         case .routine, .activity: true
-        case .dose, .block, .pause, .meal, .notice: false
+        case .dose, .block, .part, .pause, .meal, .notice: false
         }
     }
 
     /// Work, school, a meal and a dose can share their time with a task.
     private var allowsOverlap: Bool {
         switch source {
-        case .block(let block): block.kind != .workout
+        case .block(let block), .part(let block, _): block.kind != .workout
         case .dose, .pause, .meal, .notice: true
         case .routine, .activity: false
         }
@@ -64,7 +88,7 @@ struct TrackerItem: Identifiable {
     /// A notice only tells something, so there is nothing to tick off.
     var isCheckable: Bool {
         switch source {
-        case .dose, .block, .pause, .routine, .activity, .meal: true
+        case .dose, .block, .part, .pause, .routine, .activity, .meal: true
         case .notice: false
         }
     }
@@ -72,7 +96,8 @@ struct TrackerItem: Identifiable {
     func isDone(on day: DayKey) -> Bool {
         switch source {
         case .dose(let medication, let minute): medication.isTaken(minute, on: day)
-        case .block(let block): block.doneDays.contains(day.string)
+        case .block(let block): block.isDone(on: day)
+        case .part(let block, let part): block.isPartDone(part, on: day)
         case .pause(let block, let pause): block.isBreakDone(pause, on: day)
         case .routine(let schedule, let routine): schedule.isDone(routine, on: day)
         case .activity(let schedule, let activity): schedule.isDone(activity, on: day)
@@ -84,7 +109,8 @@ struct TrackerItem: Identifiable {
     func setDone(_ done: Bool, on day: DayKey) {
         switch source {
         case .dose(let medication, let minute): medication.setTaken(done, minute, on: day)
-        case .block(let block): block.doneDays.set(day.string, done)
+        case .block(let block): block.setDone(done, on: day)
+        case .part(let block, let part): block.setPartDone(done, part, on: day)
         case .pause(let block, let pause): block.setBreakDone(done, pause, on: day)
         case .routine(let schedule, let routine): schedule.setDone(done, routine, on: day)
         case .activity(let schedule, let activity): schedule.setDone(done, activity, on: day)
@@ -101,6 +127,8 @@ struct TrackerItem: Identifiable {
     var checklist: [ChecklistItem] {
         let steps = switch source {
         case .block(let block): block.checklist
+        // Once is enough.
+        case .part(let block, let part): part.start == block.start ? block.checklist : []
         case .routine(let schedule, .startUp): schedule.startUpSteps
         case .routine(let schedule, .windDown): schedule.windDownSteps
         case .activity(_, let activity): activity.steps
@@ -111,7 +139,7 @@ struct TrackerItem: Identifiable {
 
     var checklistOwner: (any DailyChecklist)? {
         switch source {
-        case .block(let block): block
+        case .block(let block), .part(let block, _): block
         case .routine(let schedule, _), .activity(let schedule, _): schedule
         case .dose, .pause, .meal, .notice: nil
         }

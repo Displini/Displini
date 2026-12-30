@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Whether the logo is still on top.
+    @Entry var isCoveredByLogo = false
+}
+
 /// Shows the logo and the waving dots while the app opens, and then what is below it.
 struct LaunchCover<Content: View>: View {
     @ViewBuilder let content: Content
@@ -9,7 +14,7 @@ struct LaunchCover<Content: View>: View {
 
     var body: some View {
         ZStack {
-            if isOpen { content.accessibilityHidden(isCovered) }
+            if isOpen { content.accessibilityHidden(isCovered).environment(\.isCoveredByLogo, isCovered) }
             if isCovered {
                 LaunchView()
                     // A quick tap while the logo fades is meant for the page below it.

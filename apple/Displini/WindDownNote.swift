@@ -2,11 +2,10 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// A place to write something down at the end of the day. It is kept in the journal, with the others.
+/// A place to write something down at the end of the day. It is kept in the journal, with the earlier ones.
 struct WindDownNote: View {
     @Query private var entries: [JournalEntry]
     @State private var editing: JournalEntry?
-    @State private var opensJournal = false
     private let day: DayKey
     private let minute: Int
 
@@ -34,25 +33,13 @@ struct WindDownNote: View {
                 .buttonStyle(.pressCard)
                 .accessibilityHint("Opens your note")
             }
-            // Next to each other, or below each other when the text is large.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { buttons }
-                VStack(alignment: .leading, spacing: 8) { buttons }
+            if entries.isEmpty {
+                Button("Write a note", systemImage: "square.and.pencil", action: write)
+                    .buttonStyle(.quiet)
+                    .accessibilityIdentifier("windDownNote")
             }
         }
         .sheet(item: $editing) { JournalEditor(entry: $0) }
-        .sheet(isPresented: $opensJournal) { FeatureSheet(feature: .journal) }
-    }
-
-    @ViewBuilder
-    private var buttons: some View {
-        if entries.isEmpty {
-            Button("Write a note", systemImage: "square.and.pencil", action: write)
-                .buttonStyle(.quiet)
-                .accessibilityIdentifier("windDownNote")
-        }
-        Button("All notes", systemImage: "book") { opensJournal = true }
-            .buttonStyle(.quiet)
     }
 
     private func write() {

@@ -17,7 +17,7 @@ struct CalendarsView: View {
             Section {
                 ForEach(calendars) { row($0) }
                 Button("New Calendar", systemImage: "plus") {
-                    edited = TaskCalendar(colorHex: unusedColor)
+                    edited = TaskCalendar(colorHex: calendars.unusedColor)
                 }
                 .tint(.primary)
             } header: {
@@ -97,11 +97,6 @@ struct CalendarsView: View {
         Binding(get: { store.isShown(calendar) }, set: { store.setShown($0, calendar) })
     }
 
-    private var unusedColor: String {
-        let used = Set(calendars.map(\.colorHex))
-        return Color.taskPalette.first { !used.contains($0) } ?? Color.taskPalette[0]
-    }
-
     private func openSystemSettings() {
         #if os(iOS)
         let address = UIApplication.openSettingsURLString
@@ -129,6 +124,15 @@ struct CalendarsSheet: View {
     }
 }
 
+extension [TaskCalendar] {
+    /// For a new one, so it stands out from the others.
+    @MainActor
+    var unusedColor: String {
+        let used = Set(map(\.colorHex))
+        return Color.taskPalette.first { !used.contains($0) } ?? Color.taskPalette[0]
+    }
+}
+
 struct CalendarLabel: View {
     let name: String
     let color: Color
@@ -142,20 +146,24 @@ struct CalendarLabel: View {
     }
 }
 
-private struct CalendarEditor: View {
+struct CalendarEditor: View {
     @Environment(\.modelContext) private var context
     @Bindable var calendar: TaskCalendar
+    /// Reminders calls it a group, because there it says what belongs together.
+    var isGroup = false
     /// The tasks that had the calendar's color when it was first changed in this form.
     @State private var followers: [PlannerTask]?
 
     var body: some View {
-        RecordEditor("Calendar", record: calendar, canSave: !calendar.name.isBlank) {
+        RecordEditor(isGroup ? "Group" : "Calendar", record: calendar, canSave: !calendar.name.isBlank) {
             Section {
-                TextField("Name, such as Family", text: $calendar.name)
+                PromptField("Name, such as Family", text: $calendar.name)
                     .accessibilityIdentifier("calendarName")
                 PalettePicker("Color", selection: $calendar.colorHex)
             } footer: {
-                Text("Tasks you put in this calendar get its color. If you delete the calendar, its tasks stay.")
+                Text(isGroup
+                    ? "Reminders you put in this group get its color. It is also a calendar on the Calendar tab. If you delete the group, its reminders stay."
+                    : "Tasks you put in this calendar get its color. If you delete the calendar, its tasks stay.")
             }
         }
         .onChange(of: calendar.colorHex) { old, new in recolorTasks(from: old, to: new) }

@@ -10,7 +10,8 @@ struct SettingsView: View {
     @Environment(CalendarStore.self) private var calendar
     @AppStorage(Setting.appearance) private var appearance = Appearance.system
     @AppStorage(Setting.firstWeekday) private var firstWeekday = 0
-    @AppStorage(Setting.scrollsToNow) private var scrollsToNow = false
+    @AppStorage(Setting.scrollsToNow) private var scrollsToNow = true
+    @AppStorage(Setting.encourages) private var encourages = false
     @AppStorage(Setting.confetti) private var confetti = true
     @AppStorage(Setting.haptics) private var haptics = true
     @AppStorage(Setting.showsQuote) private var showsQuote = true
@@ -77,11 +78,8 @@ struct SettingsView: View {
                 Toggle("Water", isOn: $showsWater)
                 Toggle("Food", isOn: $showsFood)
                 Toggle("Steps", isOn: $showsSteps)
-                // Turning one on also brings it back on a day it was removed for.
-                Toggle("Quote of the day", isOn: $showsQuote)
-                    .onChange(of: showsQuote) { quoteRemovedOn = 0 }
-                Toggle("Daily inspiration", isOn: $showsAffirmation)
-                    .onChange(of: showsAffirmation) { affirmationRemovedOn = 0 }
+                Toggle("Quote of the day", isOn: shown($showsQuote, removedOn: $quoteRemovedOn))
+                Toggle("Daily inspiration", isOn: shown($showsAffirmation, removedOn: $affirmationRemovedOn))
             }
             Section("Calendar page") {
                 Picker("Week starts on", selection: $firstWeekday) {
@@ -94,6 +92,7 @@ struct SettingsView: View {
                 NavigationLink("Reminders app") { ReminderListsView() }
             }
             Section("Feedback") {
+                Toggle("Kind words when you finish something", isOn: $encourages)
                 Toggle("Confetti when everything is done", isOn: $confetti)
                 #if os(iOS)
                 Toggle("Vibrations", isOn: $haptics)
@@ -173,6 +172,17 @@ struct SettingsView: View {
         }
         // Also after coming back from the system's settings.
         .task(id: scenePhase) { alertsAreOff = await Notifications.areRefused() }
+    }
+
+    /// Off for as long as it was removed for today. Turning it on also brings it back then.
+    private func shown(_ isOn: Binding<Bool>, removedOn: Binding<Int>) -> Binding<Bool> {
+        Binding(
+            get: { isOn.wrappedValue && removedOn.wrappedValue != DayKey(Date()).ordinal },
+            set: {
+                isOn.wrappedValue = $0
+                removedOn.wrappedValue = 0
+            }
+        )
     }
 
     private var version: String {

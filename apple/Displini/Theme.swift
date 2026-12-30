@@ -255,6 +255,8 @@ extension Animation {
     static var feedback: Animation { .snappy(duration: 0.22) }
     /// For moving to another day, page or view.
     static var move: Animation { .smooth(duration: 0.3) }
+    /// For the row of days and the days themselves, which move over a larger distance.
+    static var turning: Animation { .smooth(duration: 0.5) }
     /// For rings and bars that fill up.
     static var filling: Animation { .smooth(duration: 0.7) }
 }

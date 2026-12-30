@@ -1,6 +1,45 @@
 import DispliniKit
 import SwiftUI
 
+/// Something short on the line.
+struct TimelineMark: Identifiable {
+    let id: String
+    /// How far down the row it is, from 0 to 1.
+    let position: Double
+    let emoji: String
+    let color: Color
+    let isDone: Bool
+}
+
+/// How far the line has come while the app opens, measured over all rows together.
+struct LineOpening {
+    /// From 0 to 1.
+    var progress = 1.0
+    /// The filled length above this row, and of all rows. Only what they are to each other counts.
+    var above = 0.0
+    var own = 0.0
+    var total = 0.0
+}
+
+/// The colored part of the line in one row. All rows follow the same movement, so together they are one line.
+private struct GrowingLine<Line: View>: View, Animatable {
+    let height: Double
+    var opening: LineOpening
+    @ViewBuilder let line: Line
+
+    nonisolated var animatableData: Double {
+        get { opening.progress }
+        set { opening.progress = newValue }
+    }
+
+    private var part: Double {
+        guard opening.progress < 1, opening.own > 0 else { return 1 }
+        return min(1, max(0, (opening.progress * opening.total - opening.above) / opening.own))
+    }
+
+    var body: some View { line.frame(height: height * part, alignment: .top).clipped() }
+}
+
 /// One stretch of the day: the time on the left, the bar, and what is planned on the right.
 ///
 /// Rows have no space between them, so their pieces of bar join into one line.
@@ -23,6 +62,10 @@ struct TimelineRowView<Content: View>: View {
     let showsEnd: Bool
     /// Its time has passed, so it is missed for as long as it isn't done.
     let isMissable: Bool
+    /// Short things on the line, such as taking medication.
+    let marks: [TimelineMark]
+    /// While the app opens, the line grows from the top of the day to this row's part of it.
+    let opening: LineOpening
     @ViewBuilder let content: Content
     let onEditSleep: () -> Void
     @Environment(\.dynamicTypeSize) private var size
@@ -66,9 +109,15 @@ struct TimelineRowView<Content: View>: View {
                 if isFirst { endDot(isReached: fill > 0).offset(x: endX) }
                 if isLast { endDot(isReached: fill >= 1).offset(x: endX, y: height - endDotSize) }
                 if currentMinute != nil {
-                    nowDot.offset(
+                    nowDot.opacity(opening.progress).offset(
                         x: timeWidth + 8 + barWidth / 2 - nowDotSize / 2,
                         y: min(max(height * progress - nowDotSize / 2, 0), height - nowDotSize)
+                    )
+                }
+                // On top of the current time, which also stands to the left of the line.
+                ForEach(marks) { mark in
+                    dot(for: mark).offset(
+                        x: timeWidth + 8 + barWidth / 2 - markSize / 2, y: top(of: mark, height: height)
                     )
                 }
                 times(height: height).frame(width: timeWidth, alignment: .trailing)
@@ -89,6 +138,26 @@ struct TimelineRowView<Content: View>: View {
             .accessibilityHidden(true)
     }
 
+    private let markSize = 22.0
+
+    /// Below the time that something starts. Next to it, the mark would seem to be at that time.
+    private func top(of mark: TimelineMark, height: Double) -> Double {
+        let label = CardLayout.titleTop + titleLine / 2 + 9
+        return max(min(max(height * mark.position - markSize / 2, label + 4), height - markSize), 0)
+    }
+
+    private func dot(for mark: TimelineMark) -> some View {
+        Text(mark.emoji)
+            .font(.system(size: 12))
+            .fixedSize()
+            .frame(width: markSize, height: markSize)
+            .background(mark.color, in: .circle)
+            .opacity(mark.isDone ? 0.6 : 1)
+            // The line doesn't shine through, and stops just around it.
+            .background { Circle().fill(Color("Page")).padding(-2) }
+            .accessibilityHidden(true)
+    }
+
     /// Marks the current time on the bar.
     private var nowDot: some View {
         Circle()
@@ -102,8 +171,8 @@ struct TimelineRowView<Content: View>: View {
         ZStack(alignment: .top) {
             Color("Track")
             // Stays below the fill, which slides over it when the task is done after all.
-            if isMissable { Stripes().fill(Color.brand) }
-            Color.brand.frame(height: height * fill)
+            if isMissable { GrowingLine(height: height, opening: opening) { Stripes().fill(Color.brand) } }
+            GrowingLine(height: height * fill, opening: opening) { Color.brand }
                 // What is going on is full up to now already, so it fills again when it is ticked off.
                 .keyframeAnimator(initialValue: 1.0, trigger: sweeps) { line, part in
                     line.scaleEffect(y: part, anchor: .top)
@@ -140,6 +209,9 @@ struct TimelineRowView<Content: View>: View {
                     label(row.end).foregroundStyle(Color.muted).frame(height: 18).offset(y: height - 18)
                         .accessibilityHidden(true)
                 }
+            }
+            if row.isGap, showsStart, nowTop.map({ $0 >= 18 }) ?? true {
+                label(row.start).foregroundStyle(Color.muted).frame(height: 18).accessibilityHidden(true)
             }
             if let currentMinute, let nowTop {
                 label(currentMinute)
@@ -184,8 +256,16 @@ struct TimelineRowView<Content: View>: View {
                     .frame(width: timeWidth, alignment: .trailing)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 // The day's first and last line start and stop at their dot.
-                bar(height: isEnd ? 20 : 40)
-                    .frame(height: 40, alignment: isFirst ? .bottom : .top)
+                Color.clear
+                    .frame(width: barWidth)
+                    .frame(minHeight: 40)
+                    .overlay {
+                        GeometryReader { space in
+                            let height = space.size.height
+                            bar(height: isEnd ? height / 2 : height)
+                                .frame(height: height, alignment: isFirst ? .bottom : .top)
+                        }
+                    }
                     .overlay { if isEnd { endEmoji(emoji) } else { endDot(isReached: fill >= 1) } }
                     .padding(.leading, 8)
                 HStack(spacing: 12) {
@@ -198,6 +278,8 @@ struct TimelineRowView<Content: View>: View {
                 .padding(.leading, 20)
                 Spacer(minLength: 0)
             }
+            // The line is as high as the row, also with large text.
+            .fixedSize(horizontal: false, vertical: true)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

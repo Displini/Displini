@@ -12,6 +12,8 @@ struct TaskRow: View {
     var onMoveToToday: (() -> Void)?
     /// Shows a button to give it a day.
     var onSchedule: (() -> Void)?
+    /// Adds "Move to Group" to the menu.
+    var groups: [TaskCalendar] = []
     @State private var confirmsDelete = false
     /// Set right after flagging, to offer a reminder.
     @State private var flagged: PlannerTask?
@@ -77,6 +79,23 @@ struct TaskRow: View {
                 context.saveNow()
                 if task.isImportant { flagged = task }
             }
+            if !groups.isEmpty {
+                Menu("Move to Group", systemImage: "folder") {
+                    ForEach(groups) { group in
+                        Button { move(to: group) } label: {
+                            if group.id == task.calendarID {
+                                Label(group.name, systemImage: "checkmark")
+                            } else {
+                                Text(group.name)
+                            }
+                        }
+                    }
+                    if groups.contains(where: { $0.id == task.calendarID }) {
+                        Divider()
+                        Button("No Group") { move(to: nil) }
+                    }
+                }
+            }
             Button("Edit", systemImage: "pencil") { editor = .edit(task, day: day) }
             Button("Delete", systemImage: "trash", role: .destructive) {
                 if task.repeatRule == nil { context.remove(task) } else { confirmsDelete = true }
@@ -86,8 +105,25 @@ struct TaskRow: View {
         .offersReminder(for: $flagged, editor: $editor)
     }
 
+    private func move(to group: TaskCalendar?) {
+        Haptics.play(.selection)
+        withAnimation(.move) { task.join(group) }
+        context.saveNow()
+    }
+
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // On its icon, unless large text has no room for that.
+                if task.isImportant, size.isAccessibilitySize {
+                    Image(systemName: "flag.fill").font(.caption).foregroundStyle(.red).accessibilityHidden(true)
+                }
+                Text(task.title)
+                    .font(.headline)
+                    .strikethrough(isDone)
+                    .foregroundStyle(isDone ? Color.muted : .primary)
+            }
+            if let place = task.place { PlaceLine(place: place).font(.caption) }
             // In large text, the time gets a line of its own.
             let line = size.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
@@ -112,27 +148,8 @@ struct TaskRow: View {
             }
             .font(.caption)
             .foregroundStyle(Color.muted)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                // On its icon, unless large text has no room for that.
-                if task.isImportant, size.isAccessibilitySize {
-                    Image(systemName: "flag.fill").font(.caption).foregroundStyle(.red).accessibilityHidden(true)
-                }
-                Text(task.title)
-                    .font(.headline)
-                    .strikethrough(isDone)
-                    .foregroundStyle(isDone ? Color.muted : .primary)
-            }
             if !task.notes.isEmpty {
                 Text(task.notes).font(.subheadline).foregroundStyle(Color.muted).lineLimit(2)
-            }
-            if let place = task.place {
-                HStack(spacing: 4) {
-                    Image(systemName: "mappin.and.ellipse").accessibilityHidden(true)
-                    Text(place.name).lineLimit(1)
-                }
-                .font(.subheadline)
-                .foregroundStyle(Color.muted)
-                .accessibilityElement(children: .combine)
             }
         }
         .multilineTextAlignment(.leading)
@@ -147,11 +164,15 @@ struct TaskRow: View {
 
 struct EventRow: View {
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.isCompactCard) private var isCompact
     let event: CalendarEntry
     var alignment = VerticalAlignment.center
 
     var body: some View {
-        HStack(alignment: alignment, spacing: 12) {
+        let line = isCompact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: 12))
+        line {
             if !size.isAccessibilitySize {
                 EventIcon(event: event, emojiFont: .title2, symbolFont: .body)
                     .frame(width: CardLayout.badge, height: CardLayout.badge)
@@ -163,11 +184,13 @@ struct EventRow: View {
                 if !event.isAllDay {
                     Text("\(TimeText.clock(event.start)) – \(TimeText.clock(event.end))")
                         .font(.caption)
+                        .lineLimit(size.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(0.7)
                         .foregroundStyle(Color.muted)
                 }
                 Text(event.calendarName).font(.caption).foregroundStyle(Color.muted)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)

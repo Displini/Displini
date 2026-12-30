@@ -54,6 +54,9 @@ struct DispliniApp: App {
             // The other tests start behind the welcome screens.
             let showsWelcome = ProcessInfo.processInfo.arguments.contains("-showsWelcome")
             UserDefaults.standard.set(!showsWelcome, forKey: Setting.hasSeenWelcome)
+            // Most tests look for things from the top of the day down, whatever the time is.
+            let opensAtNow = ProcessInfo.processInfo.arguments.contains("-opensAtNow")
+            UserDefaults.standard.set(opensAtNow, forKey: Setting.scrollsToNow)
         }
         #endif
         return container
