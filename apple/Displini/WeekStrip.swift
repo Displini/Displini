@@ -73,18 +73,15 @@ private struct DayWheel: View {
     @Binding var selection: DayKey
     let today: DayKey
     let progress: (DayKey) -> DayProgress
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The day the wheel is built around. It has `reach` days on both sides.
     @State private var anchor: DayKey
     /// The day in the middle, counted from `anchor`. Follows the wheel while it turns.
     @State private var middle = 0
-    @State private var position = ScrollPosition()
     @State private var width = 0.0
-    @State private var isTurnedByHand = false
 
-    private static let reach = 60
-    private static let shown = 7
+    static let reach = 60
+    static let shown = 7
 
     init(selection: Binding<DayKey>, today: DayKey, progress: @escaping (DayKey) -> DayProgress) {
         _selection = selection
@@ -101,48 +98,33 @@ private struct DayWheel: View {
             .hidden()
             .accessibilityHidden(true)
             .overlay { if width > 0 { wheel } }
-            .onGeometryChange(for: Double.self) { $0.size.width } action: { new in
-                let isNew = width == 0
-                width = new
-                if isNew {
-                    position = ScrollPosition(x: Double(selection.ordinal - anchor.ordinal + Self.reach - Self.shown / 2) * new / Double(Self.shown))
-                } else {
-                    position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal))
-                }
-            }
-            .onChange(of: selection) { turnToSelection() }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+            .onChange(of: selection) { moveAnchor() }
     }
 
     private var wheel: some View {
-        ScrollView(.horizontal) {
+        WheelScroll(
+            index: selection.ordinal - anchor.ordinal, anchor: anchor.ordinal, dayWidth: dayWidth, middle: $middle,
+            onTurned: { selection = anchor.adding(days: $0) }
+        ) {
             // Not lazy: that kept its old width when the row got its real size, and then showed the last days.
             HStack(spacing: 0) {
                 ForEach(-Self.reach...Self.reach, id: \.self) { index in
                     day(at: index).frame(width: dayWidth)
                 }
             }
-            .scrollTargetLayout()
             .frame(width: dayWidth * Double(2 * Self.reach + 1), alignment: .leading)
         }
-        // One flick passes a few days at most, and always stops with a day in the middle.
-        .scrollTargetBehavior(FewDays(dayWidth: dayWidth, current: offset(of: middle)))
-        .scrollIndicators(.hidden)
-        .scrollPosition($position)
-        .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in
-            middle = new
-        }
-        .onScrollPhaseChange { _, phase, context in
-            // A quick flick can skip `interacting`. A turn by the app itself is `animating`.
-            if phase == .interacting || phase == .decelerating { isTurnedByHand = true }
-            guard phase == .idle, isTurnedByHand else { return }
-            isTurnedByHand = false
-            // Not `middle`, which can still be a step behind.
-            selection = anchor.adding(days: middle(in: context.geometry))
-        }
-        // It opens at its anchor, which may not be the picked day when it comes back after a while.
-        .onAppear {
-            if selection != anchor { position.scrollTo(x: offset(of: selection.ordinal - anchor.ordinal)) }
-        }
+        // Another day in the middle, or another width, is another wheel.
+        .id("\(anchor.string) \(width)")
+    }
+
+    /// Too far to turn to. The wheel is built again around the new day.
+    private func moveAnchor() {
+        let index = selection.ordinal - anchor.ordinal
+        guard abs(index - middle) > 31 || abs(index) > Self.reach - 31 else { return }
+        anchor = selection
+        middle = 0
     }
 
     private func day(at index: Int) -> some View {
@@ -193,23 +175,86 @@ private struct DayWheel: View {
         .animation(.filling, value: progress.fraction)
         .contentShape(Rectangle())
     }
+}
+
+/// What turns. It has its own place, so that following a finger only moves the days and doesn't build them again.
+private struct WheelScroll<Days: View>: View {
+    @Environment(DaySelection.self) private var days
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The picked day, counted from the day in the middle of the wheel.
+    let index: Int
+    /// The number of that middle day.
+    let anchor: Int
+    let dayWidth: Double
+    @Binding var middle: Int
+    let onTurned: (Int) -> Void
+    let content: Days
+
+    @State private var position: ScrollPosition
+    @State private var isTurnedByHand = false
+
+    init(
+        index: Int, anchor: Int, dayWidth: Double, middle: Binding<Int>, onTurned: @escaping (Int) -> Void,
+        @ViewBuilder content: () -> Days
+    ) {
+        self.index = index
+        self.anchor = anchor
+        self.dayWidth = dayWidth
+        _middle = middle
+        self.onTurned = onTurned
+        self.content = content()
+        _position = State(initialValue: ScrollPosition(x: Self.offset(of: Double(index), dayWidth: dayWidth)))
+    }
+
+    var body: some View {
+        ScrollView(.horizontal) { content }
+            // One flick passes a few days at most, and always stops with a day in the middle.
+            .scrollTargetBehavior(FewDays(dayWidth: dayWidth, current: Self.offset(of: Double(middle), dayWidth: dayWidth)))
+            .scrollIndicators(.hidden)
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in middle = new }
+            .onScrollPhaseChange { _, phase, context in
+                // A quick flick can skip `interacting`. A turn by the app itself is `animating`.
+                if phase == .interacting || phase == .decelerating { isTurnedByHand = true }
+                guard phase == .idle else { return }
+                // Not `middle`, which can still be a step behind.
+                let stopped = middle(in: context.geometry)
+                if isTurnedByHand {
+                    isTurnedByHand = false
+                    if stopped != index { onTurned(stopped) }
+                } else if days.swipedTo == nil, stopped != index {
+                    // Another day was picked while it still turned.
+                    turn(to: Double(index), animated: true)
+                }
+            }
+            .onChange(of: days.swipedTo) { _, place in
+                guard !isTurnedByHand else { return }
+                if let place {
+                    turn(to: place - Double(anchor), animated: false)
+                } else {
+                    turn(to: Double(index), animated: true)
+                }
+            }
+            .onChange(of: index) {
+                // A finger on the page or on the wheel leads the way already.
+                if days.swipedTo == nil, !isTurnedByHand { turn(to: Double(index), animated: true) }
+            }
+            // It may not be there yet when it comes back after a while.
+            .onAppear { turn(to: Double(index), animated: false) }
+    }
+
+    private func turn(to place: Double, animated: Bool) {
+        withAnimation(animated && !reduceMotion ? .turning : nil) {
+            position.scrollTo(x: Self.offset(of: place, dayWidth: dayWidth))
+        }
+    }
 
     private func middle(in geometry: ScrollGeometry) -> Int {
-        Int((geometry.contentOffset.x / dayWidth).rounded()) + Self.shown / 2 - Self.reach
+        Int((geometry.contentOffset.x / dayWidth).rounded()) + DayWheel.shown / 2 - DayWheel.reach
     }
 
     /// Where the wheel stands with this day in the middle.
-    private func offset(of index: Int) -> Double { Double(index + Self.reach - Self.shown / 2) * dayWidth }
-
-    private func turnToSelection() {
-        let index = selection.ordinal - anchor.ordinal
-        if abs(index - middle) > 31 || abs(index) > Self.reach - 31 {
-            // Too far to turn to. The wheel is built again around the new day.
-            anchor = selection
-            middle = 0
-            position.scrollTo(x: offset(of: 0))
-        } else if index != middle {
-            withAnimation(reduceMotion ? nil : .turning) { position.scrollTo(x: offset(of: index)) }
-        }
+    private static func offset(of place: Double, dayWidth: Double) -> Double {
+        (place + Double(DayWheel.reach - DayWheel.shown / 2)) * dayWidth
     }
 }

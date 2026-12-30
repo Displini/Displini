@@ -1,16 +1,6 @@
 import DispliniKit
 import SwiftUI
 
-/// Something short on the line.
-struct TimelineMark: Identifiable {
-    let id: String
-    /// How far down the row it is, from 0 to 1.
-    let position: Double
-    let emoji: String
-    let color: Color
-    let isDone: Bool
-}
-
 /// How far the line has come while the app opens, measured over all rows together.
 struct LineOpening {
     /// From 0 to 1.
@@ -62,8 +52,6 @@ struct TimelineRowView<Content: View>: View {
     let showsEnd: Bool
     /// Its time has passed, so it is missed for as long as it isn't done.
     let isMissable: Bool
-    /// Short things on the line, such as taking medication.
-    let marks: [TimelineMark]
     /// While the app opens, the line grows from the top of the day to this row's part of it.
     let opening: LineOpening
     @ViewBuilder let content: Content
@@ -114,12 +102,6 @@ struct TimelineRowView<Content: View>: View {
                         y: min(max(height * progress - nowDotSize / 2, 0), height - nowDotSize)
                     )
                 }
-                // On top of the current time, which also stands to the left of the line.
-                ForEach(marks) { mark in
-                    dot(for: mark).offset(
-                        x: timeWidth + 8 + barWidth / 2 - markSize / 2, y: top(of: mark, height: height)
-                    )
-                }
                 times(height: height).frame(width: timeWidth, alignment: .trailing)
             }
         }
@@ -135,26 +117,6 @@ struct TimelineRowView<Content: View>: View {
             .fill(isReached ? Color.brand : Color("Track"))
             .animation(.filling, value: isDone)
             .frame(width: endDotSize, height: endDotSize)
-            .accessibilityHidden(true)
-    }
-
-    private let markSize = 22.0
-
-    /// Below the time that something starts. Next to it, the mark would seem to be at that time.
-    private func top(of mark: TimelineMark, height: Double) -> Double {
-        let label = CardLayout.titleTop + titleLine / 2 + 9
-        return max(min(max(height * mark.position - markSize / 2, label + 4), height - markSize), 0)
-    }
-
-    private func dot(for mark: TimelineMark) -> some View {
-        Text(mark.emoji)
-            .font(.system(size: 12))
-            .fixedSize()
-            .frame(width: markSize, height: markSize)
-            .background(mark.color, in: .circle)
-            .opacity(mark.isDone ? 0.6 : 1)
-            // The line doesn't shine through, and stops just around it.
-            .background { Circle().fill(Color("Page")).padding(-2) }
             .accessibilityHidden(true)
     }
 
