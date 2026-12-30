@@ -1168,6 +1168,7 @@ final class PlannerUITests: XCTestCase {
         openSettings(in: app)
         for (link, title, text) in [
             ("Privacy", "Privacy", "What you enter in Displini is stored"),
+            ("Terms of Use", "Terms of Use", "These terms are an agreement"),
             ("Where the numbers come from", "Sources", "Displini gives estimates"),
         ] {
             let button = app.buttons[link].firstMatch
