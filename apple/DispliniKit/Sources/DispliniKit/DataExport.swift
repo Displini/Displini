@@ -113,7 +113,8 @@ extension JournalEntry: Exportable {
     public var exported: [String: (any Encodable)?] {
         [
             "id": id, "title": title, "text": text, "dayString": dayString, "minute": minute, "moodRaw": moodRaw,
-            "tags": tags,
+            "tags": tags, "placeName": placeName, "placeAddress": placeAddress, "placeLatitude": placeLatitude,
+            "placeLongitude": placeLongitude,
         ]
     }
 }

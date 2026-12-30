@@ -31,6 +31,22 @@ struct ReminderLinkTests {
 struct FoodTests {
     private let day = DayKey(year: 2026, month: 12, day: 28)
 
+    @Test func stepsBecomeCalories() {
+        // 10,000 steps of 72 cm are 7.2 km.
+        #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 175, weightKg: 70) == 254)
+        #expect(WalkingEnergy.calories(steps: 0, heightCm: 175, weightKg: 70) == 0)
+        #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 0, weightKg: 70) == nil)
+        #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 175, weightKg: 0) == nil)
+    }
+
+    @Test func theTimeDecidesTheUsualMeal() {
+        #expect(Meal.Kind.usual(at: 8 * 60) == .breakfast)
+        #expect(Meal.Kind.usual(at: 12 * 60 + 30) == .lunch)
+        #expect(Meal.Kind.usual(at: 16 * 60) == .snack)
+        #expect(Meal.Kind.usual(at: 18 * 60) == .dinner)
+        #expect(Meal.Kind.usual(at: 0) == .snack)
+    }
+
     @Test func everyFoodInTheListCanBeRead() {
         #expect(FoodLibrary.foods.count == 161)
         #expect(Set(FoodLibrary.foods.map(\.name)).count == FoodLibrary.foods.count)
@@ -523,6 +539,17 @@ struct RGBTests {
         #expect(RGB(hex: "blue") == nil)
         #expect(RGB(hex: "+12345") == nil)
         #expect(RGB(red: 1.2, green: -0.1, blue: 0.5).hex == "FF0080")
+    }
+
+    @Test(arguments: ["30C4FF", "FFD400", "FF6B6B", "B08CFF", "4B1DDB", "777777", "E7055D", "000000", "FFFFFF"])
+    func textOnTheCurrentTaskCanBeRead(hex: String) throws {
+        let color = try #require(RGB(hex: hex))
+        #expect(color.flowShades.count == 4)
+        for shade in color.flowShades {
+            #expect(shade.contrast(with: color.text) >= 7)
+            // The less important text on it.
+            #expect(shade.contrast(with: shade.mixed(with: color.text, amount: 0.8)) >= 4.5)
+        }
     }
 
     @Test func picksReadableText() {

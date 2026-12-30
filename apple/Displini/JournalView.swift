@@ -15,8 +15,16 @@ struct JournalView: View {
     @State private var mood: String?
     @State private var tag: String?
     @State private var onDate: Date?
-    @State private var editing: JournalEntry?
+    @State private var editing: Request?
     @State private var alertsAreOff = false
+
+    private struct Request: Identifiable {
+        let entry: JournalEntry
+        /// Whether it starts with talking.
+        var talks = false
+
+        var id: UUID { entry.id }
+    }
 
     var body: some View {
         let shown = entries.filter(matches)
@@ -24,6 +32,9 @@ struct JournalView: View {
             Section {
                 Button("New Entry", systemImage: "square.and.pencil") { write(about: "") }
                     .tint(.primary)
+                Button("Tell It", systemImage: "mic") { write(about: "", talks: true) }
+                .tint(.primary)
+                .accessibilityHint("Starts an entry and writes down what you say")
                 if asks {
                     Button { write(about: DailyText.prompt(on: selection.today)) } label: {
                         VStack(alignment: .leading, spacing: 4) {
@@ -50,7 +61,10 @@ struct JournalView: View {
                 ForEach(months.keys.sorted(by: >), id: \.self) { month in
                     Section(DayKey("\(month)-01")?.date().formatted(.dateTime.month(.wide).year()) ?? "") {
                         ForEach(months[month] ?? []) { entry in
-                            Button { editing = entry } label: { row(entry) }.buttonStyle(.plain)
+                            Button { editing = Request(entry: entry) } label: { row(entry) }.buttonStyle(.plain)
+                                .swipesToEdit(entry, onEdit: { editing = Request(entry: entry) }) {
+                                    context.deletePhotos(of: entry.id)
+                                }
                         }
                     }
                 }
@@ -68,7 +82,7 @@ struct JournalView: View {
                 if alertsAreOff && reminds { AlertsOffNote() }
             }
         }
-        .sheet(item: $editing) { JournalEditor(entry: $0) }
+        .sheet(item: $editing) { JournalEditor(entry: $0.entry, startsTalking: $0.talks) }
         .onChange(of: reminds) { _, new in
             guard new else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }
@@ -76,10 +90,10 @@ struct JournalView: View {
         .onChange(of: "\(reminds)\(times)\(days)") { Notifications.reschedule(from: context) }
     }
 
-    private func write(about title: String) {
+    private func write(about title: String, talks: Bool = false) {
         let entry = JournalEntry(day: selection.today, minute: TimeText.minute(of: Date()))
         entry.title = title
-        editing = entry
+        editing = Request(entry: entry, talks: talks)
     }
 
     /// The mood of each day, or a dot for a day with only words.
@@ -167,6 +181,8 @@ struct JournalView: View {
                     .foregroundStyle(Color.muted)
                 if !entry.title.isBlank { Text(entry.title).font(.headline) }
                 if !entry.text.isBlank { Text(entry.text).font(.subheadline).lineLimit(3) }
+                if let place = entry.place { PlaceLine(place: place).font(.caption) }
+                EntryPhotos(entryID: entry.id)
                 if !entry.tags.isEmpty {
                     Text(entry.tags.map { "#\($0)" }.joined(separator: "  "))
                         .font(.caption)
@@ -182,8 +198,31 @@ struct JournalView: View {
     }
 }
 
+/// The photos below an entry in the list. They open in the entry.
+private struct EntryPhotos: View {
+    @Query private var stored: [TaskPhoto]
+
+    init(entryID: UUID) { _stored = Query(TaskPhoto.of(entryID)) }
+
+    var body: some View {
+        if !stored.isEmpty {
+            HStack(spacing: 4) {
+                ForEach(stored.map(PhotoDraft.init)) { PhotoThumbnail(photo: $0, side: 44) }
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stored.count == 1 ? "1 photo" : "\(stored.count) photos")
+        }
+    }
+}
+
 struct JournalEditor: View {
+    @Environment(\.modelContext) private var context
     @Bindable var entry: JournalEntry
+    let startsTalking: Bool
+    @State private var voice = VoiceWriter()
+    @State private var photos: [PhotoDraft] = []
+    @State private var loadsPhotos = false
     @State private var tags: String
     @Query private var entries: [JournalEntry]
 
@@ -192,13 +231,18 @@ struct JournalEditor: View {
         String(localized: "Insights"), String(localized: "Learning"),
     ]
 
-    init(entry: JournalEntry) {
+    init(entry: JournalEntry, startsTalking: Bool = false) {
         self.entry = entry
+        self.startsTalking = startsTalking
         _tags = State(initialValue: entry.tags.joined(separator: ", "))
     }
 
     var body: some View {
-        RecordEditor("Journal Entry", record: entry, canSave: !(entry.title.isBlank && entry.text.isBlank)) {
+        RecordEditor(
+            "Journal Entry", record: entry, canSave: !isEmpty && !loadsPhotos,
+            onSave: { context.savePhotos(photos, of: entry.id) },
+            onDelete: { context.deletePhotos(of: entry.id) }
+        ) {
             Section("How do you feel?") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 4)], spacing: 4) {
                     ForEach(JournalMood.all, content: moodButton)
@@ -210,6 +254,9 @@ struct JournalEditor: View {
                     .accessibilityIdentifier("journalTitle")
                 PromptField("Write your thoughts here", text: $entry.text, axis: .vertical).lineLimit(8...30)
                     .accessibilityIdentifier("journalText")
+                    // Typing in between would be lost, because what is said replaces the text each time.
+                    .disabled(voice.isListening)
+                VoiceButton(text: $entry.text, voice: voice, startsNow: startsTalking)
                 // Only for who wants one. It never replaces a title that the person wrote.
                 if hasQuestion {
                     Button("Remove the question", systemImage: "xmark") {
@@ -228,8 +275,10 @@ struct JournalEditor: View {
                     .accessibilityIdentifier("journalQuestion")
                 }
             } footer: {
-                if entry.title.isBlank && entry.text.isBlank { Text("Write a title or some text to save this.") }
+                if isEmpty { Text("Write or say something, or add a photo, to save this.") }
             }
+            PhotosSection(photos: $photos, isLoading: $loadsPhotos, limit: JournalEntry.photoLimit)
+            PlaceSection(place: $entry.place)
             Section("Tags") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], alignment: .leading, spacing: 8) {
                     ForEach(knownTags, id: \.self, content: tagButton)
@@ -249,7 +298,12 @@ struct JournalEditor: View {
                 MinutePicker("Time", minute: $entry.minute)
             }
         }
+        .onAppear { if photos.isEmpty { photos = context.photos(of: entry.id).map(PhotoDraft.init) } }
+        // An entry that exists already is saved however the sheet closes.
+        .onChange(of: photos) { if entry.modelContext != nil { context.savePhotos(photos, of: entry.id) } }
     }
+
+    private var isEmpty: Bool { entry.title.isBlank && entry.text.isBlank && photos.isEmpty }
 
     private var hasQuestion: Bool { DailyText.prompts.contains(entry.title) }
 

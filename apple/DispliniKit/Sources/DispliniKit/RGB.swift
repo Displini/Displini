@@ -43,15 +43,29 @@ public struct RGB: Hashable, Sendable {
     /// Black or white, whichever can be read best on this colour.
     public var text: RGB { contrast(with: .black) >= contrast(with: .white) ? .black : .white }
 
+    /// This colour with an amount, from 0 to 1, of another one in it.
+    public func mixed(with other: RGB, amount: Double) -> RGB {
+        RGB(
+            red: red + (other.red - red) * amount,
+            green: green + (other.green - green) * amount,
+            blue: blue + (other.blue - blue) * amount
+        )
+    }
+
+    /// Four shades of this colour that flow into each other on the card of the current task. `text` can be read on
+    /// each of them, also when it is a little see-through.
+    public var flowShades: [RGB] {
+        let isLight = text == .black
+        let shades = isLight
+            ? [mixed(with: .white, amount: 0.62), self, mixed(with: .white, amount: 0.3), mixed(with: .black, amount: 0.14)]
+            : [mixed(with: .black, amount: 0.4), self, mixed(with: .black, amount: 0.2), mixed(with: .white, amount: 0.08)]
+        return shades.map { $0.adjusted(towards: isLight ? .white : .black, contrast: 7, on: text) }
+    }
+
     /// This colour, moved towards `end` only as far as it takes to stand out from `background`.
     public func adjusted(towards end: RGB, contrast wanted: Double, on background: RGB) -> RGB {
         for step in 0..<50 {
-            let amount = Double(step) / 50
-            let mixed = RGB(
-                red: red + (end.red - red) * amount,
-                green: green + (end.green - green) * amount,
-                blue: blue + (end.blue - blue) * amount
-            )
+            let mixed = self.mixed(with: end, amount: Double(step) / 50)
             // As it is stored, because rounding could take it just below.
             if let stored = RGB(hex: mixed.hex), stored.contrast(with: background) >= wanted { return stored }
         }

@@ -77,14 +77,16 @@ final class CalendarStore {
     private var eventsOffToDo: [String: Double] = [:]
     /// Changes when events do, so views that read events are redrawn.
     private var revision = 0
-    @ObservationIgnored private let store = EKEventStore()
+    @ObservationIgnored private var store = EKEventStore()
+    /// The status can lag behind the answer that the person just gave.
+    @ObservationIgnored private var wasJustGranted = false
 
     init() { refresh() }
 
     func refresh() {
         access = switch EKEventStore.authorizationStatus(for: .event) {
         case .fullAccess: .granted
-        case .notDetermined: .notAsked
+        case .notDetermined: wasJustGranted ? .granted : .notAsked
         default: .refused
         }
         hidden = Set(UserDefaults.standard.stringArray(forKey: Setting.hiddenCalendars) ?? [])
@@ -153,8 +155,13 @@ final class CalendarStore {
     }
 
     func connect() {
-        store.requestFullAccessToEvents { @Sendable _, _ in
-            Task { @MainActor in self.refresh() }
+        store.requestFullAccessToEvents { @Sendable isGranted, _ in
+            Task { @MainActor in
+                self.wasJustGranted = isGranted
+                // One from before the permission keeps saying that there are no calendars.
+                if isGranted { self.store = EKEventStore() }
+                self.refresh()
+            }
         }
     }
 

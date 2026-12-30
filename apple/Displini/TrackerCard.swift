@@ -149,6 +149,7 @@ struct TrackerRow: View {
 
 /// Steps that can be ticked off on a card.
 struct ChecklistView: View {
+    @Environment(\.isOnFlow) private var isOnFlow
     let items: [ChecklistItem]
     let isChecked: (ChecklistItem) -> Bool
     let setChecked: (ChecklistItem, Bool) -> Void
@@ -163,11 +164,11 @@ struct ChecklistView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: isOn ? "checkmark.circle" : "circle")
-                            .foregroundStyle(isOn ? AnyShapeStyle(Color.brandText) : AnyShapeStyle(Color.muted))
+                            .foregroundStyle(isOn && !isOnFlow ? AnyShapeStyle(Color.brandText) : AnyShapeStyle(.lessImportant))
                         Text(item.text)
                             .font(.subheadline)
                             .strikethrough(isOn)
-                            .foregroundStyle(isOn ? Color.muted : .primary)
+                            .foregroundStyle(isOn ? AnyShapeStyle(.lessImportant) : AnyShapeStyle(.primary))
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                     }

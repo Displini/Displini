@@ -66,6 +66,29 @@ final class AssistantUITests: XCTestCase {
         XCTAssertTrue(starting("I can't answer free questions", in: app).waitForExistence(timeout: 5))
     }
 
+    /// An open reminder makes the assistant offer a plan by itself, on To Do and on its own tab.
+    func testOffersAPlanByItself() {
+        let app = launchAssistant()
+        send("Buy stamps", in: app)
+        tapWhenStill(app.buttons["Add Buy stamps"].firstMatch)
+        XCTAssertTrue(app.buttons["Add Buy stamps"].waitForNonExistence(timeout: 5))
+        // In the evening it offers to plan tomorrow. With little time left today it offers nothing.
+        let offers = app.buttons.matching(NSPredicate(format: "label IN {\"Make today's plan\", 'Plan tomorrow'}")).firstMatch
+        guard offers.waitForExistence(timeout: 5) else { return XCTAssertTrue(isLate, "No idea was offered") }
+        tapWhenStill(app.buttons["To Do"].firstMatch)
+        let line = app.buttons["ideaLine"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        capture("54-idea-on-to-do")
+        tapWhenStill(line)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'could look'")).firstMatch.waitForExistence(timeout: 10))
+        capture("55-assistant-plan")
+        tapWhenStill(app.buttons["Add Buy stamps"].firstMatch)
+        XCTAssertTrue(app.buttons["Add Buy stamps"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(offers.waitForNonExistence(timeout: 5), "The idea stays after it was carried out")
+    }
+
+    private var isLate: Bool { Calendar.current.component(.hour, from: Date()) >= 17 }
+
     private func launchAssistant() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-resetData", "-noLanguageModel"]

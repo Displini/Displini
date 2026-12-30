@@ -425,6 +425,14 @@ final class PlannerUITests: XCTestCase {
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS 'grateful' AND label CONTAINS 'Calm'")).firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: 5), "The entry has no question or no mood")
         capture("71-journal")
+        #if os(iOS)
+        // Edit and Delete are behind a swipe.
+        XCTAssertFalse(app.buttons["Delete"].exists)
+        entry.swipeLeft()
+        tapWhenStill(app.buttons["Delete"].firstMatch)
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(entry.waitForNonExistence(timeout: 5), "The entry is still there")
+        #endif
     }
 
     func testUnfinishedTaskMovesFromAPastDay() {
@@ -758,6 +766,15 @@ final class PlannerUITests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Lunch, logged"].firstMatch.waitForExistence(timeout: 5))
         capture("food-lunch-done")
+
+        // The round icon at the top opens the day's food.
+        tapWhenStill(app.buttons["Food"].firstMatch)
+        let summary = app.descendants(matching: .any)["calorieSummary"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.label.contains("214 eaten"), "The summary says '\(summary.label)'")
+        capture("food-summary")
+        app.buttons["scanFood"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Barcode"].waitForExistence(timeout: 5))
     }
 
     #if os(iOS)
@@ -922,7 +939,8 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected, "The swipe opened another tab")
         let moved = expectation(for: NSPredicate(format: "label != %@", start), evaluatedWith: title)
         wait(for: [moved], timeout: 5)
-        XCTAssertFalse(app.buttons["Today"].exists)
+        let back = app.buttons["backToToday"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "There is no button to go back to today")
         capture("53-other-day")
         app.buttons["To Do"].firstMatch.tap()
         let returned = expectation(for: NSPredicate(format: "label == %@", start), evaluatedWith: title)
@@ -934,6 +952,10 @@ final class PlannerUITests: XCTestCase {
         let day = cell(nextWeek)
         XCTAssertTrue(day.waitForExistence(timeout: 5), "The arrow does not reach next week")
         XCTAssertTrue(day.isSelected, "Next week is not picked")
+        tapWhenStill(back)
+        let isBack = expectation(for: NSPredicate(format: "label == %@", start), evaluatedWith: title)
+        wait(for: [isBack], timeout: 5)
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5), "The button is still there on today")
     }
     #endif
 
@@ -1094,6 +1116,12 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 20))
         capture("21-welcome")
         XCTAssertFalse(app.buttons["Back"].exists)
+        for page in ["Terms of Use", "Privacy"] {
+            tapWhenStill(app.links[page].firstMatch)
+            XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5), "\(page) did not open")
+            tapWhenStill(app.navigationBars[page].buttons["Done"].firstMatch)
+            XCTAssertTrue(app.navigationBars[page].waitForNonExistence(timeout: 5))
+        }
         tapWhenStill(app.buttons["Continue"].firstMatch)
         answer("When does your day start", with: "Continue", in: app)
         waitForStep("Do you work on fixed days", in: app)
@@ -1120,6 +1148,11 @@ final class PlannerUITests: XCTestCase {
         answer("Do you want to keep a journal", with: "Skip", in: app)
         answer("Make it yours", with: "Continue", in: app)
         answer("Alerts and your other apps", with: "Continue", in: app)
+        waitForStep("This is your plan", in: app)
+        let week = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Work' AND label CONTAINS 'for yourself'")).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "The work days are not in the plan")
+        answer("This is your plan", with: "Continue", in: app)
         answer("Your whole day on one line", with: "Continue", in: app)
         answer("For everything you don't want to forget", with: "Continue", in: app)
         answer("Look further ahead than today", with: "Continue", in: app)

@@ -14,10 +14,10 @@ struct PrivacyView: View {
                 Text("In short")
             }
             Section("What Displini stores") {
-                Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks. We take out of a photo where it was taken.")
+                Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks and journal entries. We take out of a photo where it was taken.")
                 Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password, or the key you get when you sign in with Google or Microsoft, is in the keychain of your device.")
                 Text("If you sign in with Google: a copy of the events in your Google calendar, so that you also see them without a connection.")
-                Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your age, sex, height and weight for the goal calculator. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
+                Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your age, sex, height and weight for the goal calculator and the calories you burn. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
                 Text("If you make backups of your device, for example with iCloud, your Displini data is part of them.")
             }
             Section("What leaves your device") {
@@ -44,9 +44,10 @@ struct PrivacyView: View {
                 permission("Notifications", "To remind you.")
                 permission("Calendar", "To show your events, and to add or change one when you do. An event you put in a calendar of iCloud, Google or another account also goes to that account.")
                 permission("Reminders", "To show them, and to tick them off when you do.")
+                permission("Microphone and Speech Recognition", "To write down what you say in your journal. That happens on your device, and the sound isn't kept.")
                 #if os(iOS)
                 permission("Motion & Fitness", "To count your steps.")
-                permission("Camera", "To scan a barcode, which saves no picture, and to take a photo for a task.")
+                permission("Camera", "To scan a barcode, which saves no picture, and to take a photo for a task or journal entry.")
                 #endif
             }
             #if os(iOS)
@@ -101,6 +102,10 @@ struct SourcesView: View {
                 Text("Protein is 1.2 g for each kilo you weigh, or 1.6 g if you want to lose or gain weight. Research on people who exercise advises 1.4 to 2 g. Fat is 30% of the calories, and carbs are the rest.")
                 source("Sports nutrition society, 2017", "https://pubmed.ncbi.nlm.nih.gov/28642676/")
             }
+            Section("Calories burned") {
+                Text("This is what your steps use on top of what your body uses at rest. It comes from the walking equation of the American College of Sports Medicine, which is about half a calorie for each kilo and each kilometer on flat ground. A step is counted as 41% of your height, a rule of thumb. Your own number can be a good deal higher or lower.")
+                source("The walking equation, in a 2020 study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC7356312/")
+            }
             Section("Foods") {
                 Text("The foods in the list come from the nutrient database of the US Department of Agriculture. The portions are our own round numbers.")
                 source("USDA FoodData Central", "https://fdc.nal.usda.gov/")
@@ -115,6 +120,11 @@ struct SourcesView: View {
                 Text("Displini starts with 2 liters a day. The European Food Safety Authority finds 2 liters enough for women and 2.5 for men, and that includes the water in food.")
                 source("EFSA, 2010", "https://www.efsa.europa.eu/en/press/news/nda100326")
                 Text("The goal of 10,000 steps is a round number, not medical advice. You can change both goals.")
+            }
+            Section("Moving color") {
+                Text("The moving color behind your current task is based on Paper Shaders, under the Apache License 2.0.")
+                source("Powered by Paper Shaders", "https://shaders.paper.design")
+                source("Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0")
             }
         }
         .formStyle(.grouped)

@@ -56,6 +56,7 @@ struct DayView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         AllDayGrid(day: day, tasks: [], events: [], items: [], editor: $editor)
                         DayHeader(day: day)
+                        if day == selection.today { IdeaLine(day: day, changes: []) }
                     }
                     .padding([.horizontal, .top], 12)
                     ContentUnavailableView {
@@ -191,6 +192,10 @@ struct DayView: View {
                     clashNotice(tasks: tasks, events: events, items: items)
                     if day < selection.today {
                         MissedTasks(tasks: tasks.filter { $0.repeatRule == nil && !$0.isCompleted(on: day) })
+                    }
+                    if day == selection.today {
+                        // Reads the planner again when something on this day changed.
+                        IdeaLine(day: day, changes: tasks.map { [$0.startMinute ?? -1, $0.isCompleted(on: day) ? 1 : 0] })
                     }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         TimelineRowView(

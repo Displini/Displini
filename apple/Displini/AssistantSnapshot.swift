@@ -76,6 +76,27 @@ final class AssistantSnapshot {
             .map { entry($0, on: $0.day) }
     }
 
+    /// The first thing that still clashes in the coming week, leaving out what the person chose to keep.
+    func nextClash() -> DayClash? {
+        let accepted = UserDefaults.standard.string(forKey: Setting.acceptedClashes) ?? ""
+        for day in (0..<7).map({ today.adding(days: $0) }) {
+            let items = tasks.filter { $0.occurs(on: day) }.map { AgendaItem(.task($0)) }
+                + calendar.entries(on: day).map { AgendaItem(.event($0)) }
+                + trackers.items(on: day).map { AgendaItem(.tracker($0)) }
+            if let clash = ClashFinder.find(on: day, among: items, sleep: trackers.sleepPlan(on: day), accepted: accepted).first {
+                return clash
+            }
+        }
+        return nil
+    }
+
+    /// What someone often does on this weekday and didn't plan for the coming week.
+    func usual(on day: DayKey) -> [PlannerSnapshot.Entry] {
+        let history = tasks.compactMap { task in task.day.map { entry(task, on: $0) } }
+        let coming = (0..<7).flatMap { self.day(today.adding(days: $0)).entries }
+        return PlannerSnapshot.usual(in: history, on: day, planned: (coming + reminders + missed).map(\.title))
+    }
+
     /// Finds things such as "dentist" up to three months ahead and a month back.
     private func search(_ words: [String], titles wanted: Set<String>, outside shown: Set<DayKey>) -> [PlannerSnapshot.Entry] {
         let range = ((-30)...90).map { today.adding(days: $0) }

@@ -166,6 +166,10 @@ extension JournalEntry: StoredModel {
         copy.dayString = dayString
         copy.moodRaw = moodRaw
         copy.tags = tags
+        copy.placeName = placeName
+        copy.placeAddress = placeAddress
+        copy.placeLatitude = placeLatitude
+        copy.placeLongitude = placeLongitude
         return copy
     }
 }

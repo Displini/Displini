@@ -5,11 +5,12 @@ import SwiftUI
 import AVFoundation
 #endif
 
-/// The photos of a task, in the task editor.
+/// The photos of a task or journal entry, in its editor.
 struct PhotosSection: View {
     @Binding var photos: [PhotoDraft]
     /// Whether picked photos are still being read, which can take a while when they come from iCloud.
     @Binding var isLoading: Bool
+    var limit = TaskPhoto.limit
     @State private var picked: [PhotosPickerItem] = []
     @State private var showsLibrary = false
     @State private var opened: PhotoDraft?
@@ -18,7 +19,7 @@ struct PhotosSection: View {
     @State private var showsCamera = false
     #endif
 
-    private var room: Int { TaskPhoto.limit - photos.count }
+    private var room: Int { limit - photos.count }
 
     var body: some View {
         Section {
@@ -48,7 +49,7 @@ struct PhotosSection: View {
             if let problem {
                 Text(problem)
             } else if room <= 0 {
-                Text("A task can have \(TaskPhoto.limit) photos.")
+                Text("You can add up to \(limit) photos.")
             }
         }
         .onChange(of: picked) { _, items in

@@ -31,6 +31,9 @@ enum Setting {
     static let quoteRemovedOn = "quoteRemovedOn"
     static let affirmationRemovedOn = "affirmationRemovedOn"
     static let shortensDailyText = "shortensDailyText"
+    /// The line on To Do with what the assistant offers.
+    static let showsIdeas = "showsIdeas"
+    static let ideasRemovedOn = "ideasRemovedOn"
     static let calendarMode = "calendarMode"
     /// Clashes that the person wants to keep, one per line. See `DayClash.acceptedKey`.
     static let acceptedClashes = "acceptedClashes"
@@ -86,6 +89,8 @@ enum Setting {
     static let showsSteps = "showsSteps"
     static let stepGoal = "stepGoal"
 
+    /// The language someone talks in for the journal. Empty for the one of the device.
+    static let speechLanguage = "speechLanguage"
     /// Whether the journal shows a question of the day. New entries are always empty.
     static let journalAsks = "journalAsks"
     static let journalReminds = "journalReminds"
@@ -129,6 +134,8 @@ enum Setting {
             showsAffirmation: true,
             quoteRemovedOn: 0,
             affirmationRemovedOn: 0,
+            showsIdeas: true,
+            ideasRemovedOn: 0,
             shortensDailyText: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
@@ -164,6 +171,7 @@ enum Setting {
             showsSteps: false,
             stepGoal: 10_000,
             journalAsks: false,
+            speechLanguage: "",
             journalReminds: false,
             journalTimes: "1200",
             journalDays: "0,1,2,3,4,5,6",
@@ -208,7 +216,7 @@ enum Setting {
             appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
             scrollsToNow, encourages, remindersShowMissed, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
             showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, SleepTimes.isOnKey,
-            quoteRemovedOn, affirmationRemovedOn,
+            quoteRemovedOn, affirmationRemovedOn, showsIdeas, ideasRemovedOn,
         ])
     }
 

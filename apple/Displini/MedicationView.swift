@@ -51,6 +51,7 @@ struct MedicationView: View {
             Section {
                 ForEach(medications) { medication in
                     Button { editing = medication } label: { row(medication) }.buttonStyle(.plain)
+                        .swipesToEdit(medication, onEdit: { editing = medication })
                 }
                 Button("Add Medication", systemImage: "plus") {
                     let medication = Medication(firstDay: today)

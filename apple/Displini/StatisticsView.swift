@@ -57,10 +57,11 @@ struct StatisticsView: View {
         return Section("Tasks") {
             row("Planned", planned)
             row("Completed", done)
-            LabeledContent(
-                "Completion rate",
-                value: planned == 0 ? "–" : (Double(done) / Double(planned)).formatted(.percent.precision(.fractionLength(0)))
-            )
+            LabeledContent("Completion rate") {
+                Text(planned == 0
+                     ? "–" : (Double(done) / Double(planned)).formatted(.percent.precision(.fractionLength(0))))
+                    .rolls(planned == 0 ? 0 : done * 100 / planned)
+            }
         }
     }
 
@@ -76,7 +77,7 @@ struct StatisticsView: View {
     private func waterSection(_ drinks: [WaterDrink]) -> some View {
         let total = unit.amount(fromMl: drinks.reduce(0) { $0 + $1.ml })
         return Section {
-            LabeledContent("Total", value: "\(total.formatted()) \(unit.rawValue)")
+            LabeledContent("Total") { Text("\(total.formatted()) \(unit.rawValue)").rolls(total) }
             average("Average per day", total: total, days: Set(drinks.map(\.dayString)).count, unit: unit.rawValue)
         } header: {
             Text("Water")
@@ -94,10 +95,11 @@ struct StatisticsView: View {
     }
 
     private func row(_ title: LocalizedStringKey, _ value: Int) -> some View {
-        LabeledContent(title, value: value.formatted())
+        LabeledContent(title) { Text(value.formatted()).rolls(value) }
     }
 
     private func average(_ title: LocalizedStringKey, total: Int, days: Int, unit: String) -> some View {
-        LabeledContent(title, value: days == 0 ? "–" : "\((total / days).formatted()) \(unit)")
+        let value = days == 0 ? 0 : total / days
+        return LabeledContent(title) { Text(days == 0 ? "–" : "\(value.formatted()) \(unit)").rolls(value) }
     }
 }
