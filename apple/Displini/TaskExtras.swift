@@ -18,7 +18,7 @@ struct PlaceLine: View {
 
 /// Where the place stands on a card.
 struct PlaceBounds: PreferenceKey {
-    static let defaultValue: Anchor<CGRect>? = nil
+    static var defaultValue: Anchor<CGRect>? { nil }
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 

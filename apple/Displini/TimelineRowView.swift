@@ -26,7 +26,7 @@ private struct FilledLine: View, Animatable {
     let height: Double
     var opening: LineOpening
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { opening.progress }
         set { opening.progress = newValue }
     }
