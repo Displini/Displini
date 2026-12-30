@@ -95,7 +95,7 @@ public enum SpokenGoal: Sendable {
                 || has("you delete", "you remove", "you cancel", "please delete", "please remove", "please cancel")
                 || (starts("kan", "kun", "wil", "haal") && has("verwijderen", "schrappen", "annuleren", "weg", "weghalen"))
                 || (starts("haal", "take", "strike", "gooi") && has("van de lijst", "van mijn lijst", "eraf", "uit mijn agenda", "uit de planning", "uit mijn planning", "off my list", "off the list", "off my planner"))
-                || starts("skip") || (starts("sla") && has("over"))
+                || (has("laat") && has("vervallen", "vallen")) || starts("skip") || (starts("sla") && has("over"))
                 || (has("toch niet", "not going to", "after all") && has("ik", "i", "im", "we") && has("ga", "gaan", "going", "not"))
                 || has("get rid of", "gaat niet door", "is cancelled", "is canceled", "is afgezegd", "no longer need", "no longer have")
                 || (has("anymore", "any more") && has("dont need", "dont have", "dont want", "do not need"))
@@ -264,7 +264,14 @@ public enum SpokenGoal: Sendable {
         if has(["too much to do", "too much planned", "too much on my plate", "too many tasks", "te veel te doen", "teveel te doen", "te veel gepland",
                 "teveel gepland", "te veel taken", "teveel taken", "too busy today", "te druk vandaag", "day is too full", "day is too busy",
                 "dag is te vol", "breathing space", "breathing room", "a breather", "ruimte winnen", "ruimte maken", "ruimte vrijmaken", "wat lucht",
-                "lighter day", "rustigere dag", "dag is te druk", "red niet alles", "red het niet allemaal", "cant do it all", "make room"]) { return true }
+                "lighter day", "rustigere dag", "dag is te druk", "red niet alles", "red het niet allemaal", "cant do it all", "make room",
+                "too much going on", "too much on today", "too much today", "too much for one day", "te veel vandaag", "te veel op een dag",
+                "te veel op mijn bord", "loop vast", "swamped", "im overwhelmed today"]) { return true }
+        // "Ik loop vandaag helemaal vast in mijn planning"
+        if has(["loop", "zit"]), has(["vast"]), has(["planning", "agenda", "vandaag", "dag"]) { return true }
+        // "Which of my tasks isn't urgent?"
+        if has(["what", "which", "wat", "welke"]), has(["isnt urgent", "arent urgent", "not urgent", "least urgent", "can wait", "could wait", "niet dringend",
+                "niet urgent", "minst dringend", "minst urgent", "kan wachten", "kunnen wachten", "kan wel wachten"]) { return true }
         // "What should I reschedule?", "Welke taken kan ik beter verzetten?"
         if has(["what", "which", "wat", "welke"]), !has(["what time"]), has(["i", "ik", "we"]), has(["can", "could", "should", "kan", "zou", "moet", "zal"]),
            has(["skip", "cancel", "drop", "postpone", "reschedule", "move", "push", "schrappen", "uitstellen", "verzetten", "overslaan", "afzeggen",
@@ -302,7 +309,7 @@ public enum SpokenGoal: Sendable {
 
     /// Words that say what to do with "it".
     private static let about: Set<String> = [
-        "rid", "alweer", "was", "again", "weer", "start", "begint", "begin",
+        "rid", "last", "vervallen", "vallen", "alweer", "was", "again", "weer", "start", "begint", "begin",
         "delete", "remove", "cancel", "verwijder", "verwijderen", "schrap", "schrappen", "annuleer", "wis", "weg", "haal", "skip",
         "drop", "postpone", "done", "finished", "finish", "did", "have", "ve", "heb", "gedaan", "klaar", "af", "vink", "tick",
         "off", "check", "mark", "as", "als", "is", "its", "when", "wanneer", "how", "long", "hoe", "laat", "lang", "duurt",

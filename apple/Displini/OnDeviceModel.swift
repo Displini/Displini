@@ -340,9 +340,9 @@ final class OnDeviceModel {
                 + snapshot.reminders.prefix(10).map { "\"\($0.title.prefix(60))\"" }.joined(separator: ", ")
         }
         let options = GenerationOptions(temperature: 0, maximumResponseTokens: 700)
-        func isInvented(_ title: String) async throws -> Bool {
-            guard snapshot.reminders.contains(where: { $0.title == title }), !ProposalMaker.names([title], in: question) else { return false }
-            return try await !isSame(title, as: question)
+        // The model itself can't tell: it says that "Call the bank" is about taxes.
+        func isInvented(_ title: String) -> Bool {
+            snapshot.reminders.contains { $0.title == title } && !ProposalMaker.names([title], in: question)
         }
         if Self.asksForSteps(question) {
             let made = try await session.respond(
@@ -351,7 +351,7 @@ final class OnDeviceModel {
             return [AssistantRequest(kind: kind, title: made.title, emoji: made.emoji, minutes: made.minutes, steps: made.steps)]
         }
         var tasks = try await session.respond(to: prompt, generating: GeneratedTasks.self, options: options).content.tasks
-        for task in tasks where try await isInvented(task.title) {
+        for task in tasks where isInvented(task.title) {
             // It took a reminder that nobody mentioned, so it has to do without that list.
             tasks = try await LanguageModelSession(instructions: rules)
                 .respond(to: "They say: \"\(question)\"", generating: GeneratedTasks.self, options: options).content.tasks

@@ -106,7 +106,7 @@ public struct SpokenTime: Hashable, Sendable {
             text.replaceSubrange(match.range, with: " ")
             return
         }
-        let before = #"(?:before|vóór|voor|by|no later than|at the latest(?: on)?|due(?: on| by)?|uiterlijk(?: op)?|niet later dan|tegen)\s+(?:on\s+|op\s+)?"#
+        let before = #"(?:before|vóór|voor|by|no later than|at the latest(?: on)?|due(?: on| by)?|deadline(?:\s*:| is| on| op)?|uiterlijk(?: op)?|niet later dan|tegen)\s+(?:on\s+|op\s+)?"#
         let monthEnd = DayKey(year: today.year, month: today.month, day: DayKey.daysIn(month: today.month, year: today.year))
         let sunday = today.adding(days: 6 - today.weekdayIndex)
         let friday = today.weekdayIndex <= 4 ? today.adding(days: 4 - today.weekdayIndex) : sunday
@@ -219,6 +219,13 @@ public struct SpokenTime: Hashable, Sendable {
     }
 
     private mutating func readShift(_ text: inout String) {
+        // "Push that one back a week"
+        if let match = text.firstMatch(#"(?<!\w)(?:push|move|put)\s.*?(back\s+(?:by\s+)?(a|one|\d{1,2}|two|three)\s+(day|days|week|weeks))(?!\w)"#) {
+            let count = Int(match[2]) ?? ["two": 2, "three": 3][match[2].lowercased()] ?? 1
+            dayShift = count * (match[3].lowercased().hasPrefix("w") ? 7 : 1)
+            text = text.replacingOccurrences(of: match[1], with: " ")
+            return
+        }
         let direction = #"\s*(later|earlier|eerder|vroeger)(?!\w)"#
         if let match = text.firstMatch(#"(?<!\w)(a|one|een|\d{1,2}|two|twee|three|drie)\s+(day|days|dag|dagen|week|weeks|weken)"# + direction) {
             let counts = ["two": 2, "twee": 2, "three": 3, "drie": 3]

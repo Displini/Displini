@@ -234,6 +234,7 @@ struct SpokenGoalTests {
     @Test(arguments: [
         "What should I reschedule?", "My day is quite packed", "Wat zou ik kunnen verzetten?", "Mijn dag zit behoorlijk vol", "Today is really busy",
         "Is there anything that could go to another day?", "I need some breathing space today", "Waar kan ik vandaag ruimte winnen?",
+        "There's way too much going on today", "Ik loop vandaag helemaal vast in mijn planning", "Which of my tasks isn't urgent?",
         "Welke taken kan ik beter verplaatsen?", "What can I move to another day?", "My week is packed",
     ])
     func hearsThatADayIsFull(text: String) {
@@ -381,6 +382,11 @@ struct AssistantMemoryTests {
         #expect(memory.followUp("Make it an hour later", pending: [], isAnswering: false) == .change(.moveTask, ["Haircut"]))
         #expect(memory.followUp("Verwijder die maar", pending: [], isAnswering: false) == .change(.deleteTask, ["Haircut"]))
         #expect(memory.followUp("Done!", pending: [], isAnswering: false) == .change(.finishTask, ["Haircut"]))
+        #expect(memory.followUp("Laat die maar vervallen", pending: [], isAnswering: false) == .change(.deleteTask, ["Haircut"]))
+        #expect(memory.followUp("Push that one back a week", pending: [], isAnswering: false) == .change(.moveTask, ["Haircut"]))
+        #expect(SpokenTime("Push that one back a week", today: today).dayShift == 7)
+        #expect(SpokenTime("Renew my gym membership, deadline 1 May", today: today).deadline == DayKey(year: 2027, month: 5, day: 1))
+        #expect(memory.followUp("How long does it last?", pending: [], isAnswering: false) == .time("Haircut"))
         #expect(memory.followUp("Actually, get rid of it", pending: [], isAnswering: false) == .change(.deleteTask, ["Haircut"]))
         #expect(memory.followUp("I already did that one", pending: [], isAnswering: false) == .change(.finishTask, ["Haircut"]))
         #expect(memory.followUp("Hoe laat was dat ook alweer?", pending: [], isAnswering: false) == .time("Haircut"))
