@@ -3,11 +3,11 @@ import SwiftUI
 /// The parts that give every screen the same look.
 ///
 /// It is flat on purpose: black and white like the logo, with colour only where it says something. No gradients,
-/// glows or tinted boxes.
+/// glows or tinted boxes. The page itself is `Paper`.
 extension View {
     /// The page behind a screen, also behind its list or form.
     func pageLook() -> some View {
-        scrollContentBackground(.hidden).background(Color("Page")).calmsMotion()
+        scrollContentBackground(.hidden).background { Paper().ignoresSafeArea() }.calmsMotion()
     }
 
     func cardBackground() -> some View {

@@ -109,7 +109,7 @@ struct RootView: View {
     var body: some View {
         pages
             .environment(\.bottomBarHeight, isTyping ? keyboardHeight : barHeight)
-            .background(Color("Page"))
+            .background(Color.paper)
             .overlay(alignment: .bottom) {
                 // Makes room for the keyboard.
                 if !isTyping {

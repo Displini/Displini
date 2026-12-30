@@ -20,11 +20,12 @@ struct WaterView: View {
         let today = drinks.filter { $0.dayString == selection.today.string }
         CardForm {
             Section {
+                let total = today.reduce(0) { $0 + $1.ml }
                 GoalBar(
-                    title: "Today", symbol: Feature.water.symbol,
-                    value: unit.amount(fromMl: today.reduce(0) { $0 + $1.ml }),
+                    title: "Today", symbol: Feature.water.symbol, value: unit.amount(fromMl: total),
                     goal: unit.amount(fromMl: goalMl), unit: unit.rawValue
                 )
+                .listRowBackground(WaterSurface(amount: total, goal: goalMl))
                 HStack(spacing: 4) {
                     ForEach(unit.quickAmounts, id: \.self) { amount in
                         Button { log(amount) } label: {

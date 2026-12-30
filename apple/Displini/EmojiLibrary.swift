@@ -96,7 +96,7 @@ struct EmojiLibrary: View {
         .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color("Track")) }
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .background(Color("Page"))
+        .background { Paper() }
     }
 
     private var typed: [String] {

@@ -142,7 +142,7 @@ struct AssistantView: View {
         .frame(maxWidth: 640)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .background(Color("Page"))
+        .background { Paper() }
     }
 
     @ViewBuilder
