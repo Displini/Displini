@@ -1029,6 +1029,9 @@ final class PlannerUITests: XCTestCase {
         answer("Do you work on fixed days", with: "Continue", in: app)
         answer("Do you go to school", with: "Skip", in: app)
         // An answer that is taken back leaves nothing behind.
+        waitForStep("Do you work out", in: app)
+        XCTAssertFalse(app.buttons["Continue"].firstMatch.isEnabled, "A workout without a day can be added")
+        tapWhenStill(app.buttons["Tuesday"].firstMatch)
         answer("Do you work out", with: "Continue", in: app)
         waitForStep("Do you want to track what you eat", in: app)
         app.buttons["Back"].firstMatch.tap()

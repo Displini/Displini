@@ -30,7 +30,7 @@ final class WelcomeAnswers {
     var waterReminders: RemindersMode
     var waterInterval: Int
     var stepGoal: Int
-    var journalReminds = true
+    var journalReminds: Bool
     var journalTimes: [Int]
 
     var knowsLastPeriod = false
@@ -44,6 +44,8 @@ final class WelcomeAnswers {
         school.name = String(localized: "School")
         sport = WeeklyBlock.Kind.workout.newBlock(on: today)
         sport.name = String(localized: "Workout")
+        // Today would be a guess, and easy to accept by accident.
+        sport.weekdays = []
         medication = Medication(firstDay: today)
         medication.colorHex = Setting.newItemColor
         medication.times = [480]
@@ -64,6 +66,7 @@ final class WelcomeAnswers {
         waterReminders = RemindersMode(rawValue: settings.string(forKey: Setting.waterReminders) ?? "") ?? .off
         waterInterval = settings.integer(forKey: Setting.waterInterval)
         stepGoal = settings.integer(forKey: Setting.stepGoal)
+        journalReminds = settings.bool(forKey: Setting.journalReminds)
         journalTimes = NumberList.read(settings.string(forKey: Setting.journalTimes) ?? "")
     }
 
@@ -164,6 +167,9 @@ struct StepTitle: View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: symbol)
                 .font(.title2)
+                // Symbols differ in height, and the titles have to stand at the same one on each step.
+                .frame(height: 32)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(Color.brandText)
                 .accessibilityHidden(true)
             // Not `.primary`, which is the grey of a header here.
@@ -354,11 +360,18 @@ private struct MedicationQuestion: View {
         } footer: {
             if medication.name.isBlank { Text("Fill in a name, or skip this.") }
         }
-        Section("Every day at") {
+        let hasDueDoses = !answers.dueDoses(on: today).isEmpty
+        Section {
             TimesEditor(times: $medication.times)
             if !medication.times.isEmpty { Toggle("Alerts", isOn: $medication.hasAlerts) }
-            if !answers.dueDoses(on: today).isEmpty {
-                Toggle("Already taken today", isOn: $answers.isTakenToday)
+            if hasDueDoses { Toggle("Already taken today", isOn: $answers.isTakenToday) }
+        } header: {
+            Text("Every day at")
+        } footer: {
+            if hasDueDoses {
+                Text(answers.isTakenToday
+                     ? "Today's doses up to now are ticked off for you. Turn this off if you still have to take them."
+                     : "Today's doses up to now stay open on your day.")
             }
         }
     }
@@ -370,9 +383,9 @@ private struct FoodQuestion: View {
 
     var body: some View {
         Section("Meals on my day") {
-            meal("Breakfast", isOn: $answers.showsBreakfast, minute: $answers.breakfast)
-            meal("Lunch", isOn: $answers.showsLunch, minute: $answers.lunch)
-            meal("Dinner", isOn: $answers.showsDinner, minute: $answers.dinner)
+            meal("Breakfast", timeTitle: "Breakfast at", isOn: $answers.showsBreakfast, minute: $answers.breakfast)
+            meal("Lunch", timeTitle: "Lunch at", isOn: $answers.showsLunch, minute: $answers.lunch)
+            meal("Dinner", timeTitle: "Dinner at", isOn: $answers.showsDinner, minute: $answers.dinner)
         }
         Section("Daily goals") {
             AmountField("Calories", value: $answers.calorieGoal, unit: "kcal")
@@ -382,9 +395,11 @@ private struct FoodQuestion: View {
     }
 
     @ViewBuilder
-    private func meal(_ title: LocalizedStringKey, isOn: Binding<Bool>, minute: Binding<Int>) -> some View {
+    private func meal(
+        _ title: LocalizedStringKey, timeTitle: LocalizedStringKey, isOn: Binding<Bool>, minute: Binding<Int>
+    ) -> some View {
         Toggle(title, isOn: isOn)
-        if isOn.wrappedValue { MinutePicker("Time", minute: minute) }
+        if isOn.wrappedValue { MinutePicker(timeTitle, minute: minute) }
     }
 }
 

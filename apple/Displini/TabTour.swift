@@ -25,7 +25,7 @@ struct TabTour: View {
     let section: AppSection
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(section.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
                 Text(summary).font(.subheadline).foregroundStyle(Color.muted)
@@ -48,7 +48,7 @@ struct TabTour: View {
                 }
             }
             .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 216, alignment: .top)
+            .frame(maxWidth: .infinity, minHeight: 200, alignment: .top)
             Rectangle().fill(Color("Track")).frame(height: 1)
             tabBar
         }
@@ -153,7 +153,7 @@ private struct ToDoExample: View {
     var body: some View {
         ExampleSteps(count: 4) { step in
             VStack(spacing: 0) {
-                row(420, isFilled: true, height: 32) { Text("Wake up").font(.subheadline) }
+                row(420, isFilled: true, height: 32, isStart: true) { Text("Wake up").font(.subheadline) }
                 row(480, isFilled: step > 0, height: 64) {
                     taskRow("🏃", "Morning run", from: 480, to: 510, color: "00CC7A", isDone: step > 0)
                 }
@@ -170,9 +170,11 @@ private struct ToDoExample: View {
     }
 
     private func row(
-        _ minute: Int, isFilled: Bool, height: Double, @ViewBuilder content: () -> some View
+        _ minute: Int, isFilled: Bool, height: Double, isStart: Bool = false, @ViewBuilder content: () -> some View
     ) -> some View {
-        HStack(spacing: 12) {
+        // The line starts at the dot, in the middle of its row.
+        let lineHeight = isStart ? height / 2 : height
+        return HStack(spacing: 12) {
             Text(TimeText.clock(minute))
                 .font(.caption)
                 .monospacedDigit()
@@ -182,9 +184,11 @@ private struct ToDoExample: View {
                 .frame(width: 48, alignment: .trailing)
             ZStack(alignment: .top) {
                 Color("Track")
-                Color.brand.frame(height: isFilled ? height : 0)
+                Color.brand.frame(height: isFilled ? lineHeight : 0)
             }
-            .frame(width: 5, height: height)
+            .frame(width: 5, height: lineHeight)
+            .frame(height: height, alignment: .bottom)
+            .overlay { if isStart { Circle().fill(Color.brand).frame(width: 13, height: 13) } }
             content().frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(height: height)
@@ -234,24 +238,28 @@ private struct CalendarExample: View {
         let color: String
     }
 
-    /// By the place of the day in the week.
+    /// By how many days after today, going round the week.
     private static let events: [Int: [Event]] = [
-        1: [Event(emoji: "💼", title: "Work", start: 540, end: 1020, color: "30C4FF")],
-        3: [
+        2: [Event(emoji: "💼", title: "Work", start: 540, end: 1020, color: "30C4FF")],
+        0: [
             Event(emoji: "🦷", title: "Dentist", start: 600, end: 630, color: "FF7A1D"),
             Event(emoji: "🏋️", title: "Workout", start: 1080, end: 1140, color: "00CC7A"),
         ],
-        5: [Event(emoji: "🎂", title: "Birthday", start: 1200, end: 1320, color: "DB1DD8")],
+        4: [Event(emoji: "🎂", title: "Birthday", start: 1200, end: 1320, color: "DB1DD8")],
     ]
 
     var body: some View {
-        let week = DayKey(Date()).week(calendar: .planner)
+        let today = DayKey(Date())
+        let week = today.week(calendar: .planner)
+        let todayIndex = week.firstIndex(of: today) ?? 0
         ExampleSteps(count: 3) { step in
-            let picked = [1, 5, 3][step]
+            // Rests on today.
+            let picked = [2, 4, 0][step]
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 4) {
                     ForEach(week.indices, id: \.self) { index in
-                        day(week[index], events: Self.events[index] ?? [], isPicked: index == picked)
+                        let distance = (index - todayIndex + 7) % 7
+                        day(week[index], events: Self.events[distance] ?? [], isPicked: distance == picked)
                     }
                 }
                 ForEach(Array((Self.events[picked] ?? []).enumerated()), id: \.element.emoji) { _, event in
