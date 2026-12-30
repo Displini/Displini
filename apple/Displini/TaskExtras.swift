@@ -12,7 +12,7 @@ struct PlaceLine: View {
             Image(systemName: "mappin.and.ellipse").accessibilityHidden(true)
             Text(place.name).lineLimit(size.isAccessibilitySize ? 3 : 1)
         }
-        .foregroundStyle(Color.muted)
+        .foregroundStyle(.lessImportant)
         .accessibilityElement(children: .combine)
     }
 }

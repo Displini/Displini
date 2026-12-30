@@ -541,6 +541,17 @@ struct RGBTests {
         #expect(RGB(red: 1.2, green: -0.1, blue: 0.5).hex == "FF0080")
     }
 
+    @Test(arguments: ["30C4FF", "FFD400", "FF6B6B", "B08CFF", "4B1DDB", "777777", "E7055D", "000000", "FFFFFF"])
+    func textOnTheCurrentTaskCanBeRead(hex: String) throws {
+        let color = try #require(RGB(hex: hex))
+        #expect(color.flowShades.count == 4)
+        for shade in color.flowShades {
+            #expect(shade.contrast(with: color.text) >= 7)
+            // The less important text on it.
+            #expect(shade.contrast(with: shade.mixed(with: color.text, amount: 0.8)) >= 4.5)
+        }
+    }
+
     @Test func picksReadableText() {
         #expect(abs(RGB.black.contrast(with: .white) - 21) < 0.01)
         #expect(RGB(hex: "FFD400")?.text == .black)

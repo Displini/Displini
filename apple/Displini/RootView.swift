@@ -211,6 +211,7 @@ struct RootView: View {
                         .frame(maxHeight: .infinity)
                         .containerRelativeFrame(.horizontal)
                         .accessibilityHidden(item != section)
+                        .environment(\.isPageShown, item == section)
                 }
             }
             .scrollTargetLayout()
