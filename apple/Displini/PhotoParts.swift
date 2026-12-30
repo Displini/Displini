@@ -1,4 +1,5 @@
 import DispliniKit
+import SwiftData
 import SwiftUI
 
 /// A photo to show: one that is stored, or one that was just picked and is stored on Save.

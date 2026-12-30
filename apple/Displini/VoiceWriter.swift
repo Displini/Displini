@@ -134,6 +134,8 @@ final class VoiceWriter {
         let format = input.outputFormat(forBus: 0)
         // Without a microphone, listening would crash.
         guard format.sampleRate > 0, format.channelCount > 0 else { throw CocoaError(.featureUnsupported) }
+        // Adding sound is allowed from any thread.
+        nonisolated(unsafe) let request = request
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
         engine.prepare()
         do {
