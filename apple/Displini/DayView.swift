@@ -10,6 +10,7 @@ struct DayView: View {
     @AppStorage(SleepTimes.isOnKey) private var showsSleep = true
     @AppStorage(Setting.confetti) private var usesConfetti = true
     @AppStorage(Setting.scrollsToNow) private var scrollsToNow = true
+    @AppStorage(Setting.acceptedClashes) private var acceptedClashes = ""
     @AppStorage(Setting.encourages) private var encourages = false
     @Environment(DaySelection.self) private var selection
     @Environment(\.isCoveredByLogo) private var isCovered
@@ -116,6 +117,22 @@ struct DayView: View {
         .sheet(isPresented: $editsSleep) { FeatureSheet(feature: .sleep) }
     }
 
+    @ViewBuilder
+    private func clashNotice(tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem]) -> some View {
+        let clashes = ClashFinder.find(
+            on: day, among: tasks.map { AgendaItem(.task($0)) } + events.map { AgendaItem(.event($0)) }
+                + items.map { AgendaItem(.tracker($0)) },
+            sleep: trackers.sleepPlan(on: day), accepted: acceptedClashes
+        )
+        if !clashes.isEmpty {
+            ClashNotice(clashes: clashes)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .cardBackground()
+                .padding(.bottom, 16)
+        }
+    }
+
     private func content(
         tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem],
         sleepPlan: SleepPlan?, now: Date
@@ -171,6 +188,7 @@ struct DayView: View {
                     )
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { allDayHeight = $0 }
                     DayHeader(day: day)
+                    clashNotice(tasks: tasks, events: events, items: items)
                     if day < selection.today {
                         MissedTasks(tasks: tasks.filter { $0.repeatRule == nil && !$0.isCompleted(on: day) })
                     }

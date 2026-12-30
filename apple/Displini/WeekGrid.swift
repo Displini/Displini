@@ -58,6 +58,7 @@ struct WeekGrid: View {
     let today: DayKey
     let selected: DayKey
     let items: [DayKey: [AgendaItem]]
+    var clashes: [DayClash] = []
     let onSelectDay: (DayKey) -> Void
     let onEdit: (PlannerTask, DayKey) -> Void
     @State private var openedFeature: Feature?
@@ -68,6 +69,7 @@ struct WeekGrid: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            ClashNotice(clashes: clashes).padding(.horizontal)
             if days.count > 1 {
                 HStack(spacing: 0) {
                     Color.clear.frame(width: timeWidth, height: 1)
@@ -283,6 +285,9 @@ struct WeekGrid: View {
         return Button { open(item, on: day) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    if clashes.contains(where: { $0.day == day && ($0.first.id == item.id || $0.second.id == item.id) }) {
+                        Image(systemName: "exclamationmark.triangle.fill").imageScale(.small).foregroundStyle(.orange)
+                    }
                     if isDone && !isNarrow { Image(systemName: "checkmark").imageScale(.small) }
                     // Words don't fit in a narrow block.
                     Text(isNarrow && !item.emoji.isEmpty ? item.emoji : "\(item.emoji) \(item.title)")

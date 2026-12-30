@@ -8,6 +8,7 @@ struct DayMarks {
     /// One for each tracker. Their names would fill every day.
     var dots: [Color] = []
     var count = 0
+    var clashes = false
 }
 
 /// A month of days to pick from.
@@ -40,7 +41,7 @@ struct MonthGrid: View {
                         }
                             .buttonStyle(.press)
                             .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
-                            .accessibilityValue(marks.map { "\($0.count) planned" } ?? "")
+                            .accessibilityValue(marks.map { $0.clashes ? "\($0.count) planned, some at the same time" : "\($0.count) planned" } ?? "")
                             .accessibilityAddTraits(day == selected ? .isSelected : [])
                     }
                 }
@@ -80,8 +81,11 @@ struct MonthGrid: View {
                         .padding(.leading, 2)
                 }
                 Spacer(minLength: 0)
+                if marks.clashes {
+                    Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(.orange)
+                }
                 HStack(spacing: 2) {
-                    ForEach(Array(marks.dots.prefix(2).enumerated()), id: \.offset) { _, color in
+                    ForEach(Array(marks.dots.prefix(marks.clashes ? 0 : 2).enumerated()), id: \.offset) { _, color in
                         Circle().fill(color).frame(width: 4, height: 4)
                     }
                 }

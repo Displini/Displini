@@ -100,6 +100,8 @@ public final class WeeklyBlock: DailyChecklist {
     public var remindsToStand: Bool = false
     public var remindsToRestEyes: Bool = false
     public var remindsToCheckPosture: Bool = false
+    /// Days it doesn't happen, as `DayKey.string`.
+    public var daysOff: [String] = []
     public var firstDay: String = ""
     public var createdAt: Date = Date()
     public var doneDays: [String] = []
@@ -118,12 +120,14 @@ public final class WeeklyBlock: DailyChecklist {
 
     public var schedule: Schedule? {
         guard isActive, let first = DayKey(firstDay) else { return nil }
-        return Schedule(start: first, rule: .daily, weekdays: Set(weekdays))
+        return Schedule(start: first, rule: .daily, skipped: Set(daysOff), weekdays: Set(weekdays))
     }
 
     public func occurs(on day: DayKey) -> Bool {
         schedule?.occurs(on: day) ?? false
     }
+
+    public func setDayOff(_ isOff: Bool, on day: DayKey) { daysOff.set(day.string, isOff) }
 
     /// Kept with the checklist, under the time it starts at.
     public func isBreakDone(_ pause: TimeSpan, on day: DayKey) -> Bool {

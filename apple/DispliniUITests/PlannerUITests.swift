@@ -337,6 +337,18 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(longer)
         XCTAssertTrue(overlap.waitForExistence(timeout: 5))
         capture("52-overlap")
+        // The warning stays on the day, with ways out.
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        let notice = app.buttons["clashNotice"].firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        capture("66-clash")
+        tapWhenStill(notice)
+        let move = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move Lunch to'")).firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 5))
+        capture("67-clash-ways-out")
+        tapWhenStill(move)
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Lunch as done"].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testDailyTextsAreThereAndCanBeShortened() {
