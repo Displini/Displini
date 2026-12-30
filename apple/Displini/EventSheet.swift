@@ -41,10 +41,17 @@ private struct EventSheet: View {
                     EventRow(event: entry)
                 } footer: {
                     #if os(macOS)
-                    Text("You can change this event in the Calendar app.")
+                    Text(entry.link == nil
+                        ? "You can change this event in the Calendar app."
+                        : "This event is from Google Calendar. You can change it there.")
                     #else
-                    Text("This event was changed or deleted in the meantime.")
+                    Text(entry.link == nil
+                        ? "This event was changed or deleted in the meantime."
+                        : "This event is from Google Calendar. You can change it there.")
                     #endif
+                }
+                if let link = entry.link {
+                    Section { Link("Open in Google Calendar", destination: link) }
                 }
             }
             .formStyle(.grouped)

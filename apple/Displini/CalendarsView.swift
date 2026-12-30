@@ -34,6 +34,18 @@ struct CalendarsView: View {
                     }
                 }
             }
+            if GoogleAccount.isReady, GoogleEvents.shared.accounts.isEmpty {
+                Section {
+                    GoogleSignInButton()
+                } header: {
+                    Text("Google Calendar")
+                } footer: {
+                    Text("Shows your Google calendar and finds events in your Gmail. Displini can only read them.")
+                }
+            }
+            if let problem = GoogleEvents.shared.problem {
+                Section {} footer: { Text(problem.explanation).foregroundStyle(.red) }
+            }
             connection
         }
         .formStyle(.grouped)

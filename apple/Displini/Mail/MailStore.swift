@@ -32,10 +32,17 @@ final class MailStore {
         try keep(secret: password, address: address, host: host, context: context)
     }
 
-    /// Keeps an account that signed in on Microsoft's page.
-    func connect(_ tokens: MicrosoftSignIn.Tokens, context: ModelContext) throws {
+    /// Keeps an account that signed in on the page of Google or Microsoft.
+    func connect(_ tokens: WebSignIn.Tokens, google: Bool, context: ModelContext) throws {
         guard let refresh = tokens.refresh else { throw MailError.unexpectedAnswer }
-        try keep(secret: refresh, address: tokens.address ?? "Outlook", host: MicrosoftInbox.host, context: context)
+        if google, tokens.scopes.isDisjoint(with: [GmailInbox.scope, GoogleCalendar.scope]) {
+            throw MailError.notPermitted
+        }
+        try keep(
+            secret: refresh, address: tokens.address ?? (google ? "Google" : "Outlook"),
+            host: google ? GmailInbox.host : MicrosoftInbox.host, context: context
+        )
+        if google { Task { await GoogleEvents.shared.refresh(from: context) } }
     }
 
     private func keep(secret: String, address: String, host: String, context: ModelContext) throws {
@@ -75,6 +82,10 @@ final class MailStore {
     }
 
     func remove(_ account: MailAccount, context: ModelContext) {
+        if account.host == GmailInbox.host {
+            GoogleAccount.revoke(for: account.id)
+            GoogleEvents.shared.remove(account.id)
+        }
         MailPassword.delete(for: account.id)
         let id = account.id
         let suggestions = try? context.fetch(FetchDescriptor<EventSuggestion>(predicate: #Predicate { $0.accountID == id }))
@@ -118,6 +129,15 @@ final class MailStore {
             try await readNewMessages(try await MicrosoftAccount.inbox(for: id), accountID: id, context: context)
             return
         }
+        if account.host == GmailInbox.host {
+            if let inbox = try await GoogleAccount.inbox(for: id) {
+                try await readNewMessages(inbox, accountID: id, context: context)
+            } else if let account = Self.account(id, in: context) {
+                account.lastChecked = Date()
+                try context.save()
+            }
+            return
+        }
         guard let server = MailServer(address: account.address) else { return }
         guard let password = MailPassword.read(for: id) else { throw MailError.passwordMissing }
         let client = IMAPClient(transport: try await Self.open(host: account.host))
@@ -143,12 +163,17 @@ final class MailStore {
         }
         account.usedModel = hasModel
 
+        let start = account.lastMessageID
+        var count = 0
         let since = DayKey(Date()).adding(days: -Self.daysBack)
-        let references = try await inbox.references(after: account.lastMessageID, since: since)
+        let references = try await inbox.references(after: start, since: since)
         let newest = references.suffix(Self.messagesAtOnce)
         for (index, reference) in newest.enumerated() {
             progress = (index, newest.count)
             let message = try await inbox.message(reference)
+            // Gmail gives the last one again.
+            if let position = message?.position, position <= start { continue }
+            count += 1
             var events: [MailEvent] = []
             if let message {
                 events = await MailReader.events(in: message.content, received: message.received, usesModel: hasModel)
@@ -156,12 +181,12 @@ final class MailStore {
             guard let account = Self.account(accountID, in: context) else { return }
             if let message { keep(events, from: message.content, accountID: accountID, context: context) }
             // Saved after each message, so that closing the app loses nothing.
-            account.lastMessageID = reference.position
+            account.lastMessageID = max(account.lastMessageID, message?.position ?? reference.position)
             try context.save()
         }
         guard let account = Self.account(accountID, in: context) else { return }
         account.lastChecked = Date()
-        lastCount = (lastCount ?? 0) + newest.count
+        lastCount = (lastCount ?? 0) + count
         try context.save()
     }
 
@@ -240,6 +265,7 @@ private struct ChecksMail: ViewModifier {
             .onChange(of: scenePhase, initial: true) {
                 guard scenePhase == .active else { return }
                 Task { await mail.checkIfNeeded(context: context) }
+                Task { await GoogleEvents.shared.refreshIfNeeded(from: context) }
             }
     }
 }
