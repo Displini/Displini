@@ -9,6 +9,8 @@ public struct GoogleCalendar: Codable, Equatable, Identifiable, Sendable {
         /// For a whole day, midnight after the last day.
         public let end: Date
         public let isAllDay: Bool
+        /// Whether it has a link for a video call.
+        public let isOnline: Bool
         /// Where to change it.
         public let link: String
     }
@@ -87,6 +89,9 @@ public struct GoogleCalendarReader: Sendable {
                 let start: Time?
                 let end: Time?
                 let htmlLink: String?
+                let hangoutLink: String?
+                let location: String?
+                let description: String?
                 let attendees: [Guest]?
             }
             let items: [Item]?
@@ -108,6 +113,8 @@ public struct GoogleCalendarReader: Sendable {
                 else { continue }
                 found.append(GoogleCalendar.Event(
                     id: item.id, title: item.summary ?? "", start: start, end: max(start, end), isAllDay: isAllDay,
+                    isOnline: !isAllDay && (item.hangoutLink != nil
+                        || VideoCall.first(in: "\(item.location ?? "") \(item.description ?? "")") != nil),
                     link: item.htmlLink ?? ""
                 ))
             }

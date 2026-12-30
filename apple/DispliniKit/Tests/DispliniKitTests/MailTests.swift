@@ -491,7 +491,8 @@ struct GoogleTests {
         let callback = URL(string: "com.googleusercontent.apps.123-abc:/oauth2redirect?state=s&code=4%2F0A&scope=email")!
         let request = try signIn.tokenRequest(after: callback)
         #expect(request?.url?.absoluteString == "https://oauth2.googleapis.com/token")
-        #expect(String(decoding: request?.httpBody ?? Data(), as: UTF8.self).contains("code=4%2F0A&"))
+        let body = String(decoding: request?.httpBody ?? Data(), as: UTF8.self)
+        #expect(body.contains("code=4%2F0A&"))
     }
 
     @Test func knowsWhatThePersonAllowed() throws {
@@ -560,7 +561,7 @@ struct GoogleTests {
             }
             return (Data(#"""
                 {"nextPageToken":"p2","items":[
-                {"id":"a","summary":"Dentist","htmlLink":"https://calendar.google.com/x",
+                {"id":"a","summary":"Dentist","description":"<a href=\"https://teams.microsoft.com/meet/1?p=a\">Join</a>","htmlLink":"https://calendar.google.com/x",
                 "start":{"dateTime":"2027-01-05T13:20:00Z"},"end":{"dateTime":"2027-01-05T14:50:00+01:00"}},
                 {"id":"b","summary":"No thanks","start":{"dateTime":"2027-01-05T13:20:00Z"},
                 "end":{"dateTime":"2027-01-05T14:20:00Z"},"attendees":[{"self":true,"responseStatus":"declined"}]}]}
@@ -577,5 +578,6 @@ struct GoogleTests {
         // Midnight in Amsterdam.
         #expect(events[1].start == ISO8601DateFormatter().date(from: "2027-01-04T23:00:00Z"))
         #expect(events[1].isAllDay)
+        #expect(events.map(\.isOnline) == [true, false])
     }
 }

@@ -259,6 +259,7 @@ private struct SuggestionRow: View {
                     if isInCalendar {
                         Text("Already in your calendar").font(.footnote.weight(.semibold))
                     }
+                    ClashLabel(titles: clashes)
                     if !suggestion.location.isEmpty {
                         Text(suggestion.location).font(.footnote).foregroundStyle(Color.muted)
                     }
@@ -296,6 +297,14 @@ private struct SuggestionRow: View {
         case nil: break
         }
         return parts.joined(separator: ", ")
+    }
+
+    private var clashes: [String] {
+        guard let day = suggestion.day, let start = suggestion.startMinute, !isInCalendar else { return [] }
+        return ClashFinder.titles(
+            clashingWith: suggestion.title, on: day, start: start, duration: suggestion.durationMinutes,
+            isOnline: suggestion.call != nil, in: context, calendar: calendar
+        )
     }
 
     /// Google puts many invitations in the calendar by itself, and that calendar may be connected here.

@@ -123,6 +123,7 @@ final class GoogleEvents {
                             calendarName: source.name,
                             color: Color(hex: source.colorHex),
                             isAllDay: event.isAllDay,
+                            isOnline: event.isOnline,
                             special: SpecialDay(
                                 title: event.title, calendar: source.name, isAllDay: event.isAllDay, isFromContacts: false
                             ),
