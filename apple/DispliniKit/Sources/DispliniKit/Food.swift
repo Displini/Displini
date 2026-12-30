@@ -151,6 +151,31 @@ public struct BodyProfile: Hashable, Sendable {
     }
 }
 
+/// What walking uses on top of what a body uses at rest.
+public enum WalkingEnergy {
+    /// Nil when the height or weight is missing or can't be right.
+    ///
+    /// A step is about 41% of someone's height, and the walking equation of the American College of Sports Medicine
+    /// comes down to 0.5 kcal for each kilo and kilometer, at any normal speed.
+    public static func calories(steps: Int, heightCm: Double, weightKg: Double) -> Int? {
+        guard (80...250).contains(heightCm), (20...350).contains(weightKg) else { return nil }
+        let kilometers = Double(max(0, steps)) * heightCm * 0.414 / 100_000
+        return Int((kilometers * weightKg * 0.5).rounded())
+    }
+}
+
+extension Meal.Kind {
+    /// The meal that someone most likely eats at a time, in minutes after midnight.
+    public static func usual(at minute: Int) -> Self {
+        switch minute {
+        case 240..<660: .breakfast
+        case 660..<900: .lunch
+        case 1020..<1290: .dinner
+        default: .snack
+        }
+    }
+}
+
 /// The number under a barcode on a package.
 public enum Barcode {
     /// The digits, or nil when it isn't a product's number. The last digit checks the others.

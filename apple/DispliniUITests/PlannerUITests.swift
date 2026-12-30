@@ -710,6 +710,15 @@ final class PlannerUITests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Lunch, logged"].firstMatch.waitForExistence(timeout: 5))
         capture("food-lunch-done")
+
+        // The round icon at the top opens the day's food.
+        tapWhenStill(app.buttons["Food"].firstMatch)
+        let summary = app.descendants(matching: .any)["calorieSummary"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.label.contains("214 eaten"), "The summary says '\(summary.label)'")
+        capture("food-summary")
+        app.buttons["scanFood"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Barcode"].waitForExistence(timeout: 5))
     }
 
     #if os(iOS)
