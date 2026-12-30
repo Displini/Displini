@@ -10,6 +10,7 @@ struct DayView: View {
     @AppStorage(SleepTimes.isOnKey) private var showsSleep = true
     @AppStorage(Setting.confetti) private var usesConfetti = true
     @AppStorage(Setting.scrollsToNow) private var scrollsToNow = true
+    @AppStorage(Setting.acceptedClashes) private var acceptedClashes = ""
     @AppStorage(Setting.encourages) private var encourages = false
     @Environment(DaySelection.self) private var selection
     @Environment(\.isCoveredByLogo) private var isCovered
@@ -116,6 +117,22 @@ struct DayView: View {
         .sheet(isPresented: $editsSleep) { FeatureSheet(feature: .sleep) }
     }
 
+    @ViewBuilder
+    private func clashNotice(tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem]) -> some View {
+        let clashes = ClashFinder.find(
+            on: day, among: tasks.map { AgendaItem(.task($0)) } + events.map { AgendaItem(.event($0)) }
+                + items.map { AgendaItem(.tracker($0)) },
+            sleep: trackers.sleepPlan(on: day), accepted: acceptedClashes
+        )
+        if !clashes.isEmpty {
+            ClashNotice(clashes: clashes)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .cardBackground()
+                .padding(.bottom, 16)
+        }
+    }
+
     private func content(
         tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem],
         sleepPlan: SleepPlan?, now: Date
@@ -132,8 +149,21 @@ struct DayView: View {
                 + pieces.compactMap(\.timelineItem),
             wake: sleepPlan?.wake,
             sleep: sleepPlan?.bedtime
-        ), parent: { itemsByID[$0]?.parentID }, isMark: { itemsByID[$0]?.isMark ?? false })
+        ), parent: { itemsByID[$0]?.parentID }, isMoment: { itemsByID[$0]?.isMoment ?? false })
         let rows = groups.map(\.row)
+        // Something that medication splits is only over at the end of its last piece.
+        let ends = groups.flatMap(\.members).reduce(into: [String: Int]()) { result, row in
+            guard let id = row.itemID else { return }
+            // Nobody takes it on the very minute.
+            let end = itemsByID[id]?.isMoment == true ? row.end + 5 : row.end
+            result[id] = max(result[id] ?? 0, end)
+        }
+        let splitIDs = Set(groups.flatMap(\.members).filter { $0.piece > 0 }.compactMap(\.itemID))
+        let isPast = groups.map { group in
+            group.members.allSatisfy { row in
+                isOver(row.itemID.flatMap { ends[$0] } ?? row.end, now: now)
+            }
+        }
         let allDayItems = items.filter { $0.start == nil }
         let moment = moment(at: now)
         let line = moment.line(through: rows)
@@ -143,7 +173,7 @@ struct DayView: View {
         }
         // A row with more than one thing is done when all of them are.
         let isRowDone = groups.reduce(into: [String: Bool]()) { result, group in
-            let states = group.members.compactMap { isItemDone($0.id) }
+            let states = group.members.compactMap { $0.itemID.flatMap(isItemDone) }
             if !states.isEmpty { result[group.id] = !states.contains(false) }
         }
         let isDone = { (id: String) -> Bool? in isRowDone[id] }
@@ -158,12 +188,16 @@ struct DayView: View {
                     )
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { allDayHeight = $0 }
                     DayHeader(day: day)
+                    clashNotice(tasks: tasks, events: events, items: items)
+                    if day < selection.today {
+                        MissedTasks(tasks: tasks.filter { $0.repeatRule == nil && !$0.isCompleted(on: day) })
+                    }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         TimelineRowView(
                             row: row,
                             progress: line.fill(ofRow: index),
                             fill: line.fill(
-                                ofRow: index, isMissed: isOver(row, now: now) && isDone(row.id) == false
+                                ofRow: index, isMissed: isPast[index] && isDone(row.id) == false
                             ),
                             isDone: isDone(row.id) ?? false,
                             currentMinute: line.isMoving && line.index == index ? moment.minute : nil,
@@ -171,33 +205,18 @@ struct DayView: View {
                             isShared: groups[index].isShared,
                             isFirst: index == 0,
                             isLast: index == rows.count - 1,
-                            // "Wake up" right above it already shows the time. Free time only shows one when what is
-                            // above it ended earlier, such as the break of a work day.
-                            showsStart: index == 0 || (row.isGap
-                                ? row.content == .freeTime && rows[index - 1].end < row.start
-                                : rows[index - 1].content != .wake || rows[index - 1].start != row.start),
+                            showsStart: index == 0 || showsStart(row, after: rows[index - 1], itemsByID: itemsByID),
                             // The next row shows the same time, or an earlier one when the two overlap.
                             // A moment, such as taking medication, has none.
                             showsEnd: (index == rows.count - 1 || rows[index + 1].isGap)
-                                && itemsByID[row.id]?.isMark != true,
-                            isMissable: isOver(row, now: now) && isDone(row.id) != nil,
-                            marks: marks(in: groups[index], itemsByID: itemsByID),
+                                && row.itemID.flatMap { itemsByID[$0] }?.isMoment != true,
+                            isMissable: isPast[index] && isDone(row.id) != nil,
                             opening: openings[index]
                         ) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                groupContent(
-                                    groups[index], tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID,
-                                    now: now
-                                )
-                                ForEach(groups[index].marks) { mark in
-                                    if let item = itemsByID[mark.id] {
-                                        TrackerMark(item: item, day: day)
-                                            // Clear of the card around what is going on now.
-                                            .padding(.horizontal, groups[index].isShared ? 0 : 12)
-                                            .padding(.bottom, groups[index].isShared ? 0 : 12)
-                                    }
-                                }
-                            }
+                            groupContent(
+                                groups[index], tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID,
+                                splitIDs: splitIDs, now: now
+                            )
                         } onEditSleep: {
                             editsSleep = true
                         }
@@ -292,23 +311,13 @@ struct DayView: View {
         }
     }
 
-    private func marks(in group: TimelineGroup, itemsByID: [String: TrackerItem]) -> [TimelineMark] {
-        let length = Double(max(1, group.row.end - group.row.start))
-        return group.marks.compactMap { mark in
-            guard let item = itemsByID[mark.id] else { return nil }
-            return TimelineMark(
-                id: mark.id, position: min(1, max(0, Double(mark.start - group.row.start) / length)),
-                emoji: item.emoji, color: Color(hex: item.colorHex), isDone: item.isDone(on: day)
-            )
-        }
-    }
-
     @ViewBuilder
     private func groupContent(
         _ group: TimelineGroup,
         tasksByID: [String: PlannerTask],
         eventsByID: [String: CalendarEntry],
         itemsByID: [String: TrackerItem],
+        splitIDs: Set<String>,
         now: Date
     ) -> some View {
         if group.isShared {
@@ -321,10 +330,12 @@ struct DayView: View {
             ) { id in
                 if let row = members[id] {
                     rowContent(row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID, now: now)
+                        .environment(\.cardPiece, piece(row, splitIDs: splitIDs))
                 }
             }
         } else {
             rowContent(group.row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID, now: now)
+                .environment(\.cardPiece, piece(group.row, splitIDs: splitIDs))
         }
     }
 
@@ -366,7 +377,7 @@ struct DayView: View {
                 .foregroundStyle(Color.muted)
                 .accessibilityElement(children: .combine)
                 // Tasks start on a quarter, and most don't fit in a few minutes.
-                if free >= 15, !isOver(row) {
+                if free >= 15, !isOver(row.end) {
                     Button("Add task", systemImage: "plus") {
                         editor = .newTask(day: day, startMinute: freeStart(in: row))
                     }
@@ -386,8 +397,28 @@ struct DayView: View {
         return row.end - minute
     }
 
-    private func isOver(_ row: TimelineRow, now: Date = Date()) -> Bool {
-        moment(at: now).progress(of: row) >= 1
+    private func isOver(_ end: Int, now: Date = Date()) -> Bool {
+        switch moment(at: now) {
+        case .past: true
+        case .today(let minute): minute >= end
+        case .future: false
+        }
+    }
+
+    private func piece(_ row: TimelineRow, splitIDs: Set<String>) -> CardPiece? {
+        guard let id = row.itemID, splitIDs.contains(id) else { return nil }
+        return CardPiece(start: row.start, end: row.end, isFirst: row.piece == 0)
+    }
+
+    /// Whether a row shows its start. Not when the row above it already shows the same time.
+    private func showsStart(_ row: TimelineRow, after last: TimelineRow, itemsByID: [String: TrackerItem]) -> Bool {
+        let isMoment = { (row: TimelineRow) in row.itemID.flatMap { itemsByID[$0] }?.isMoment == true }
+        // Free time only shows one when what is above it ended earlier, such as the break of a work day.
+        if row.isGap { return row.content == .freeTime && last.end < row.start }
+        guard last.start == row.start else { return true }
+        if last.content == .wake { return false }
+        // Something that starts together with medication shows it too, but not what only goes on after it.
+        return !isMoment(last) || (!isMoment(row) && row.piece == 0)
     }
 
     /// Never suggests a time that has already passed.

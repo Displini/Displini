@@ -1,6 +1,18 @@
 import SwiftUI
 
+/// One piece of something that is split because medication comes in the middle.
+struct CardPiece: Equatable {
+    let start: Int
+    let end: Int
+    /// Only this one has the steps and the note. Once is enough.
+    let isFirst: Bool
+
+    var text: String { "\(TimeText.clock(start)) – \(TimeText.clock(end))" }
+}
+
 extension EnvironmentValues {
+    /// Set when the card shows only a piece.
+    @Entry var cardPiece: CardPiece?
     /// Whether a card shares its row with another one.
     @Entry var isSideBySide = false
     /// Whether a card is so narrow that its texts go below its icon.

@@ -7,6 +7,7 @@ struct JournalView: View {
     @Environment(DaySelection.self) private var selection
     @Query(sort: [SortDescriptor(\JournalEntry.dayString, order: .reverse), SortDescriptor(\JournalEntry.minute, order: .reverse)])
     private var entries: [JournalEntry]
+    @AppStorage(Setting.journalAsks) private var asks = false
     @AppStorage(Setting.journalReminds) private var reminds = false
     @AppStorage(Setting.journalTimes) private var times = "1200"
     @AppStorage(Setting.journalDays) private var days = "0,1,2,3,4,5,6"
@@ -21,25 +22,40 @@ struct JournalView: View {
         let shown = entries.filter(matches)
         CardForm {
             Section {
-                Text(DailyText.prompt(on: selection.today)).font(.headline)
-                Button("New Entry", systemImage: "square.and.pencil") {
-                    editing = JournalEntry(day: selection.today, minute: TimeText.minute(of: Date()))
+                Button("New Entry", systemImage: "square.and.pencil") { write(about: "") }
+                    .tint(.primary)
+                if asks {
+                    Button { write(about: DailyText.prompt(on: selection.today)) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Question of the day").font(.caption).foregroundStyle(Color.muted)
+                            Text(DailyText.prompt(on: selection.today)).font(.headline).multilineTextAlignment(.leading)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Starts an entry with this question")
                 }
-                .tint(.primary)
             }
             if !entries.isEmpty {
+                Section("Last 7 days") { week }
                 Section {
                     LabeledContent("Entries written", value: entries.count.formatted())
                     LabeledContent("Days in a row", value: daysInARow.formatted())
                 }
-                Section { filters }
-                Section("Entries") {
-                    if shown.isEmpty { Text("No entries match.").foregroundStyle(Color.muted) }
-                    ForEach(shown) { entry in
-                        Button { editing = entry } label: { row(entry) }.buttonStyle(.plain)
+                Section { DisclosureGroup("Search and filter") { filters } }
+                if shown.isEmpty { Section { Text("No entries match.").foregroundStyle(Color.muted) } }
+                // "2026-12" is the month. The entries are in order already.
+                let months = Dictionary(grouping: shown) { String($0.dayString.prefix(7)) }
+                ForEach(months.keys.sorted(by: >), id: \.self) { month in
+                    Section(DayKey("\(month)-01")?.date().formatted(.dateTime.month(.wide).year()) ?? "") {
+                        ForEach(months[month] ?? []) { entry in
+                            Button { editing = entry } label: { row(entry) }.buttonStyle(.plain)
+                        }
                     }
                 }
             }
+            Section { Toggle("Question of the day", isOn: $asks.animation(.move)) }
             Section {
                 Toggle("Remind me to write", isOn: $reminds)
                 if reminds {
@@ -58,6 +74,46 @@ struct JournalView: View {
             Task { alertsAreOff = await !Notifications.requestPermission() }
         }
         .onChange(of: "\(reminds)\(times)\(days)") { Notifications.reschedule(from: context) }
+    }
+
+    private func write(about title: String) {
+        let entry = JournalEntry(day: selection.today, minute: TimeText.minute(of: Date()))
+        entry.title = title
+        editing = entry
+    }
+
+    /// The mood of each day, or a dot for a day with only words.
+    private var week: some View {
+        let byDay = Dictionary(grouping: entries, by: \.dayString)
+        return HStack(spacing: 0) {
+            ForEach(-6...0, id: \.self) { offset in
+                let day = selection.today.adding(days: offset)
+                let written = byDay[day.string] ?? []
+                let mood = written.lazy.compactMap { JournalMood.with(id: $0.moodRaw) }.first
+                VStack(spacing: 4) {
+                    Text(day.date().formatted(.dateTime.weekday(.abbreviated)))
+                        .font(.caption2)
+                        .foregroundStyle(Color.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    ZStack {
+                        if let mood {
+                            Text(mood.emoji).font(.title3)
+                        } else {
+                            Circle().fill(written.isEmpty ? Color("Track") : Color.brand).frame(width: 8, height: 8)
+                        }
+                    }
+                    .frame(height: 32)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(day.date().formatted(.dateTime.weekday(.wide)))
+                .accessibilityValue(
+                    mood.map { Text($0.name) } ?? (written.isEmpty ? Text("Nothing written") : Text("Written"))
+                )
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     /// Up to today, or up to yesterday while nothing is written today.
@@ -101,22 +157,27 @@ struct JournalView: View {
     }
 
     private func row(_ entry: JournalEntry) -> some View {
-        let emoji = JournalMood.all.first { $0.id == entry.moodRaw }?.emoji
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(entry.title.isBlank ? String(localized: "Untitled") : entry.title).font(.headline)
-                Spacer()
-                if let emoji { Text(emoji) }
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(([
+                    DayKey(entry.dayString)?.date().formatted(.dateTime.weekday(.wide).day().month()) ?? "",
+                    TimeText.clock(entry.minute),
+                ]).joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(Color.muted)
+                if !entry.title.isBlank { Text(entry.title).font(.headline) }
+                if !entry.text.isBlank { Text(entry.text).font(.subheadline).lineLimit(3) }
+                if !entry.tags.isEmpty {
+                    Text(entry.tags.map { "#\($0)" }.joined(separator: "  "))
+                        .font(.caption)
+                        .foregroundStyle(Color.muted)
+                }
             }
-            Text(entry.text).font(.subheadline).lineLimit(2)
-            Text(([
-                DayKey(entry.dayString)?.date().formatted(date: .abbreviated, time: .omitted) ?? "",
-                TimeText.clock(entry.minute),
-            ] + entry.tags.map { "#\($0)" }).joined(separator: " · "))
-                .font(.caption)
-                .foregroundStyle(Color.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let mood = JournalMood.with(id: entry.moodRaw) {
+                Text(mood.emoji).font(.title2).accessibilityLabel(mood.name)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
@@ -124,6 +185,7 @@ struct JournalView: View {
 struct JournalEditor: View {
     @Bindable var entry: JournalEntry
     @State private var tags: String
+    @Query private var entries: [JournalEntry]
 
     private static let usualTags = [
         String(localized: "Gratitude"), String(localized: "Goals"),
@@ -137,27 +199,40 @@ struct JournalEditor: View {
 
     var body: some View {
         RecordEditor("Journal Entry", record: entry, canSave: !(entry.title.isBlank && entry.text.isBlank)) {
+            Section("How do you feel?") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 4)], spacing: 4) {
+                    ForEach(JournalMood.all, content: moodButton)
+                }
+            }
             Section {
-                PromptField("Title", text: $entry.title).accessibilityIdentifier("journalTitle")
-                PromptField("Write your thoughts here", text: $entry.text, axis: .vertical).lineLimit(6...20)
+                PromptField("Title", text: $entry.title, axis: .vertical)
+                    .font(.title3.weight(.semibold))
+                    .accessibilityIdentifier("journalTitle")
+                PromptField("Write your thoughts here", text: $entry.text, axis: .vertical).lineLimit(8...30)
                     .accessibilityIdentifier("journalText")
+                // Only for who wants one. It never replaces a title that the person wrote.
+                if hasQuestion {
+                    Button("Remove the question", systemImage: "xmark") {
+                        Haptics.play(.selection)
+                        entry.title = ""
+                    }
+                    .tint(.primary)
+                }
+                if entry.title.isBlank || hasQuestion {
+                    Button(hasQuestion ? "Another question" : "Add a question", systemImage: "lightbulb") {
+                        Haptics.play(.selection)
+                        let next = (DailyText.prompts.firstIndex(of: entry.title) ?? -1) + 1
+                        entry.title = DailyText.prompts[next % DailyText.prompts.count]
+                    }
+                    .tint(.primary)
+                    .accessibilityIdentifier("journalQuestion")
+                }
             } footer: {
                 if entry.title.isBlank && entry.text.isBlank { Text("Write a title or some text to save this.") }
             }
-            if entry.text.isEmpty {
-                Section("Need an idea?") {
-                    ForEach(DailyText.prompts, id: \.self) { prompt in
-                        Button(prompt) { entry.title = prompt }.tint(.primary)
-                    }
-                }
-            }
-            Section {
-                Picker("Mood", selection: $entry.moodRaw) {
-                    Text("None").tag(String?.none)
-                    ForEach(JournalMood.all) { Text("\($0.emoji) \($0.name)").tag(String?.some($0.id)) }
-                }
+            Section("Tags") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], alignment: .leading, spacing: 8) {
-                    ForEach(Self.usualTags, id: \.self, content: tagButton)
+                    ForEach(knownTags, id: \.self, content: tagButton)
                 }
                 PromptField("Tags, with commas between them", text: $tags)
                     .onChange(of: tags) {
@@ -165,6 +240,8 @@ struct JournalEditor: View {
                             .map { $0.trimmingCharacters(in: .whitespaces) }
                             .filter { !$0.isEmpty }
                     }
+            }
+            Section("When") {
                 DatePicker("Date", selection: Binding(
                     get: { (DayKey(entry.dayString) ?? DayKey(Date())).date() },
                     set: { entry.dayString = DayKey($0).string }
@@ -172,6 +249,46 @@ struct JournalEditor: View {
                 MinutePicker("Time", minute: $entry.minute)
             }
         }
+    }
+
+    private var hasQuestion: Bool { DailyText.prompts.contains(entry.title) }
+
+    /// The usual ones, and the ones used most in other entries.
+    private var knownTags: [String] {
+        let counts = Dictionary(grouping: entries.flatMap(\.tags), by: \.self).mapValues(\.count)
+        let own = counts.keys.filter { !Self.usualTags.contains($0) }
+            .sorted { (counts[$1] ?? 0, $0) < (counts[$0] ?? 0, $1) }
+        return Self.usualTags + own.prefix(8)
+    }
+
+    private func moodButton(_ mood: JournalMood) -> some View {
+        let isOn = entry.moodRaw == mood.id
+        return Button {
+            Haptics.play(.selection)
+            withAnimation(.feedback) { entry.moodRaw = isOn ? nil : mood.id }
+        } label: {
+            VStack(spacing: 4) {
+                Text(mood.emoji).font(.title)
+                Text(mood.name)
+                    .font(.caption.weight(isOn ? .semibold : .regular))
+                    .foregroundStyle(isOn ? .primary : Color.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(isOn ? Color("Track") : .clear)
+                    .strokeBorder(isOn ? Color.brand : .clear, lineWidth: 2)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.press)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(mood.name)
+        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("mood-\(mood.id)")
     }
 
     private func tagButton(_ tag: String) -> some View {
@@ -203,6 +320,8 @@ private struct JournalMood: Identifiable {
     let id: String
     let emoji: String
     let name: String
+
+    static func with(id: String?) -> JournalMood? { all.first { $0.id == id } }
 
     static var all: [JournalMood] {
         [

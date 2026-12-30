@@ -37,7 +37,8 @@ struct TrackerItem: Identifiable {
     var timelineItem: TimelineItem? {
         start.map {
             TimelineItem(
-                id: id, start: $0, duration: duration, allowsOverlap: allowsOverlap, runsPastMidnight: isRoutine
+                id: id, start: $0, duration: duration, allowsOverlap: allowsOverlap, runsPastMidnight: isRoutine,
+                isMoment: isMoment
             )
         }
     }
@@ -64,8 +65,8 @@ struct TrackerItem: Identifiable {
         }
     }
 
-    /// Too short for a card next to something else.
-    var isMark: Bool {
+    /// Goes above everything at its time, and splits what it falls in.
+    var isMoment: Bool {
         if case .dose = source { true } else { false }
     }
 
