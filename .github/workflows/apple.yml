@@ -52,6 +52,9 @@ jobs:
         with:
           name: screenshots Apple Watch
           path: apple/screenshots
+      # Xcode no longer comes with the compiler for Flow.metal.
+      - name: Get the Metal compiler
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Build the Mac app
         run: >-
           xcodebuild build -quiet -project Displini.xcodeproj -scheme Displini
@@ -68,6 +71,9 @@ jobs:
         device: ["iPhone 17", "iPad (A16)"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Xcode no longer comes with the compiler for Flow.metal.
+      - name: Get the Metal compiler
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       # A fresh Mac can take minutes to list its simulators, and xcodebuild gives up after one.
       - name: Start the simulator
         run: xcrun simctl bootstatus "${{ matrix.device }}" -b

@@ -22,6 +22,16 @@ struct TaskCard: View {
 
     private var isDone: Bool { task.isCompleted(on: day) }
 
+    /// Whether the card has the flowing colour. When it is done, it is as calm as the others.
+    private var isNow: Bool { minutesLeft != nil && !isDone }
+
+    /// How much of its time has passed, from 0 to 1.
+    private var elapsed: Double {
+        guard let minutesLeft, let time = task.timelineItem else { return 0 }
+        let length = (piece?.end ?? time.end) - (piece?.start ?? time.start)
+        return length > 0 ? min(1, max(0, 1 - Double(minutesLeft) / Double(length))) : 0
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             let line = isCompact
@@ -32,7 +42,7 @@ struct TaskCard: View {
                 if showsPencil {
                     Button { edit() } label: {
                         Image(systemName: "pencil")
-                            .foregroundStyle(Color.muted)
+                            .foregroundStyle(.lessImportant)
                             .frame(width: isCompact ? Self.compactButton : 36, height: 44)
                             .contentShape(Rectangle())
                     }
@@ -46,6 +56,12 @@ struct TaskCard: View {
                 if !task.checklist.isEmpty { checklist }
                 TaskExtras(task: task)
             }
+            if isNow {
+                Spacer(minLength: 0)
+                ElapsedLine(fraction: elapsed)
+                    .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
+                    .padding(.bottom, 4)
+            }
         }
         .untickedByMark(isDone: isDone, title: task.title, action: toggle)
         .overlayPreferenceValue(PlaceBounds.self) { anchor in
@@ -56,6 +72,7 @@ struct TaskCard: View {
         .padding(.vertical, 12)
         .padding(.horizontal, isCompact ? 8 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .flowBackground(isOn: isNow)
         .contentShape(.rect)
         .movesInTime(task)
         #if os(macOS)
@@ -83,7 +100,7 @@ struct TaskCard: View {
                 // Without it, a title in large text has room for its words.
                 if !size.isAccessibilitySize {
                     EmojiBadge(
-                        emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone, isFlagged: task.isImportant
+                        emoji: task.emoji, color: isNow ? .white.opacity(0.5) : Color(hex: task.colorHex), isDone: isDone, isFlagged: task.isImportant
                     )
                 }
             } details: {
@@ -113,7 +130,7 @@ struct TaskCard: View {
             Text(task.title)
                 .font(.headline)
                 .strikethrough(isDone)
-                .foregroundStyle(isDone ? Color.muted : .primary)
+                .foregroundStyle(isDone ? AnyShapeStyle(.lessImportant) : AnyShapeStyle(.primary))
                 .fixedSize(horizontal: false, vertical: true)
             if let place = task.place {
                 PlaceLine(place: place).font(.footnote).anchorPreference(key: PlaceBounds.self, value: .bounds) { $0 }
@@ -124,10 +141,10 @@ struct TaskCard: View {
                     .monospacedDigit()
                     .lineLimit(size.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.7)
-                    .foregroundStyle(Color.muted)
+                    .foregroundStyle(.lessImportant)
             }
             if !task.notes.isEmpty {
-                Text(task.notes).font(.footnote).foregroundStyle(Color.muted).lineLimit(2)
+                Text(task.notes).font(.footnote).foregroundStyle(.lessImportant).lineLimit(2)
             }
             if hasSymbols {
                 HStack(spacing: 8) {
@@ -140,7 +157,7 @@ struct TaskCard: View {
                     if showsOverlap { Label("Overlaps", systemImage: "exclamationmark.triangle") }
                 }
                 .font(.caption)
-                .foregroundStyle(Color.muted)
+                .foregroundStyle(.lessImportant)
             }
         }
         .multilineTextAlignment(.leading)
