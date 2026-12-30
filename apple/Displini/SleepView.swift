@@ -33,6 +33,7 @@ struct SleepView: View {
                 if schedules.count > 1 {
                     ForEach(schedules) { schedule in
                         Button { editing = schedule } label: { row(schedule) }.buttonStyle(.plain)
+                            .swipesToEdit(schedule, onEdit: { editing = schedule })
                     }
                 }
                 Button("Add Schedule for Other Days", systemImage: "plus") { addSchedule(coveredDays) }.tint(.primary)

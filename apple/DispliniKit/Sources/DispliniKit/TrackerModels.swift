@@ -239,6 +239,13 @@ public final class JournalEntry {
     public var minute: Int = 0
     public var moodRaw: String?
     public var tags: [String] = []
+    public var placeName: String = ""
+    public var placeAddress: String = ""
+    public var placeLatitude: Double?
+    public var placeLongitude: Double?
+
+    /// How many photos one entry can have. They are `TaskPhoto`s with the id of the entry.
+    public static let photoLimit = 5
 
     public init(day: DayKey, minute: Int) {
         dayString = day.string

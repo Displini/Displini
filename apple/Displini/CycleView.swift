@@ -68,6 +68,7 @@ struct CycleView: View {
                     if shown.isEmpty { Text("No entries").foregroundStyle(Color.muted) }
                     ForEach(shown) { day in
                         Button { editing = day } label: { row(day) }.buttonStyle(.plain)
+                            .swipesToEdit(day, onEdit: { editing = day })
                     }
                 }
             }

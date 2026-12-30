@@ -14,6 +14,7 @@ struct TaskCard: View {
     let minutesLeft: Int?
     @Binding var editor: EditorRequest?
     @Environment(\.isSideBySide) private var isSideBySide
+    @Environment(\.isInScrollingRow) private var isInScrollingRow
     @Environment(\.isCompactCard) private var isCompact
     @Environment(\.cardPiece) private var piece
     @State private var confirmsDelete = false
@@ -64,16 +65,16 @@ struct TaskCard: View {
             Button("Delete", systemImage: "trash", role: .destructive, action: delete)
         }
         #endif
-        .swipesToEdit(task, isOn: !isSideBySide, onEdit: edit, onDelete: delete)
+        .swipesToEdit(task, isOn: !isInScrollingRow, onEdit: edit, onDelete: delete)
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
     }
 
-    /// Next to another card, a swipe goes to that card instead of to the buttons.
+    /// When not all cards fit, a swipe goes to the next one instead of to the buttons.
     private var showsPencil: Bool {
         #if os(macOS)
         true
         #else
-        isSideBySide
+        isInScrollingRow
         #endif
     }
 

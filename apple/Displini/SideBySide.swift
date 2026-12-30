@@ -15,6 +15,8 @@ extension EnvironmentValues {
     @Entry var cardPiece: CardPiece?
     /// Whether a card shares its row with another one.
     @Entry var isSideBySide = false
+    /// Whether a sideways swipe on a card goes to the next one.
+    @Entry var isInScrollingRow = false
     /// Whether a card is so narrow that its texts go below its icon.
     @Entry var isCompactCard = false
 }
@@ -111,6 +113,7 @@ struct SideBySide<Card: View>: View {
                         ForEach(column, id: \.self) { id in
                             card(id)
                                 .environment(\.isSideBySide, true)
+                                .environment(\.isInScrollingRow, scrolls(in: width))
                                 .environment(\.isCompactCard, isCompact)
                                 .frame(minHeight: column.count == 1 ? minHeight : nil)
                                 .background {
@@ -137,10 +140,15 @@ struct SideBySide<Card: View>: View {
         .accessibilityIdentifier("sameTime")
     }
 
-    private func columnWidth(in width: CGFloat) -> CGFloat {
+    private func share(of width: CGFloat) -> CGFloat {
         let count = CGFloat(columns.count)
-        let share = (width - spacing * (count - 1)) / count
-        if share >= least { return share }
+        return (width - spacing * (count - 1)) / count
+    }
+
+    private func scrolls(in width: CGFloat) -> Bool { share(of: width) < least }
+
+    private func columnWidth(in width: CGFloat) -> CGFloat {
+        if !scrolls(in: width) { return share(of: width) }
         // Two and a bit, so it's clear that there is more. With large text there is only room for one.
         return width * 0.44 >= least ? width * 0.44 : width * 0.82
     }

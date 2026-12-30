@@ -516,18 +516,6 @@ struct TaskEditor: View {
         original.photos = draft.photos
     }
 
-    private func savePhotos(of task: PlannerTask) {
-        let stored = context.photos(of: task.id)
-        for photo in stored where !draft.photos.contains(where: { $0.id == photo.id }) { context.delete(photo) }
-        for (index, photo) in draft.photos.enumerated() {
-            if let old = stored.first(where: { $0.id == photo.id }) {
-                if old.position != index { old.position = index }
-            } else {
-                context.insert(TaskPhoto(id: photo.id, taskID: task.id, position: index, data: photo.data))
-            }
-        }
-    }
-
     private func save() {
         let task = existing ?? PlannerTask(title: trimmedTitle)
         task.title = trimmedTitle
@@ -565,7 +553,7 @@ struct TaskEditor: View {
         if existing == nil { context.insert(task) }
         // Otherwise the new event would not show on the page it was made on.
         if isEvent { UserDefaults.standard.set(true, forKey: Setting.showsTasksInCalendar) }
-        savePhotos(of: task)
+        context.savePhotos(draft.photos, of: task.id)
         Haptics.play(.success)
         context.saveNow()
         dismiss()

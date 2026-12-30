@@ -13,7 +13,7 @@ public final class TaskPhoto {
     public static let limit = 10
 
     public var id: UUID = UUID()
-    /// The `PlannerTask` it belongs to.
+    /// The `PlannerTask` or `JournalEntry` it belongs to.
     public var taskID: UUID = UUID()
     public var position: Int = 0
     public var createdAt: Date = Date()
@@ -39,8 +39,12 @@ public final class TaskPhoto {
 public extension ModelContext {
     func photos(of taskID: UUID) -> [TaskPhoto] { (try? fetch(TaskPhoto.of(taskID))) ?? [] }
 
+    func deletePhotos(of id: UUID) {
+        for photo in photos(of: id) { delete(photo) }
+    }
+
     func deleteWithPhotos(_ task: PlannerTask) {
-        for photo in photos(of: task.id) { delete(photo) }
+        deletePhotos(of: task.id)
         delete(task)
     }
 

@@ -74,7 +74,7 @@ struct FocusTimer: View {
         HStack(spacing: 12) {
             Text(isBreak ? "Break" : "Focus").font(.headline)
             Spacer()
-            time().font(.title2.monospacedDigit())
+            time().font(.title2.monospacedDigit()).contentTransition(.numericText(countsDown: true))
             buttons().labelStyle(.iconOnly).buttonStyle(RoomyButtonStyle())
         }
     }

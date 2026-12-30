@@ -257,6 +257,8 @@ extension Animation {
     static var move: Animation { .smooth(duration: 0.3) }
     /// For the row of days and the days themselves, which move over a larger distance.
     static var turning: Animation { .smooth(duration: 0.5) }
+    /// For numbers that change.
+    static var rolling: Animation { .snappy(duration: 0.2) }
     /// For rings and bars that fill up.
     static var filling: Animation { .smooth(duration: 0.7) }
 }
@@ -265,6 +267,13 @@ extension View {
     /// Stops the app's own animations for someone who turned on Reduce Motion. A sheet doesn't get this from the
     /// screen below it, so it is part of `pageLook`.
     func calmsMotion() -> some View { modifier(CalmMotion()) }
+
+    /// Makes the digits that change roll to their new value instead of jumping.
+    func rolls(_ value: some Equatable & BinaryInteger, countsDown: Bool = false) -> some View {
+        monospacedDigit()
+            .contentTransition(countsDown ? .numericText(countsDown: true) : .numericText(value: Double(value)))
+            .animation(.rolling, value: value)
+    }
 }
 
 private struct CalmMotion: ViewModifier {

@@ -214,6 +214,7 @@ struct PlannerStoreTests {
 
         let entry = JournalEntry(day: day, minute: 600)
         entry.title = "Title"; entry.text = "Text"; entry.moodRaw = "good"; entry.tags = ["home"]
+        entry.place = TaskPlace(name: "Park", address: "Street 1", latitude: 51.4, longitude: 5.5)
 
         let medication = Medication(firstDay: day)
         medication.name = "Ibuprofen"; medication.dosage = "200 mg"; medication.emoji = "🩹"; medication.colorHex = "111111"

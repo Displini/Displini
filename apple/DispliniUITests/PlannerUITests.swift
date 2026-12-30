@@ -413,6 +413,14 @@ final class PlannerUITests: XCTestCase {
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS 'grateful' AND label CONTAINS 'Calm'")).firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: 5), "The entry has no question or no mood")
         capture("71-journal")
+        #if os(iOS)
+        // Edit and Delete are behind a swipe.
+        XCTAssertFalse(app.buttons["Delete"].exists)
+        entry.swipeLeft()
+        tapWhenStill(app.buttons["Delete"].firstMatch)
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(entry.waitForNonExistence(timeout: 5), "The entry is still there")
+        #endif
     }
 
     func testUnfinishedTaskMovesFromAPastDay() {
@@ -910,7 +918,8 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected, "The swipe opened another tab")
         let moved = expectation(for: NSPredicate(format: "label != %@", start), evaluatedWith: title)
         wait(for: [moved], timeout: 5)
-        XCTAssertFalse(app.buttons["Today"].exists)
+        let back = app.buttons["backToToday"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "There is no button to go back to today")
         capture("53-other-day")
         app.buttons["To Do"].firstMatch.tap()
         let returned = expectation(for: NSPredicate(format: "label == %@", start), evaluatedWith: title)
@@ -922,6 +931,10 @@ final class PlannerUITests: XCTestCase {
         let day = cell(nextWeek)
         XCTAssertTrue(day.waitForExistence(timeout: 5), "The arrow does not reach next week")
         XCTAssertTrue(day.isSelected, "Next week is not picked")
+        tapWhenStill(back)
+        let isBack = expectation(for: NSPredicate(format: "label == %@", start), evaluatedWith: title)
+        wait(for: [isBack], timeout: 5)
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5), "The button is still there on today")
     }
     #endif
 

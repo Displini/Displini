@@ -96,6 +96,7 @@ private struct BlockList: View {
                         .accessibilityLabel(isDone ? "Mark \(block.name) as not done" : "Mark \(block.name) as done")
                     }
                 }
+                .swipesToEdit(block, onEdit: { editing = block })
             }
             Button(kind.addTitle, systemImage: "plus") { editing = kind.newBlock(on: today) }.tint(.primary)
         } header: {

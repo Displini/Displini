@@ -66,6 +66,7 @@ struct PlannerView: View {
     private var dayPage: some View {
         #if os(iOS)
         DayPager(selection: Bindable(selection).day) { DayView(day: $0, editor: $editor).clearsBottomBar() }
+            .overlay(alignment: .bottom) { todayButton }
         #else
         // The stack keeps the old one from pushing it aside.
         ZStack {
@@ -75,7 +76,36 @@ struct PlannerView: View {
                 .transition(.asymmetric(insertion: .opacity, removal: .identity))
         }
         .animation(.move, value: selection.day)
+        .overlay(alignment: .bottom) { todayButton }
         #endif
+    }
+
+    /// The way back from another day. The arrow points to where today is.
+    private var todayButton: some View {
+        let isAway = selection.day != selection.today, isPast = selection.day < selection.today
+        return ZStack {
+            if isAway {
+                Button { selection.day = selection.today } label: {
+                    HStack(spacing: 8) {
+                        if !isPast { Image(systemName: "chevron.left").font(.footnote) }
+                        Text("Today").font(.subheadline.weight(.semibold))
+                        if isPast { Image(systemName: "chevron.right").font(.footnote) }
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .cardBackground()
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.press)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .accessibilityLabel("Back to today")
+                .accessibilityIdentifier("backToToday")
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .padding(.bottom, 12)
+        .clearsBottomBar()
+        .animation(.move, value: isAway)
     }
 
     @ViewBuilder
