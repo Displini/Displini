@@ -28,6 +28,11 @@ enum EditorRequest: Identifiable {
     }
 }
 
+extension EnvironmentValues {
+    /// Whether the pages next to the one on screen are built already.
+    @Entry var buildsAhead = true
+}
+
 /// The day on screen, shared by the To Do and Calendar tabs.
 @MainActor
 @Observable
@@ -38,6 +43,16 @@ final class DaySelection {
     private(set) var openings = 1
     private var filledFor = 0
     @ObservationIgnored private var isAway = false
+    /// Whether the timeline moves. Building another page then would make it stutter.
+    @ObservationIgnored var isScrolling = false
+
+    /// Waits until the timeline is still, also a moment after it stopped.
+    func waitUntilStill() async throws {
+        repeat {
+            while isScrolling { try await Task.sleep(for: .seconds(0.2)) }
+            try await Task.sleep(for: .seconds(0.4))
+        } while isScrolling
+    }
 
     func leave() { isAway = true }
 
@@ -80,6 +95,12 @@ struct RootView: View {
     #if os(iOS)
     @State private var pagePosition = ScrollPosition(id: AppSection.toDo)
     @State private var isSwiping = false
+    /// The pages that exist. The one on screen comes first, and the others follow one by one, because building them
+    /// all at once makes the app stand still.
+    @State private var built: Set<AppSection> = []
+    /// Whether the days next to the one on To Do are built as well.
+    @State private var buildsAhead = false
+    @Environment(\.isCoveredByLogo) private var isCovered
     #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Setting.appearance) private var appearance = Appearance.system
@@ -181,7 +202,8 @@ struct RootView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 ForEach(AppSection.allCases, id: \.self) { item in
-                    page(item)
+                    ZStack { if item == section || built.contains(item) { page(item) } }
+                        .frame(maxHeight: .infinity)
                         .containerRelativeFrame(.horizontal)
                         .accessibilityHidden(item != section)
                 }
@@ -193,16 +215,38 @@ struct RootView: View {
         // Otherwise the next page peeks out beside the notch when an iPhone lies on its side.
         .ignoresSafeArea(.container, edges: .horizontal)
         .scrollPosition($pagePosition)
-        .onScrollPhaseChange { _, phase in isSwiping = phase == .interacting || phase == .decelerating }
+        .environment(\.buildsAhead, buildsAhead)
+        .onScrollPhaseChange { _, phase in
+            isSwiping = phase == .interacting || phase == .decelerating
+            // The next page is coming into view.
+            if isSwiping { built = Set(AppSection.allCases) }
+        }
+        .task(id: isCovered) {
+            guard !isCovered, !buildsAhead else { return }
+            // After the timeline filled up.
+            guard (try? await Task.sleep(for: .seconds(2.5))) != nil else { return }
+            for item in AppSection.allCases where !built.contains(item) {
+                guard (try? await selection.waitUntilStill()) != nil else { return }
+                built.insert(item)
+            }
+            guard (try? await selection.waitUntilStill()) != nil else { return }
+            buildsAhead = true
+        }
         .onScrollGeometryChange(for: Int.self) { geometry in
             Int((geometry.contentOffset.x / max(1, geometry.containerSize.width)).rounded())
         } action: { _, index in
             // Only a swipe picks the tab. A tap already did, and turning the device must not.
             if isSwiping, AppSection.allCases.indices.contains(index) { section = AppSection.allCases[index] }
         }
-        .onChange(of: section) {
+        .onChange(of: section, initial: true) { old, new in
+            // Doesn't slide past a page that is still empty.
+            let all = AppSection.allCases
+            let ends = [old, new].compactMap(all.firstIndex(of:)).sorted()
+            let isWhole = ends.count == 2 && all[ends[0]...ends[1]].allSatisfy { [old, new].contains($0) || built.contains($0) }
+            built.formUnion([old, new])
+            guard old != new else { return }
             guard !isSwiping else { return }
-            withAnimation(reduceMotion ? nil : .move) { pagePosition.scrollTo(id: section) }
+            withAnimation(reduceMotion || !isWhole ? nil : .move) { pagePosition.scrollTo(id: section) }
         }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { _ in pagePosition.scrollTo(id: section) }
         #else

@@ -56,6 +56,8 @@ struct TrackerRow: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressCard)
+                // A meal that is logged still opens.
+                .allowsHitTesting(!isTicked)
                 .accessibilityLabel(label)
                 .sheet(isPresented: $logsMeal) {
                     if let kind = item.meal { FoodLogView(kind: kind, day: day) }
@@ -89,14 +91,17 @@ struct TrackerRow: View {
                     .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
         }
+        .untickedByMark(isDone: isTicked, title: item.title, action: toggle)
         .padding(.vertical, 4)
         .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
     }
 
+    private var isTicked: Bool { isDone && item.meal == nil }
+
     private var label: Text {
         if item.meal != nil { return isDone ? Text("\(item.title), logged") : Text("Log \(item.title)") }
         guard item.isCheckable else { return Text(item.title) }
-        return isDone ? Text("Mark \(item.title) as not done") : Text("Mark \(item.title) as done")
+        return isDone ? Text("\(item.title), done") : Text("Mark \(item.title) as done")
     }
 
     private var time: String {
@@ -151,11 +156,7 @@ struct TrackerMark: View {
     private var isDone: Bool { item.isDone(on: day) }
 
     var body: some View {
-        Button {
-            Haptics.play(isDone ? .selection : .success)
-            withAnimation(.feedback) { item.setDone(!isDone, on: day) }
-            context.saveNow()
-        } label: {
+        Button(action: toggle) {
             HStack(spacing: 8) {
                 // Without it, a name in large text has room for its words.
                 if !size.isAccessibilitySize { Text(item.emoji).accessibilityHidden(true) }
@@ -174,7 +175,7 @@ struct TrackerMark: View {
                 }
                 .padding(.vertical, size.isAccessibilitySize ? 8 : 0)
                 Spacer(minLength: 0)
-                CheckMark(isDone: isDone)
+                CheckMark(isDone: isDone).anchorPreference(key: MarkBounds.self, value: .bounds) { $0 }
             }
             .font(.subheadline)
             .multilineTextAlignment(.leading)
@@ -185,14 +186,23 @@ struct TrackerMark: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressCard)
-        .accessibilityLabel(isDone ? Text("Mark \(item.title) as not done") : Text("Mark \(item.title) as done"))
+        .allowsHitTesting(!isDone)
+        .accessibilityLabel(isDone ? Text("\(item.title), done") : Text("Mark \(item.title) as done"))
         .accessibilityValue([item.start.map(TimeText.clock) ?? "", item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
+        .untickedByMark(isDone: isDone, title: item.title, action: toggle)
+        .contentShape(.rect)
         .contextMenu {
             Button { opensFeature = true } label: {
                 Label { Text("Open \(Text(item.feature.title))") } icon: { Image(systemName: "chevron.right") }
             }
         }
         .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
+    }
+
+    private func toggle() {
+        Haptics.play(isDone ? .selection : .success)
+        withAnimation(.feedback) { item.setDone(!isDone, on: day) }
+        context.saveNow()
     }
 }
 

@@ -5,9 +5,10 @@ import SwiftUI
 /// Shows the welcome screens to someone who opens Displini for the first time.
 struct WelcomeSheet: ViewModifier {
     @AppStorage(Setting.hasSeenWelcome) private var hasSeen = false
+    @Environment(\.isCoveredByLogo) private var isCovered
 
     func body(content: Content) -> some View {
-        content.sheet(isPresented: Binding(get: { !hasSeen }, set: { if !$0 { hasSeen = true } })) {
+        content.sheet(isPresented: Binding(get: { !hasSeen && !isCovered }, set: { if !$0 { hasSeen = true } })) {
             WelcomeView { hasSeen = true }
         }
     }
