@@ -505,7 +505,7 @@ public struct ProposalMaker {
         load(day).freeTime(now: snapshot.now, adding: proposed(on: day).map(\.span), minimum: duration).last.map { $0.end - duration }
     }
 
-    private func freeStart(on day: DayKey, from: Int, duration: Int, ignoring id: UUID? = nil, until: Int = .max) -> Int? {
+    func freeStart(on day: DayKey, from: Int, duration: Int, ignoring id: UUID? = nil, until: Int = .max) -> Int? {
         let loaded = load(day)
         let others = PlannerSnapshot.Day(
             day: day, wake: loaded.wake, bedtime: loaded.bedtime,
@@ -533,7 +533,7 @@ public struct ProposalMaker {
         }
     }
 
-    private mutating func propose(
+    mutating func propose(
         _ change: AssistantProposal.Change, title: String, emoji: String, day: DayKey?, start: Int?, duration: Int,
         deadline: DayKey? = nil, payday: DayKey? = nil
     ) {

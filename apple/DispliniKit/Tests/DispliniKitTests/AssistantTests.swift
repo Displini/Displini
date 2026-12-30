@@ -802,3 +802,74 @@ struct ProposalTests {
         #expect(snapshot().text().contains("Free: 07:00-08:00, 10:00-23:00"))
     }
 }
+
+struct DayIdeasTests {
+    private typealias Entry = PlannerSnapshot.Entry
+
+    private func snapshot(minute: Int, today entries: [Entry] = [], missed: [Entry] = [], reminders: [Entry] = []) -> PlannerSnapshot {
+        PlannerSnapshot(
+            now: WallTime(day: today, minute: minute), selected: today,
+            days: (0..<7).map { offset in
+                PlannerSnapshot.Day(day: today.adding(days: offset), wake: 420, bedtime: 1380, entries: offset == 0 ? entries : [])
+            },
+            reminders: reminders, missed: missed
+        )
+    }
+
+    private func task(_ title: String, day: DayKey? = nil, start: Int? = nil, duration: Int = 30, isDone: Bool = false, isImportant: Bool = false) -> Entry {
+        Entry(source: .task(UUID()), title: title, day: day, start: start, duration: duration, isDone: isDone, isImportant: isImportant)
+    }
+
+    private func maker(_ snapshot: PlannerSnapshot) -> ProposalMaker {
+        ProposalMaker(snapshot: snapshot) { key in snapshot.days.first { $0.day == key } ?? .init(day: key, wake: 420, bedtime: 1380, entries: []) }
+    }
+
+    @Test func staysQuietWhenTheDayIsFine() {
+        #expect(snapshot(minute: 600).ideas(usual: []).isEmpty)
+        #expect(snapshot(minute: 600, today: [task("Gym", day: today, start: 700)]).ideas(usual: []).isEmpty)
+    }
+
+    @Test func offersWhatHelps() {
+        #expect(snapshot(minute: 600, missed: [task("Report", day: today.adding(days: -1), start: 600)], reminders: [task("Milk")])
+            .ideas(usual: []).map(\.kind) == [.planToday(missed: 1, reminders: 1)])
+        #expect(snapshot(minute: 1200, reminders: [task("Milk")]).ideas(usual: []).map(\.kind) == [.prepareTomorrow(open: 1)])
+        let packed = [task("Report", day: today, start: 615, duration: 400), task("Cleaning", day: today, start: 1020, duration: 340)]
+        #expect(snapshot(minute: 600, today: packed).ideas(usual: []).map(\.kind) == [.makeRoom])
+        #expect(snapshot(minute: 600).ideas(usual: [task("Groceries")]).map(\.kind) == [.usual(["Groceries"])])
+    }
+
+    @Test func knowsWhatSomeoneOftenDoes() {
+        func past(_ title: String, _ daysAgo: [Int], start: Int? = nil, isDone: Bool = true) -> [Entry] {
+            daysAgo.map { task(title, day: today.adding(days: -$0), start: start, isDone: isDone) }
+        }
+        var history = past("Groceries", [7, 14, 28], start: 660)
+        history += past("Swimming", [7, 14])
+        history += past("Laundry", [6, 13, 20])
+        history += past("Painting", [7, 14, 21], isDone: false)
+        let usual = PlannerSnapshot.usual(in: history, on: today, planned: [])
+        #expect(usual.map(\.title) == ["Groceries"])
+        #expect(usual.first?.start == 660)
+        #expect(PlannerSnapshot.usual(in: history, on: today, planned: ["groceries"]).isEmpty)
+    }
+
+    @Test func plansTheDayWithPauses() {
+        let state = snapshot(
+            minute: 600, today: [task("Lunch", day: today, start: 720, duration: 60)],
+            missed: [task("Report", day: today.adding(days: -1), start: 540, duration: 60)],
+            reminders: [task("Milk"), task("Taxes", isImportant: true)]
+        )
+        var made = maker(state)
+        #expect(made.planDay(today) == today)
+        #expect(made.proposals.map(\.title) == ["Taxes", "Report", "Milk"])
+        #expect(made.proposals.map(\.start) == [615, 655, 780])
+        #expect(made.proposals.allSatisfy { $0.overlaps == nil })
+        let text = ReadyAnswers(now: state.now, isDutch: false) { "\($0)" }.plan(for: state.days[0], proposals: made.proposals)
+        #expect(text.hasPrefix("This is how today could look:\n• 615  Taxes (new)\n• 655  Report (new)\n• 720  Lunch\n• 780  Milk (new)"))
+    }
+
+    @Test func plansTomorrowWhenTodayIsOver() {
+        var made = maker(snapshot(minute: 1350, reminders: [task("Milk")]))
+        #expect(made.planDay(today) == tomorrow)
+        #expect(made.proposals.first?.start == 540)
+    }
+}

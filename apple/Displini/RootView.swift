@@ -120,7 +120,9 @@ struct RootView: View {
             .onChange(of: section) {
                 hideKeyboard()
                 Haptics.play(.selection)
+                if section == .assistant || section == .toDo { assistant.refresh(calendar: calendar, context: context) }
             }
+            .onChange(of: assistant.requestsToShow) { animatedSection.wrappedValue = .assistant }
             .onChange(of: selection.day) { Haptics.play(.selection) }
         #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in

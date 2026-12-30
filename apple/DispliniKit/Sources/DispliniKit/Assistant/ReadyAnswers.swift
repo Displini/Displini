@@ -58,7 +58,7 @@ public struct ReadyAnswers {
         return "\(weekdays[day.weekdayIndex]) \(day.day) \(months[day.month - 1])"
     }
 
-    private func inSentence(_ name: String) -> String {
+    func inSentence(_ name: String) -> String {
         isDutch || ["Today", "Tomorrow"].contains(where: name.hasPrefix) ? name.prefix(1).lowercased() + name.dropFirst() : name
     }
 

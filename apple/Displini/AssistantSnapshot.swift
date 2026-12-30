@@ -76,6 +76,13 @@ final class AssistantSnapshot {
             .map { entry($0, on: $0.day) }
     }
 
+    /// What someone often does on this weekday and didn't plan for the coming week.
+    func usual(on day: DayKey) -> [PlannerSnapshot.Entry] {
+        let history = tasks.compactMap { task in task.day.map { entry(task, on: $0) } }
+        let coming = (0..<7).flatMap { self.day(today.adding(days: $0)).entries }
+        return PlannerSnapshot.usual(in: history, on: day, planned: (coming + reminders + missed).map(\.title))
+    }
+
     /// Finds things such as "dentist" up to three months ahead and a month back.
     private func search(_ words: [String], titles wanted: Set<String>, outside shown: Set<DayKey>) -> [PlannerSnapshot.Entry] {
         let range = ((-30)...90).map { today.adding(days: $0) }

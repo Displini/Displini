@@ -18,6 +18,8 @@ struct SettingsView: View {
     @AppStorage(Setting.showsAffirmation) private var showsAffirmation = true
     @AppStorage(Setting.quoteRemovedOn) private var quoteRemovedOn = 0
     @AppStorage(Setting.affirmationRemovedOn) private var affirmationRemovedOn = 0
+    @AppStorage(Setting.showsIdeas) private var showsIdeas = true
+    @AppStorage(Setting.ideasRemovedOn) private var ideasRemovedOn = 0
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.showsFood) private var showsFood = false
     @AppStorage(Setting.showsSteps) private var showsSteps = false
@@ -80,6 +82,7 @@ struct SettingsView: View {
                 Toggle("Steps", isOn: $showsSteps)
                 Toggle("Quote of the day", isOn: shown($showsQuote, removedOn: $quoteRemovedOn))
                 Toggle("Daily inspiration", isOn: shown($showsAffirmation, removedOn: $affirmationRemovedOn))
+                Toggle("Ideas from the AI", isOn: shown($showsIdeas, removedOn: $ideasRemovedOn))
             }
             Section("Calendar page") {
                 Picker("Week starts on", selection: $firstWeekday) {

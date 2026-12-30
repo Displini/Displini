@@ -29,6 +29,9 @@ enum Setting {
     static let quoteRemovedOn = "quoteRemovedOn"
     static let affirmationRemovedOn = "affirmationRemovedOn"
     static let shortensDailyText = "shortensDailyText"
+    /// The line on To Do with what the assistant offers.
+    static let showsIdeas = "showsIdeas"
+    static let ideasRemovedOn = "ideasRemovedOn"
     static let calendarMode = "calendarMode"
     /// Where the last event was put. Read it through `EventCalendar`.
     static let newEventCalendar = "newEventCalendar"
@@ -121,6 +124,8 @@ enum Setting {
             showsAffirmation: true,
             quoteRemovedOn: 0,
             affirmationRemovedOn: 0,
+            showsIdeas: true,
+            ideasRemovedOn: 0,
             shortensDailyText: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
@@ -199,7 +204,7 @@ enum Setting {
             appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
             scrollsToNow, encourages, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
             showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, SleepTimes.isOnKey,
-            quoteRemovedOn, affirmationRemovedOn,
+            quoteRemovedOn, affirmationRemovedOn, showsIdeas, ideasRemovedOn,
         ])
     }
 
