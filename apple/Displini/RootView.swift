@@ -43,6 +43,16 @@ final class DaySelection {
     private(set) var openings = 1
     private var filledFor = 0
     @ObservationIgnored private var isAway = false
+    /// Whether the timeline moves. Building another page then would make it stutter.
+    @ObservationIgnored var isScrolling = false
+
+    /// Waits until the timeline is still, also a moment after it stopped.
+    func waitUntilStill() async throws {
+        repeat {
+            while isScrolling { try await Task.sleep(for: .seconds(0.2)) }
+            try await Task.sleep(for: .seconds(0.4))
+        } while isScrolling
+    }
 
     func leave() { isAway = true }
 
@@ -215,11 +225,12 @@ struct RootView: View {
             guard !isCovered, !buildsAhead else { return }
             // After the timeline filled up.
             guard (try? await Task.sleep(for: .seconds(2.5))) != nil else { return }
-            buildsAhead = true
             for item in AppSection.allCases where !built.contains(item) {
-                guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+                guard (try? await selection.waitUntilStill()) != nil else { return }
                 built.insert(item)
             }
+            guard (try? await selection.waitUntilStill()) != nil else { return }
+            buildsAhead = true
         }
         .onScrollGeometryChange(for: Int.self) { geometry in
             Int((geometry.contentOffset.x / max(1, geometry.containerSize.width)).rounded())
@@ -228,10 +239,14 @@ struct RootView: View {
             if isSwiping, AppSection.allCases.indices.contains(index) { section = AppSection.allCases[index] }
         }
         .onChange(of: section, initial: true) { old, new in
+            // Doesn't slide past a page that is still empty.
+            let all = AppSection.allCases
+            let ends = [old, new].compactMap(all.firstIndex(of:)).sorted()
+            let isWhole = ends.count == 2 && all[ends[0]...ends[1]].allSatisfy { [old, new].contains($0) || built.contains($0) }
             built.formUnion([old, new])
             guard old != new else { return }
             guard !isSwiping else { return }
-            withAnimation(reduceMotion ? nil : .move) { pagePosition.scrollTo(id: section) }
+            withAnimation(reduceMotion || !isWhole ? nil : .move) { pagePosition.scrollTo(id: section) }
         }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { _ in pagePosition.scrollTo(id: section) }
         #else
