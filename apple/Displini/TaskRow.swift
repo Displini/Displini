@@ -157,8 +157,7 @@ struct EventRow: View {
             : AnyLayout(HStackLayout(alignment: alignment, spacing: 12))
         line {
             if !size.isAccessibilitySize {
-                Image(systemName: "calendar")
-                    .foregroundStyle(event.color)
+                EventIcon(event: event, emojiFont: .title2, symbolFont: .body)
                     .frame(width: CardLayout.badge, height: CardLayout.badge)
                     .background(event.color.opacity(0.18), in: .circle)
                     .accessibilityHidden(true)
@@ -178,6 +177,21 @@ struct EventRow: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The emoji of a birthday or holiday. Any other event has a calendar in its own color.
+struct EventIcon: View {
+    let event: CalendarEntry
+    let emojiFont: Font
+    let symbolFont: Font
+
+    var body: some View {
+        if let emoji = event.emoji {
+            Text(emoji).font(emojiFont)
+        } else {
+            Image(systemName: "calendar").font(symbolFont).foregroundStyle(event.color)
+        }
     }
 }
 

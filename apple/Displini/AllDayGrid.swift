@@ -24,7 +24,7 @@ struct AllDayGrid: View {
                     alignment: .leading, spacing: 12
                 ) {
                     GoalTiles(day: day, showsWater: showsWater, showsFood: showsFood, showsSteps: showsSteps)
-                    ForEach(events) { EventTile(event: $0) }
+                    ForEach(sortedEvents) { EventTile(event: $0) }
                     ForEach(items) { TrackerTile(item: $0, day: day) }
                     ForEach(tasks) { TaskTile(task: $0, day: day, editor: $editor) }
                 }
@@ -32,6 +32,11 @@ struct AllDayGrid: View {
             }
             .padding(.bottom, 16)
         }
+    }
+
+    /// Birthdays and holidays come first.
+    private var sortedEvents: [CalendarEntry] {
+        events.filter { $0.special != nil } + events.filter { $0.special == nil }
     }
 }
 
@@ -186,10 +191,8 @@ private struct EventTile: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Image(systemName: "calendar")
-                .font(.title3)
+            EventIcon(event: event, emojiFont: .title, symbolFont: .title3)
                 .dynamicTypeSize(.large)
-                .foregroundStyle(event.color)
                 .frame(width: Tile.icon, height: Tile.icon)
                 .background(event.color.opacity(0.18), in: .circle)
             TileName(title: Text(event.title), detail: Text(event.calendarName))

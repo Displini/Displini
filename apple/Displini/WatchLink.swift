@@ -135,7 +135,7 @@ private extension WatchPlan.Item {
     init(_ event: CalendarEntry) {
         let color = event.color.resolve(in: EnvironmentValues())
         self.init(
-            id: event.id, title: event.title, emoji: "📅",
+            id: event.id, title: event.title, emoji: event.emoji ?? "📅",
             colorHex: RGB(red: Double(color.red), green: Double(color.green), blue: Double(color.blue)).hex,
             start: event.isAllDay ? nil : event.start, duration: event.end - event.start, isCheckable: false
         )

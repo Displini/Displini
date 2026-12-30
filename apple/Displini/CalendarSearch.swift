@@ -114,7 +114,7 @@ struct CalendarSearch: View {
                 let id = event.id.hasSuffix(suffix) ? String(event.id.dropLast(suffix.count)) : event.id
                 guard seen.insert(id).inserted else { return nil }
                 return Found(
-                    id: id, title: event.title, detail: event.calendarName, color: event.color, day: day,
+                    id: id, title: event.emoji.map { "\($0) \(event.title)" } ?? event.title, detail: event.calendarName, color: event.color, day: day,
                     start: event.isAllDay ? nil : event.start
                 )
             }

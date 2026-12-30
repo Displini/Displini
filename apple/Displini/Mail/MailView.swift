@@ -497,6 +497,7 @@ extension MailError {
         case .signInRefused: "The mail server did not accept this address and password."
         case .unreachable: "The mail server could not be reached. Check your connection and try again."
         case .signInExpired: "Microsoft asks you to sign in again. Connect Outlook once more."
+        case .passwordMissing: "The password is no longer on this device. Connect this email address again to enter it."
         case .unexpectedAnswer: "Something went wrong while reading your email. Please try again."
         }
     }
