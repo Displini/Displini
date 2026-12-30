@@ -53,9 +53,14 @@ public struct AssistantProposal: Identifiable, Hashable, Sendable {
     public let duration: Int
     /// Something else at the same time.
     public let overlaps: String?
+    /// The last day that is still in time.
+    public let deadline: DayKey?
+    /// The payday that it waits for.
+    public let payday: DayKey?
 
     public init(
-        change: Change, title: String, emoji: String, day: DayKey?, start: Int?, duration: Int, overlaps: String? = nil
+        change: Change, title: String, emoji: String, day: DayKey?, start: Int?, duration: Int, overlaps: String? = nil,
+        deadline: DayKey? = nil, payday: DayKey? = nil
     ) {
         id = UUID()
         self.change = change
@@ -65,6 +70,8 @@ public struct AssistantProposal: Identifiable, Hashable, Sendable {
         self.start = start
         self.duration = duration
         self.overlaps = overlaps
+        self.deadline = deadline
+        self.payday = payday
     }
 }
 
@@ -80,10 +87,22 @@ public struct ProposalMaker {
         case alreadyDone(String)
         /// The day is full.
         case noRoom(String)
+        /// Someone wants to wait for their salary, and the day is not known.
+        case needsPayday
+        /// The salary comes after the deadline.
+        case paydayTooLate(DayKey)
         /// It is not clear what the request is about.
         case nothing
         /// Someone finished something that is not in the planner.
         case nothingToFinish
+
+        /// The task it is about.
+        public var title: String? {
+            switch self {
+            case .notFound(let title), .isEvent(let title), .alreadyPlanned(let title), .needsTime(let title), .alreadyDone(let title), .noRoom(let title): title
+            case .needsPayday, .paydayTooLate, .nothing, .nothingToFinish: nil
+            }
+        }
     }
 
     public let snapshot: PlannerSnapshot
@@ -128,7 +147,7 @@ public struct ProposalMaker {
                 propose(.water(ml: ml), title: "", emoji: "💧", day: snapshot.now.day, start: nil, duration: 0)
             case .addTask, .addReminder:
                 let read = SpokenTime(title, today: snapshot.now.day)
-                if !read.times.isEmpty, !read.rest.isEmpty { title = read.rest }
+                if !read.times.isEmpty || read.deadline != nil || read.isAfterPayday, !read.rest.isEmpty { title = read.rest }
                 title = title.prefix(1).uppercased() + title.dropFirst()
                 for day in several.isEmpty ? [nil] : several.map(Optional.some) {
                     addNew(request, title: title, index: index, isOnly: adds == 1, on: day, spoken: spoken, defaultDuration: defaultDuration)
@@ -148,7 +167,7 @@ public struct ProposalMaker {
         defaultDuration: Int
     ) {
         let hasMoment = !spoken.days.isEmpty || !spoken.times.isEmpty || spoken.repeats != nil || wanted != nil
-            || spoken.isBeforeBed
+            || spoken.isBeforeBed || spoken.deadline != nil || spoken.isAfterPayday || spoken.latest != nil
         // "Remind me to call mom at 5" is a task, because it has a time.
         if request.kind == .addReminder, !hasMoment {
             guard !snapshot.reminders.contains(where: { Self.isSame($0.title, title) }) else {
@@ -156,6 +175,17 @@ public struct ProposalMaker {
             }
             return propose(.add(steps: Self.clean(request.steps), repeats: nil), title: title, emoji: request.emoji,
                            day: nil, start: nil, duration: defaultDuration)
+        }
+
+        if wanted == nil, spoken.days.isEmpty, spoken.times.isEmpty, spoken.repeats == nil, spoken.deadline != nil || spoken.isAfterPayday {
+            let reminder = snapshot.reminders.first { Self.isSame($0.title, title) }
+            let duration = spoken.duration ?? reminder?.duration ?? defaultDuration
+            guard let moment = inTime(title, spoken: spoken, deadline: spoken.deadline, duration: duration) else { return }
+            return propose(
+                reminder?.taskID.map { .schedule($0) } ?? .add(steps: Self.clean(request.steps), repeats: nil),
+                title: reminder?.title ?? title, emoji: reminder?.emoji ?? request.emoji, day: moment.day, start: moment.start,
+                duration: duration, deadline: spoken.deadline, payday: moment.payday
+            )
         }
 
         var time = Self.minute(request.time)
@@ -207,6 +237,12 @@ public struct ProposalMaker {
             }
             duration = fitting
         }
+        if let latest = spoken.latest, !isFixed {
+            guard let start = freeStart(on: target, from: min(9 * 60, latest - duration), duration: duration, until: latest) else {
+                return problems.append(.noRoom(title))
+            }
+            time = start
+        }
         let late = spoken.isBeforeBed && !isFixed ? lastStart(on: target, duration: duration) : nil
         let start = late ?? place(on: target, wanted: time, duration: duration, isFixed: isFixed, notBefore: notBefore)
         if let reminder, let id = reminder.taskID, spoken.repeats == nil {
@@ -236,16 +272,30 @@ public struct ProposalMaker {
         if let earlier = pending.last(where: { Self.isSame($0.title, title) }) {
             // "Make it 45 minutes" keeps the time.
             let duration = spoken.duration ?? earlier.duration
+            let deadline = spoken.deadline ?? earlier.deadline
+            if spoken.days.isEmpty, spoken.times.isEmpty, spoken.deadline != nil || spoken.isAfterPayday || spoken.wantsOther {
+                let without = spoken.wantsOther ? earlier.day : nil
+                guard let moment = inTime(title, spoken: spoken, deadline: deadline, duration: duration, earlier: earlier.payday, without: without, ignoring: earlier.taskID)
+                else { return }
+                return propose(earlier.change, title: earlier.title, emoji: earlier.emoji, day: moment.day, start: moment.start,
+                               duration: duration, deadline: deadline, payday: moment.payday)
+            }
             let goal = goal(from: earlier.day, start: earlier.start, duration: duration, id: earlier.taskID, spoken: spoken)
             guard goal != nil || spoken.duration != nil else { return problems.append(.needsTime(title)) }
             return propose(earlier.change, title: earlier.title, emoji: earlier.emoji, day: goal?.day ?? earlier.day,
-                           start: goal.map(\.start) ?? earlier.start, duration: duration)
+                           start: goal.map(\.start) ?? earlier.start, duration: duration, deadline: deadline)
         }
         // With two days, the first one says which task is meant.
         guard let entry = find(title, near: spoken.days, skipsDone: true), let id = entry.taskID else {
             return problems.append(whyNotFound(title))
         }
         guard !proposals.contains(where: { $0.taskID == id }) else { return }
+        if spoken.days.isEmpty, spoken.times.isEmpty, spoken.deadline != nil || spoken.isAfterPayday || spoken.wantsOther {
+            guard let moment = inTime(entry.title, spoken: spoken, deadline: spoken.deadline, duration: entry.duration, without: entry.day, ignoring: id)
+            else { return }
+            return propose(entry.day.map { .move(id, from: $0) } ?? .schedule(id), title: entry.title, emoji: entry.emoji,
+                           day: moment.day, start: moment.start, duration: entry.duration, deadline: spoken.deadline, payday: moment.payday)
+        }
         guard let goal = goal(from: entry.day, start: entry.start, duration: entry.duration, id: id, spoken: spoken),
               goal.day != entry.day || goal.start != entry.start
         else { return problems.append(.needsTime(entry.title)) }
@@ -279,6 +329,55 @@ public struct ProposalMaker {
         return (target, place(on: target, wanted: nil, duration: duration, isFixed: false, ignoring: id))
     }
 
+    // MARK: In time
+
+    /// The day with the most room that is still in time, and after the next payday when that matters.
+    private mutating func inTime(
+        _ title: String, spoken: SpokenTime, deadline: DayKey?, duration: Int, earlier: DayKey? = nil, without: DayKey? = nil,
+        ignoring id: UUID? = nil
+    ) -> (day: DayKey, start: Int, payday: DayKey?)? {
+        let today = snapshot.now.day
+        var payday = earlier
+        if spoken.isAfterPayday {
+            payday = snapshot.payday
+            guard payday != nil else {
+                problems.append(.needsPayday)
+                return nil
+            }
+        }
+        var first = max(payday ?? today, today)
+        let limit = deadline ?? first.adding(days: 6)
+        if first > limit {
+            problems.append(.paydayTooLate(first))
+            (first, payday) = (today, nil)
+        }
+        var last = limit
+        if deadline != nil {
+            // Something for next month needs no day this week, and a few days to spare are useful.
+            if payday == nil { first = max(first, limit.adding(days: -14)) }
+            if limit.ordinal - first.ordinal >= 5 { last = limit.adding(days: -2) }
+        }
+        func moment(from first: DayKey, to last: DayKey) -> (day: DayKey, start: Int)? {
+            let days = (0...max(last.ordinal - first.ordinal, 0)).map { first.adding(days: $0) }.filter { $0 != without }
+            let planned = days.map { day in
+                (day: day, minutes: minutes(on: day))
+            }
+            for day in planned.sorted(by: { ($0.minutes, $0.day.ordinal) < ($1.minutes, $1.day.ordinal) }).map(\.day) {
+                let from = spoken.part?.start ?? 10 * 60
+                if let start = freeStart(on: day, from: from, duration: duration, ignoring: id) ?? freeStart(on: day, from: 0, duration: duration, ignoring: id) {
+                    return (day, start)
+                }
+            }
+            return nil
+        }
+        // The days to spare don't matter when nothing else has room.
+        guard let found = moment(from: first, to: last) ?? moment(from: max(payday ?? today, today), to: limit) else {
+            problems.append(.noRoom(title))
+            return nil
+        }
+        return (found.day, found.start, payday)
+    }
+
     // MARK: Without a model
 
     /// Puts existing reminders or missed tasks into a day's free time. Leaves out what doesn't fit.
@@ -305,16 +404,32 @@ public struct ProposalMaker {
         return day.adding(days: 1)
     }
 
-    /// Moves what can wait to the first day after this one that has room. What is important, repeats or comes from a
-    /// calendar stays.
+    /// Moves what can wait to the quietest day soon after this one. What overlaps goes first, then what takes longest.
+    /// What repeats or comes from a calendar stays, and something important only moves when there is nothing else.
     public mutating func makeRoom(on day: DayKey, limit: Int = 3) {
-        let canWait = load(day).entries.filter { entry in
-            entry.taskID != nil && !entry.isDone && !entry.isImportant && !entry.repeats
+        let entries = load(day).entries
+        let movable = entries.filter { entry in
+            entry.taskID != nil && !entry.isDone && !entry.repeats
                 && (day > snapshot.now.day || entry.start.map { $0 > snapshot.now.minute } ?? true)
         }
-        for entry in canWait.prefix(limit) {
+        func overlaps(_ entry: PlannerSnapshot.Entry) -> Bool {
+            guard let span = entry.span else { return false }
+            return entries.contains { other in
+                other != entry && !other.isDone && other.span.map { $0.start < span.end && span.start < $0.end } ?? false
+            }
+        }
+        let ordered = movable.enumerated().sorted { first, second in
+            let (one, two) = (overlaps(first.element), overlaps(second.element))
+            if one != two { return one }
+            let (length, other) = (first.element.start == nil ? 0 : first.element.duration, second.element.start == nil ? 0 : second.element.duration)
+            return length == other ? first.offset < second.offset : length > other
+        }.map(\.element)
+        let canWait = ordered.filter { !$0.isImportant }
+        for entry in canWait.isEmpty ? Array(ordered.prefix(1)) : Array(canWait.prefix(limit)) {
             guard let id = entry.taskID else { continue }
-            for target in (1...6).map({ day.adding(days: $0) }) {
+            let soon = (1...3).map { day.adding(days: $0) }.map { (day: $0, minutes: minutes(on: $0)) }
+                .sorted { ($0.minutes, $0.day.ordinal) < ($1.minutes, $1.day.ordinal) }.map(\.day)
+            for target in soon + (4...6).map({ day.adding(days: $0) }) {
                 let start = entry.start.flatMap { start in
                     freeStart(on: target, from: start, duration: entry.duration) ?? freeStart(on: target, from: 0, duration: entry.duration)
                 }
@@ -328,9 +443,15 @@ public struct ProposalMaker {
     /// Reads one task from a line such as "Dentist tomorrow 14:00".
     public mutating func addTyped(_ text: String, defaultDuration: Int) {
         let spoken = SpokenTime(text, today: snapshot.now.day)
-        let title = spoken.rest.isEmpty ? text.trimmingCharacters(in: .whitespacesAndNewlines) : spoken.rest
+        var title = spoken.rest.isEmpty ? text.trimmingCharacters(in: .whitespacesAndNewlines) : spoken.rest
         guard !title.isEmpty else { return }
         let duration = spoken.duration ?? defaultDuration
+        if spoken.days.isEmpty, spoken.times.isEmpty, spoken.repeats == nil, spoken.deadline != nil || spoken.isAfterPayday {
+            title = typedTitle(text)
+            guard let moment = inTime(title, spoken: spoken, deadline: spoken.deadline, duration: duration) else { return }
+            return propose(.add(steps: [], repeats: nil), title: title, emoji: "📝", day: moment.day, start: moment.start,
+                           duration: duration, deadline: spoken.deadline, payday: moment.payday)
+        }
         let time = spoken.times.first
         var day = spoken.days.first.map { max($0, snapshot.now.day) }
         if day == nil, let time {
@@ -339,6 +460,15 @@ public struct ProposalMaker {
         if day == nil, spoken.repeats != nil { day = snapshot.now.day }
         let start = day.flatMap { place(on: $0, wanted: time, duration: duration, isFixed: time != nil) }
         propose(.add(steps: [], repeats: spoken.repeats), title: title, emoji: "📝", day: day, start: start, duration: duration)
+    }
+
+    /// "Buy a present" from "I need to buy a present before 4 February".
+    public func typedTitle(_ text: String) -> String {
+        let opening = #"^(?:(?:please\s+)?(?:plan|add|remind me|a reminder)\s+(?:a reminder\s+)?(?:to\s+)?|i\s+(?:need|have|want)\s+to\s+|i\s+must\s+|ik\s+(?:moet|wil)\s+(?:nog\s+)?|herinner me(?: eraan)?\s+(?:om\s+)?)"#
+        let rest = SpokenTime(text, today: snapshot.now.day).rest
+        let short = rest.replacingOccurrences(of: opening, with: "", options: [.regularExpression, .caseInsensitive])
+        let title = short.isEmpty ? text : short
+        return title.prefix(1).uppercased() + title.dropFirst()
     }
 
     // MARK: Placing
@@ -357,7 +487,7 @@ public struct ProposalMaker {
         load(day).freeTime(now: snapshot.now, adding: proposed(on: day).map(\.span), minimum: duration).last.map { $0.end - duration }
     }
 
-    private func freeStart(on day: DayKey, from: Int, duration: Int, ignoring id: UUID? = nil) -> Int? {
+    private func freeStart(on day: DayKey, from: Int, duration: Int, ignoring id: UUID? = nil, until: Int = .max) -> Int? {
         let loaded = load(day)
         let others = PlannerSnapshot.Day(
             day: day, wake: loaded.wake, bedtime: loaded.bedtime,
@@ -365,9 +495,14 @@ public struct ProposalMaker {
         )
         for free in others.freeTime(now: snapshot.now, adding: proposed(on: day).map(\.span), minimum: 5) {
             let start = max(free.start, from)
-            if start + duration <= free.end { return start }
+            if start + duration <= min(free.end, until) { return start }
         }
         return nil
+    }
+
+    /// How much is on a day, with what was just proposed.
+    private func minutes(on day: DayKey) -> Int {
+        load(day).plannedMinutes + proposed(on: day).reduce(0) { $0 + $1.span.end - $1.span.start }
     }
 
     private func proposed(on day: DayKey) -> [(title: String, span: TimeSpan)] {
@@ -381,7 +516,8 @@ public struct ProposalMaker {
     }
 
     private mutating func propose(
-        _ change: AssistantProposal.Change, title: String, emoji: String, day: DayKey?, start: Int?, duration: Int
+        _ change: AssistantProposal.Change, title: String, emoji: String, day: DayKey?, start: Int?, duration: Int,
+        deadline: DayKey? = nil, payday: DayKey? = nil
     ) {
         var overlaps: String?
         let proposal = AssistantProposal(change: change, title: title, emoji: emoji, day: day, start: start, duration: duration)
@@ -397,7 +533,8 @@ public struct ProposalMaker {
         }
         proposals.append(AssistantProposal(
             change: change, title: title, emoji: Self.emoji(emoji), day: day, start: start,
-            duration: duration, overlaps: overlaps
+            duration: duration, overlaps: overlaps, deadline: deadline,
+            payday: payday
         ))
     }
 

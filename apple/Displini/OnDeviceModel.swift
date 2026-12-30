@@ -23,7 +23,7 @@ final class OnDeviceModel {
         /// The app does these itself, because they need counting.
         case planDay, review, agenda, freeTime, tracker, priorities
         /// The answer to "When is…?", for a title from the planner.
-        case time
+        case time(String)
         case left, next, missed, wasDone, quietestDay, busiestDay, makeRoom, help
         /// The person answered the suggestions with "yes" or "no".
         case accept, dismiss
@@ -54,23 +54,28 @@ final class OnDeviceModel {
     }
 
     /// What clear words are enough for, also on a device without the model. Nil when it needs to think.
-    static func clearReply(to question: String, about snapshot: PlannerSnapshot, pending: [AssistantProposal]) -> Reply? {
+    static func clearReply(
+        to question: String, about snapshot: PlannerSnapshot, pending: [AssistantProposal], memory: AssistantMemory = AssistantMemory(),
+        isAnswering: Bool = true
+    ) -> Reply? {
         func change(_ kind: AssistantRequest.Kind) -> Reply? {
             let titles = ProposalMaker.candidates(in: snapshot, for: question, pending: pending)
             if ProposalMaker.names(titles, in: question) {
                 return titles.count == 1 ? .changes([AssistantRequest(kind: kind, title: titles[0])]) : nil
             }
-            // "Make it an hour later" is about what was proposed just now.
-            guard kind == .moveTask, let last = pending.last else { return nil }
-            return .changes([AssistantRequest(kind: kind, title: last.title)])
+            return nil
         }
-        if let last = pending.last {
-            switch SpokenGoal.response(question) {
-            case .yes: return .accept
-            case .no: return .dismiss
-            case .change: return .changes([AssistantRequest(kind: .moveTask, title: last.title)])
-            case nil: break
-            }
+        // "Make it an hour later" and "and tomorrow?" are about what was said before.
+        switch memory.followUp(question, pending: pending, isAnswering: isAnswering) {
+        case .accept: return .accept
+        case .dismiss: return .dismiss
+        case .change(let kind, let titles): return .changes(titles.map { AssistantRequest(kind: kind, title: $0) })
+        case .time(let title): return .time(title)
+        case .again(.agenda): return .agenda
+        case .again(.freeTime): return .freeTime
+        case .again(.makeRoom): return .makeRoom
+        case .again(.left): return .left
+        case .again, nil: break
         }
         if let answer = ReadyAnswers.smallTalk(question) { return .text(answer) }
         return switch SpokenGoal(question) {
@@ -79,7 +84,7 @@ final class OnDeviceModel {
         case .freeTime: .freeTime
         case .tracker: .tracker
         case .priorities: .priorities
-        case .time: ReadyAnswers(now: snapshot.now, isDutch: false) { _ in "" }.times(of: question, in: snapshot) == nil ? nil : .time
+        case .time: ReadyAnswers(now: snapshot.now, isDutch: false) { _ in "" }.times(of: question, in: snapshot) == nil ? nil : .time(question)
         case .planDay: .planDay
         case .left: .left
         case .next: .next
@@ -101,9 +106,11 @@ final class OnDeviceModel {
     /// `onText` gets the answer so far, each time it grows. `pending` are proposals that were not accepted yet.
     func answer(
         _ question: String, about snapshot: PlannerSnapshot, history: [String], pending: [AssistantProposal] = [],
-        onText: (String) -> Void = { _ in }
+        memory: AssistantMemory = AssistantMemory(), isAnswering: Bool = true, onText: (String) -> Void = { _ in }
     ) async throws -> Reply {
-        if let reply = Self.clearReply(to: question, about: snapshot, pending: pending) { return reply }
+        if let reply = Self.clearReply(
+            to: question, about: snapshot, pending: pending, memory: memory, isAnswering: isAnswering
+        ) { return reply }
         guard #available(iOS 26, macOS 26, *) else { throw Failure.other }
         do {
             switch try await goal(of: question, about: snapshot, history: history) {
@@ -188,7 +195,7 @@ final class OnDeviceModel {
             "Verwijder de vergadering" deleteTask
             "I just drank a bottle of water" logWater
             """)
-        let earlier = history.suffix(2).joined(separator: "\n")
+        let earlier = history.suffix(4).joined(separator: "\n")
         let prompt = (earlier.isEmpty ? "" : "Earlier:\n\(earlier)\n\n") + "Message: \"\(question)\""
         return try await session.respond(
             to: prompt, generating: GeneratedGoal.self, options: GenerationOptions(temperature: 0)
@@ -316,7 +323,7 @@ final class OnDeviceModel {
     ) async throws -> [AssistantRequest] {
         let session = LanguageModelSession(instructions: """
             Read which tasks someone wants in their planner. Only tasks they name, usually one. Never add your own ideas.
-            A title is short, in \(Self.language(of: question)), and has no day, time or length in it.
+            A title is short, in \(Self.language(of: question)), and has no day, time, length or deadline in it.
             Example: "Lunch with Sam on Tuesday at 12:30" is one task with the title "Lunch with Sam".
             Example: "Plan hardlopen en strijken voor zaterdag" is two tasks: "Hardlopen" and "Strijken".
             Example: "Don't let me forget to buy milk" is one task with the title "Buy milk".

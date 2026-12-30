@@ -9,6 +9,9 @@ struct ChatMessage: Identifiable {
     var proposals: [AssistantProposal] = []
     /// Proposals the person accepted.
     var accepted: Set<UUID> = []
+
+    var openProposals: [AssistantProposal] { proposals.filter { !accepted.contains($0.id) } }
+    var hasOpenProposals: Bool { !openProposals.isEmpty }
 }
 
 /// Answers questions and proposes changes to the planner. Nothing changes until the person accepts it.
@@ -23,6 +26,10 @@ final class Assistant {
     @ObservationIgnored private let model = OnDeviceModel()
     /// Goes up when the conversation is cleared, so an answer that arrives later is dropped.
     @ObservationIgnored private var conversation = 0
+    /// What "it" and "and tomorrow?" are about.
+    @ObservationIgnored private var memory = AssistantMemory()
+    /// Named in this conversation. The Work tracker can keep it for good.
+    @ObservationIgnored private var payday: DayKey?
 
     var availability: OnDeviceModel.Availability { model.availability }
 
@@ -30,18 +37,24 @@ final class Assistant {
     func clear() {
         conversation += 1
         messages = []
+        memory = AssistantMemory()
+        payday = nil
     }
 
     // MARK: Free questions
 
     func ask(_ question: String, on day: DayKey, calendar: CalendarStore, context: ModelContext) async {
         guard !isThinking else { return }
-        let history = messages.suffix(6).map(Self.remember)
+        let history = Self.history(messages)
         let planner = AssistantSnapshot(calendar: calendar, context: context)
-        let snapshot = planner.read(question: question, selected: day)
-        let pending = messages.last.map { message in message.proposals.filter { !message.accepted.contains($0.id) } } ?? []
+        var snapshot = planner.read(question: question, about: memory.things, selected: day)
+        if let payday, snapshot.payday == nil, payday >= snapshot.now.day { snapshot.payday = payday }
+        // A question in between doesn't make a suggestion go away, but "yes" is only about the last thing said.
+        let isAnswering = messages.last?.hasOpenProposals ?? false
+        let pending = messages.suffix(8).last(where: \.hasOpenProposals)?.openProposals ?? []
         messages.append(ChatMessage(isFromPerson: true, text: question))
-        let clear = OnDeviceModel.clearReply(to: question, about: snapshot, pending: pending)
+        if hearPayday(question, snapshot: snapshot, planner: planner) { return }
+        let clear = OnDeviceModel.clearReply(to: question, about: snapshot, pending: pending, memory: memory, isAnswering: isAnswering)
         guard availability == .ready || clear != nil else { return addTyped(question, snapshot: snapshot, planner: planner) }
 
         isThinking = true
@@ -62,24 +75,34 @@ final class Assistant {
         }
 
         do {
-            let reply = try await model.answer(question, about: snapshot, history: history, pending: pending) { show($0) }
+            let reply = try await model.answer(question, about: snapshot, history: history, pending: pending, memory: memory, isAnswering: isAnswering) {
+                show($0)
+            }
+            guard asked == conversation else { return }
             var maker = ProposalMaker(snapshot: snapshot) { planner.day($0) }
             let isDutch = OnDeviceModel.isDutch(question)
             let spokenDays = SpokenTime(question, today: snapshot.now.day).days
             let ready = ReadyAnswers(now: snapshot.now, isDutch: isDutch, clock: TimeText.clock)
             switch reply {
             case .text(let text): show(text)
-            case .left: show((spokenDays.isEmpty ? [day] : spokenDays).map { ready.left(on: planner.day($0)) }.joined(separator: "\n\n"))
+            case .left:
+                let days = (spokenDays.isEmpty ? [day] : spokenDays).map(planner.day)
+                show(days.map { ready.left(on: $0) }.joined(separator: "\n\n"))
+                memory.showed(.left, titles: days.flatMap(\.entries).filter { $0.taskID != nil && !$0.isDone }.map(\.title))
             case .next: show(ready.next(in: snapshot))
             case .missed: show(ready.missed(in: snapshot))
-            case .wasDone: show(ready.wasDone(question, in: snapshot) ?? AssistantWords.explain(.nothing, isDutch))
+            case .wasDone:
+                memory.talkedAbout(Self.titles(in: question, snapshot))
+                show(ready.wasDone(question, in: snapshot) ?? AssistantWords.explain(.nothing, isDutch))
             case .quietestDay, .busiestDay:
                 var isQuietest = false
                 if case .quietestDay = reply { isQuietest = true }
                 show(ready.compare((0..<7).map { planner.day(snapshot.now.day.adding(days: $0)) }, quietest: isQuietest))
             case .makeRoom:
-                maker.makeRoom(on: max(spokenDays.first ?? day, snapshot.now.day))
-                show(AssistantWords.makeRoom(isEmpty: maker.proposals.isEmpty, isDutch), maker.proposals)
+                let full = planner.day(max(spokenDays.first ?? Self.busiestDay(question, planner) ?? day, snapshot.now.day))
+                maker.makeRoom(on: full.day)
+                show(ready.makeRoom(on: full, proposals: maker.proposals), maker.proposals)
+                memory.showed(.makeRoom, titles: maker.proposals.map(\.title))
             case .help: show(ready.abilities)
             case .accept:
                 for proposal in pending { accept(proposal, context: context) }
@@ -95,25 +118,81 @@ final class Assistant {
             case .review: show(Self.review(planner, isDutch: isDutch))
             case .tracker: show(ready.tracker(question, planner.week, amount: Self.water))
             case .priorities: show(ready.priorities(in: snapshot))
-            case .time: show(ready.times(of: question, in: snapshot) ?? AssistantWords.explain(.nothing, isDutch))
+            case .time(let text):
+                memory.talkedAbout(Self.titles(in: text, snapshot))
+                show(ready.times(of: text, in: snapshot) ?? AssistantWords.explain(.nothing, isDutch))
             case .agenda, .freeTime:
                 let spoken = SpokenTime(question, today: snapshot.now.day)
                 var isFreeTime = false
                 if case .freeTime = reply { isFreeTime = true }
-                show(ready.overview(
-                    (spoken.days.isEmpty ? [day] : spoken.days).map(planner.day),
-                    showsFreeTime: isFreeTime, length: spoken.duration, part: spoken.part
-                ))
+                // "This week" is every day until its end.
+                let until = spoken.deadline.map { last in (0...min(max(last.ordinal - snapshot.now.day.ordinal, 0), 6)).map { snapshot.now.day.adding(days: $0) } }
+                let days = (spoken.days.isEmpty ? until ?? [day] : spoken.days).map(planner.day)
+                show(ready.overview(days, showsFreeTime: isFreeTime, length: spoken.duration, part: spoken.part))
+                memory.showed(isFreeTime ? .freeTime : .agenda, titles: days.flatMap(\.entries).map(\.title))
             case .changes(let requests):
                 maker.add(requests, question: question, defaultDuration: Setting.newTaskDuration, pending: pending)
-                if asked == conversation { withdraw(pending, replacedBy: maker.proposals) }
-                let problems = maker.problems.map { AssistantWords.explain($0, isDutch) }
-                let intro = AssistantWords.intro(maker.proposals, isDutch)
-                show(([intro].compactMap { $0 } + problems).joined(separator: "\n\n"), maker.proposals)
+                withdraw(pending, replacedBy: maker.proposals)
+                if maker.problems.contains(.needsPayday) {
+                    memory.waiting = AssistantMemory.Waiting(
+                        question: question, requests: requests, pending: pending, defaultDuration: Setting.newTaskDuration
+                    )
+                }
+                memory.talkedAbout(maker.proposals.isEmpty ? maker.problems.compactMap(\.title) : maker.proposals.map(\.title))
+                show(Self.describe(maker, ready: ready, isDutch: isDutch), maker.proposals)
             }
         } catch {
             show(Self.explain(error))
         }
+    }
+
+    /// Goes on with what waited for a payday, when this is the answer to "Which day do you get paid?".
+    private func hearPayday(_ text: String, snapshot: PlannerSnapshot, planner: AssistantSnapshot) -> Bool {
+        guard let waiting = memory.waiting else { return false }
+        memory.waiting = nil
+        guard let day = AssistantMemory.payday(in: text, today: snapshot.now.day) else { return false }
+        payday = day
+        var known = snapshot
+        known.payday = day
+        var maker = ProposalMaker(snapshot: known) { planner.day($0) }
+        maker.add(waiting.requests, question: waiting.question, defaultDuration: waiting.defaultDuration, pending: waiting.pending)
+        withdraw(waiting.pending, replacedBy: maker.proposals)
+        memory.talkedAbout(maker.proposals.map(\.title))
+        let isDutch = OnDeviceModel.isDutch(waiting.question)
+        let ready = ReadyAnswers(now: snapshot.now, isDutch: isDutch, clock: TimeText.clock)
+        answer(Self.describe(maker, ready: ready, isDutch: isDutch), maker.proposals)
+        return true
+    }
+
+    private static func describe(_ maker: ProposalMaker, ready: ReadyAnswers, isDutch: Bool) -> String {
+        let reason = maker.proposals.count == 1 ? ready.reason(for: maker.proposals[0]) : nil
+        let intro = AssistantWords.intro(maker.proposals, isDutch)
+        let first = [reason, intro].compactMap { $0 }.joined(separator: " ")
+        return ([first].filter { !$0.isEmpty } + maker.problems.map { AssistantWords.explain($0, isDutch) }).joined(separator: "\n\n")
+    }
+
+    /// The titles from the planner that a text names.
+    private static func titles(in text: String, _ snapshot: PlannerSnapshot) -> [String] {
+        ProposalMaker.names(ProposalMaker.candidates(in: snapshot, for: text), in: text) ? ProposalMaker.candidates(in: snapshot, for: text) : []
+    }
+
+    /// For "my week is packed", which names no day.
+    private static func busiestDay(_ question: String, _ planner: AssistantSnapshot) -> DayKey? {
+        guard question.lowercased().contains("week") else { return nil }
+        let days = (0..<7).map { planner.day(planner.now.day.adding(days: $0)) }
+        return days.max { $0.plannedMinutes < $1.plannedMinutes }?.day
+    }
+
+    /// The earlier messages, the newest last, within what the model can hold.
+    private static func history(_ messages: [ChatMessage]) -> [String] {
+        var lines: [String] = []
+        var room = 1500
+        for line in messages.suffix(12).reversed().map(remember) {
+            room -= line.count
+            guard room >= 0 else { break }
+            lines.insert(line, at: 0)
+        }
+        return lines
     }
 
     /// Takes an earlier proposal away when a changed one comes in its place, so it can't be accepted twice.
@@ -130,6 +209,18 @@ final class Assistant {
         }
         var maker = ProposalMaker(snapshot: snapshot) { planner.day($0) }
         maker.addTyped(text, defaultDuration: Setting.newTaskDuration)
+        memory.talkedAbout(maker.proposals.map(\.title))
+        if maker.problems.contains(.needsPayday) {
+            let title = maker.typedTitle(text)
+            memory.waiting = AssistantMemory.Waiting(
+                question: text, requests: [AssistantRequest(kind: .addTask, title: title)], pending: [], defaultDuration: Setting.newTaskDuration
+            )
+        }
+        if !maker.problems.isEmpty || maker.proposals.first?.deadline != nil {
+            let isDutch = OnDeviceModel.isDutch(text)
+            let ready = ReadyAnswers(now: snapshot.now, isDutch: isDutch, clock: TimeText.clock)
+            return answer(Self.describe(maker, ready: ready, isDutch: isDutch), maker.proposals)
+        }
         answer(maker.proposals.first?.day == nil
                ? String(localized: "Shall I add this to your reminders?")
                : String(localized: "Shall I plan this?"), maker.proposals)

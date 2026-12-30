@@ -105,6 +105,37 @@ struct SpokenTimeTests {
         #expect(!read("Elke werkdag om 7 uur opstaan").isVague)
     }
 
+    @Test(arguments: [
+        ("Buy a present before 4 feb", "2027-02-03"), ("Buy a present by 4 February", "2027-02-04"), ("Cadeau kopen voor 4 februari", "2027-02-03"),
+        ("Uiterlijk vrijdag de huur betalen", "2027-01-01"), ("Ik moet voor zaterdag de auto wassen", "2027-01-01"),
+        ("Return the parcel within 2 weeks", "2027-01-10"), ("Taxes before the end of the month", "2026-12-31"), ("Send it before Friday", "2026-12-31"),
+        ("Clean the car this week", "2026-12-27"), ("Buy gifts before the weekend", "2026-12-27"),
+    ])
+    func readsADeadline(text: String, day: String) {
+        #expect(read(text).deadline?.string == day)
+        #expect(read(text).days.isEmpty)
+    }
+
+    @Test(arguments: ["Plan hardlopen en strijken voor zaterdag", "Tafel reserveren voor 4 februari om 19:00", "Call mom before dinner", "Remind me by email"])
+    func findsNoDeadline(text: String) {
+        #expect(read(text).deadline == nil)
+    }
+
+    @Test(arguments: [
+        "Buy a present when I get paid", "I need to buy a present before 4 feb when I get loan", "Schoenen kopen als ik mijn salaris krijg",
+        "Cadeau kopen na mijn loon", "Pay it as soon as my salary comes in", "Nieuwe jas zodra mijn loon binnen is", "New shoes after payday",
+    ])
+    func hearsPayday(text: String) {
+        #expect(read(text).isAfterPayday)
+    }
+
+    @Test func readsALatestTime() {
+        #expect(read("Call the bank before 5pm").latest == 1020)
+        #expect(read("Call the bank before 5pm").times.isEmpty)
+        #expect(read("Ik moet voor 12:00 bellen").latest == 720)
+        #expect(read("When do I get paid?").isAfterPayday == false)
+    }
+
     @Test func readsMomentsOfTheDay() {
         #expect(read("Read before bed").isBeforeBed)
         #expect(read("Plan een half uur lezen voor het slapengaan").duration == 30)
@@ -200,6 +231,19 @@ struct SpokenGoalTests {
         #expect(SpokenGoal.response(text) == nil)
     }
 
+    @Test(arguments: [
+        "What should I reschedule?", "My day is quite packed", "Wat zou ik kunnen verzetten?", "Mijn dag zit behoorlijk vol", "Today is really busy",
+        "Welke taken kan ik beter verplaatsen?", "What can I move to another day?", "My week is packed",
+    ])
+    func hearsThatADayIsFull(text: String) {
+        #expect(SpokenGoal(text) == .makeRoom)
+    }
+
+    @Test(arguments: ["Is Thursday busy?", "My day is not that full", "What time should I move the gym?", "Fill the car today", "Buy a full pack of paper tomorrow"])
+    func hearsNoFullDay(text: String) {
+        #expect(SpokenGoal(text) != .makeRoom)
+    }
+
     @Test func hearsWhenSomethingIsDone() {
         #expect(SpokenGoal.soundsDone("I bought the birthday card"))
         #expect(SpokenGoal.soundsDone("I just called the bank"))
@@ -255,6 +299,22 @@ struct ReadyAnswersTests {
         #expect(answers(isDutch: false).wasDone("Did I call mom?", in: state) == nil)
     }
 
+    @Test func explainsAFullDayAndADeadline() {
+        let groceries = UUID()
+        let full = PlannerSnapshot.Day(day: tomorrow, wake: 420, bedtime: 1380, entries: [
+            PlannerSnapshot.Entry(source: .task(UUID()), title: "Proposal", day: tomorrow, start: 600, duration: 90, isImportant: true),
+            PlannerSnapshot.Entry(source: .task(groceries), title: "Groceries", day: tomorrow, start: 1000, duration: 45),
+        ])
+        let move = AssistantProposal(change: .move(groceries, from: tomorrow), title: "Groceries", emoji: "🛒", day: today.adding(days: 3), start: 1000, duration: 45)
+        #expect(answers(isDutch: false).makeRoom(on: full, proposals: [move])
+            == "You have 2 things left tomorrow, 2 hours 15 min in total.\nI would keep \u{201C}Proposal\u{201D}, because that is important.\nThis can best wait. Shall I move it?")
+        #expect(answers(isDutch: true).makeRoom(on: empty, proposals: []).hasPrefix("Er staat woensdag 30 december niets meer"))
+        let gift = AssistantProposal(change: .add(steps: [], repeats: nil), title: "Gift", emoji: "🎁", day: today.adding(days: 3), start: 600, duration: 30, deadline: today.adding(days: 5), payday: tomorrow)
+        #expect(answers(isDutch: false).reason(for: gift)
+            == "Wednesday 30 December you have time for it, after you get paid tomorrow. That leaves 2 days to spare.")
+        #expect(answers(isDutch: false).reason(for: move) == nil)
+    }
+
     @Test func answersGreetings() {
         #expect(ReadyAnswers.smallTalk("Welterusten!") == "Welterusten, slaap lekker!")
         #expect(ReadyAnswers.smallTalk("Oké") == "Oké!")
@@ -305,6 +365,61 @@ struct ReadyAnswersTests {
         #expect(SpokenGoal.isAboutPlanner("How do I learn faster?", titles: ["Gym"]) == false)
         #expect(SpokenGoal.isAboutPlanner("What should I wear to a job interview?", titles: ["Gym"]) == false)
         #expect(SpokenGoal.isAboutPlanner("Did I forget anything?", titles: ["Gym"]) == nil)
+    }
+}
+
+struct AssistantMemoryTests {
+    private let haircut = AssistantProposal(change: .add(steps: [], repeats: nil), title: "Haircut", emoji: "💇", day: tomorrow, start: 840, duration: 45)
+
+    @Test func knowsWhatItIs() {
+        var memory = AssistantMemory()
+        #expect(memory.followUp("Move it to Friday", pending: [], isAnswering: false) == nil)
+        memory.talkedAbout(["Haircut"])
+        #expect(memory.followUp("Move it to Friday", pending: [], isAnswering: false) == .change(.moveTask, ["Haircut"]))
+        #expect(memory.followUp("Toch liever vrijdag", pending: [], isAnswering: false) == .change(.moveTask, ["Haircut"]))
+        #expect(memory.followUp("Make it an hour later", pending: [], isAnswering: false) == .change(.moveTask, ["Haircut"]))
+        #expect(memory.followUp("Verwijder die maar", pending: [], isAnswering: false) == .change(.deleteTask, ["Haircut"]))
+        #expect(memory.followUp("Done!", pending: [], isAnswering: false) == .change(.finishTask, ["Haircut"]))
+        #expect(memory.followUp("When is it?", pending: [], isAnswering: false) == .time("Haircut"))
+        #expect(memory.followUp("Move the gym to Friday", pending: [], isAnswering: false) == nil)
+        #expect(memory.followUp("Thanks!", pending: [], isAnswering: false) == nil)
+        #expect(memory.followUp("Delete the piano lesson", pending: [], isAnswering: false) == nil)
+    }
+
+    @Test func answersSuggestions() {
+        var memory = AssistantMemory()
+        memory.talkedAbout(["Haircut"])
+        #expect(memory.followUp("yes", pending: [haircut], isAnswering: true) == .accept)
+        #expect(memory.followUp("yes", pending: [haircut], isAnswering: false) == nil)
+        #expect(memory.followUp("Delete it", pending: [haircut], isAnswering: false) == .dismiss)
+        #expect(memory.followUp("when I get paid", pending: [haircut], isAnswering: true) == .change(.moveTask, ["Haircut"]))
+        #expect(memory.followUp("before 4 feb", pending: [haircut], isAnswering: true) == .change(.moveTask, ["Haircut"]))
+        #expect(memory.followUp("Another day", pending: [haircut], isAnswering: true) == .change(.moveTask, ["Haircut"]))
+    }
+
+    @Test func picksFromAList() {
+        var memory = AssistantMemory()
+        memory.showed(.agenda, titles: ["Client call", "Gym"])
+        #expect(memory.followUp("And Friday?", pending: [], isAnswering: false) == .again(.agenda))
+        #expect(memory.followUp("En overmorgen?", pending: [], isAnswering: false) == .again(.agenda))
+        #expect(memory.followUp("Delete it", pending: [], isAnswering: false) == nil)
+        #expect(memory.followUp("Delete the second one", pending: [], isAnswering: false) == .change(.deleteTask, ["Gym"]))
+        #expect(memory.followUp("Verplaats de eerste naar vrijdag", pending: [], isAnswering: false) == .change(.moveTask, ["Client call"]))
+        memory.showed(.makeRoom, titles: ["Haircut"])
+        #expect(memory.followUp("Liever op vrijdag", pending: [haircut], isAnswering: true) == .change(.moveTask, ["Haircut"]))
+        #expect(memory.followUp("And Friday?", pending: [haircut], isAnswering: true) == .again(.makeRoom))
+        memory.talkedAbout(["Client call", "Gym"])
+        #expect(memory.followUp("Move them to Friday", pending: [], isAnswering: false) == .change(.moveTask, ["Client call", "Gym"]))
+    }
+
+    @Test(arguments: [("the 25th", "2027-01-25"), ("I get paid on the 25th", "2027-01-25"), ("25", "2027-01-25"), ("elke 25e", "2027-01-25"), ("Vrijdag", "2027-01-01"), ("28 januari", "2027-01-28")])
+    func hearsAPayday(text: String, day: String) {
+        #expect(AssistantMemory.payday(in: text, today: today)?.string == day)
+    }
+
+    @Test(arguments: ["Dentist on Friday", "I don't know", "What do I have on Friday?"])
+    func hearsNoPayday(text: String) {
+        #expect(AssistantMemory.payday(in: text, today: today) == nil)
     }
 }
 
@@ -462,6 +577,54 @@ struct ProposalTests {
         #expect(made.first?.day == today)
     }
 
+    @Test func plansBeforeADeadlineOnAQuietDay() {
+        func made(_ question: String, payday: DayKey? = nil, kind: AssistantRequest.Kind = .addReminder) -> ProposalMaker {
+            var state = snapshot()
+            state.payday = payday
+            var maker = ProposalMaker(snapshot: state) { key in
+                // Everything is full but 26 and 30 January.
+                if key.month == 1, ![26, 30].contains(key.day) {
+                    return PlannerSnapshot.Day(day: key, wake: 420, bedtime: 1380, entries: [Entry(source: .event, title: "Work", day: key, start: 540, duration: 480)])
+                }
+                return self.day(key)
+            }
+            maker.add([AssistantRequest(kind: kind, title: "Buy a present")], question: question, defaultDuration: 30)
+            return maker
+        }
+        let present = made("Remind me to buy a present before 4 feb").proposals
+        #expect(present.map { $0.day?.string } == ["2027-01-26"])
+        #expect(present.first?.start == 600)
+        #expect(present.first?.deadline?.string == "2027-02-03")
+        let paid = "I need to buy a present before 4 feb when I get loan"
+        #expect(made(paid).problems == [.needsPayday])
+        #expect(made(paid, payday: DayKey(year: 2027, month: 1, day: 28)).proposals.map { $0.day?.string } == ["2027-01-30"])
+        let late = made(paid, payday: DayKey(year: 2027, month: 2, day: 20))
+        #expect(late.problems == [.paydayTooLate(DayKey(year: 2027, month: 2, day: 20))])
+        #expect(late.proposals.count == 1)
+    }
+
+    @Test func findsAnotherDayForASuggestion() {
+        let deadline = today.adding(days: 3)
+        let earlier = AssistantProposal(change: .add(steps: [], repeats: nil), title: "Gift", emoji: "🎁", day: today, start: 900, duration: 30, deadline: deadline)
+        var maker = ProposalMaker(snapshot: snapshot(), load: day)
+        maker.add([AssistantRequest(kind: .moveTask, title: "Gift")], question: "Another day please", defaultDuration: 30, pending: [earlier])
+        #expect(maker.proposals.first.map { $0.day != today && ($0.day ?? today) <= deadline } == true)
+        #expect(maker.proposals.first?.deadline == deadline)
+    }
+
+    @Test func finishesBeforeANamedTime() {
+        let made = make(AssistantRequest(kind: .addTask, title: "Call the bank"), question: "Call the bank tomorrow before 11am").proposals
+        #expect(made.map(\.start) == [600])
+        #expect(made.map(\.day) == [tomorrow])
+    }
+
+    @Test func plansADeadlineWithoutAModel() {
+        var maker = ProposalMaker(snapshot: snapshot(), load: day)
+        maker.addTyped("I need to buy a present before 4 feb", defaultDuration: 30)
+        #expect(maker.proposals.first?.title == "Buy a present")
+        #expect(maker.proposals.first?.day.map { $0 < DayKey(year: 2027, month: 2, day: 3) } == true)
+    }
+
     @Test func movesOnlyWhatCanWait() {
         let chores = UUID()
         let busy = PlannerSnapshot.Day(day: today, wake: 420, bedtime: 1380, entries: [
@@ -473,7 +636,8 @@ struct ProposalTests {
         var maker = ProposalMaker(snapshot: snapshot()) { $0 == today ? busy : self.day($0) }
         maker.makeRoom(on: today)
         #expect(maker.proposals.map(\.change) == [.move(chores, from: today)])
-        #expect(maker.proposals.first?.day == tomorrow)
+        // Tomorrow already has two hours, and the day after nothing.
+        #expect(maker.proposals.first?.day == today.adding(days: 2))
         #expect(maker.proposals.first?.start == 720)
     }
 

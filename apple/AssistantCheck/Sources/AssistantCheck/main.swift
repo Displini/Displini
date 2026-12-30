@@ -63,6 +63,8 @@ struct Check {
     let question: String
     var history: [String] = []
     var pending: [AssistantProposal] = []
+    /// What was talked about before.
+    var memory = AssistantMemory()
     /// Words of which the answer needs at least one.
     var says: [String] = []
     /// What the proposals must look like, or nil when it doesn't matter.
@@ -191,7 +193,7 @@ let newChecks = [
 func isFinish(_ proposal: AssistantProposal) -> Bool { if case .finish = proposal.change { true } else { false } }
 func isDelete(_ proposal: AssistantProposal) -> Bool { if case .delete = proposal.change { true } else { false } }
 
-/// The second and third list of unseen questions. The assistant has been improved with it since.
+/// The later lists of unseen questions. The assistant has been improved with it since.
 let laterChecks = [
     Check(question: "Got any plans for me this Thursday?", says: ["piano"], proposes: none),
     Check(question: "Wat is mijn eerstvolgende afspraak?", says: ["standup"], proposes: none),
@@ -257,11 +259,6 @@ let laterChecks = [
     Check(question: "I can't sleep, any ideas?", proposes: none),
     Check(question: "Welterusten", proposes: none),
     Check(question: "How do you say thank you in Spanish?", says: ["gracias"], proposes: none),
-]
-
-/// Not used to improve the assistant yet, so this list says how it does with words it was not made for.
-/// Move it up after using it, and write a new one.
-let freshChecks = [
     Check(question: "Talk me through tomorrow", says: ["gym", "client"], proposes: none),
     Check(question: "Wat ga ik woensdag doen?", says: ["niets"], proposes: none),
     Check(question: "Is my evening clear tonight?", says: ["free", "yes", "18:00"], proposes: none),
@@ -294,6 +291,46 @@ let freshChecks = [
     Check(question: "Wat is een goede manier om nee te zeggen?", proposes: none),
 ]
 
+/// A conversation about these titles.
+func talk(_ titles: String...) -> AssistantMemory {
+    var memory = AssistantMemory()
+    memory.talkedAbout(titles)
+    return memory
+}
+func isBefore(_ days: Int, _ proposal: AssistantProposal) -> Bool { proposal.day.map { $0 >= today && $0 < today.adding(days: days) } ?? false }
+
+/// Not used to improve the assistant yet, so this list says how it does with words it was not made for.
+/// Move it up after using it, and write a new one.
+let freshChecks = [
+    Check(question: "What should I reschedule?", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
+    Check(question: "My day is quite packed", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
+    Check(question: "Pff, vandaag is echt propvol, help me", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
+    Check(question: "Is there anything that could go to another day?", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
+    Check(question: "I need some breathing space today", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
+    Check(question: "Waar kan ik vandaag ruimte winnen?", proposes: { one($0) { isMove($0) } }),
+    Check(question: "Plan a reminder to buy a present before 4 april", proposes: { one($0) { isAdd($0) && isBefore(27, $0) } }),
+    Check(question: "I have to hand in my essay by next Friday", proposes: { one($0) { isAdd($0) && isBefore(5, $0) || isBefore(12, $0) } }),
+    Check(question: "Ik moet voor 20 maart mijn paspoort verlengen", proposes: { one($0) { isAdd($0) && isBefore(12, $0) } }),
+    Check(question: "De belasting moet uiterlijk 1 april de deur uit", proposes: { one($0) { isAdd($0) && isBefore(25, $0) } }),
+    Check(question: "Get the car inspected sometime this month", proposes: { one($0) { isAdd($0) && isBefore(24, $0) } }),
+    Check(question: "Book the hotel within a week", proposes: { one($0) { isAdd($0) && isBefore(8, $0) } }),
+    Check(question: "Call the landlord before 3pm", proposes: { one($0) { isAdd($0) && $0.day == today && ($0.start ?? 9999) + $0.duration <= 900 } }),
+    Check(question: "Buy new shoes when I get paid", proposes: none),
+    Check(question: "Als mijn salaris binnen is wil ik een jas kopen", proposes: none),
+    Check(question: "Move it to Friday", memory: talk("Gym"), proposes: { one($0) { isMove($0) && $0.title == "Gym" && $0.day == today.adding(days: 4) } }),
+    Check(question: "Kan dat ook een uurtje eerder?", memory: talk("Gym"), proposes: { one($0) { isMove($0) && $0.start == 1020 } }),
+    Check(question: "Actually, get rid of it", memory: talk("Piano lesson"), proposes: { one($0) { isDelete($0) && $0.title == "Piano lesson" } }),
+    Check(question: "Hoe laat was dat ook alweer?", memory: talk("Piano lesson"), says: ["16:00"], proposes: none),
+    Check(question: "I already did that one", memory: talk("Groceries"), proposes: { one($0) { isFinish($0) && $0.title == "Groceries" } }),
+    Check(question: "Why is that?", history: ["Person: Should I drink coffee before bed?", "You: Better not, it can keep you awake."],
+          says: ["caffeine", "sleep", "awake"], proposes: none),
+    Check(question: "En hoeveel inwoners heeft het?", history: ["Person: Wat is de hoofdstad van Frankrijk?", "You: De hoofdstad van Frankrijk is Parijs."],
+          says: ["miljoen", "2"], proposes: none),
+    Check(question: "Give me another one", history: ["Person: Give me a tip to sleep better", "You: Avoid screens in the last hour before bed."], proposes: none),
+    Check(question: "Can you say that shorter?", history: ["Person: What is photosynthesis?", "You: It is how plants turn sunlight, water and carbon dioxide into sugar and oxygen."],
+          says: ["plant", "light", "sun"], proposes: none),
+]
+
 let model = OnDeviceModel()
 guard model.availability == .ready else { fatalError("Apple Intelligence is not ready on this Mac") }
 let times = CommandLine.arguments.dropFirst().first.flatMap { Int($0) } ?? 1
@@ -305,7 +342,7 @@ for check in asked {
         var firstText: Double?
         do {
             let state = snapshot(for: check.question)
-            let reply = try await model.answer(check.question, about: state, history: check.history, pending: check.pending) { _ in
+            let reply = try await model.answer(check.question, about: state, history: check.history, pending: check.pending, memory: check.memory) { _ in
                 firstText = firstText ?? Date().timeIntervalSince(begin)
             }
             var maker = ProposalMaker(snapshot: state) { key in MainActor.assumeIsolated { day(key) } }
@@ -319,14 +356,16 @@ for check in asked {
             case .review: message = ready(check.question).review(week) { "\($0) ml" }
             case .tracker: message = ready(check.question).tracker(check.question, week) { "\($0) ml" }
             case .priorities: message = ready(check.question).priorities(in: state)
-            case .time: message = ready(check.question).times(of: check.question, in: state) ?? ""
+            case .time(let text): message = ready(check.question).times(of: text, in: state) ?? ""
             case .left: message = ready(check.question).left(on: day(today))
             case .next: message = ready(check.question).next(in: state)
             case .missed: message = ready(check.question).missed(in: state)
             case .wasDone: message = ready(check.question).wasDone(check.question, in: state) ?? ""
             case .quietestDay: message = ready(check.question).compare(state.days, quietest: true)
             case .busiestDay: message = ready(check.question).compare(state.days, quietest: false)
-            case .makeRoom: maker.makeRoom(on: today)
+            case .makeRoom:
+                maker.makeRoom(on: today)
+                message = ready(check.question).makeRoom(on: day(today), proposals: maker.proposals)
             case .help: message = ready(check.question).abilities
             case .accept, .dismiss: break
             case .agenda, .freeTime:
@@ -334,7 +373,8 @@ for check in asked {
                 var isFreeTime = false
                 if case .freeTime = reply { isFreeTime = true }
                 message = ready(check.question).overview(
-                    (spoken.days.isEmpty ? [today] : spoken.days).map { day($0) }, showsFreeTime: isFreeTime,
+                    (spoken.days.isEmpty ? spoken.deadline.map { last in (0...min(last.ordinal - today.ordinal, 6)).map { today.adding(days: $0) } } ?? [today]
+                        : spoken.days).map { day($0) }, showsFreeTime: isFreeTime,
                     length: spoken.duration, part: spoken.part
                 )
             case .planDay: maker.plan(state.missed + state.reminders, on: today, limit: 6)
@@ -351,6 +391,7 @@ for check in asked {
             for made in maker.proposals {
                 print("  made: \(made.change) | \(made.title) | \(made.day?.string ?? "-") | \(made.start.map { "\($0 / 60):\($0 % 60)" } ?? "-") | \(made.duration) min | \(made.overlaps ?? "")")
             }
+            if let first = maker.proposals.first, let reason = ready(check.question).reason(for: first) { print("  reason: \(reason)") }
             for problem in maker.problems { print("  problem: \(problem)") }
         } catch {
             print("\nFAIL \(check.question)\n  error: \(error)")
