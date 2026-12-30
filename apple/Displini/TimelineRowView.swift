@@ -154,7 +154,7 @@ struct TimelineRowView<Content: View>: View {
             .background(mark.color, in: .circle)
             .opacity(mark.isDone ? 0.6 : 1)
             // The line doesn't shine through, and stops just around it.
-            .background { Circle().fill(Color.paper).padding(-2) }
+            .background { Circle().fill(Color("Page")).padding(-2) }
             .accessibilityHidden(true)
     }
 
@@ -162,7 +162,7 @@ struct TimelineRowView<Content: View>: View {
     private var nowDot: some View {
         Circle()
             .fill(Color.brand)
-            .strokeBorder(Color.paper, lineWidth: 3)
+            .strokeBorder(Color("Page"), lineWidth: 3)
             .frame(width: nowDotSize, height: nowDotSize)
             .accessibilityHidden(true)
     }

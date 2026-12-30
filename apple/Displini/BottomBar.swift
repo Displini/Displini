@@ -92,7 +92,7 @@ struct BottomBar: View {
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
         .frame(maxWidth: .infinity)
-        .background { Paper().ignoresSafeArea(edges: [.bottom, .horizontal]) }
+        .background(Color("Page"), ignoresSafeAreaEdges: [.bottom, .horizontal])
         .overlay(alignment: .top) {
             Rectangle().fill(Color("Track")).frame(height: 1).ignoresSafeArea(edges: .horizontal)
         }

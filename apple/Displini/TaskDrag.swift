@@ -333,14 +333,14 @@ private struct DragHours: View {
                         .fontWeight(.semibold)
                         .foregroundStyle(Color.brandText)
                         .frame(height: 24)
-                        .background(Color.paper)
+                        .background(Color("Page"))
                         .offset(y: y(drag.start) - 12)
                 }
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
-            .background { Paper() }
+            .background(Color("Page"))
             .clipped()
             // Also covers the timeline behind the bottom bar.
             .ignoresSafeArea(edges: .bottom)

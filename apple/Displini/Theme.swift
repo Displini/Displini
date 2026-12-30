@@ -51,21 +51,11 @@ struct AccentColors {
     let dark: Color
     /// The system's calendar, which uses one colour behind white text and for today's number.
     let calendar: Color
-    /// The page, with a little of the colour in it. `Paper` adds the texture.
-    let paper: Color
 
-    private static let page = RGB(hex: "F7F7F9") ?? .white
-    private static let nightPage = RGB(hex: "08090A") ?? .black
     private static let nightCard = RGB(hex: "161719") ?? .black
 
     private static func calendar(_ dark: RGB) -> Color {
         Color(light: Color(dark), dark: Color(dark.adjusted(towards: .white, contrast: 4, on: nightCard)))
-    }
-
-    private static func paper(_ light: RGB, _ night: RGB) -> Color {
-        Color(
-            light: Color(page.mixed(with: light, amount: 0.06)), dark: Color(nightPage.mixed(with: night, amount: 0.05))
-        )
     }
 
     fileprivate static func night(_ custom: RGB) -> RGB {
@@ -76,17 +66,15 @@ struct AccentColors {
         (fill, onFill, dark) = (accent.color, .black, accent.dark)
         text = Color(light: accent.dark, dark: accent.color)
         calendar = Self.calendar(RGB(hex: accent.hexes.dark) ?? .black)
-        let color = RGB(hex: accent.hexes.color) ?? .black
-        paper = Self.paper(color, color)
     }
 
     /// Any colour someone picks. It changes only where it could not be seen or read otherwise.
     init(custom: RGB) {
-        let page = Self.page, nightCard = Self.nightCard
+        let page = RGB(hex: "F7F7F9") ?? .white, nightCard = Self.nightCard
         // The empty part of a line or ring is a grey, so a colour that is almost one has to differ more.
         let light = custom.adjusted(towards: .black, contrast: custom.isGray ? 2.2 : 1.3, on: page)
         let night = Self.night(custom)
-        let dark = custom.adjusted(towards: .black, contrast: 4.5, on: page.mixed(with: light, amount: 0.06))
+        let dark = custom.adjusted(towards: .black, contrast: 4.5, on: page)
         fill = Color(light: Color(light), dark: Color(night))
         onFill = Color(light: Color(light.text), dark: Color(night.text))
         // Also the colour of a switch, whose knob is white.
@@ -95,7 +83,6 @@ struct AccentColors {
         text = Color(light: Color(dark), dark: Color(nightText))
         self.dark = Color(dark)
         calendar = Self.calendar(dark)
-        paper = Self.paper(light, night)
     }
 }
 
@@ -156,8 +143,6 @@ extension Color {
     static var muted: Color { Color("Muted") }
     /// The accent colour behind white text.
     static var brandDark: Color { Theme.shared.colors.dark }
-    /// The page without its texture, for something small on top of it.
-    static var paper: Color { Theme.shared.colors.paper }
     /// The accent colour in the system's calendar.
     static var brandCalendar: Color { Theme.shared.colors.calendar }
 }

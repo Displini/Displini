@@ -38,7 +38,7 @@ struct AllDayGrid: View {
                 .environment(\.isSmallTile, true)
                 Divider()
             }
-            .background { Paper() }
+            .background(Color("Page"))
             // VoiceOver already has the large ones.
             .accessibilityHidden(true)
         } else {
@@ -138,7 +138,7 @@ private struct TileIcon: View {
                     CheckMark(isDone: true)
                         .dynamicTypeSize(.large)
                         .scaleEffect(isSmall ? 0.7 : 1, anchor: .bottomTrailing)
-                        .background(Color.paper, in: Circle().scale(isSmall ? 0.7 : 1, anchor: .bottomTrailing))
+                        .background(Color("Page"), in: Circle().scale(isSmall ? 0.7 : 1, anchor: .bottomTrailing))
                         .offset(x: 4, y: 4)
                 }
             }

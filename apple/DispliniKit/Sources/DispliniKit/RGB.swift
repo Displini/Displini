@@ -43,19 +43,15 @@ public struct RGB: Hashable, Sendable {
     /// Black or white, whichever can be read best on this colour.
     public var text: RGB { contrast(with: .black) >= contrast(with: .white) ? .black : .white }
 
-    /// This colour with an amount, from 0 to 1, of another one in it.
-    public func mixed(with other: RGB, amount: Double) -> RGB {
-        RGB(
-            red: red + (other.red - red) * amount,
-            green: green + (other.green - green) * amount,
-            blue: blue + (other.blue - blue) * amount
-        )
-    }
-
     /// This colour, moved towards `end` only as far as it takes to stand out from `background`.
     public func adjusted(towards end: RGB, contrast wanted: Double, on background: RGB) -> RGB {
         for step in 0..<50 {
-            let mixed = self.mixed(with: end, amount: Double(step) / 50)
+            let amount = Double(step) / 50
+            let mixed = RGB(
+                red: red + (end.red - red) * amount,
+                green: green + (end.green - green) * amount,
+                blue: blue + (end.blue - blue) * amount
+            )
             // As it is stored, because rounding could take it just below.
             if let stored = RGB(hex: mixed.hex), stored.contrast(with: background) >= wanted { return stored }
         }
