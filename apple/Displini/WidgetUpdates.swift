@@ -191,7 +191,7 @@ private extension WidgetEntry {
 
     init(_ event: CalendarEntry) {
         self.init(
-            id: event.id, title: event.title, emoji: "", colorHex: event.color.hex,
+            id: event.id, title: event.title, emoji: event.emoji ?? "", colorHex: event.color.hex,
             start: event.isAllDay ? nil : event.start, duration: event.end - event.start,
             isCheckable: false, isDone: false
         )

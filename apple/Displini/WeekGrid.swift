@@ -33,7 +33,7 @@ struct AgendaItem {
         self.content = content
         switch content {
         case .event(let event):
-            (id, title, emoji, color) = (event.id, event.title, "", event.color)
+            (id, title, emoji, color) = (event.id, event.title, event.emoji ?? "", event.color)
             timelineItem = event.timelineItem
         case .task(let task):
             (id, title, emoji, color) = (task.id.uuidString, task.title, task.emoji, Color(hex: task.colorHex))

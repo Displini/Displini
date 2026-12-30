@@ -13,9 +13,13 @@ struct CalendarEntry: Identifiable {
     let calendarName: String
     let color: Color
     let isAllDay: Bool
+    /// A birthday or holiday, or nil for any other event.
+    let special: SpecialDay?
     /// Minutes after midnight, cut off where the event continues on another day.
     let start: Int
     let end: Int
+
+    var emoji: String? { special?.emoji(title: title) }
 
     var timelineItem: TimelineItem? {
         isAllDay ? nil : TimelineItem(id: id, start: start, duration: end - start)
@@ -158,6 +162,10 @@ final class CalendarStore {
                     calendarName: event.calendar?.title ?? "",
                     color: event.calendar?.cgColor.map { Color(cgColor: $0) } ?? .gray,
                     isAllDay: event.isAllDay,
+                    special: SpecialDay(
+                        title: event.title ?? "", calendar: event.calendar?.title ?? "", isAllDay: event.isAllDay,
+                        isFromContacts: event.calendar?.type == .birthday || event.birthdayContactIdentifier != nil
+                    ),
                     start: day == firstDay ? TimeText.minute(of: start) : 0,
                     end: day == DayKey(end) ? TimeText.minute(of: end) : Timeline.minutesPerDay
                 ))
