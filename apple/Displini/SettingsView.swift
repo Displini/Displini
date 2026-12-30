@@ -30,6 +30,9 @@ struct SettingsView: View {
     @State private var confirmsReset = false
     @State private var confirmsDelete = false
     @State private var deleteFailed = false
+    @State private var export: ExportedData?
+    @State private var exportFailed = false
+    @State private var showsWelcome = false
 
     var body: some View {
         CardForm {
@@ -104,6 +107,20 @@ struct SettingsView: View {
                 }
             }
             Section {
+                NavigationLink("How Displini works") { TourView() }
+                Button("Go through the setup again") { showsWelcome = true }.tint(.primary)
+            } header: {
+                Text("Help")
+            } footer: {
+                Text("What you already have stays.")
+            }
+            Section("Privacy and sources") {
+                NavigationLink("Privacy") { PrivacyView() }
+                NavigationLink("Where the numbers come from") { SourcesView() }
+            }
+            Section {
+                Button("Export My Data", action: makeExport).tint(.primary)
+                if CloudSync.isOn { CloudSyncRow() }
                 Button("Reset Settings") { confirmsReset = true }
                     .tint(.primary)
                     .confirmationDialog(
@@ -121,15 +138,23 @@ struct SettingsView: View {
                     ) {
                         Button("Delete Everything", role: .destructive, action: deleteAll)
                     } message: {
-                        Text("This can't be undone.")
+                        if CloudSync.isOn {
+                            Text("This also deletes your tasks on your other devices. It can't be undone.")
+                        } else {
+                            Text("This can't be undone.")
+                        }
                     }
             } header: {
                 Text("Data")
             } footer: {
                 if deleteFailed {
                     Text("Your data could not be deleted. Please try again.")
+                } else if exportFailed {
+                    Text("Your data could not be exported. Please try again.")
+                } else if CloudSync.isOn {
+                    Text("Tasks, saved tasks, calendars, work, school, sport, sleep and journal sync through your own iCloud. Medication, cycle, food, water, steps and email stay on this device. Deleting also signs out of your email.")
                 } else {
-                    Text("Everything you enter stays on this device.")
+                    Text("The export is one file with everything you entered, also about your health. It isn't locked with a password, so keep it somewhere safe. Deleting everything also signs you out of your email.")
                 }
             }
             Section {
@@ -139,6 +164,13 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .pageLook()
         .navigationTitle("Settings")
+        .sheet(isPresented: $showsWelcome) { WelcomeView { showsWelcome = false } }
+        .fileExporter(
+            isPresented: Binding(get: { export != nil }, set: { if !$0 { export = nil } }),
+            document: export, contentType: .json, defaultFilename: "Displini \(DayKey(Date()).string)"
+        ) { result in
+            if case .failure = result { exportFailed = true }
+        }
         // Also after coming back from the system's settings.
         .task(id: scenePhase) { alertsAreOff = await Notifications.areRefused() }
     }
@@ -156,6 +188,15 @@ struct SettingsView: View {
         if let url = URL(string: address) { openURL(url) }
     }
 
+    private func makeExport() {
+        exportFailed = false
+        do {
+            export = ExportedData(json: try DataExport.file(from: context, settings: Setting.all))
+        } catch {
+            exportFailed = true
+        }
+    }
+
     private func resetSettings() {
         Haptics.play(.success)
         Setting.resetLook()
@@ -171,6 +212,7 @@ struct SettingsView: View {
             assistant.clear()
             Notifications.removeDelivered()
             Notifications.reschedule(from: context)
+            WidgetUpdates.clear()
         } catch {
             context.rollback()
             deleteFailed = true
@@ -179,7 +221,7 @@ struct SettingsView: View {
 }
 
 /// Picks the app's accent colour: one of the ready-made ones, or any other from the colour wheel.
-private struct AccentPicker: View {
+struct AccentPicker: View {
     var body: some View {
         let theme = Theme.shared
         VStack(alignment: .leading, spacing: 4) {
@@ -225,8 +267,10 @@ extension ModelContext {
         func deleteAll<Model: PersistentModel>(_ type: Model.Type) throws {
             for model in try fetch(FetchDescriptor<Model>()) { delete(model) }
         }
+        for account in try fetch(FetchDescriptor<MailAccount>()) { MailPassword.delete(for: account.id) }
         for type in DispliniSchema.models { try deleteAll(type) }
         try save()
+        try PlannerStore.app.removeOriginal()
     }
 }
 

@@ -119,7 +119,7 @@ public struct CycleForecast: Hashable, Sendable {
     }
 }
 
-public enum WaterUnit: String, CaseIterable, Sendable {
+public enum WaterUnit: String, CaseIterable, Codable, Sendable {
     case ml, oz
 
     private static let mlPerOunce = 29.5735

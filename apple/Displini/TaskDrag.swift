@@ -217,7 +217,7 @@ private struct TaskDropArea: ViewModifier {
     private func answer(_ move: TaskDrag.Move, thisDayOnly: Bool) {
         save {
             if thisDayOnly {
-                context.insert(move.task.detachedCopy(on: day, start: move.start))
+                context.insert(move.task.detachedCopy(on: day, start: move.start), withPhotosOf: move.task)
             } else {
                 move.task.startMinute = move.start
             }

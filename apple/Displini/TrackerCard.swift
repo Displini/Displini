@@ -23,6 +23,7 @@ struct TrackerRow: View {
     let day: DayKey
     var overlapsEarlier = false
     @State private var opensFeature = false
+    @State private var logsMeal = false
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.isCompactCard) private var isCompact
 
@@ -36,7 +37,13 @@ struct TrackerRow: View {
                 ? AnyLayout(ZStackLayout(alignment: .topTrailing)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
             line {
                 Button {
-                    if item.isCheckable { toggle() } else { opensFeature = true }
+                    if item.meal != nil {
+                        logsMeal = true
+                    } else if item.isCheckable {
+                        toggle()
+                    } else {
+                        opensFeature = true
+                    }
                 } label: {
                     CardLine(isDone: item.isCheckable ? isDone : nil, buttonWidth: Self.compactButton) {
                         if !size.isAccessibilitySize {
@@ -49,6 +56,9 @@ struct TrackerRow: View {
                 }
                 .buttonStyle(.pressCard)
                 .accessibilityLabel(label)
+                .sheet(isPresented: $logsMeal) {
+                    if let kind = item.meal { FoodLogView(kind: kind, day: day) }
+                }
                 .accessibilityValue([time, item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
 
                 Button { opensFeature = true } label: {
@@ -83,6 +93,7 @@ struct TrackerRow: View {
     }
 
     private var label: Text {
+        if item.meal != nil { return isDone ? Text("\(item.title), logged") : Text("Log \(item.title)") }
         guard item.isCheckable else { return Text(item.title) }
         return isDone ? Text("Mark \(item.title) as not done") : Text("Mark \(item.title) as done")
     }
@@ -97,7 +108,8 @@ struct TrackerRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.title)
                 .font(.headline)
-                .strikethrough(isDone)
+                // What was eaten isn't crossed out.
+                .strikethrough(isDone && item.meal == nil)
                 .foregroundStyle(isDone ? Color.muted : .primary)
                 .fixedSize(horizontal: false, vertical: true)
             if !item.detail.isEmpty {

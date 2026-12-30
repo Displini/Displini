@@ -52,6 +52,28 @@ enum Setting {
     static let showsFood = "showsFood"
     static let calorieGoal = "calorieGoal"
     static let proteinGoal = "proteinGoal"
+    /// In grams, or 0 for no goal.
+    static let carbsGoal = "carbsGoal"
+    static let fatGoal = "fatGoal"
+    /// Whether a meal is on To Do, and when, in minutes after midnight.
+    static let showsBreakfast = "showsBreakfast"
+    static let showsLunch = "showsLunch"
+    static let showsDinner = "showsDinner"
+    static let breakfastMinute = "breakfastMinute"
+    static let lunchMinute = "lunchMinute"
+    static let dinnerMinute = "dinnerMinute"
+
+    /// For the goal calculator. They never leave the device.
+    static let bodySex = "bodySex"
+    /// 0 when not filled in, like the height and weight.
+    static let birthYear = "birthYear"
+    static let heightCm = "heightCm"
+    static let weightKg = "weightKg"
+    static let activityLevel = "activityLevel"
+    static let weightAim = "weightAim"
+
+    /// Whether alerts leave out the name and dosage of medication.
+    static let hidesMedicationInAlerts = "hidesMedicationInAlerts"
 
     static let showsSteps = "showsSteps"
     static let stepGoal = "stepGoal"
@@ -110,6 +132,21 @@ enum Setting {
             showsFood: false,
             calorieGoal: 2000,
             proteinGoal: 150,
+            carbsGoal: 0,
+            fatGoal: 0,
+            showsBreakfast: false,
+            showsLunch: false,
+            showsDinner: false,
+            breakfastMinute: MealTimes.breakfast,
+            lunchMinute: MealTimes.lunch,
+            dinnerMinute: MealTimes.dinner,
+            bodySex: BodyProfile.Sex.unspecified.rawValue,
+            birthYear: 0,
+            heightCm: 0.0,
+            weightKg: 0.0,
+            activityLevel: BodyProfile.Activity.light.rawValue,
+            weightAim: BodyProfile.Aim.keep.rawValue,
+            hidesMedicationInAlerts: false,
             showsSteps: false,
             stepGoal: 10_000,
             journalReminds: false,
@@ -141,6 +178,11 @@ enum Setting {
     static var newItemColor: String { UserDefaults.standard.string(forKey: newTaskColor) ?? Color.taskPalette[0] }
     static var newTaskDuration: Int { UserDefaults.standard.integer(forKey: newTaskMinutes) }
 
+    /// What the person chose, or the starting value, for a copy of their data.
+    static var all: [String: Any] {
+        startValues.reduce(into: [:]) { $0[$1.key] = UserDefaults.standard.object(forKey: $1.key) }
+    }
+
     @MainActor
     static func resetAll() { reset(Array(startValues.keys)) }
 
@@ -149,8 +191,9 @@ enum Setting {
     static func resetLook() {
         reset([
             appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
-            scrollsToNow, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps, showsTasksInCalendar,
-            showsTrackersInCalendar, SleepTimes.isOnKey, quoteRemovedOn, affirmationRemovedOn,
+            scrollsToNow, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
+            showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, SleepTimes.isOnKey,
+            quoteRemovedOn, affirmationRemovedOn,
         ])
     }
 
@@ -207,6 +250,13 @@ extension Calendar {
         if (1...7).contains(firstWeekday) { calendar.firstWeekday = firstWeekday }
         return calendar
     }
+}
+
+/// When the meals are, until the person picks other times.
+enum MealTimes {
+    static let breakfast = 8 * 60
+    static let lunch = 12 * 60 + 30
+    static let dinner = 18 * 60
 }
 
 /// When the person's day starts and ends on days without a sleep schedule, in minutes after midnight.

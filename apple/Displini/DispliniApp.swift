@@ -8,6 +8,7 @@ struct DispliniApp: App {
     private let notifications = NotificationDelegate()
     #if os(iOS)
     private let privacyCover = PrivacyCover()
+    private let watchLink: WatchLink
     #endif
 
     init() {
@@ -17,9 +18,15 @@ struct DispliniApp: App {
         } catch {
             fatalError("Could not open the task database: \(error)")
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-resetData") { WidgetUpdates.clear() }
+        #endif
         notifications.register()
         #if os(iOS)
         privacyCover.register()
+        watchLink = WatchLink(context: container.mainContext)
+        // Here and not on a screen, because the watch can start the app in the background.
+        watchLink.start()
         #endif
     }
 
@@ -39,7 +46,7 @@ struct DispliniApp: App {
     }
 
     private static func makeContainer() throws -> ModelContainer {
-        let container = try ModelContainer(for: Schema(DispliniSchema.models))
+        let container = try PlannerStore.app.open()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-resetData") {
             try container.mainContext.deleteEverything()
@@ -51,4 +58,18 @@ struct DispliniApp: App {
         #endif
         return container
     }
+}
+
+extension PlannerStore {
+    /// The app's own database.
+    static let app: PlannerStore = {
+        let folder = URL.applicationSupportDirectory
+        #if DEBUG
+        // Tries the two files that sync needs, away from the usual data and without iCloud.
+        if ProcessInfo.processInfo.arguments.contains("-splitStore") {
+            return PlannerStore(folder: folder.appending(path: "SplitStore"), splits: true)
+        }
+        #endif
+        return PlannerStore(folder: folder, cloudContainer: CloudSync.container)
+    }()
 }

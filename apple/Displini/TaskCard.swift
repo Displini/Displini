@@ -42,6 +42,7 @@ struct TaskCard: View {
                 }
             }
             if !task.checklist.isEmpty { checklist }
+            TaskExtras(task: task)
         }
         .padding(.vertical, 12)
         .padding(.horizontal, isCompact ? 8 : 12)
