@@ -541,9 +541,20 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 20))
         XCTAssertEqual(card.value as? String, after)
 
+        // Without a rest at the end. The way before the system reports the drag counts too.
+        waitUntilStill(card)
+        let from = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let way = card.frame.midY < 420 ? 60.0 : -60.0
+        from.press(
+            forDuration: 1.5, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: .default,
+            thenHoldForDuration: 0.5
+        )
+        XCTAssertTrue(waitForValue(of: card, toDifferFrom: after), "A short drag did nothing")
+        let last = card.value as? String
+
         // Holding the card and letting go changes nothing, and swiping it either way shows its buttons.
         card.press(forDuration: 1.2)
-        XCTAssertEqual(card.value as? String, after)
+        XCTAssertEqual(card.value as? String, last)
         XCTAssertFalse(app.buttons["Edit Write plan"].exists)
         card.swipeRight()
         XCTAssertTrue(app.buttons["Edit Write plan"].waitForExistence(timeout: 5))

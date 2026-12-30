@@ -157,7 +157,7 @@ struct CalendarEditor: View {
     var body: some View {
         RecordEditor(isGroup ? "Group" : "Calendar", record: calendar, canSave: !calendar.name.isBlank) {
             Section {
-                TextField("Name, such as Family", text: $calendar.name)
+                PromptField("Name, such as Family", text: $calendar.name)
                     .accessibilityIdentifier("calendarName")
                 PalettePicker("Color", selection: $calendar.colorHex)
             } footer: {

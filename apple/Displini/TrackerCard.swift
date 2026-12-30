@@ -26,6 +26,7 @@ struct TrackerRow: View {
     @State private var logsMeal = false
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.isCompactCard) private var isCompact
+    @Environment(\.isSideBySide) private var isSideBySide
 
     private static let compactButton = 32.0
 
@@ -122,7 +123,8 @@ struct TrackerRow: View {
                     .minimumScaleFactor(0.7)
                     .foregroundStyle(Color.muted)
             }
-            if overlapsEarlier {
+            // Next to each other, it can be seen.
+            if overlapsEarlier, !isSideBySide {
                 Label("Overlaps", systemImage: "exclamationmark.triangle")
                     .font(.caption)
                     .foregroundStyle(Color.muted)

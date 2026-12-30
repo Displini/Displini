@@ -31,6 +31,9 @@ final class TaskDrag {
     @ObservationIgnored private var firstY = 0.0
     @ObservationIgnored private var y = 0.0
     @ObservationIgnored private var leftFirstSpot = false
+    /// Where the finger came down, and the top of the day, both in the window.
+    @ObservationIgnored var touchDown: Double?
+    @ObservationIgnored var dayTop = 0.0
 
     /// The task that was picked up. Nothing shows until it is over the day.
     func lift(_ task: PlannerTask) {
@@ -43,10 +46,12 @@ final class TaskDrag {
     func enter(at y: Double) {
         guard let task, let original = task.startMinute else { return }
         if anchor == nil {
+            // The system reports a drag a moment late. Counting from where the finger came down keeps the first part.
+            let first = touchDown.map { $0 - dayTop } ?? y
             // Puts the task under the finger, so nothing jumps.
-            offset = Double(original) * Self.pointsPerMinute - y + 16
-            anchor = y + offset
-            firstY = y
+            offset = Double(original) * Self.pointsPerMinute - first + 16
+            anchor = first + offset
+            firstY = first
             Haptics.play(.tap)
         }
         isActive = true
@@ -193,6 +198,8 @@ private struct TaskDropArea: ViewModifier {
             .coordinateSpace(.named(Self.space))
             #if os(iOS)
             .onDrop(of: [.data], delegate: TaskDropDelegate(drag: drag))
+            .gesture(TouchDown { drag.touchDown = $0 })
+            .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { drag.dayTop = $0 }
             #endif
             .onChange(of: day) {
                 drag.cancel()
@@ -260,8 +267,35 @@ private struct TaskDropDelegate: DropDelegate {
     }
     func dropExited(info: DropInfo) { drag.leave() }
     func performDrop(info: DropInfo) -> Bool {
+        // A fast drag can end further on than its last update.
+        drag.drag(to: info.location.y)
         drag.drop()
         return true
+    }
+}
+
+/// Tells how far down the window a finger comes down, and leaves everything else to the other gestures.
+private struct TouchDown: UIGestureRecognizerRepresentable {
+    let onTouch: (Double) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> TouchDownRecognizer {
+        let recognizer = TouchDownRecognizer()
+        recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesEnded = false
+        recognizer.onTouch = onTouch
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: TouchDownRecognizer, context: Context) { recognizer.onTouch = onTouch }
+}
+
+/// Never recognizes anything itself.
+private final class TouchDownRecognizer: UIGestureRecognizer {
+    var onTouch: (Double) -> Void = { _ in }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first { onTouch(touch.location(in: nil).y) }
+        state = .failed
     }
 }
 #endif

@@ -132,7 +132,7 @@ struct TaskCard: View {
                     }
                     if task.alertMinutesBefore != nil { Image(systemName: "bell.fill") }
                     if task.repeatRule != nil { Image(systemName: "repeat") }
-                    if overlapsEarlier { Label("Overlaps", systemImage: "exclamationmark.triangle") }
+                    if showsOverlap { Label("Overlaps", systemImage: "exclamationmark.triangle") }
                 }
                 .font(.caption)
                 .foregroundStyle(Color.muted)
@@ -164,8 +164,11 @@ struct TaskCard: View {
 
     private var hasSymbols: Bool {
         (task.isImportant && size.isAccessibilitySize) || task.alertMinutesBefore != nil || task.repeatRule != nil
-            || overlapsEarlier
+            || showsOverlap
     }
+
+    /// Next to each other, it can be seen.
+    private var showsOverlap: Bool { overlapsEarlier && !isSideBySide }
 
     /// What the small symbols say, for VoiceOver.
     private var facts: String {

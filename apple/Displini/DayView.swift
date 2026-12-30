@@ -172,7 +172,7 @@ struct DayView: View {
                             // "Wake up" right above it already shows the time. Free time only shows one when what is
                             // above it ended earlier, such as the break of a work day.
                             showsStart: index == 0 || (row.isGap
-                                ? rows[index - 1].end < row.start
+                                ? row.content == .freeTime && rows[index - 1].end < row.start
                                 : rows[index - 1].content != .wake || rows[index - 1].start != row.start),
                             // The next row shows the same time, or an earlier one when the two overlap.
                             showsEnd: index == rows.count - 1 || rows[index + 1].isGap,
@@ -320,11 +320,17 @@ struct DayView: View {
                 TrackerCard(item: item, day: day, overlapsEarlier: overlaps)
             }
         case .freeTime:
-            let free = freeMinutes(in: row, now: now)
+            let left = minutesLeft(in: row, now: now)
+            let free = left ?? row.end - row.start
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
                     Image(systemName: "clock").accessibilityHidden(true)
-                    Text("\(TimeText.duration(free)) free")
+                    // Not the whole of it, so it says so.
+                    if left == nil || left == row.end - row.start {
+                        Text("\(TimeText.duration(free)) free")
+                    } else {
+                        Text("\(TimeText.duration(free)) free from now")
+                    }
                 }
                 .foregroundStyle(Color.muted)
                 .accessibilityElement(children: .combine)
@@ -341,11 +347,6 @@ struct DayView: View {
         case .shortBreak, .wake, .sleep:
             EmptyView()
         }
-    }
-
-    /// What is left of it, while it is going on.
-    private func freeMinutes(in row: TimelineRow, now: Date) -> Int {
-        minutesLeft(in: row, now: now) ?? row.end - row.start
     }
 
     /// Set only while the row is going on.

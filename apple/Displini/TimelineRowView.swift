@@ -249,8 +249,16 @@ struct TimelineRowView<Content: View>: View {
                     .frame(width: timeWidth, alignment: .trailing)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 // The day's first and last line start and stop at their dot.
-                bar(height: isEnd ? 20 : 40)
-                    .frame(height: 40, alignment: isFirst ? .bottom : .top)
+                Color.clear
+                    .frame(width: barWidth)
+                    .frame(minHeight: 40)
+                    .overlay {
+                        GeometryReader { space in
+                            let height = space.size.height
+                            bar(height: isEnd ? height / 2 : height)
+                                .frame(height: height, alignment: isFirst ? .bottom : .top)
+                        }
+                    }
                     .overlay { if isEnd { endEmoji(emoji) } else { endDot(isReached: fill >= 1) } }
                     .padding(.leading, 8)
                 HStack(spacing: 12) {
@@ -263,6 +271,8 @@ struct TimelineRowView<Content: View>: View {
                 .padding(.leading, 20)
                 Spacer(minLength: 0)
             }
+            // The line is as high as the row, also with large text.
+            .fixedSize(horizontal: false, vertical: true)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
