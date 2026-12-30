@@ -82,6 +82,8 @@ enum Setting {
     static let showsSteps = "showsSteps"
     static let stepGoal = "stepGoal"
 
+    /// Whether the journal shows a question of the day. New entries are always empty.
+    static let journalAsks = "journalAsks"
     static let journalReminds = "journalReminds"
     static let journalTimes = "journalTimes"
     static let journalDays = "journalDays"
@@ -155,6 +157,7 @@ enum Setting {
             hidesMedicationInAlerts: false,
             showsSteps: false,
             stepGoal: 10_000,
+            journalAsks: false,
             journalReminds: false,
             journalTimes: "1200",
             journalDays: "0,1,2,3,4,5,6",
