@@ -282,6 +282,7 @@ struct AccentPicker: View {
 
 extension ModelContext {
     /// Deletes one by one, because a batch delete leaves the open screens showing what is gone.
+    @MainActor
     func deleteEverything() throws {
         func deleteAll<Model: PersistentModel>(_ type: Model.Type) throws {
             for model in try fetch(FetchDescriptor<Model>()) { delete(model) }
