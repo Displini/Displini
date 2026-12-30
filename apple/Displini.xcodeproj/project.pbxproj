@@ -585,7 +585,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Displini scans the barcode on what you eat, and puts the photos you take on your task or journal entry.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Displini writes down what you say in your journal. It doesn't keep the sound.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Displini turns what you say in your journal into text.";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks, and adds the events you make for these calendars.";
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Displini shows your reminders on the Reminders tab, and ticks them off when you do.";
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
@@ -626,7 +626,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Displini scans the barcode on what you eat, and puts the photos you take on your task or journal entry.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Displini writes down what you say in your journal. It doesn't keep the sound.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Displini turns what you say in your journal into text.";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks, and adds the events you make for these calendars.";
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Displini shows your reminders on the Reminders tab, and ticks them off when you do.";
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;

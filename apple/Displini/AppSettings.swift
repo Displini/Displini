@@ -32,6 +32,10 @@ enum Setting {
     static let affirmationRemovedOn = "affirmationRemovedOn"
     static let shortensDailyText = "shortensDailyText"
     static let calendarMode = "calendarMode"
+    /// Clashes that the person wants to keep, one per line. See `DayClash.acceptedKey`.
+    static let acceptedClashes = "acceptedClashes"
+    /// Where the last event was put. Read it through `EventCalendar`.
+    static let newEventCalendar = "newEventCalendar"
     static let showsTasksInCalendar = "showsTasksInCalendar"
     static let showsTrackersInCalendar = "showsTrackersInCalendar"
     /// Identifiers of connected calendars that are turned off. Read them through `CalendarStore`.
@@ -109,6 +113,8 @@ enum Setting {
         [
             hasSeenWelcome: false,
             calendarMode: CalendarMode.month.rawValue,
+            newEventCalendar: "",
+            acceptedClashes: "",
             appearance: Appearance.system.rawValue,
             accent: Accent.blue.rawValue,
             newTaskMinutes: PlannerTask.defaultDuration,

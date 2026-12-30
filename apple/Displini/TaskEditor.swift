@@ -31,6 +31,7 @@ struct TaskEditor: View {
     /// Whether picked photos are still being read.
     @State private var loadsPhotos = false
     @State private var hasOpened = false
+    @State private var saveError: String?
 
     /// What is being edited. The task itself changes only on Save.
     private struct Draft: Equatable {
@@ -46,6 +47,10 @@ struct TaskEditor: View {
         var duration = Setting.newTaskDuration
         var alert: Int?
         var calendarID: UUID?
+        /// A connected calendar to put a new event in, instead of in Displini.
+        var deviceCalendarID: String?
+        /// The last day of an event of whole days.
+        var endDate = Date()
         var extraAlerts: [Int] = []
         var repeatRule: RepeatRule?
         /// Empty for the weekday of the date.
@@ -70,6 +75,7 @@ struct TaskEditor: View {
             existing = nil
             occurrence = nil
             draft.date = day.date()
+            draft.endDate = draft.date
             draft.start = TimeText.date(at: startMinute)
             let alert = UserDefaults.standard.integer(forKey: Setting.newTaskAlert)
             draft.alert = alert < 0 ? nil : alert
@@ -109,10 +115,10 @@ struct TaskEditor: View {
             CardForm {
                 Section {
                     titleRow
-                    if draft.isImportant, draft.alert == nil, draft.hasDay, !draft.isAllDay {
+                    if draft.isImportant, !isForDevice, draft.alert == nil, draft.hasDay, !draft.isAllDay {
                         PriorityReminderRow(alert: $draft.alert)
                     }
-                    if picksLook {
+                    if picksLook, !isForDevice {
                         EmojiGrid(choices: Self.emojis, selection: $draft.emoji)
                         NavigationLink("All emojis") {
                             EmojiLibrary(suggestions: Self.emojis, selection: $draft.emoji)
@@ -122,21 +128,24 @@ struct TaskEditor: View {
                 } footer: {
                     if trimmedTitle.isEmpty { Text("Fill in a title to save this.") }
                 }
-                if existing == nil { savedSection }
+                if isEvent { EventCalendarPicker(selection: eventCalendar) }
+                if existing == nil, !isForDevice { savedSection }
                 scheduleSection
-                CalendarPicker(selection: $draft.calendarID, colorHex: $draft.colorHex)
-                checklistSection
+                if !isEvent { CalendarPicker(selection: $draft.calendarID, colorHex: $draft.colorHex) }
+                if !isForDevice { checklistSection }
                 PlaceSection(place: $draft.place)
-                PhotosSection(photos: $draft.photos, isLoading: $loadsPhotos)
+                if !isForDevice { PhotosSection(photos: $draft.photos, isLoading: $loadsPhotos) }
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, prompt: Text("Add notes").foregroundStyle(Color.muted), axis: .vertical)
                         .lineLimit(1...8)
                         .labelsHidden()
                 }
-                Section {
-                    Toggle(isOn: $keepsForLater) { FieldLabel("Save for later use", symbol: "bookmark") }
-                } footer: {
-                    Text("Keeps a copy under Saved tasks, at the top of New Task.")
+                if !isForDevice {
+                    Section {
+                        Toggle(isOn: $keepsForLater) { FieldLabel("Save for later use", symbol: "bookmark") }
+                    } footer: {
+                        Text("Keeps a copy under Saved tasks, at the top of New Task.")
+                    }
                 }
                 if let existing {
                     Button("Delete Task", role: .destructive) {
@@ -173,13 +182,27 @@ struct TaskEditor: View {
             // then take the person back to the top.
             guard !hasOpened else { return }
             hasOpened = true
+            if isEvent {
+                eventCalendar.wrappedValue = usableLastCalendar
+                original = draft
+            }
             titleFocused = existing == nil
             readPhotos()
         }
+        .alert("The event is not saved", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(saveError ?? "")
+        }
         .task { alertsAreOff = await Notifications.areRefused() }
         .onChange(of: pickedTime, initial: true) { overlaps = findOverlaps() }
+        .onChange(of: draft.date) { old, new in
+            // An event of more days keeps its length when it moves.
+            draft.endDate = draft.endDate.addingTimeInterval(new.timeIntervalSince(old))
+        }
         .onChange(of: draft.alert) { _, newValue in
-            guard newValue != nil else { return }
+            // The calendar itself gives the alerts of its events.
+            guard newValue != nil, !isForDevice else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }
         }
         #if os(macOS)
@@ -194,76 +217,120 @@ struct TaskEditor: View {
 
     private var titleRow: some View {
         HStack(spacing: 12) {
-            Button {
-                Haptics.play(.selection)
-                // The icons need the room that the keyboard takes.
-                if !picksLook { titleFocused = false }
-                withAnimation(.feedback) { picksLook.toggle() }
-            } label: {
-                EmojiBadge(emoji: draft.emoji, color: Color(hex: draft.colorHex))
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: picksLook ? "chevron.up" : "chevron.down")
-                            .font(.caption2.weight(.semibold))
-                            .imageScale(.small)
-                            .dynamicTypeSize(.large)
-                            .foregroundStyle(.primary)
-                            .frame(width: 20, height: 20)
-                            .background(Color("Card"), in: .circle)
-                            .overlay { Circle().strokeBorder(Color("Track")) }
-                            .offset(x: 4, y: 4)
-                    }
-                    .contentShape(.circle)
-            }
-            .buttonStyle(.press)
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .accessibilityLabel("Icon and color")
-            .accessibilityValue(draft.emoji)
-            .accessibilityIdentifier("iconAndColor")
-
-            TextField("Title", text: $draft.title, prompt: Text(verbatim: ""), axis: .vertical)
-                .lineLimit(1...5)
-                .labelsHidden()
-                .textFieldStyle(.plain)
-                .font(.title3.weight(.semibold))
-                .focused($titleFocused)
-                .submitLabel(.done)
-                // Return closes the keyboard, because a title has no line breaks.
-                .onChange(of: draft.title) {
-                    guard draft.title.contains(where: \.isNewline) else { return }
-                    let isTyped = draft.title.last?.isNewline == true
-                    draft.title = draft.title.split(whereSeparator: \.isNewline).joined(separator: " ")
-                    if isTyped { titleFocused = false }
-                }
-                .accessibilityLabel("Title")
-                .accessibilityIdentifier("taskTitle")
-                .background(alignment: .leading) {
-                    // The field's own hint is cut off on a small screen. This one gets smaller, or shorter in large text.
-                    if draft.title.isEmpty {
-                        Text(size.isAccessibilitySize ? "Title" : isEvent ? "What is the event?" : "What do you need to do?")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(Color.muted)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.4)
-                            .accessibilityHidden(true)
-                    }
-                }
-
-            Button {
-                Haptics.play(.selection)
-                withAnimation(.feedback) { draft.isImportant.toggle() }
-            } label: {
-                Image(systemName: draft.isImportant ? "flag.fill" : "flag")
-                    .font(.title3)
-                    .foregroundStyle(draft.isImportant ? .red : Color.muted)
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.press)
-            .padding(.trailing, -12)
-            .accessibilityLabel("Important")
-            .accessibilityAddTraits(draft.isImportant ? .isSelected : [])
+            if !isForDevice { lookButton }
+            titleField
+            if !isForDevice { flagButton }
         }
         .padding(.vertical, 4)
+    }
+
+    private var lookButton: some View {
+        Button {
+            Haptics.play(.selection)
+            // The icons need the room that the keyboard takes.
+            if !picksLook { titleFocused = false }
+            withAnimation(.feedback) { picksLook.toggle() }
+        } label: {
+            EmojiBadge(emoji: draft.emoji, color: Color(hex: draft.colorHex))
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: picksLook ? "chevron.up" : "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .imageScale(.small)
+                        .dynamicTypeSize(.large)
+                        .foregroundStyle(.primary)
+                        .frame(width: 20, height: 20)
+                        .background(Color("Card"), in: .circle)
+                        .overlay { Circle().strokeBorder(Color("Track")) }
+                        .offset(x: 4, y: 4)
+                }
+                .contentShape(.circle)
+        }
+        .buttonStyle(.press)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityLabel("Icon and color")
+        .accessibilityValue(draft.emoji)
+        .accessibilityIdentifier("iconAndColor")
+    }
+
+    private var titleField: some View {
+        TextField("Title", text: $draft.title, prompt: Text(verbatim: ""), axis: .vertical)
+            .lineLimit(1...5)
+            .labelsHidden()
+            .textFieldStyle(.plain)
+            .font(.title3.weight(.semibold))
+            .focused($titleFocused)
+            .submitLabel(.done)
+            // Return closes the keyboard, because a title has no line breaks.
+            .onChange(of: draft.title) {
+                guard draft.title.contains(where: \.isNewline) else { return }
+                let isTyped = draft.title.last?.isNewline == true
+                draft.title = draft.title.split(whereSeparator: \.isNewline).joined(separator: " ")
+                if isTyped { titleFocused = false }
+            }
+            .accessibilityLabel("Title")
+            .accessibilityIdentifier("taskTitle")
+            .background(alignment: .leading) {
+                // The field's own hint is cut off on a small screen. This one gets smaller, or shorter in large text.
+                if draft.title.isEmpty {
+                    Text(size.isAccessibilitySize ? "Title" : isEvent ? "What is the event?" : "What do you need to do?")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Color.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+
+    private var flagButton: some View {
+        Button {
+            Haptics.play(.selection)
+            withAnimation(.feedback) { draft.isImportant.toggle() }
+        } label: {
+            Image(systemName: draft.isImportant ? "flag.fill" : "flag")
+                .font(.title3)
+                .foregroundStyle(draft.isImportant ? .red : Color.muted)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.press)
+        .padding(.trailing, -12)
+        .accessibilityLabel("Important")
+        .accessibilityAddTraits(draft.isImportant ? .isSelected : [])
+    }
+
+    /// Whether this is an event for a connected calendar. Those have no icon, checklist or photos.
+    private var isForDevice: Bool { draft.deviceCalendarID != nil }
+
+    private var eventCalendar: Binding<EventCalendar> {
+        Binding(
+            get: { draft.deviceCalendarID.map(EventCalendar.device) ?? .displini(draft.calendarID) },
+            set: { new in
+                switch new {
+                case .device(let id):
+                    draft.deviceCalendarID = id
+                    draft.calendarID = nil
+                    draft.hasDay = true
+                case .displini(let id):
+                    draft.deviceCalendarID = nil
+                    draft.calendarID = id
+                    if let id, let color = ownCalendar(id)?.colorHex { draft.colorHex = color }
+                }
+            }
+        )
+    }
+
+    private func ownCalendar(_ id: UUID) -> TaskCalendar? {
+        try? context.fetch(FetchDescriptor<TaskCalendar>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    /// The calendar of the last event, unless it is gone.
+    private var usableLastCalendar: EventCalendar {
+        switch EventCalendar.last {
+        case .device(let id) where calendar?.canAdd(to: id) == true: .device(id)
+        case .displini(let id?) where ownCalendar(id) != nil: .displini(id)
+        default: .displini(nil)
+        }
     }
 
     private var savedSection: some View {
@@ -302,12 +369,19 @@ struct TaskEditor: View {
 
     private var scheduleSection: some View {
         Section {
-            Toggle(isOn: $draft.hasDay.animation(.move)) { FieldLabel("Schedule", symbol: "calendar") }
+            if !isForDevice {
+                Toggle(isOn: $draft.hasDay.animation(.move)) { FieldLabel("Schedule", symbol: "calendar") }
+            }
             if draft.hasDay {
                 DatePicker(selection: $draft.date, displayedComponents: .date) {
                     FieldLabel(draft.repeatRule == nil ? "Date" : "Starts", symbol: "calendar.day.timeline.left")
                 }
                 Toggle(isOn: $draft.isAllDay.animation(.move)) { FieldLabel("All day", symbol: "sun.max") }
+                if isForDevice, draft.isAllDay {
+                    DatePicker(selection: lastDay, in: draft.date..., displayedComponents: .date) {
+                        FieldLabel("Last day", symbol: "calendar.badge.checkmark")
+                    }
+                }
                 if !draft.isAllDay {
                     DatePicker(selection: $draft.start, displayedComponents: .hourAndMinute) {
                         FieldLabel("Time", symbol: "clock")
@@ -353,7 +427,7 @@ struct TaskEditor: View {
         } footer: {
             if !draft.hasDay {
                 Text("This stays in Reminders until you schedule it.")
-            } else if alertsAreOff && !draft.isAllDay && draft.alert != nil {
+            } else if alertsAreOff && !isForDevice && !draft.isAllDay && draft.alert != nil {
                 Text("Notifications are off for Displini, so this alert won't appear. You can turn them on in Settings.")
             } else if existing?.repeatRule != nil {
                 Text("Changes apply to every day this task repeats.")
@@ -516,7 +590,49 @@ struct TaskEditor: View {
         original.photos = draft.photos
     }
 
+    private var lastDay: Binding<Date> {
+        Binding(get: { max(draft.endDate, draft.date) }, set: { draft.endDate = $0 })
+    }
+
+    /// The first of the picked weekdays from the date on, or the date itself without a choice.
+    private var firstDay: DayKey {
+        var day = DayKey(draft.date)
+        guard draft.repeatRule?.picksWeekdays ?? false, !draft.repeatWeekdays.isEmpty else { return day }
+        while !draft.repeatWeekdays.contains(day.weekdayIndex) { day = day.adding(days: 1) }
+        return day
+    }
+
+    private func saveEvent(in calendarID: String) {
+        var first = firstDay
+        // An event on weekdays that starts in a weekend would also show on that first day.
+        while draft.repeatRule == .weekdays, first.weekdayIndex > 4 { first = first.adding(days: 1) }
+        let clock = Calendar.current
+        let midnight = clock.startOfDay(for: first.date())
+        let minute = TimeText.minute(of: draft.start)
+        let timed = clock.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: midnight) ?? midnight
+        let start = draft.isAllDay ? midnight : timed
+        let end = draft.isAllDay ? max(lastDay.wrappedValue, start) : start.addingTimeInterval(Double(draft.duration * 60))
+        do {
+            guard let calendar else { throw CocoaError(.featureUnsupported) }
+            try calendar.add(
+                NewEvent(
+                    title: trimmedTitle, notes: draft.notes, place: draft.place, start: start, end: end,
+                    isAllDay: draft.isAllDay,
+                    alerts: draft.isAllDay ? [] : (draft.alert.map { [$0] + draft.extraAlerts } ?? []),
+                    repeatRule: draft.repeatRule, weekdays: draft.repeatWeekdays
+                ),
+                to: calendarID
+            )
+            EventCalendar.device(calendarID).remember()
+            Haptics.play(.success)
+            dismiss()
+        } catch {
+            saveError = error.localizedDescription
+        }
+    }
+
     private func save() {
+        if let id = draft.deviceCalendarID { return saveEvent(in: id) }
         let task = existing ?? PlannerTask(title: trimmedTitle)
         task.title = trimmedTitle
         task.emoji = draft.emoji
@@ -552,7 +668,10 @@ struct TaskEditor: View {
         if keepsForLater { keepForLater(items) }
         if existing == nil { context.insert(task) }
         // Otherwise the new event would not show on the page it was made on.
-        if isEvent { UserDefaults.standard.set(true, forKey: Setting.showsTasksInCalendar) }
+        if isEvent {
+            UserDefaults.standard.set(true, forKey: Setting.showsTasksInCalendar)
+            eventCalendar.wrappedValue.remember()
+        }
         context.savePhotos(draft.photos, of: task.id)
         Haptics.play(.success)
         context.saveNow()

@@ -91,7 +91,7 @@ extension WeeklyBlock: Exportable {
             "id": id, "kindRaw": kindRaw, "name": name, "emoji": emoji, "colorHex": colorHex, "detail": detail,
             "start": start, "end": end, "weekdays": weekdays, "breaks": breaks, "checklist": checklist,
             "isActive": isActive, "alertMinutesBefore": alertMinutesBefore, "remindsToStand": remindsToStand,
-            "remindsToRestEyes": remindsToRestEyes, "remindsToCheckPosture": remindsToCheckPosture,
+            "remindsToRestEyes": remindsToRestEyes, "remindsToCheckPosture": remindsToCheckPosture, "daysOff": daysOff,
             "firstDay": firstDay, "createdAt": createdAt, "doneDays": doneDays, "checkedItems": checkedItems,
         ]
     }

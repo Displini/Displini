@@ -51,6 +51,10 @@ public enum SpokenGoal: Sendable {
             self = .help
             return
         }
+        if ["done", "klaar", "gedaan", "finished"].contains(whole) {
+            self = .finish
+            return
+        }
         if Self.wantsRoom(words) {
             self = .makeRoom
             return
@@ -91,7 +95,7 @@ public enum SpokenGoal: Sendable {
                 || has("you delete", "you remove", "you cancel", "please delete", "please remove", "please cancel")
                 || (starts("kan", "kun", "wil", "haal") && has("verwijderen", "schrappen", "annuleren", "weg", "weghalen"))
                 || (starts("haal", "take", "strike", "gooi") && has("van de lijst", "van mijn lijst", "eraf", "uit mijn agenda", "uit de planning", "uit mijn planning", "off my list", "off the list", "off my planner"))
-                || starts("skip") || (starts("sla") && has("over"))
+                || (has("laat") && has("vervallen", "vallen")) || starts("skip") || (starts("sla") && has("over"))
                 || (has("toch niet", "not going to", "after all") && has("ik", "i", "im", "we") && has("ga", "gaan", "going", "not"))
                 || has("get rid of", "gaat niet door", "is cancelled", "is canceled", "is afgezegd", "no longer need", "no longer have")
                 || (has("anymore", "any more") && has("dont need", "dont have", "dont want", "do not need"))
@@ -111,6 +115,16 @@ public enum SpokenGoal: Sendable {
             || (has("red") && has("ik", "we") && has("niet")) || has("wont make", "cant make", "wont manage") || starts("push", "schuif")
             || (starts("bring", "haal") && has("forward", "naar voren")) {
             self = .move
+            return
+        }
+        if !isQuestion, moment.days.count == 1, Self.isBirthday(text) {
+            self = .add
+            return
+        }
+        // "I need to buy a present before 4 February."
+        if !isQuestion, moment.deadline != nil || moment.isAfterPayday,
+           has("need to", "have to", "must", "should", "want to", "gotta", "moet", "moeten", "wil") {
+            self = .add
             return
         }
         // "Can you plan a run?" and "I want to run more, can you put it in my week?"
@@ -151,7 +165,8 @@ public enum SpokenGoal: Sendable {
                 return
             }
             if has("i finished", "im done with", "i am done with", "i completed", "ive finished", "ive done", "ik ben klaar met", "is klaar", "is done")
-                || (starts("ik heb", "ik heb net") && has("gedaan", "afgerond", "afgemaakt")) || starts("finished", "done with", "klaar met", "i did", "i just did")
+                || (starts("ik heb", "ik heb net") && has("gedaan", "afgerond", "afgemaakt")) || starts("finished", "done with", "klaar met", "i did", "i just did", "i already did", "did that", "did it")
+                || has("al gedaan")
                 || Self.saysItWasDone(words) || Self.isShortReport(words) {
                 self = .finish
                 return
@@ -166,7 +181,7 @@ public enum SpokenGoal: Sendable {
             return
         }
         let spoken = SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1))
-        let namesDay = !spoken.days.isEmpty
+        let namesDay = !spoken.days.isEmpty || spoken.deadline != nil
         if namesDay, isQuestion, has("squeeze in", "fit in", "room for", "ruimte voor", "plek voor", "past er", "kwijt") || (has("fit") && has("can i")) {
             self = .freeTime
             return
@@ -178,7 +193,8 @@ public enum SpokenGoal: Sendable {
             return
         }
         guard isQuestion, !asksForAction else { return nil }
-        defer { if self == .question, starts("when is", "what time is", "wanneer is", "hoe laat is", "when do", "wanneer heb", "how long is", "how long does", "how long will", "hoe lang duurt", "until what time", "till what time", "tot hoe laat") { self = .time } }
+        defer { if self == .question, starts("when is", "what time is", "when was", "what time was", "wanneer is", "hoe laat is", "wanneer was", "hoe laat was", "hoe laat begint",
+                                                    "what time does", "when do", "wanneer heb", "how long is", "how long does", "how long will", "hoe lang duurt", "until what time", "till what time", "tot hoe laat") { self = .time } }
         if starts("wat", "what"), has("vergeten", "forget") {
             self = .priorities
             return
@@ -247,10 +263,60 @@ public enum SpokenGoal: Sendable {
         func has(_ phrases: [String]) -> Bool { phrases.contains { words.contains(" \($0) ") } }
         if has(["too much to do", "too much planned", "too much on my plate", "too many tasks", "te veel te doen", "teveel te doen", "te veel gepland",
                 "teveel gepland", "te veel taken", "teveel taken", "too busy today", "te druk vandaag", "day is too full", "day is too busy",
-                "dag is te vol", "dag is te druk", "red niet alles", "red het niet allemaal", "cant do it all", "make room"]) { return true }
-        return has(["what can i", "what could i", "what should i", "wat kan ik", "wat zou ik"])
-            && has(["skip", "cancel", "drop", "postpone", "schrappen", "uitstellen", "verzetten", "overslaan", "afzeggen", "verplaatsen"])
+                "dag is te vol", "breathing space", "breathing room", "a breather", "ruimte winnen", "ruimte maken", "ruimte vrijmaken", "wat lucht",
+                "lighter day", "rustigere dag", "dag is te druk", "red niet alles", "red het niet allemaal", "cant do it all", "make room",
+                "too much going on", "too much on today", "too much today", "too much for one day", "te veel vandaag", "te veel op een dag",
+                "te veel op mijn bord", "loop vast", "swamped", "im overwhelmed today"]) { return true }
+        // "Ik loop vandaag helemaal vast in mijn planning"
+        if has(["loop", "zit"]), has(["vast"]), has(["planning", "agenda", "vandaag", "dag"]) { return true }
+        // "Which of my tasks isn't urgent?"
+        if has(["what", "which", "wat", "welke"]), has(["isnt urgent", "arent urgent", "not urgent", "least urgent", "can wait", "could wait", "niet dringend",
+                "niet urgent", "minst dringend", "minst urgent", "kan wachten", "kunnen wachten", "kan wel wachten"]) { return true }
+        // "What should I reschedule?", "Welke taken kan ik beter verzetten?"
+        if has(["what", "which", "wat", "welke"]), !has(["what time"]), has(["i", "ik", "we"]), has(["can", "could", "should", "kan", "zou", "moet", "zal"]),
+           has(["skip", "cancel", "drop", "postpone", "reschedule", "move", "push", "schrappen", "uitstellen", "verzetten", "overslaan", "afzeggen",
+                "verplaatsen", "schuiven", "verschuiven", "doorschuiven"]) { return true }
+        // "Is there anything that could go to another day?"
+        if has(["anything", "something", "iets", "wat", "what"]), has(["to another day", "to tomorrow", "naar een andere dag", "naar morgen"]),
+           has(["go", "wait", "move", "kan", "kunnen", "mag"]) { return true }
+        // "My day is quite packed", but not "Is Thursday busy?" or "My day is not that full".
+        let opening = words.split(separator: " ").first.map(String.init) ?? ""
+        let subjects: Set = [
+            "my", "today", "tomorrow", "i", "im", "this", "it", "its", "the", "mijn", "vandaag", "morgen", "ik", "de", "deze", "het", "mn", "pff", "help",
+            "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag",
+            "zaterdag", "zondag",
+        ]
+        return subjects.contains(opening) && !has(["not", "isnt", "niet", "what", "which", "when", "how", "wat", "welke", "wanneer", "hoe"])
+            && has(["day", "dag", "schedule", "planning", "week", "today", "tomorrow", "vandaag", "morgen", "agenda", "evening", "avond", "calendar", "planner"])
+            && has(["packed", "jam packed", "full", "too full", "overloaded", "hectic", "busy", "vol", "volgepland", "overvol", "bomvol", "propvol", "druk", "hectisch"])
+            && !has(["plan", "add", "full time", "busy with", "druk met", "free", "vrij"])
     }
+
+    /// "Mam jarig 22 maart", but not "Buy a birthday card" or a party.
+    public static func isBirthday(_ text: String) -> Bool {
+        let words = Set(ProposalMaker.plain(text).split(separator: " ").map(String.init))
+        return !words.isDisjoint(with: ["birthday", "bday", "jarig", "verjaardag"])
+            && words.isDisjoint(with: ["buy", "kopen", "get", "halen", "party", "feest", "card", "kaart", "gift", "present", "cadeau", "call", "bellen", "bel",
+                                       "bake", "bakken", "dinner", "eten", "before", "voor", "plan", "cake", "taart"])
+    }
+
+    /// Whether the text names nothing new, such as "delete it" or "when is that?".
+    public static func refersBack(_ text: String) -> Bool {
+        let spoken = SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1))
+        let words = ProposalMaker.plain(spoken.rest).split(separator: " ").map(String.init)
+        return words.allSatisfy { small.contains($0) || about.contains($0) }
+    }
+
+    /// Words that say what to do with "it".
+    private static let about: Set<String> = [
+        "rid", "last", "vervallen", "vallen", "alweer", "was", "again", "weer", "start", "begint", "begin",
+        "delete", "remove", "cancel", "verwijder", "verwijderen", "schrap", "schrappen", "annuleer", "wis", "weg", "haal", "skip",
+        "drop", "postpone", "done", "finished", "finish", "did", "have", "ve", "heb", "gedaan", "klaar", "af", "vink", "tick",
+        "off", "check", "mark", "as", "als", "is", "its", "when", "wanneer", "how", "long", "hoe", "laat", "lang", "duurt",
+        "does", "take", "them", "ze", "both", "beide", "allebei", "allemaal", "all", "one", "die", "deze", "hem", "just", "net",
+        "already", "al", "reschedule", "bring", "push", "need", "moet", "dont", "don", "t", "anymore", "meer", "hoeft", "hoef",
+        "niet", "not", "and", "en", "my", "mijn", "get", "krijg", "day", "dag",
+    ]
 
     /// What someone says about suggestions that wait for an answer.
     public enum Response: Sendable {
@@ -273,19 +339,25 @@ public enum SpokenGoal: Sendable {
         if yes.contains(whole) { return .yes }
         if no.contains(whole) { return .no }
         let spoken = SpokenTime(text, today: DayKey(year: 2026, month: 1, day: 1))
-        guard !spoken.days.isEmpty || !spoken.times.isEmpty || spoken.shift != nil || spoken.dayShift != nil || spoken.part != nil || spoken.duration != nil,
+        guard !spoken.days.isEmpty || !spoken.times.isEmpty || spoken.shift != nil || spoken.dayShift != nil || spoken.part != nil || spoken.duration != nil
+                || spoken.deadline != nil || spoken.isAfterPayday || spoken.latest != nil || spoken.wantsOther,
               spoken.repeats == nil else { return nil }
+        // "What about Friday?" is about the same thing, "What do I have on Friday?" isn't.
+        if let goal = SpokenGoal(text), [.agenda, .freeTime, .makeRoom].contains(goal) { return nil }
         // Nothing but a moment and small words, so it can't be a new task.
-        let small: Set<String> = [
-            "no", "nee", "nope", "yes", "ja", "ok", "oke", "but", "maar", "instead", "make", "it", "maak", "er", "van", "het", "dan", "liever", "toch",
-            "rather", "on", "at", "or", "of", "please", "graag", "can", "could", "you", "kan", "kun", "je", "do", "doe", "that", "dat", "this", "dit",
-            "be", "to", "for", "change", "verander", "ook", "sorry", "actually", "eigenlijk", "better", "beter", "prefer", "i", "ik", "wil", "would",
-            "let", "lets", "s", "set", "zet", "put", "move", "verplaats", "schuif", "verzet", "naar", "then", "een", "a", "the", "de", "what", "how",
-            "about", "nog", "later", "earlier", "eerder", "time", "tijd", "in", "op", "om", "wat", "dacht", "tot", "until", "from", "vanaf", "past", "me",
-            "evening", "morning", "afternoon", "avond", "ochtend", "middag", "the", "s", "m", "ll", "d",
-        ]
         return ProposalMaker.plain(spoken.rest).split(separator: " ").allSatisfy { small.contains(String($0)) } ? .change : nil
     }
+
+    private static let small: Set<String> = [
+        "no", "nee", "nope", "yes", "ja", "ok", "oke", "but", "maar", "instead", "make", "it", "maak", "er", "van", "het", "dan",
+        "liever", "toch", "rather", "on", "at", "or", "of", "please", "graag", "can", "could", "you", "kan", "kun", "je", "do",
+        "doe", "that", "dat", "this", "dit", "be", "to", "for", "change", "verander", "ook", "sorry", "actually", "eigenlijk",
+        "better", "beter", "prefer", "i", "ik", "wil", "would", "let", "lets", "s", "set", "zet", "put", "move", "verplaats",
+        "schuif", "verzet", "naar", "then", "een", "a", "the", "de", "what", "how", "about", "nog", "later", "earlier", "eerder",
+        "time", "tijd", "in", "op", "om", "wat", "dacht", "tot", "until", "from", "vanaf", "past", "me", "evening", "morning",
+        "afternoon", "avond", "ochtend", "middag", "m", "ll", "d", "and", "en", "plan", "schedule", "one", "die", "deze", "is",
+        "moet", "needs", "need", "only", "pas", "alleen", "find", "zoek", "pick", "kies",
+    ]
 
     private static let participles: Set<String> = [
         "gebeld", "gedaan", "gekocht", "betaald", "gemaild", "gestuurd", "verstuurd", "opgeruimd", "schoongemaakt", "gewassen", "gemaakt",

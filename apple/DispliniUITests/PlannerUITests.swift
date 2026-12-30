@@ -337,6 +337,18 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(longer)
         XCTAssertTrue(overlap.waitForExistence(timeout: 5))
         capture("52-overlap")
+        // The warning stays on the day, with ways out.
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        let notice = app.buttons["clashNotice"].firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        capture("66-clash")
+        tapWhenStill(notice)
+        let move = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move Lunch to'")).firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 5))
+        capture("67-clash-ways-out")
+        tapWhenStill(move)
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Lunch as done"].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testDailyTextsAreThereAndCanBeShortened() {
@@ -754,6 +766,15 @@ final class PlannerUITests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Lunch, logged"].firstMatch.waitForExistence(timeout: 5))
         capture("food-lunch-done")
+
+        // The round icon at the top opens the day's food.
+        tapWhenStill(app.buttons["Food"].firstMatch)
+        let summary = app.descendants(matching: .any)["calorieSummary"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.label.contains("214 eaten"), "The summary says '\(summary.label)'")
+        capture("food-summary")
+        app.buttons["scanFood"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Barcode"].waitForExistence(timeout: 5))
     }
 
     #if os(iOS)
@@ -1169,6 +1190,7 @@ final class PlannerUITests: XCTestCase {
         openSettings(in: app)
         for (link, title, text) in [
             ("Privacy", "Privacy", "What you enter in Displini is stored"),
+            ("Terms of Use", "Terms of Use", "These terms are an agreement"),
             ("Where the numbers come from", "Sources", "Displini gives estimates"),
         ] {
             let button = app.buttons[link].firstMatch

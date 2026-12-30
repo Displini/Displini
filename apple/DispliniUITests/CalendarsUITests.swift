@@ -40,14 +40,9 @@ final class CalendarsUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap()
         title.typeText("Dinner")
-        let picker = app.descendants(matching: .any)["taskCalendar"].firstMatch
-        for _ in 0..<5 where !(picker.exists && picker.isHittable) {
-            app.swipeUp()
-            // While the form still moves, the row can go away between the two checks, which fails the test.
-            Thread.sleep(forTimeInterval: 1)
-        }
-        tapWhenStill(picker)
-        tapWhenStill(app.buttons["Family"].firstMatch)
+        tapWhenStill(app.descendants(matching: .any)["eventCalendar"].firstMatch)
+        tapWhenStill(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Family'")).firstMatch)
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
         capture("42-task-in-calendar")
         app.buttons["Save"].firstMatch.tap()
 
@@ -79,6 +74,55 @@ final class CalendarsUITests: XCTestCase {
         closeCalendars(in: app)
         XCTAssertTrue(dinner.waitForExistence(timeout: 5))
     }
+
+    #if os(iOS)
+    /// Uses the calendars of the simulator itself, so it takes its own event away again.
+    func testEventGoesIntoAConnectedCalendar() throws {
+        let app = XCUIApplication()
+        app.resetAuthorizationStatus(for: .calendar)
+        app.launchArguments = ["-resetData"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Calendar"].firstMatch.waitForExistence(timeout: 20))
+        tapWhenStill(app.buttons["Calendar"].firstMatch)
+        tapWhenStill(app.buttons["addButton"].firstMatch)
+        let title = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        let name = "Lunch \(Int.random(in: 1000...9999))"
+        title.tap()
+        title.typeText(name)
+        capture("44-event-only-in-displini")
+
+        tapWhenStill(app.buttons["Connect Calendars"].firstMatch)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"].firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 10))
+        allow.tap()
+        XCTAssertTrue(app.buttons["Connect Calendars"].firstMatch.waitForNonExistence(timeout: 10))
+        tapWhenStill(app.descendants(matching: .any)["eventCalendar"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Only in Displini"].firstMatch.waitForExistence(timeout: 5))
+        capture("45-calendar-choice")
+        // A new simulator has one calendar that events can go in, with one of these names.
+        let device = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label IN {'Calendar', 'Home', 'Work'} AND NOT elementType IN %@", [9, 74] as [Int]))
+            .allElementsBoundByIndex.last { $0.isHittable && $0.frame.minY > 150 && $0.frame.maxY < app.frame.maxY - 100 }
+        tapWhenStill(try XCTUnwrap(device))
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Important"].exists)
+        capture("46-event-for-a-connected-calendar")
+        tapWhenStill(app.buttons["Save"].firstMatch)
+
+        for (index, mode) in ["Month", "Week", "3 Days", "List", "Day"].enumerated() {
+            tapWhenStill(app.buttons[mode].firstMatch)
+            capture("47-\(index)-connected-event")
+        }
+        tapWhenStill(app.buttons[name].firstMatch)
+        let delete = app.buttons["Delete Event"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        capture("48-event-details")
+        tapWhenStill(delete)
+        tapWhenStill(app.buttons.matching(identifier: "Delete Event").allElementsBoundByIndex.last { $0.isHittable } ?? delete)
+        XCTAssertTrue(app.buttons[name].firstMatch.waitForNonExistence(timeout: 10))
+    }
+    #endif
 
     private func toggleFamily(in app: XCUIApplication) {
         tapWhenStill(app.buttons["calendarsButton"].firstMatch)

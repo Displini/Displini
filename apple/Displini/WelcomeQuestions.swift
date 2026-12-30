@@ -494,7 +494,7 @@ struct ConnectQuestion: View {
                 case .refused: Label("No access to Apple Calendar", systemImage: "calendar")
                 }
             } footer: {
-                Text("Displini only reads your calendar. It never changes it.")
+                Text("Displini shows your events. It only adds or changes one when you do.")
             }
             Section {
                 switch reminders.access {

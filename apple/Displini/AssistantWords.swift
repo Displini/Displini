@@ -1,4 +1,5 @@
 import DispliniKit
+import Foundation
 
 /// What the assistant says about changes, in the language of the question.
 enum AssistantWords {
@@ -34,15 +35,6 @@ enum AssistantWords {
             : "This is still open and fits into your free time. Want to do something else too? Type it, and I'll find time for it."
     }
 
-    static func makeRoom(isEmpty: Bool, _ isDutch: Bool) -> String {
-        if isEmpty {
-            return isDutch
-                ? "Ik zie niets dat vanzelf kan wachten. Wat er staat is belangrijk, herhaalt zich, of komt uit een gekoppelde agenda."
-                : "I don't see anything that can simply wait. What is there is important, repeats, or comes from a connected calendar."
-        }
-        return isDutch ? "Dit lijkt me niet dringend. Zal ik het naar een andere dag verplaatsen?" : "This doesn't look urgent. Shall I move it to another day?"
-    }
-
     static func explain(_ problem: ProposalMaker.Problem, _ isDutch: Bool) -> String {
         switch problem {
         case .notFound(let title):
@@ -63,6 +55,14 @@ enum AssistantWords {
             isDutch
                 ? "Er is geen ruimte meer voor \u{201C}\(title)\u{201D}. Noem een andere dag, of een tijd om het toch te plannen."
                 : "There is no room left for \u{201C}\(title)\u{201D}. Name another day, or a time to plan it anyway."
+        case .needsPayday:
+            isDutch
+                ? "Op welke dag krijg je je geld? Dan plan ik het daarna. Zet je betaaldag aan bij Work, dan hoef ik het niet nog eens te vragen."
+                : "Which day do you get paid? Then I'll plan it after that. Turn on your payday in Work, and I won't have to ask again."
+        case .paydayTooLate(let day):
+            isDutch
+                ? "Je geld komt pas op \(day.date().formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "nl")))), en dat is te laat. Daarom koos ik een dag ervoor."
+                : "You get paid on \(day.date().formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "en")))), which is too late for this. So I picked a day before it."
         case .nothingToFinish:
             isDutch
                 ? "Goed gedaan! Dit staat niet in je planner, dus er is niets om af te vinken."

@@ -35,6 +35,22 @@ final class AssistantUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Delete Dentist"].waitForNonExistence(timeout: 5))
     }
 
+    func testRemembersWhatItIsAbout() {
+        let app = launchAssistant()
+        send("I need to buy a present when I get paid", in: app)
+        XCTAssertTrue(starting("Which day do you get paid?", in: app).waitForExistence(timeout: 5))
+        send("tomorrow", in: app)
+        XCTAssertTrue(app.buttons["Add Buy a present"].firstMatch.waitForExistence(timeout: 5))
+        capture("53-assistant-payday")
+        send("Another day", in: app)
+        XCTAssertTrue(app.buttons["Add Buy a present"].firstMatch.waitForExistence(timeout: 5))
+        send("yes", in: app)
+        XCTAssertTrue(app.staticTexts["Done."].firstMatch.waitForExistence(timeout: 5))
+        // The task is in the planner now, and "it" is still the present.
+        send("Delete it", in: app)
+        XCTAssertTrue(app.buttons["Delete Buy a present"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testReadyMadeAnswers() {
         let app = launchAssistant()
         tapWhenStill(app.buttons["What is left today?"].firstMatch)

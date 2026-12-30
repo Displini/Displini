@@ -64,12 +64,11 @@ public struct ReadyAnswers {
 
     /// The day with the least or the most planned, by hours.
     public func compare(_ days: [PlannerSnapshot.Day], quietest: Bool) -> String {
-        func minutes(_ day: PlannerSnapshot.Day) -> Int { day.entries.compactMap(\.span).reduce(0) { $0 + $1.end - $1.start } }
         let ahead = days.filter { $0.day >= now.day }.prefix(7)
-        guard let wanted = (quietest ? ahead.map(minutes).min() : ahead.map(minutes).max()) else {
+        guard let wanted = (quietest ? ahead.map(\.plannedMinutes).min() : ahead.map(\.plannedMinutes).max()) else {
             return isDutch ? "Er staat nog niets gepland." : "Nothing is planned yet."
         }
-        let chosen = ahead.filter { minutes($0) == wanted }
+        let chosen = ahead.filter { $0.plannedMinutes == wanted }
         if wanted == 0 {
             guard chosen.count < ahead.count else { return isDutch ? "De komende 7 dagen zijn nog helemaal leeg." : "The next 7 days are still empty." }
             let title = isDutch ? "Op deze dagen heb je nog niets gepland:" : "You have nothing planned yet on:"
@@ -124,6 +123,59 @@ public struct ReadyAnswers {
             return "\(name(day.day)):\n" + ahead.filter { $0.start == first.start }.map(line).joined(separator: "\n")
         }
         return isDutch ? "Er staat de komende dagen niets gepland." : "Nothing is planned for the coming days."
+    }
+
+    /// Why this day, for something with a deadline or after payday. Nil when there is nothing to tell.
+    public func reason(for proposal: AssistantProposal) -> String? {
+        guard let day = proposal.day, proposal.deadline != nil || proposal.payday != nil else { return nil }
+        var text = isDutch ? "\(name(day)) heb je er tijd voor" : "\(name(day)) you have time for it"
+        if let payday = proposal.payday, payday <= day { text += isDutch ? ", na je salaris op \(inSentence(name(payday)))" : ", after you get paid \(on(payday))" }
+        if let deadline = proposal.deadline {
+            let left = deadline.ordinal - day.ordinal
+            if left > 0 {
+                text += isDutch ? ". Dan heb je nog \(left) \(left == 1 ? "dag" : "dagen") over" : ". That leaves \(left) \(left == 1 ? "day" : "days") to spare"
+            } else {
+                text += isDutch ? ". Dat is wel de laatste dag dat het kan" : ". That is the last day that is in time"
+            }
+        }
+        return text + "."
+    }
+
+    /// What makes a day full, and what can best go to another day.
+    public func makeRoom(on day: PlannerSnapshot.Day, proposals: [AssistantProposal]) -> String {
+        let when = inSentence(name(day.day))
+        let open = day.entries.filter { entry in
+            !entry.isDone && entry.source != .tracker && (day.day > now.day || entry.span.map { $0.end > now.minute } ?? true)
+        }
+        guard !open.isEmpty else {
+            return isDutch ? "Er staat \(when) niets meer op je planning, dus je hoeft niets te verzetten." : "Nothing is left \(on(day.day)), so there is nothing to move."
+        }
+        let minutes = open.compactMap(\.span).reduce(0) { $0 + $1.end - $1.start }
+        let count = isDutch
+            ? "Je hebt \(when) nog \(open.count) \(open.count == 1 ? "ding" : "dingen"), samen \(length(minutes))."
+            : "You have \(open.count) \(open.count == 1 ? "thing" : "things") left \(on(day.day)), \(length(minutes)) in total."
+        guard !proposals.isEmpty else {
+            let fixed = isDutch
+                ? "Alles wat er staat herhaalt zich of komt uit een gekoppelde agenda. Dat kan ik niet voor je verzetten."
+                : "All of it repeats or comes from a connected calendar, so I can't move it for you."
+            return count + "\n" + fixed
+        }
+        let moved = Set(proposals.compactMap(\.taskID))
+        let isImportant = open.contains { $0.isImportant && $0.taskID.map(moved.contains) ?? false }
+        let advice = isImportant
+            ? (isDutch ? "Alles is belangrijk. Als er toch iets weg moet, zou ik dit verzetten:" : "Everything is important. If something has to go, I would move this:")
+            : (isDutch ? "Dit kan het best wachten. Zal ik het verzetten?" : "This can best wait. Shall I move it?")
+        let important = open.filter { $0.isImportant && !($0.taskID.map(moved.contains) ?? false) }.prefix(2).map { "\u{201C}\($0.title)\u{201D}" }
+        let stays = important.isEmpty ? nil : isDutch
+            ? "\(important.joined(separator: " en ")) zou ik laten staan, want dat is belangrijk."
+            : "I would keep \(important.joined(separator: " and ")), because that is important."
+        return [count, stays, advice].compactMap { $0 }.joined(separator: "\n")
+    }
+
+    private func length(_ minutes: Int) -> String {
+        let (hours, rest) = (minutes / 60, minutes % 60)
+        let parts = [hours > 0 ? "\(hours) \(isDutch ? "uur" : hours == 1 ? "hour" : "hours")" : nil, rest > 0 || hours == 0 ? "\(rest) min" : nil]
+        return parts.compactMap { $0 }.joined(separator: " ")
     }
 
     /// What was not finished on earlier days.

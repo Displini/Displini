@@ -201,6 +201,7 @@ struct PlannerStoreTests {
         block.start = 600; block.end = 700; block.weekdays = [1]; block.breaks = [TimeSpan(start: 1, end: 2)]
         block.checklist = [item]; block.isActive = false; block.alertMinutesBefore = 5
         block.remindsToStand = true; block.remindsToRestEyes = true; block.remindsToCheckPosture = true; block.createdAt = date
+        block.daysOff = ["2026-12-28"]
         block.doneDays = ["2026-12-27"]; block.checkedItems = ["x"]
 
         let sleep = SleepSchedule()
