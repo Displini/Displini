@@ -45,6 +45,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - A barcode is looked up in Open Food Facts, which gets only the number. Its license (ODbL) asks to name the source, so keep that text in `BarcodeView`. They ask for a User-Agent that names the app, and allow 15 lookups a minute, and never search while typing.
 - A meal time on To Do is done when something is logged for it, so it can't be ticked off by itself. What someone fills in for the goal calculator is in `Setting` and stays on the device.
 - `PrivacyView` is the app's privacy policy. When a feature sends something, stores it elsewhere or asks for another permission, change that text and its date in the same pull request.
+- `TermsView` holds the terms of use, which are also the license agreement for the App Store. Apple's minimum terms have to stay in it, and App Store Connect needs the same text.
 - Health advice and numbers need a source in `SourcesView`, because App Review asks for it (guideline 1.4.1).
 - Every stored model is `Exportable` (`DataExport.swift`), for Export My Data. A test fails when a model or property is missing.
 - The Apple Watch has no store of its own. The iPhone sends it a `WatchPlan` with the coming week, and the watch sends back `WatchTick`s, which `WatchLink` applies like a tap in the app. A tick waits on the watch until a plan comes back that has it, so it also works while the iPhone is away. This needs no paid account, and iCloud sync must leave the watch out.
