@@ -60,6 +60,9 @@ public struct PlannerSnapshot: Sendable {
             self.entries = entries.sorted { ($0.start ?? -1) < ($1.start ?? -1) }
         }
 
+        /// How long everything on this day takes together.
+        public var plannedMinutes: Int { entries.compactMap(\.span).reduce(0) { $0 + $1.end - $1.start } }
+
         /// Only what is in one part of the day, or lasts all day.
         func only(_ part: TimeSpan) -> Day {
             Day(day: day, wake: max(wake, part.start), bedtime: min(bedtime, part.end), entries: entries.filter { entry in
@@ -95,10 +98,12 @@ public struct PlannerSnapshot: Sendable {
     public let found: [Entry]
     /// Short lines about the trackers.
     public let facts: [String]
+    /// The next one, when it is known.
+    public var payday: DayKey?
 
     public init(
         now: WallTime, selected: DayKey, days: [Day], reminders: [Entry] = [], missed: [Entry] = [],
-        found: [Entry] = [], facts: [String] = []
+        found: [Entry] = [], facts: [String] = [], payday: DayKey? = nil
     ) {
         self.now = now
         self.selected = selected
@@ -107,6 +112,7 @@ public struct PlannerSnapshot: Sendable {
         self.missed = missed
         self.found = found
         self.facts = facts
+        self.payday = payday
     }
 
     // MARK: For the model

@@ -26,8 +26,24 @@ public struct SpokenTime: Hashable, Sendable {
     public private(set) var isBeforeBed = false
     /// A morning hour that can also be meant for the evening, such as "at 6".
     public private(set) var isVague = false
+    /// The last day that is still in time, for "before 4 February" or "this week".
+    public private(set) var deadline: DayKey?
+    /// The last minute that is still in time, for "before 5pm".
+    public private(set) var latest: Int?
+    /// "When I get paid".
+    public private(set) var isAfterPayday = false
+    /// "Asap", so the first free moment.
+    public private(set) var isSoon = false
+    /// "Another day".
+    public private(set) var wantsOther = false
     /// The text without the words above.
     public private(set) var rest = ""
+
+    /// Where a day is in the text.
+    private struct Span: Hashable { let position: Int, end: Int, day: DayKey }
+    private var spans: [Span] = []
+
+    private init() {}
 
     public init(_ text: String, today: DayKey) {
         var left = text
@@ -37,6 +53,9 @@ public struct SpokenTime: Hashable, Sendable {
         readShift(&left)
         readPerWeek(&left)
         readRepeats(&left)
+        readPayday(&left)
+        readDeadline(&left, today: today)
+        readLatest(&left)
         readRange(&left)
         readDuration(&left)
         readTimes(&left)
@@ -48,6 +67,110 @@ public struct SpokenTime: Hashable, Sendable {
 
     public func mentions(time: Int) -> Bool {
         times.contains { abs($0 - time) % (12 * 60) == 0 }
+    }
+
+    // MARK: Limits
+
+    private mutating func readPayday(_ text: inout String) {
+        // "Loan" is what "loon", the Dutch word for salary, often becomes in English.
+        let pay = "(?:paid|pay|salary|wages?|pay\\s?check|loan|loon|salaris|money|geld)"
+        let patterns = [
+            #"(?:when|once|after|as soon as|if)\s+(?:i|i['’]?m|i['’]?ve|i have|i am)\s+(?:(?:get|got|gotten|receive|received|been)\s+)?(?:my\s+|the\s+|a\s+)?"# + pay,
+            #"(?:when|once|after|as soon as)\s+(?:my|the)\s+"# + pay + #"(?:\s+(?:comes in|is in|arrives|has arrived|came in))?"#,
+            #"(?:after|on|na|op)\s+(?:my\s+|mijn\s+|the\s+|de\s+)?(?:pay\s?day|betaaldag|salarisdag)"#,
+            #"(?:als|zodra|wanneer|nadat)\s+(?:ik\s+)?(?:(?:mijn|m['’]?n|het|de)\s+)?(?:loon|salaris|geld|uitbetaald|betaald)(?:\s+(?:krijg|heb|binnen is|binnen heb|gekregen heb|gestort is|word|ben|is))?"#,
+            #"na\s+(?:mijn|m['’]?n|het)\s+(?:loon|salaris)"#,
+        ]
+        for pattern in patterns {
+            guard let match = text.firstMatch(#"(?<!\w)"# + pattern + #"(?!\w)"#) else { continue }
+            isAfterPayday = true
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
+    }
+
+    private mutating func readDeadline(_ text: inout String, today: DayKey) {
+        if let match = text.firstMatch(#"(?<!\w)(?:another|a different|some other|een andere?|andere?)\s+(?:day|time|moment|dag|tijd|keer)(?!\w)"#) {
+            wantsOther = true
+            text.replaceSubrange(match.range, with: " ")
+        }
+        if let match = text.firstMatch(#"(?<!\w)(?:asap|as soon as possible|right away|zo snel mogelijk|zsm|z\.s\.m\.)(?!\w)"#) {
+            isSoon = true
+            text.replaceSubrange(match.range, with: " ")
+        }
+        if let match = text.firstMatch(#"(?<!\w)(?:within|binnen)\s+(\d{1,2}|a|an|one|two|three|een|twee|drie)\s+(day|days|dag|dagen|week|weeks|weken|month|maand)(?!\w)"#) {
+            let counts = ["two": 2, "twee": 2, "three": 3, "drie": 3]
+            let count = Int(match[1]) ?? counts[match[1].lowercased()] ?? 1
+            let unit = match[2].lowercased()
+            deadline = today.adding(days: count * (unit.hasPrefix("w") ? 7 : unit.hasPrefix("m") ? 30 : 1))
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
+        let before = #"(?:before|vóór|voor|by|no later than|at the latest(?: on)?|due(?: on| by)?|deadline(?:\s*:| is| on| op)?|uiterlijk(?: op)?|niet later dan|tegen)\s+(?:on\s+|op\s+)?"#
+        let monthEnd = DayKey(year: today.year, month: today.month, day: DayKey.daysIn(month: today.month, year: today.year))
+        let sunday = today.adding(days: 6 - today.weekdayIndex)
+        let friday = today.weekdayIndex <= 4 ? today.adding(days: 4 - today.weekdayIndex) : sunday
+        let christmas = Self.next(day: 24, month: 12, year: nil, after: today) ?? today
+        let phrases: [(String, DayKey)] = [
+            (#"(?:the\s+|het\s+)?(?:end|eind|einde)\s+(?:of|van)\s+(?:the|this|de|deze)\s+(?:month|maand)"#, monthEnd),
+            (#"(?:the\s+|het\s+)?(?:end|eind|einde)\s+(?:of|van)\s+(?:the|this|de|deze)\s+week"#, friday),
+            (#"(?:the\s+|het\s+)?(?:end|eind|einde)\s+(?:of|van)\s+(?:the|this|het|dit)\s+(?:year|jaar)"#, DayKey(year: today.year, month: 12, day: 31)),
+        ]
+        for (pattern, day) in phrases {
+            guard let match = text.firstMatch(#"(?<!\w)(?:"# + before + #"|(?:at|aan)\s+)?"# + pattern + #"(?!\w)"#) else { continue }
+            deadline = day
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
+        for (pattern, day) in [("(?:the |het )?weekend", friday), ("christmas|kerst|kerstmis", christmas)] {
+            guard let match = text.firstMatch(#"(?<!\w)(?:before|vóór|voor)\s+(?:"# + pattern + #")(?!\w)"#) else { continue }
+            deadline = day
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
+        // "The evening before Saturday" is a day itself.
+        if let match = text.firstMatch(#"(?<!\w)(?<!evening )(?<!night )(?<!day )(?<!avond )(?<!dag )"# + before) {
+            // The day has to come right after it.
+            var following = String(text[match.range.upperBound...])
+            var probe = SpokenTime()
+            let original = following
+            probe.readDays(&following, today: today)
+            if let span = probe.spans.first, original.prefix(span.position).allSatisfy(\.isWhitespace) {
+                let end = original.index(original.startIndex, offsetBy: span.end)
+                let word = match.text.lowercased().trimmingCharacters(in: .whitespaces)
+                if !word.hasPrefix("voor") || Self.voorMeansBefore(text, day: String(original[..<end]), after: String(original[end...])) {
+                    let isExclusive = ["before", "voor", "vóór"].contains { word.hasPrefix($0) }
+                    deadline = max(isExclusive ? span.day.adding(days: -1) : span.day, today)
+                    text = String(text[..<match.range.lowerBound]) + " " + original[end...]
+                    return
+                }
+            }
+        }
+        for (pattern, day) in [("(?:this|deze) week", sunday), ("(?:this month|deze maand)", monthEnd)] {
+            guard let match = text.firstMatch(#"(?<!\w)"# + pattern + #"(?!\w)"#) else { continue }
+            deadline = day
+            text.replaceSubrange(match.range, with: " ")
+            return
+        }
+    }
+
+    /// "Voor" is both "before" and "for": "Plan hardlopen voor zaterdag" is about Saturday itself.
+    private static func voorMeansBefore(_ text: String, day: String, after: String) -> Bool {
+        if after.firstMatch(#"^\s*(?:om\s+)?\d"#) != nil { return false }
+        if day.firstMatch(#"\d"#) != nil { return true }
+        return text.firstMatch(#"(?<!\w)(?:moet|moeten|af|klaar|nodig|hebben|ingeleverd|inleveren)(?!\w)"#) != nil
+            && text.firstMatch(#"^\s*(?:plan|zet)(?!\w)"#) == nil
+    }
+
+    /// "Before 5pm" is any time until then.
+    private mutating func readLatest(_ text: inout String) {
+        let isClear = text.firstMatch(#"(?<!\w)(?:moet|moeten|uiterlijk)(?!\w)"#) != nil
+        let words = isClear ? "before|by|no later than|vóór|voor|uiterlijk(?: om)?" : "before|by|no later than|vóór"
+        let clock = #"(?:(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|uur|u|o'clock)?|(noon|midday))(?![\d:.])(?!\w)"#
+        guard let match = text.firstMatch(#"(?<!\w)(?:"# + words + #")\s+"# + clock),
+              let minute = match[4].isEmpty ? minute(match[1], match[2], match[3]) : 12 * 60 else { return }
+        latest = minute
+        text.replaceSubrange(match.range, with: " ")
     }
 
     // MARK: Changes and repeats
@@ -96,6 +219,13 @@ public struct SpokenTime: Hashable, Sendable {
     }
 
     private mutating func readShift(_ text: inout String) {
+        // "Push that one back a week"
+        if let match = text.firstMatch(#"(?<!\w)(?:push|move|put)\s.*?(back\s+(?:by\s+)?(a|one|\d{1,2}|two|three)\s+(day|days|week|weeks))(?!\w)"#) {
+            let count = Int(match[2]) ?? ["two": 2, "three": 3][match[2].lowercased()] ?? 1
+            dayShift = count * (match[3].lowercased().hasPrefix("w") ? 7 : 1)
+            text = text.replacingOccurrences(of: match[1], with: " ")
+            return
+        }
         let direction = #"\s*(later|earlier|eerder|vroeger)(?!\w)"#
         if let match = text.firstMatch(#"(?<!\w)(a|one|een|\d{1,2}|two|twee|three|drie)\s+(day|days|dag|dagen|week|weeks|weken)"# + direction) {
             let counts = ["two": 2, "twee": 2, "three": 3, "drie": 3]
@@ -423,6 +553,7 @@ public struct SpokenTime: Hashable, Sendable {
         take(#"(?<!\w)(?:next week|volgende week)(?!\w)"#) { _ in today.adding(days: 7 - today.weekdayIndex) }
         found.sort { $0.position < $1.position }
         for item in found where !days.contains(item.day) { days.append(item.day) }
+        spans = found.map { Span(position: $0.position, end: $0.end, day: $0.day) }
         // Only "and" or a comma between them, so not "from Tuesday to Thursday".
         let characters = Array(text)
         let gaps = zip(found, found.dropFirst()).map { String(characters[min($0.end, $1.position)..<$1.position]) }

@@ -23,7 +23,8 @@ final class AssistantSnapshot {
 
     var now: WallTime { WallTime(day: today, minute: TimeText.minute(of: Date())) }
 
-    func read(question: String, selected: DayKey) -> PlannerSnapshot {
+    /// `titles` were talked about before, so "move it" also finds something weeks ahead.
+    func read(question: String, about titles: [String] = [], selected: DayKey) -> PlannerSnapshot {
         let named = SpokenTime(question, today: today).days.prefix(4)
         let days = Set((0..<7).map { today.adding(days: $0) } + [selected] + named)
         let words = PlannerSnapshot.searchWords(in: question)
@@ -33,8 +34,11 @@ final class AssistantSnapshot {
             days: days.map(day),
             reminders: reminders,
             missed: missed,
-            found: words.isEmpty ? [] : search(words, outside: days),
-            facts: facts
+            found: words.isEmpty && titles.isEmpty ? [] : search(words, titles: Set(titles), outside: days),
+            facts: facts,
+            payday: trackers.payday.flatMap { pay in
+                (0..<62).map { today.adding(days: $0) }.first { pay.frequency.isPayday($0, first: pay.first) }
+            }
         )
     }
 
@@ -73,7 +77,7 @@ final class AssistantSnapshot {
     }
 
     /// Finds things such as "dentist" up to three months ahead and a month back.
-    private func search(_ words: [String], outside shown: Set<DayKey>) -> [PlannerSnapshot.Entry] {
+    private func search(_ words: [String], titles wanted: Set<String>, outside shown: Set<DayKey>) -> [PlannerSnapshot.Entry] {
         let range = ((-30)...90).map { today.adding(days: $0) }
         let events = calendar.entries(on: range)
         var titles: Set<String> = []
@@ -82,7 +86,7 @@ final class AssistantSnapshot {
         for day in range.filter({ $0 >= today }) + range.filter({ $0 < today }).reversed() where !shown.contains(day) {
             let entries = tasks.filter { $0.occurs(on: day) }.map { entry($0, on: day) }
                 + (events[day] ?? []).map { event in entry(event).on(day) }
-            for entry in entries where PlannerSnapshot.matches(entry.title, words: words) {
+            for entry in entries where wanted.contains(entry.title) || PlannerSnapshot.matches(entry.title, words: words) {
                 if titles.insert(entry.title).inserted { found.append(entry) }
             }
             if found.count >= 10 { break }
