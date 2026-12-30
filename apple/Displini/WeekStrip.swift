@@ -52,14 +52,18 @@ private struct DayProgress {
     var fraction: Double { total == 0 ? 0 : Double(done) / Double(total) }
 }
 
-/// Stops with a day in the middle, and at most a week further than where the finger came down.
+/// Stops with a day in the middle, and at most a week further than where the finger came down. It rolls on for a
+/// shorter time than other lists do.
 private struct FewDays: ScrollTargetBehavior {
     let dayWidth: Double
+    /// Where the wheel is when the finger lets go.
+    let current: Double
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         guard dayWidth > 0 else { return }
         let start = context.originalTarget.rect.minX
-        let limited = min(max(target.rect.minX, start - 7 * dayWidth), start + 7 * dayWidth)
+        let calmer = current + (target.rect.minX - current) * 0.4
+        let limited = min(max(calmer, start - 7 * dayWidth), start + 7 * dayWidth)
         target.rect.origin.x = (limited / dayWidth).rounded() * dayWidth
     }
 }
@@ -121,7 +125,7 @@ private struct DayWheel: View {
             .frame(width: dayWidth * Double(2 * Self.reach + 1), alignment: .leading)
         }
         // One flick passes a few days at most, and always stops with a day in the middle.
-        .scrollTargetBehavior(FewDays(dayWidth: dayWidth))
+        .scrollTargetBehavior(FewDays(dayWidth: dayWidth, current: offset(of: middle)))
         .scrollIndicators(.hidden)
         .scrollPosition($position)
         .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in

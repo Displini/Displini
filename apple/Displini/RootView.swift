@@ -36,7 +36,7 @@ final class DaySelection {
     private(set) var today = DayKey(Date())
     /// How often the app came on screen. Today's timeline fills up each time.
     private(set) var openings = 1
-    @ObservationIgnored private var filledFor = 0
+    private var filledFor = 0
     @ObservationIgnored private var isAway = false
 
     func leave() { isAway = true }

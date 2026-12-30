@@ -258,6 +258,8 @@ struct DayView: View {
 
     /// Splits the movement of the line over the rows, by how high each of them is at least.
     private func openings(of rows: [TimelineRow], line: TimelineLine) -> [LineOpening] {
+        // Always reads it, or the page wouldn't notice that it changes once the wait is over.
+        let opened = opened
         let progress = waitsToFill ? 0 : opened
         guard progress < 1 || line.isMoving else { return rows.map { _ in LineOpening() } }
         let lengths = rows.enumerated().map { index, row in
