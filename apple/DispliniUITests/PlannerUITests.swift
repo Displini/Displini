@@ -1168,6 +1168,8 @@ final class PlannerUITests: XCTestCase {
         // A tap in the month opens the day, and the tasks can be hidden.
         tapWhenStill(app.buttons["Month"].firstMatch)
         let today = app.buttons[Date().formatted(date: .complete, time: .omitted)].firstMatch
+        // The page is still turning when the button answers.
+        Thread.sleep(forTimeInterval: 1)
         capture("68-month")
         tapWhenStill(today)
         XCTAssertTrue(app.buttons["Day"].firstMatch.isSelected, "The day did not open")
