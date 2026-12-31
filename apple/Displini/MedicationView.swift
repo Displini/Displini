@@ -6,13 +6,14 @@ struct MedicationView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
     @Query(sort: \Medication.createdAt) private var medications: [Medication]
+    @AppStorage(Setting.hidesMedicationInAlerts) private var hidesNames = false
     @State private var editing: Medication?
 
     var body: some View {
         let today = selection.today
         let planned = medications.filter { !$0.doses(on: today).isEmpty }
         let asNeeded = medications.filter { $0.isAsNeeded && $0.isActive }
-        Form {
+        CardForm {
             if !planned.isEmpty {
                 Section("Today") {
                     ForEach(planned) { medication in
@@ -28,7 +29,7 @@ struct MedicationView: View {
                             Text("\(medication.emoji) \(medication.name)")
                             Spacer()
                             if count > 0 {
-                                Text("\(count) today").foregroundStyle(.secondary)
+                                Text("\(count) today").foregroundStyle(Color.muted)
                                 RemoveButton {
                                     if let last = medication.taken.last(where: { $0.hasPrefix(today.string) }) {
                                         medication.taken.set(last, false)
@@ -41,8 +42,7 @@ struct MedicationView: View {
                                 medication.setTaken(true, TimeText.minute(of: Date()), on: today)
                                 context.saveNow()
                             }
-                            .buttonStyle(.bordered)
-                            .tint(.primary)
+                            .buttonStyle(.quiet)
                             .accessibilityLabel("Take \(medication.name)")
                         }
                     }
@@ -51,9 +51,15 @@ struct MedicationView: View {
             Section {
                 ForEach(medications) { medication in
                     Button { editing = medication } label: { row(medication) }.buttonStyle(.plain)
+                        .swipesToEdit(medication, onEdit: { editing = medication })
                 }
-                Button("Add Medication", systemImage: "plus") { editing = Medication(firstDay: today) }
+                Button("Add Medication", systemImage: "plus") {
+                    let medication = Medication(firstDay: today)
+                    medication.colorHex = Setting.newItemColor
+                    editing = medication
+                }
                     .tint(.primary)
+                Toggle("Hide names in alerts", isOn: $hidesNames)
             } header: {
                 Text("Your medication")
             } footer: {
@@ -61,6 +67,7 @@ struct MedicationView: View {
             }
         }
         .sheet(item: $editing) { MedicationEditor(medication: $0) }
+        .onChange(of: hidesNames) { Notifications.reschedule(from: context) }
     }
 
     private func dose(_ medication: Medication, _ minute: Int?, on day: DayKey) -> some View {
@@ -83,7 +90,7 @@ struct MedicationView: View {
             EmojiBadge(emoji: medication.emoji, color: Color(hex: medication.colorHex), isDone: !medication.isActive)
             VStack(alignment: .leading) {
                 Text(medication.name)
-                Text(summary(medication)).font(.caption).foregroundStyle(.secondary)
+                Text(summary(medication)).font(.caption).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
         }
@@ -110,17 +117,33 @@ private struct MedicationEditor: View {
     }
 
     @Bindable var medication: Medication
+    @Environment(DaySelection.self) private var selection
     @State private var alertsAreOff = false
+    /// Someone who adds their medication has mostly taken it already that day.
+    @State private var isTakenToday = true
+
+    /// What new medication should have been taken by now. Later doses stay open, because they still have to come.
+    private var dueDoses: [Int?] {
+        guard medication.modelContext == nil else { return [] }
+        let now = TimeText.minute(of: Date())
+        return medication.doses(on: selection.today).filter { ($0 ?? 0) <= now }
+    }
 
     var body: some View {
+        let due = dueDoses
         RecordEditor("Medication", record: medication, canSave: !medication.name.isBlank,
                      wantsAlerts: medication.hasAlerts && !medication.times.isEmpty) {
+            guard isTakenToday else { return }
+            for dose in due { medication.setTaken(true, dose, on: selection.today) }
+        } fields: {
             Section {
-                TextField("Name, such as Vitamin D", text: $medication.name)
+                PromptField("Name, such as Vitamin D", text: $medication.name)
                     .accessibilityIdentifier("medicationName")
-                TextField("Dosage, such as 1000 IU", text: $medication.dosage)
+                PromptField("Dosage, such as 1000 IU", text: $medication.dosage)
                 EmojiPicker(choices: ["💊", "💉", "🧴", "🫁", "🩹", "🍵"], selection: $medication.emoji)
                 PalettePicker("Color", selection: $medication.colorHex)
+            } footer: {
+                if medication.name.isBlank { Text("Fill in a name to save this.") }
             }
             Section {
                 Picker("How often", selection: frequency) {
@@ -139,6 +162,7 @@ private struct MedicationEditor: View {
                     Toggle("Alerts", isOn: $medication.hasAlerts)
                 }
                 Toggle("Active", isOn: $medication.isActive)
+                if !due.isEmpty { Toggle("Already taken today", isOn: $isTakenToday) }
             } footer: {
                 if alertsAreOff && medication.hasAlerts { AlertsOffNote() }
             }

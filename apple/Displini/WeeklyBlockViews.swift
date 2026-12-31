@@ -12,7 +12,7 @@ struct WorkView: View {
     @State private var editing: WeeklyBlock?
 
     var body: some View {
-        Form {
+        CardForm {
             BlockList(kind: .work, editing: $editing)
             FocusTimer()
             Section {
@@ -44,7 +44,7 @@ struct SchoolView: View {
     @State private var editing: WeeklyBlock?
 
     var body: some View {
-        Form { BlockList(kind: .school, editing: $editing) }
+        CardForm { BlockList(kind: .school, editing: $editing) }
             .sheet(item: $editing) { BlockEditor(block: $0) }
     }
 }
@@ -58,11 +58,10 @@ struct SportView: View {
         let week = Set(selection.today.week(calendar: .planner).map(\.string))
         let done = workouts.reduce(0) { $0 + $1.doneDays.filter(week.contains).count }
         let planned = workouts.filter(\.isActive).reduce(0) { $0 + $1.weekdays.count }
-        Form {
+        CardForm {
             if !workouts.isEmpty {
                 Section {
-                    GoalBar(title: "Workouts this week", value: done, goal: max(planned, done), unit: "",
-                            color: Feature.sport.color)
+                    GoalBar(title: "Workouts this week", symbol: Feature.sport.symbol, value: done, goal: max(planned, done), unit: "")
                 }
             }
             BlockList(kind: .workout, editing: $editing)
@@ -85,19 +84,19 @@ private struct BlockList: View {
             ForEach(all.filter { $0.kind == kind }) { block in
                 HStack {
                     Button { editing = block } label: { row(block) }.buttonStyle(.plain)
-                    if kind == .workout {
-                        let isDone = block.doneDays.contains(today.string)
+                    if kind == .workout || block.occurs(on: today) {
+                        let isDone = block.isDone(on: today)
                         Button(isDone ? "Done" : "Done today", systemImage: isDone ? "checkmark" : "circle") {
                             Haptics.play(isDone ? .selection : .success)
-                            block.doneDays.set(today.string, !isDone)
+                            block.setDone(!isDone, on: today)
                             context.saveNow()
                         }
                         .labelStyle(.titleOnly)
-                        .buttonStyle(.bordered)
-                        .tint(isDone ? Feature.sport.color : .primary)
+                        .buttonStyle(.quiet)
                         .accessibilityLabel(isDone ? "Mark \(block.name) as not done" : "Mark \(block.name) as done")
                     }
                 }
+                .swipesToEdit(block, onEdit: { editing = block })
             }
             Button(kind.addTitle, systemImage: "plus") { editing = kind.newBlock(on: today) }.tint(.primary)
         } header: {
@@ -115,7 +114,7 @@ private struct BlockList: View {
                     Text(block.isActive ? WeekdayPicker.text(block.weekdays) : String(localized: "Paused"))
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
         }
@@ -129,43 +128,76 @@ private struct BlockEditor: View {
 
     private var wantsAlerts: Bool {
         block.alertMinutesBefore != nil || block.remindsToStand || block.remindsToRestEyes
+            || block.remindsToCheckPosture
     }
 
     var body: some View {
         RecordEditor(block.kind.title, record: block, canSave: !block.name.isBlank && !block.weekdays.isEmpty) {
             Section {
-                TextField(block.kind.namePrompt, text: $block.name).accessibilityIdentifier("blockName")
+                PromptField(block.kind.namePrompt, text: $block.name).accessibilityIdentifier("blockName")
                 if block.kind == .school {
-                    TextField("Semester, such as Spring 2027", text: $block.detail)
+                    PromptField("Semester, such as Spring 2027", text: $block.detail)
                 } else {
-                    TextField("Notes", text: $block.detail)
+                    PromptField("Notes", text: $block.detail)
                 }
                 EmojiPicker(choices: block.kind.emojis, selection: $block.emoji)
                 PalettePicker("Color", selection: $block.colorHex)
+            } footer: {
+                if block.name.isBlank { Text("Fill in a name to save this.") }
             }
-            Section("Days and times") {
+            Section {
                 WeekdayPicker(selection: $block.weekdays)
                 MinutePicker("Starts", minute: $block.start)
                 MinutePicker("Ends", minute: $block.end)
                 AlertPicker(selection: $block.alertMinutesBefore)
                 Toggle("Active", isOn: $block.isActive)
+            } header: {
+                Text("Days and times")
+            } footer: {
+                if block.weekdays.isEmpty {
+                    Text("Pick at least one day to save this.")
+                } else if alertsAreOff && block.alertMinutesBefore != nil {
+                    AlertsOffNote()
+                }
             }
             if block.kind != .workout { breaks }
+            daysOff
             if block.kind == .work {
                 Section {
                     Toggle("Stand up every hour", isOn: $block.remindsToStand)
                     Toggle("Rest your eyes every 20 minutes", isOn: $block.remindsToRestEyes)
+                    Toggle("Check your posture every 30 minutes", isOn: $block.remindsToCheckPosture)
                 } header: {
                     Text("Reminders during work")
                 } footer: {
-                    if alertsAreOff && wantsAlerts { AlertsOffNote() }
+                    if alertsAreOff && (block.remindsToStand || block.remindsToRestEyes || block.remindsToCheckPosture) {
+                        AlertsOffNote()
+                    }
                 }
             }
             Section(block.kind == .workout ? "Exercises" : "Checklist") { StepsEditor(steps: $block.checklist) }
         }
+        .task { alertsAreOff = await Notifications.areRefused() }
         .onChange(of: wantsAlerts) { _, new in
             guard new else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }
+        }
+    }
+
+    /// The days that were taken off, to take one back.
+    @ViewBuilder
+    private var daysOff: some View {
+        let today = DayKey(Date())
+        let coming = block.daysOff.compactMap { DayKey($0) }.filter { $0 >= today }.sorted()
+        if !coming.isEmpty {
+            Section("Days off") {
+                ForEach(coming, id: \.self) { day in
+                    HStack {
+                        Text(day.title(today: today)).frame(maxWidth: .infinity, alignment: .leading)
+                        RemoveButton { block.setDayOff(false, on: day) }
+                    }
+                }
+            }
         }
     }
 
@@ -192,7 +224,7 @@ private struct BlockEditor: View {
     }
 }
 
-private extension WeeklyBlock.Kind {
+extension WeeklyBlock.Kind {
     var title: LocalizedStringKey {
         switch self {
         case .work: "Work"
@@ -236,68 +268,18 @@ private extension WeeklyBlock.Kind {
     func newBlock(on day: DayKey) -> WeeklyBlock {
         let block = WeeklyBlock(kind: self, firstDay: day)
         block.emoji = emojis[0]
+        block.colorHex = Setting.newItemColor
         switch self {
         case .work:
             block.name = String(localized: "Work")
-            block.colorHex = Color.taskPalette[0]
             block.weekdays = [0, 1, 2, 3, 4]
         case .school:
-            block.colorHex = Feature.school.colorHex
             (block.start, block.end) = (510, 900)
             block.weekdays = [0, 1, 2, 3, 4]
         case .workout:
-            block.colorHex = Feature.sport.colorHex
             (block.start, block.end) = (1080, 1140)
             block.weekdays = [day.weekdayIndex]
         }
         return block
-    }
-}
-
-/// Works in stretches of 25 minutes with short breaks, known as the Pomodoro method.
-private struct FocusTimer: View {
-    @Environment(\.modelContext) private var context
-    @AppStorage(Setting.focusEnd) private var end = 0.0
-    @AppStorage(Setting.focusIsBreak) private var isBreak = false
-    @State private var now = Date()
-
-    var body: some View {
-        let endDate = Date(timeIntervalSince1970: end)
-        Section {
-            if endDate > now {
-                HStack {
-                    Text(isBreak ? "Break" : "Focus").font(.headline)
-                    Spacer()
-                    Text(timerInterval: now...endDate, countsDown: true)
-                        .font(.title2.monospacedDigit())
-                    Button("Stop", role: .cancel) { start(minutes: 0, isBreak: false) }.tint(.primary)
-                }
-            } else {
-                Button("Focus for 25 minutes", systemImage: "timer") { start(minutes: 25, isBreak: false) }
-                Button("Take a 5 minute break", systemImage: "cup.and.saucer") { start(minutes: 5, isBreak: true) }
-            }
-        } header: {
-            Text("Focus timer")
-        } footer: {
-            Text("Focus for 25 minutes, then take a short break. After four rounds, take a longer one.")
-        }
-        .tint(.primary)
-        // Brings the buttons back when the time is up.
-        .task(id: end) {
-            now = Date()
-            guard endDate > now else { return }
-            try? await Task.sleep(for: .seconds(endDate.timeIntervalSince(now)))
-            now = Date()
-        }
-    }
-
-    private func start(minutes: Int, isBreak: Bool) {
-        Haptics.play(.tap)
-        self.isBreak = isBreak
-        end = minutes == 0 ? 0 : Date().addingTimeInterval(Double(minutes) * 60).timeIntervalSince1970
-        Task {
-            if minutes > 0 { _ = await Notifications.requestPermission() }
-            Notifications.reschedule(from: context)
-        }
     }
 }

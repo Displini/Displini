@@ -20,6 +20,11 @@ enum Notifications {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
+    /// Alerts that already went off stay in Notification Center, with the names of tasks and medication.
+    static func removeDelivered() {
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+
     /// Replaces all waiting alerts with the soonest ones, since the device holds a limited number.
     static func reschedule(from context: ModelContext) {
         let center = UNUserNotificationCenter.current()
@@ -55,9 +60,10 @@ enum Notifications {
 
     private static func taskAlerts(from context: ModelContext) -> [AlertMessage] {
         let descriptor = FetchDescriptor<PlannerTask>(predicate: #Predicate { $0.alertMinutesBefore != nil })
-        return ((try? context.fetch(descriptor)) ?? []).compactMap { task in
-            guard let source = task.alertSource else { return nil }
-            return AlertMessage(source: source, title: "\(task.emoji) \(task.title)", body: AlertMessage.startText(source))
+        return ((try? context.fetch(descriptor)) ?? []).flatMap { task in
+            task.alertSources.map { source in
+                AlertMessage(source: source, title: "\(task.emoji) \(task.title)", body: AlertMessage.startText(source))
+            }
         }
     }
 
@@ -139,7 +145,8 @@ extension TrackerData {
     }
 
     private func medicationAlerts() -> [AlertMessage] {
-        medications.filter { $0.isActive && $0.hasAlerts && !$0.isAsNeeded }.flatMap { medication in
+        let hidesNames = UserDefaults.standard.bool(forKey: Setting.hidesMedicationInAlerts)
+        return medications.filter { $0.isActive && $0.hasAlerts && !$0.isAsNeeded }.flatMap { medication in
             Set(medication.times).map { minute in
                 let suffix = "@\(minute)"
                 let doneDays = medication.taken.filter { $0.hasSuffix(suffix) }.map { String($0.dropLast(suffix.count)) }
@@ -149,8 +156,10 @@ extension TrackerData {
                         schedule: Schedule(start: DayKey(medication.firstDay) ?? today, rule: .daily),
                         startMinute: minute, minutesBefore: 0, doneDays: Set(doneDays)
                     ),
-                    title: "\(medication.emoji) \(medication.name)",
-                    body: medication.dosage.isEmpty ? String(localized: "Time to take it") : medication.dosage
+                    title: hidesNames
+                        ? String(localized: "Displini reminder") : "\(medication.emoji) \(medication.name)",
+                    body: hidesNames ? String(localized: "Open Displini to see what it is.")
+                        : medication.dosage.isEmpty ? String(localized: "Time to take it") : medication.dosage
                 )
             }
         }
@@ -177,7 +186,7 @@ extension TrackerData {
                     ),
                     startMinute: schedule.plan.windDownStart, minutesBefore: 0, doneDays: []
                 ),
-                title: schedule.windDown > 0
+                title: schedule.plan.windDown > 0
                     ? String(localized: "🌙 Time to wind down")
                     : String(localized: "🌙 Time for bed"),
                 body: String(localized: "Your bedtime is \(TimeText.clock(schedule.bedtime)).")
@@ -211,7 +220,12 @@ extension TrackerData {
                 title: String(localized: "👀 Rest your eyes"),
                 body: String(localized: "Look at something far away for 20 seconds.")
             ) : []
-            return stand + eyes
+            let posture = block.remindsToCheckPosture ? alerts(
+                "posture", every: 30,
+                title: String(localized: "🪑 Check your posture"),
+                body: String(localized: "Sit up straight and relax your shoulders.")
+            ) : []
+            return stand + eyes + posture
         }
     }
 }

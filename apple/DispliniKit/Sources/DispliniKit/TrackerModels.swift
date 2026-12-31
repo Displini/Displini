@@ -81,7 +81,7 @@ public final class WeeklyBlock: DailyChecklist {
     }
 
     public var id: UUID = UUID()
-    public private(set) var kindRaw: String = "work"
+    public internal(set) var kindRaw: String = "work"
     public var name: String = ""
     public var emoji: String = "💼"
     public var colorHex: String = "00FF99"
@@ -99,6 +99,9 @@ public final class WeeklyBlock: DailyChecklist {
     public var alertMinutesBefore: Int?
     public var remindsToStand: Bool = false
     public var remindsToRestEyes: Bool = false
+    public var remindsToCheckPosture: Bool = false
+    /// Days it doesn't happen, as `DayKey.string`.
+    public var daysOff: [String] = []
     public var firstDay: String = ""
     public var createdAt: Date = Date()
     public var doneDays: [String] = []
@@ -117,12 +120,64 @@ public final class WeeklyBlock: DailyChecklist {
 
     public var schedule: Schedule? {
         guard isActive, let first = DayKey(firstDay) else { return nil }
-        return Schedule(start: first, rule: .daily, weekdays: Set(weekdays))
+        return Schedule(start: first, rule: .daily, skipped: Set(daysOff), weekdays: Set(weekdays))
     }
 
     public func occurs(on day: DayKey) -> Bool {
         schedule?.occurs(on: day) ?? false
     }
+
+    public func setDayOff(_ isOff: Bool, on day: DayKey) { daysOff.set(day.string, isOff) }
+
+    /// Kept with the checklist, under the time it starts at.
+    public func isBreakDone(_ pause: TimeSpan, on day: DayKey) -> Bool {
+        checkedItems.contains("break-\(pause.start)@\(day.string)")
+    }
+
+    public func setBreakDone(_ done: Bool, _ pause: TimeSpan, on day: DayKey) {
+        checkedItems.set("break-\(pause.start)@\(day.string)", done)
+    }
+
+    /// The hours between the breaks.
+    public var parts: [TimeSpan] { Timeline.parts(from: start, to: start + duration, breaks: breaks) }
+
+    public func isDone(on day: DayKey) -> Bool { doneDays.contains(day.string) }
+
+    /// All of it, whatever was done in parts.
+    public func setDone(_ done: Bool, on day: DayKey) {
+        doneDays.set(day.string, done)
+        for part in parts { checkedItems.set(key(part, on: day), false) }
+    }
+
+    /// It can be done before a break and not yet after it.
+    public func isPartDone(_ part: TimeSpan, on day: DayKey) -> Bool {
+        isDone(on: day) || checkedItems.contains(key(part, on: day))
+    }
+
+    /// The whole is done once each of its parts is.
+    public func setPartDone(_ done: Bool, _ part: TimeSpan, on day: DayKey) {
+        var finished = parts.filter { isPartDone($0, on: day) }
+        finished.set(part, done)
+        setDone(finished.count == parts.count, on: day)
+        guard !isDone(on: day) else { return }
+        for part in finished { checkedItems.set(key(part, on: day), true) }
+    }
+
+    private func key(_ part: TimeSpan, on day: DayKey) -> String { "part-\(part.start)@\(day.string)" }
+}
+
+/// A part of a routine with a length of its own, after the routine's main part.
+public struct RoutineActivity: Codable, Hashable, Identifiable, Sendable {
+    public var id = UUID()
+    public var name = ""
+    public var emoji = "✨"
+    public var minutes = 10
+    public var colorHex: String
+    public var note = ""
+    public var isActive = true
+    public var steps: [ChecklistItem] = []
+
+    public init(colorHex: String) { self.colorHex = colorHex }
 }
 
 @Model
@@ -147,14 +202,28 @@ public final class SleepSchedule: DailyChecklist {
     public var windDownColorHex: String = "4B1DDB"
     public var startUpSteps: [ChecklistItem] = []
     public var windDownSteps: [ChecklistItem] = []
+    public var startUpActivities: [RoutineActivity] = []
+    public var windDownActivities: [RoutineActivity] = []
     public var createdAt: Date = Date()
-    /// A routine and a day, joined by "@".
+    /// A routine or the id of an activity, and a day, joined by "@".
     public var doneRoutines: [String] = []
     public var checkedItems: [String] = []
 
     public init() {}
 
-    public var plan: SleepPlan { SleepPlan(wake: wake, bedtime: bedtime, windDown: windDown) }
+    /// The whole wind down, with its activities, ends at bedtime.
+    public var plan: SleepPlan {
+        let activities = windDownActivities.filter(\.isActive).map(\.minutes).reduce(0, +)
+        return SleepPlan(wake: wake, bedtime: bedtime, windDown: windDown + activities)
+    }
+
+    public func isDone(_ activity: RoutineActivity, on day: DayKey) -> Bool {
+        doneRoutines.contains("\(activity.id.uuidString)@\(day.string)")
+    }
+
+    public func setDone(_ done: Bool, _ activity: RoutineActivity, on day: DayKey) {
+        doneRoutines.set("\(activity.id.uuidString)@\(day.string)", done)
+    }
 
     public func isDone(_ routine: Routine, on day: DayKey) -> Bool {
         doneRoutines.contains("\(routine.rawValue)@\(day.string)")
@@ -174,6 +243,13 @@ public final class JournalEntry {
     public var minute: Int = 0
     public var moodRaw: String?
     public var tags: [String] = []
+    public var placeName: String = ""
+    public var placeAddress: String = ""
+    public var placeLatitude: Double?
+    public var placeLongitude: Double?
+
+    /// How many photos one entry can have. They are `TaskPhoto`s with the id of the entry.
+    public static let photoLimit = 5
 
     public init(day: DayKey, minute: Int) {
         dayString = day.string
@@ -208,8 +284,10 @@ public final class CycleDay {
 
 @Model
 public final class Meal {
-    public enum Kind: String, CaseIterable, Sendable {
+    public enum Kind: String, CaseIterable, Identifiable, Sendable {
         case breakfast, lunch, dinner, snack
+
+        public var id: Self { self }
     }
 
     public var id: UUID = UUID()
@@ -222,6 +300,13 @@ public final class Meal {
     public var protein: Int = 0
     public var carbs: Int = 0
     public var fat: Int = 0
+    /// How much was eaten, or 0 when the calories were typed in. What is in it then follows from `per100`.
+    public private(set) var grams: Int = 0
+    public var portionGrams: Int = 0
+    public private(set) var caloriesPer100: Double = 0
+    public private(set) var proteinPer100: Double = 0
+    public private(set) var carbsPer100: Double = 0
+    public private(set) var fatPer100: Double = 0
 
     public init(name: String, kind: Kind, day: DayKey) {
         self.name = name
@@ -229,7 +314,70 @@ public final class Meal {
         dayString = day.string
     }
 
+    /// One portion of a food.
+    public convenience init(_ food: FoodItem, kind: Kind, day: DayKey) {
+        self.init(name: food.name, kind: kind, day: day)
+        portionGrams = food.portionGrams
+        caloriesPer100 = food.per100.calories
+        proteinPer100 = food.per100.protein
+        carbsPer100 = food.per100.carbs
+        fatPer100 = food.per100.fat
+        setGrams(food.portionGrams)
+    }
+
     public var kind: Kind { Kind(rawValue: kindRaw) ?? .snack }
+
+    /// Changes the amount, and with it what is in the meal.
+    public func setGrams(_ grams: Int) {
+        self.grams = max(0, grams)
+        let total = Nutrition(calories: caloriesPer100, protein: proteinPer100, carbs: carbsPer100, fat: fatPer100)
+            .amount(grams: self.grams)
+        calories = Int(total.calories.rounded())
+        protein = Int(total.protein.rounded())
+        carbs = Int(total.carbs.rounded())
+        fat = Int(total.fat.rounded())
+    }
+
+    /// The same again at another time.
+    public func copy(kind: Kind, day: DayKey) -> Meal {
+        let copy = Meal(name: name, kind: kind, day: day)
+        (copy.calories, copy.protein, copy.carbs, copy.fat) = (calories, protein, carbs, fat)
+        (copy.grams, copy.portionGrams) = (grams, portionGrams)
+        (copy.caloriesPer100, copy.proteinPer100) = (caloriesPer100, proteinPer100)
+        (copy.carbsPer100, copy.fatPer100) = (carbsPer100, fatPer100)
+        return copy
+    }
+}
+
+/// A food that the person added, or found with a barcode.
+@Model
+public final class SavedFood {
+    public var id: UUID = UUID()
+    public var name: String = ""
+    public var barcode: String = ""
+    /// All for 100 grams.
+    public var calories: Double = 0
+    public var protein: Double = 0
+    public var carbs: Double = 0
+    public var fat: Double = 0
+    public var portionGrams: Int = 100
+    public var createdAt: Date = Date()
+
+    public init(name: String) { self.name = name }
+
+    public convenience init(_ food: FoodItem, barcode: String) {
+        self.init(name: food.name)
+        self.barcode = barcode
+        (calories, protein, carbs, fat) = (food.per100.calories, food.per100.protein, food.per100.carbs, food.per100.fat)
+        portionGrams = food.portionGrams
+    }
+
+    public var item: FoodItem {
+        FoodItem(
+            name: name, per100: Nutrition(calories: calories, protein: protein, carbs: carbs, fat: fat),
+            portionGrams: max(1, portionGrams)
+        )
+    }
 }
 
 @Model
@@ -245,11 +393,40 @@ public final class WaterDrink {
     }
 }
 
-public enum DispliniSchema {
-    public static var models: [any PersistentModel.Type] {
-        [
-            PlannerTask.self, Medication.self, WeeklyBlock.self, SleepSchedule.self,
-            JournalEntry.self, CycleDay.self, Meal.self, WaterDrink.self,
-        ]
-    }
+/// The steps of one day.
+@Model
+public final class StepDay {
+    public var id: UUID = UUID()
+    public var dayString: String = ""
+    /// From the iPhone.
+    public var counted: Int = 0
+    /// Typed in by the person.
+    public var added: Int = 0
+
+    public init(day: DayKey) { dayString = day.string }
+
+    public var total: Int { counted + added }
+}
+
+/// A task to use again, without a day or time.
+@Model
+public final class SavedTask {
+    public var id: UUID = UUID()
+    public var title: String = ""
+    public var emoji: String = "📝"
+    public var colorHex: String = "30C4FF"
+    public var notes: String = ""
+    public var isImportant: Bool = false
+    public var durationMinutes: Int = 30
+    /// Minutes before the start, or nil for no alert.
+    public var alertMinutesBefore: Int?
+    public var checklist: [ChecklistItem] = []
+    public var createdAt: Date = Date()
+    /// Where it is, see `place`.
+    public var placeName: String = ""
+    public var placeAddress: String = ""
+    public var placeLatitude: Double?
+    public var placeLongitude: Double?
+
+    public init(title: String) { self.title = title }
 }

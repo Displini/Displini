@@ -4,15 +4,129 @@ import SwiftUI
 
 // Form fields that the task editor and the trackers share.
 
+/// The icon of something, which opens all emojis.
 struct EmojiPicker: View {
+    var title: LocalizedStringKey = "Icon"
+    /// The ones that fit best, shown first.
     let choices: [String]
     @Binding var selection: String
 
     var body: some View {
-        Picker("Icon", selection: $selection) {
-            // Keeps an icon that is not in the list, so opening an editor never changes it.
-            ForEach(choices.contains(selection) ? choices : [selection] + choices, id: \.self) { Text($0).tag($0) }
+        NavigationLink {
+            EmojiLibrary(suggestions: choices, selection: $selection)
+        } label: {
+            LabeledContent(title) { Text(selection).font(.title3) }
         }
+        .accessibilityIdentifier("icon")
+    }
+}
+
+/// The icons that are used most, for a form that opens them on request.
+struct EmojiGrid: View {
+    let choices: [String]
+    @Binding var selection: String
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
+            // Keeps an icon that is not in the list, so opening an editor never changes it.
+            ForEach(choices.contains(selection) ? choices : [selection] + choices, id: \.self) { emoji in
+                Button {
+                    Haptics.play(.selection)
+                    selection = emoji
+                } label: {
+                    Text(emoji)
+                        .font(.title2)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(emoji == selection ? Color("Track") : .clear, in: .rect(cornerRadius: 8))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.press)
+                .accessibilityAddTraits(emoji == selection ? .isSelected : [])
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}
+
+/// The name of a field, with its symbol in a column of its own so that all names line up.
+struct FieldLabel: View {
+    private let title: LocalizedStringKey
+    private let symbol: String
+    private let detail: String
+    @ScaledMetric private var symbolWidth = 24.0
+
+    /// `detail` is a smaller line below the name.
+    init(_ title: LocalizedStringKey, symbol: String, detail: String = "") {
+        self.title = title
+        self.symbol = symbol
+        self.detail = detail
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(Color.muted)
+                .frame(width: symbolWidth)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
+            }
+        }
+    }
+}
+
+/// The usual lengths as buttons, and the others in a menu.
+struct DurationPicker: View {
+    private static let usual = [15, 30, 45, 60]
+
+    let choices: [Int]
+    @Binding var selection: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Self.usual, id: \.self) { minutes in
+                Button {
+                    Haptics.play(.selection)
+                    selection = minutes
+                } label: {
+                    chip(Text(TimeText.duration(minutes)), isOn: selection == minutes)
+                }
+                .buttonStyle(.press)
+                .accessibilityAddTraits(selection == minutes ? .isSelected : [])
+            }
+            Menu {
+                Picker("Length", selection: $selection) {
+                    ForEach(choices, id: \.self) { Text(TimeText.duration($0)).tag($0) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                chip(
+                    Self.usual.contains(selection) ? Text("More") : Text(TimeText.duration(selection)),
+                    isOn: !Self.usual.contains(selection)
+                )
+            }
+            .buttonStyle(.press)
+            .accessibilityLabel("Other length")
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private func chip(_ text: Text, isOn: Bool) -> some View {
+        text
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(isOn ? Color.onBrand : Color.primary)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isOn ? Color.brand : .clear)
+                    .strokeBorder(isOn ? .clear : Color("Track"))
+            }
+            .padding(.vertical, 4)
+            .contentShape(.rect)
     }
 }
 
@@ -26,41 +140,77 @@ struct PalettePicker: View {
     }
 
     var body: some View {
-        HStack {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title)
-            Spacer()
-            ForEach(Color.taskPalette, id: \.self) { hex in
-                Button {
-                    Haptics.play(.selection)
-                    selection = hex
-                } label: {
-                    Circle()
-                        .fill(Color(hex: hex))
-                        .frame(width: 24, height: 24)
-                        .overlay { Circle().stroke(.primary, lineWidth: hex == selection ? 2 : 0).padding(-3) }
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Color \((Color.taskPalette.firstIndex(of: hex) ?? 0) + 1)")
-                .accessibilityAddTraits(hex == selection ? .isSelected : [])
+            HStack(spacing: 0) {
+                circles
+                OwnColorWell(hex: $selection, isSelected: !Color.taskPalette.contains(selection))
+                    .frame(maxWidth: .infinity)
             }
         }
+    }
+
+    private var circles: some View {
+        ForEach(Color.taskPalette, id: \.self) { hex in
+            Button {
+                Haptics.play(.selection)
+                selection = hex
+            } label: {
+                Circle()
+                    .fill(Color(hex: hex))
+                    .frame(width: 24, height: 24)
+                    .overlay { Circle().stroke(.primary, lineWidth: hex == selection ? 2 : 0).padding(-4) }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.press)
+            .accessibilityLabel(LocalizedStringKey(Color.taskPaletteNames[hex] ?? "Color"))
+            .accessibilityAddTraits(hex == selection ? .isSelected : [])
+        }
+    }
+}
+
+/// Opens the system's colour wheel, for any colour that is not in the row before it.
+struct OwnColorWell: View {
+    @Environment(\.self) private var environment
+    @Binding var hex: String
+    let isSelected: Bool
+
+    var body: some View {
+        ColorPicker("Own color", selection: Binding(
+            get: { Color(hex: hex) },
+            set: { new in
+                let color = new.resolve(in: environment)
+                hex = RGB(red: Double(color.red), green: Double(color.green), blue: Double(color.blue)).hex
+            }
+        ), supportsOpacity: false)
+        .labelsHidden()
+        .overlay {
+            Circle().stroke(.primary, lineWidth: isSelected ? 2 : 0).padding(-3).allowsHitTesting(false)
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("ownColor")
     }
 }
 
 /// Picks how long before the start an alert comes.
 struct AlertPicker: View {
     @Binding var selection: Int?
+    var symbol: String?
 
     var body: some View {
-        Picker("Alert", selection: $selection) {
+        Picker(selection: $selection) {
             Text("None").tag(Int?.none)
-            ForEach(Reminder.leadTimes, id: \.self) { Text(label($0)).tag(Int?.some($0)) }
+            ForEach(Reminder.leadTimes, id: \.self) { Text(Reminder.leadTitle($0)).tag(Int?.some($0)) }
+        } label: {
+            if let symbol { FieldLabel("Alert", symbol: symbol) } else { Text("Alert") }
         }
     }
+}
 
-    private func label(_ minutes: Int) -> String {
+extension Reminder {
+    /// "At start" or "15m before".
+    static func leadTitle(_ minutes: Int) -> String {
         switch minutes {
         case 0: String(localized: "At start")
         case 1440: String(localized: "1 day before")
@@ -84,17 +234,19 @@ struct WeekdayPicker: View {
                 } label: {
                     Text(day.date().formatted(.dateTime.weekday(.narrow)))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isOn ? Color.black : Color.primary)
+                        .foregroundStyle(isOn ? Color.onBrand : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 36)
-                        .background(isOn ? Color.accentColor : Color("Track"), in: .circle)
+                        .background(isOn ? Color.brand : Color("Track"), in: .circle)
+                        .padding(.vertical, 4)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityLabel(day.date().formatted(.dateTime.weekday(.wide)))
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
     /// Such as "Mon, Wed, Fri".
@@ -155,7 +307,7 @@ struct StepsEditor: View {
     var body: some View {
         ForEach($steps) { $step in
             HStack {
-                TextField("Item", text: $step.text)
+                PromptField("Item", text: $step.text)
                     .focused($focused, equals: step.id)
                     .onSubmit(add)
                 RemoveButton { steps.removeAll { $0.id == step.id } }
@@ -182,8 +334,42 @@ struct RemoveButton: View {
     var body: some View {
         Button("Remove", systemImage: "minus.circle", action: action)
             .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
+            .buttonStyle(RoomyButtonStyle())
+            .foregroundStyle(Color.muted)
+    }
+}
+
+/// A text field that shows what to fill in inside the field. A form on a Mac puts that in front of it, like a name.
+struct PromptField: View {
+    let title: LocalizedStringKey
+    @Binding var text: String
+    var axis = Axis.horizontal
+
+    init(_ title: LocalizedStringKey, text: Binding<String>, axis: Axis = .horizontal) {
+        self.title = title
+        _text = text
+        self.axis = axis
+    }
+
+    var body: some View {
+        TextField(title, text: $text, prompt: Text(title).foregroundStyle(Color.muted), axis: axis)
+            .labelsHidden()
+            .multilineTextAlignment(.leading)
+    }
+}
+
+/// For an icon next to other things in a row: easy to hit, without making the row higher.
+struct RoomyButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.6 : 1)
+            .animation(.feedback, value: configuration.isPressed)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+            .padding(.vertical, -12)
+            .padding(.horizontal, -8)
     }
 }
 
@@ -192,6 +378,7 @@ struct AmountField: View {
     private let title: LocalizedStringKey
     private let unit: String
     @Binding private var value: Int
+    @ScaledMetric private var width = 90.0
 
     init(_ title: LocalizedStringKey, value: Binding<Int>, unit: String) {
         self.title = title
@@ -201,15 +388,20 @@ struct AmountField: View {
 
     var body: some View {
         LabeledContent(title) {
-            HStack(spacing: 6) {
-                TextField(title, value: Binding(get: { value }, set: { value = max(0, $0) }), format: .number)
+            HStack(spacing: 8) {
+                // Empty instead of 0, because typing 25 in front of a 0 would make 250.
+                TextField(
+                    title, value: Binding<Int?>(get: { value == 0 ? nil : value }, set: { value = max(0, $0 ?? 0) }),
+                    format: .number, prompt: Text(verbatim: "0").foregroundStyle(Color.muted)
+                )
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 90)
+                    .frame(maxWidth: width)
                     #if os(iOS)
-                    .keyboardType(.numberPad)
+                    // An iPad closes its number pad at a tap next to it, and that tap is lost: "Add" did nothing.
+                    .keyboardType(UIDevice.current.userInterfaceIdiom == .pad ? .numbersAndPunctuation : .numberPad)
                     #endif
-                Text(unit).foregroundStyle(.secondary)
+                Text(unit).foregroundStyle(Color.muted)
             }
         }
     }
@@ -217,23 +409,42 @@ struct AmountField: View {
 
 /// How far someone is towards a daily goal.
 struct GoalBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .subheadline) private var symbolWidth = 24.0
     let title: LocalizedStringKey
+    let symbol: String
     let value: Int
     let goal: Int
     let unit: String
-    let color: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text("\(value) of \(goal) \(unit)").foregroundStyle(.secondary).monospacedDigit()
+        // Next to large text there is no room for the amount.
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        VStack(alignment: .leading, spacing: 12) {
+            layout {
+                HStack(spacing: 8) {
+                    Image(systemName: symbol)
+                        .foregroundStyle(Color.brandText)
+                        .symbolEffect(.bounce, value: reduceMotion ? 0 : value)
+                        .frame(width: symbolWidth)
+                        .accessibilityHidden(true)
+                    Text(title)
+                }
+                if !size.isAccessibilitySize { Spacer() }
+                Text("\(value) of \(goal) \(unit)")
+                    .foregroundStyle(Color.muted)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(value)))
+                    .animation(.rolling, value: value)
             }
             .font(.subheadline)
-            ProgressView(value: goal > 0 ? min(1, Double(value) / Double(goal)) : 0).tint(color)
+            ProgressLine(value: value, goal: goal, height: 12)
         }
-        .animation(.snappy, value: value)
+        .padding(.vertical, 4)
+        // The line below starts at the icon, like the bar.
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .accessibilityElement(children: .combine)
     }
 }
@@ -241,6 +452,45 @@ struct GoalBar: View {
 /// The frame around a tracker's form.
 ///
 /// Something new is only stored on Save. Changes to something that exists apply right away.
+extension View {
+    /// Shows Edit and Delete when a row in a list is swiped. A Mac has them in a menu.
+    func swipesToEdit(
+        _ record: some PersistentModel, onEdit: @escaping () -> Void, onDelete: @escaping () -> Void = {}
+    ) -> some View {
+        modifier(RecordSwipe(record: record, onEdit: onEdit, onDelete: onDelete))
+    }
+}
+
+private struct RecordSwipe<Record: PersistentModel>: ViewModifier {
+    @Environment(\.modelContext) private var context
+    let record: Record
+    let onEdit: () -> Void
+    /// For what belongs to it and has to go too.
+    let onDelete: () -> Void
+    @State private var confirmsDelete = false
+
+    func body(content: Content) -> some View {
+        content
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                // Without the destructive role, because the row would go before the question is answered.
+                Button("Delete", systemImage: "trash") { confirmsDelete = true }.tint(.red)
+                Button("Edit", systemImage: "pencil", action: onEdit).tint(Color.brandDark)
+            }
+            .contextMenu {
+                Button("Edit", systemImage: "pencil", action: onEdit)
+                Button("Delete", systemImage: "trash", role: .destructive) { confirmsDelete = true }
+            }
+            .confirmationDialog("Delete this?", isPresented: $confirmsDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    Haptics.play(.warning)
+                    onDelete()
+                    withAnimation(.move) { context.delete(record) }
+                    context.saveNow()
+                }
+            }
+    }
+}
+
 struct RecordEditor<Record: PersistentModel, Fields: View>: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -252,6 +502,8 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
     private let record: Record
     private let canSave: Bool
     private let wantsAlerts: Bool
+    private let onSave: () -> Void
+    private let onDelete: () -> Void
     private let fields: Fields
 
     /// `wantsAlerts` asks for permission when the person saves something that has alerts from the start.
@@ -260,19 +512,23 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
         record: Record,
         canSave: Bool = true,
         wantsAlerts: Bool = false,
+        onSave: @escaping () -> Void = {},
+        onDelete: @escaping () -> Void = {},
         @ViewBuilder fields: () -> Fields
     ) {
         self.title = title
         self.record = record
         self.canSave = canSave
         self.wantsAlerts = wantsAlerts
+        self.onSave = onSave
+        self.onDelete = onDelete
         self.fields = fields()
         _isNew = State(initialValue: record.modelContext == nil)
     }
 
     var body: some View {
         NavigationStack {
-            Form {
+            CardForm {
                 fields
                 if !isNew {
                     Button("Delete", role: .destructive) { confirmsDelete = true }
@@ -286,6 +542,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
                 }
             }
             .formStyle(.grouped)
+            .pageLook()
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -300,6 +557,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
                             Haptics.play(.success)
                             context.insert(record)
                         }
+                        onSave()
                         context.saveNow()
                         if isNew && wantsAlerts {
                             Task {
@@ -315,11 +573,14 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
         .interactiveDismissDisabled(!isNew && !canSave)
         .onDisappear {
             guard !isNew else { return }
-            if isDeleted { context.delete(record) }
+            if isDeleted {
+                onDelete()
+                context.delete(record)
+            }
             context.saveNow()
         }
         #if os(macOS)
-        .frame(width: 460, height: 600)
+        .frame(width: 460, height: 560)
         #endif
     }
 }

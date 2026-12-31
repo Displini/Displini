@@ -3,7 +3,7 @@ import Foundation
 import SwiftData
 
 extension ModelContext {
-    /// Saves and brings the waiting alerts up to date. Call it after every change.
+    /// Saves and brings the waiting alerts, linked reminders and widgets up to date. Call it after every change.
     ///
     /// Autosave runs a while after a change, so quitting right away would lose it.
     @MainActor
@@ -14,13 +14,29 @@ extension ModelContext {
             // The change stays in memory, and autosave tries again.
             assertionFailure("Could not save: \(error)")
         }
+        ReminderStore.shared.sync(self)
         Notifications.reschedule(from: self)
+        WidgetUpdates.write(from: self)
     }
 
     @MainActor
     func remove(_ task: PlannerTask) {
         Haptics.play(.warning)
-        delete(task)
+        deleteWithPhotos(task)
+        saveNow()
+    }
+
+    /// Puts tasks on another day. They keep their time, unless it has passed already.
+    @MainActor
+    func move(_ tasks: [PlannerTask], to day: DayKey) {
+        let now = Date()
+        for task in tasks {
+            if let start = task.startMinute, day == DayKey(now), start < TimeText.minute(of: now) {
+                task.startMinute = suggestedStart(on: day, duration: task.durationMinutes)
+            }
+            // Only now, so that it isn't in its own way.
+            task.day = day
+        }
         saveNow()
     }
 

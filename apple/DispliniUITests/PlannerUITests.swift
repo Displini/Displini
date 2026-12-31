@@ -8,6 +8,7 @@ final class PlannerUITests: XCTestCase {
 
     func testAddCompleteAndKeepATask() {
         let app = launchEmpty()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch.exists)
         capture("1-empty")
 
         addTask("Morning run", in: app)
@@ -36,7 +37,7 @@ final class PlannerUITests: XCTestCase {
         capture("4-reminders")
 
         // Opens the row, not its tick box.
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Buy milk' AND NOT label BEGINSWITH 'Mark'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Buy milk' AND NOT label BEGINSWITH 'Mark' AND NOT label BEGINSWITH 'Schedule'")).firstMatch.tap()
         let schedule = app.switches["Schedule"].firstMatch
         XCTAssertTrue(schedule.waitForExistence(timeout: 5))
         turnOn(schedule)
@@ -49,6 +50,473 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
     }
 
+    func testAllDayTaskIsTickedOffByItsIcon() {
+        let app = launchEmpty()
+        app.buttons["addButton"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Call mom")
+        tapWhenStill(app.buttons["iconAndColor"].firstMatch)
+        tapWhenStill(app.buttons["All emojis"].firstMatch)
+        let search = app.textFields["emojiSearch"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("lobster")
+        tapWhenStill(app.buttons["lobster"].firstMatch)
+        XCTAssertTrue(app.buttons["iconAndColor"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["iconAndColor"].firstMatch.value as? String, "🦞")
+        app.buttons["iconAndColor"].firstMatch.tap()
+        let allDay = app.switches["All day"].firstMatch
+        scroll(to: allDay, in: app)
+        turnOn(allDay)
+        app.buttons["Save"].firstMatch.tap()
+
+        let icon = app.buttons["Mark Call mom as done"].firstMatch
+        XCTAssertTrue(icon.waitForExistence(timeout: 5))
+        capture("29-all-day")
+        icon.tap()
+        XCTAssertTrue(app.buttons["Mark Call mom as not done"].firstMatch.waitForExistence(timeout: 5))
+        // The name below the icon opens it.
+        app.buttons["Edit Call mom"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 5))
+    }
+
+    func testReminderIsScheduledFromItsButton() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Book hotel\n")
+        tapWhenStill(app.buttons["Schedule Book hotel"].firstMatch)
+        let schedule = app.switches["Schedule"].firstMatch
+        XCTAssertTrue(schedule.waitForExistence(timeout: 5))
+        XCTAssertEqual(schedule.value as? String, "1")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark Book hotel as done"].waitForNonExistence(timeout: 5))
+        tapWhenStill(app.buttons["Scheduled (1)"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Book hotel as done"].waitForExistence(timeout: 5))
+        capture("30-scheduled")
+    }
+
+    func testCancelAsksBeforeItThrowsAwayANewTask() {
+        let app = launchEmpty()
+        app.buttons["addButton"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Half a task")
+        app.buttons["Cancel"].firstMatch.tap()
+        let discard = app.buttons["Discard"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.exists)
+        tapWhenStill(discard)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Mark Half a task as done"].exists)
+    }
+
+    #if os(iOS)
+    /// Xcode's own check for names that VoiceOver can read and buttons that are large enough.
+    func testTabsPassTheAccessibilityAudit() throws {
+        let app = launchEmpty()
+        addTask("Dentist", in: app)
+        // Collects everything first, because the audit by itself stops at one problem and doesn't name the element.
+        var problems: [String] = []
+        for tab in ["To Do", "Reminders", "Calendar", "AI"] {
+            openTab(tab, in: app)
+            tapWhenStill(app.buttons[tab].firstMatch)
+            try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait]) { issue in
+                let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "unknown element"
+                problems.append("\(tab): \(issue.compactDescription), \(element)")
+                return true
+            }
+        }
+        XCTAssertTrue(problems.isEmpty, problems.joined(separator: " | "))
+    }
+    #endif
+
+    func testCalendarShowsOneDay() {
+        let app = launchEmpty()
+        addTask("Dentist", in: app)
+        openTab("Calendar", in: app)
+        tapWhenStill(app.buttons["Day"].firstMatch)
+        XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForExistence(timeout: 5))
+        capture("31-calendar-day")
+        openTab("To Do", in: app)
+        tapWhenStill(app.buttons["Mark Dentist as done"].firstMatch)
+        openTab("Calendar", in: app)
+        XCTAssertTrue((app.buttons["Dentist"].firstMatch.value as? String ?? "").contains("Done"))
+        app.buttons["Next day"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Previous day"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testNewTaskKeepsItsIconFlagAndLength() {
+        let app = launchEmpty()
+        addTask("Birthday", in: app) {
+            self.tapWhenStill(app.buttons["iconAndColor"].firstMatch)
+            self.tapWhenStill(app.buttons["🎂"].firstMatch)
+            self.capture("28-new-task-icons")
+            app.buttons["iconAndColor"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["🎂"].firstMatch.waitForNonExistence(timeout: 5))
+            // It still moves up while the icons close.
+            let flag = app.buttons["Important"].firstMatch
+            self.tapWhenStill(flag)
+            XCTAssertTrue(flag.isSelected, "The flag did not turn on")
+            let remind = app.buttons["15m before"].firstMatch
+            XCTAssertTrue(remind.waitForExistence(timeout: 5), "Nothing offered a reminder")
+            self.capture("60-editor-priority")
+            self.tapWhenStill(remind)
+            XCTAssertTrue(app.buttons["1h before"].firstMatch.waitForNonExistence(timeout: 5), "The offer stayed")
+            let length = app.buttons["45m"].firstMatch
+            self.scroll(to: length, in: app)
+            self.tapWhenStill(length)
+            self.capture("29-new-task")
+        }
+        openEditor(of: "Birthday", in: app)
+        let look = app.buttons["iconAndColor"].firstMatch
+        XCTAssertTrue(look.waitForExistence(timeout: 5))
+        XCTAssertEqual(look.value as? String, "🎂")
+        XCTAssertTrue(app.buttons["Important"].firstMatch.isSelected, "The flag was not saved")
+        let length = app.buttons["45m"].firstMatch
+        scroll(to: length, in: app)
+        XCTAssertTrue(length.isSelected)
+    }
+
+    func testTaskKeepsItsLocation() {
+        let app = launchEmpty()
+        addTask("Dentist", in: app) {
+            self.scroll(to: app.buttons["location"].firstMatch, in: app)
+            self.tapWhenStill(app.buttons["location"].firstMatch)
+            let search = app.textFields["placeSearch"].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.tap()
+            // Typed words work without a connection, so this doesn't depend on Apple Maps.
+            search.typeText("Main Street 1")
+            self.tapWhenStill(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Use '")).firstMatch)
+            XCTAssertTrue(app.buttons["Remove Location"].firstMatch.waitForExistence(timeout: 5))
+            self.capture("40-editor-location")
+        }
+        XCTAssertTrue(app.buttons["Open Main Street 1 in Maps"].firstMatch.waitForExistence(timeout: 5))
+        capture("41-timeline-location")
+        openEditor(of: "Dentist", in: app)
+        let remove = app.buttons["Remove Location"].firstMatch
+        scroll(to: remove, in: app)
+        tapWhenStill(remove)
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Open Main Street 1 in Maps"].firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    #if os(iOS)
+    func testTaskKeepsItsPhotos() {
+        let app = launchEmpty()
+        addTask("Fix bike", in: app) {
+            let choose = app.buttons["choosePhotos"].firstMatch
+            self.scroll(to: choose, in: app)
+            self.tapWhenStill(choose)
+            // A new simulator has a few sample photos.
+            // With the comma, because the app's own symbols are called "Photo On A Rectangle" and so on.
+            let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
+            XCTAssertTrue(photos.element(boundBy: 1).waitForExistence(timeout: 60), "The photo library did not open")
+            // A note about privacy comes in above the photos, and moves them while they are tapped.
+            let note = app.buttons["Close"].firstMatch
+            if note.waitForExistence(timeout: 5) { self.tapWhenStill(note) }
+            for index in 0..<2 {
+                let photo = photos.element(boundBy: index)
+                self.waitUntilStill(photo)
+                // By place, because the picker is a process of its own and its photos don't always count as tappable.
+                photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
+            // "Add" or "Done", depending on the system's version.
+            let add = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'} AND enabled == true"))
+            self.tapWhenStill(add.firstMatch)
+            let second = app.buttons["Remove photo 2"].firstMatch
+            XCTAssertTrue(second.waitForExistence(timeout: 30))
+            XCTAssertTrue(second.isHittable, "The form jumped away from the photos")
+            self.capture("42-editor-photos")
+        }
+        XCTAssertTrue(app.buttons["Photo 2 of 2"].firstMatch.waitForExistence(timeout: 5))
+        capture("43-timeline-photos")
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        let first = app.buttons["Photo 1 of 2"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        tapWhenStill(first)
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(app.staticTexts["1 of 2"].firstMatch.waitForExistence(timeout: 10), "The photo did not open")
+        waitUntilStill(close)
+        capture("44-photo-open")
+        app.images["Photo 1 of 2"].firstMatch.swipeLeft()
+        XCTAssertTrue(app.staticTexts["2 of 2"].firstMatch.waitForExistence(timeout: 5), "The next photo did not come")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), "The photo did not close")
+
+        openEditor(of: "Fix bike", in: app)
+        let remove = app.buttons["Remove photo 1"].firstMatch
+        scroll(to: remove, in: app)
+        tapWhenStill(remove)
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Photo 1 of 1"].firstMatch.waitForExistence(timeout: 5))
+    }
+    #endif
+
+    func testSavedTaskCanBeUsedAgain() {
+        let app = launchEmpty()
+        addTask("Water plants", in: app) {
+            let keep = app.switches["Save for later use"].firstMatch
+            self.scroll(to: keep, in: app)
+            self.turnOn(keep)
+        }
+        app.buttons["addButton"].firstMatch.tap()
+        tapWhenStill(app.buttons["Use Water plants"].firstMatch)
+        capture("30-saved-tasks")
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        let cards = app.buttons.matching(identifier: "Mark Water plants as done")
+        let two = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: cards)
+        wait(for: [two], timeout: 10)
+    }
+
+    func testSleepRoutinesShowOnTheDay() {
+        let app = launchEmpty()
+        openFeature("sleep", in: app)
+        capture("31-sleep")
+        for routine in ["Start up", "Wind down"] {
+            let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", routine)).firstMatch
+            scroll(to: picker, in: app)
+            tapWhenStill(picker)
+            tapWhenStill(app.buttons["30m"].firstMatch)
+        }
+        capture("32-sleep-routines")
+        // A second schedule can be saved without a name.
+        let add = app.buttons["Add Schedule for Other Days"].firstMatch
+        scroll(to: add, in: app)
+        tapWhenStill(add)
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        capture("33-sleep-schedules")
+        closeFeature(in: app)
+        // The new schedule is for the weekend, so only a weekday surely has the routines.
+        select(nextWeekday(), in: app)
+        openTab("To Do", in: app)
+        XCTAssertTrue(app.buttons["Mark Start up as done"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Wind down as done"].firstMatch.exists)
+    }
+
+    func testCalendarSearchOpensTheDay() {
+        let app = launchEmpty()
+        addTask("Dentist", in: app)
+        openTab("Calendar", in: app)
+        tapWhenStill(app.buttons["searchCalendar"].firstMatch)
+        let field = app.textFields["calendarSearch"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("dent")
+        let result = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dentist' AND label CONTAINS 'Today'")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        capture("51-calendar-search")
+        tapWhenStill(result)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    }
+
+    func testOverlapIsShownBeforeSaving() {
+        let app = launchEmpty()
+        // On tomorrow, so that the end of today doesn't matter.
+        select(Calendar.current.date(byAdding: .day, value: 1, to: Date())!, in: app)
+        openTab("To Do", in: app)
+        addTask("Dentist", in: app)
+        addTask("Lunch", in: app)
+        openEditor(of: "Dentist", in: app)
+        let overlap = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Overlaps with Lunch'")).firstMatch
+        XCTAssertFalse(overlap.exists, "New tasks go to free time")
+        let longer = app.buttons["45m"].firstMatch
+        scroll(to: longer, in: app)
+        tapWhenStill(longer)
+        XCTAssertTrue(overlap.waitForExistence(timeout: 5))
+        capture("52-overlap")
+        // The warning stays on the day, with ways out.
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        let notice = app.buttons["clashNotice"].firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        capture("66-clash")
+        tapWhenStill(notice)
+        let move = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move Lunch to'")).firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 5))
+        capture("67-clash-ways-out")
+        tapWhenStill(move)
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Lunch as done"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testDailyTextsAreThereAndCanBeShortened() {
+        let app = launchEmpty()
+        let texts = app.buttons["quote"].firstMatch
+        XCTAssertTrue(texts.waitForExistence(timeout: 5))
+        capture("46-daily-texts")
+        let height = texts.frame.height
+        tapWhenStill(texts)
+        let isShorter = expectation(for: NSPredicate { _, _ in
+            MainActor.assumeIsolated { texts.frame.height < height }
+        }, evaluatedWith: nil)
+        wait(for: [isShorter], timeout: 5)
+        capture("47-daily-texts-short")
+    }
+
+    func testDailyTextsCanBeRemovedEachOnItsOwn() {
+        let app = launchEmpty()
+        let quote = app.buttons["quote"].firstMatch
+        let affirmation = app.buttons["affirmation"].firstMatch
+        XCTAssertTrue(quote.waitForExistence(timeout: 5))
+        XCTAssertTrue(affirmation.exists)
+        tapWhenStill(app.buttons["remove-quote"].firstMatch)
+        XCTAssertTrue(app.buttons["Remove Every Day"].firstMatch.waitForExistence(timeout: 5))
+        capture("60-remove-quote")
+        tapWhenStill(app.buttons["Remove Every Day"].firstMatch)
+        XCTAssertTrue(quote.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(affirmation.exists, "The inspiration went with the quote")
+        tapWhenStill(app.buttons["remove-affirmation"].firstMatch)
+        tapWhenStill(app.buttons["Remove for Today"].firstMatch)
+        XCTAssertTrue(affirmation.waitForNonExistence(timeout: 5))
+        capture("61-no-daily-texts")
+    }
+
+    func testWindDownNoteIsKeptInTheJournal() {
+        let app = launchEmpty()
+        openFeature("sleep", in: app)
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Wind down'")).firstMatch
+        scroll(to: picker, in: app)
+        tapWhenStill(picker)
+        tapWhenStill(app.buttons["30m"].firstMatch)
+        closeFeature(in: app)
+        let write = app.buttons["windDownNote"].firstMatch
+        scroll(to: write, in: app)
+        tapWhenStill(write)
+        let text = app.descendants(matching: .any).matching(identifier: "journalText").firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.tap()
+        text.typeText("A calm day")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS 'A calm day'")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        capture("48-wind-down-note")
+        XCTAssertFalse(app.buttons["All notes"].exists)
+        // The earlier ones are in the journal.
+        openFeature("journal", in: app)
+        XCTAssertTrue(app.navigationBars["Journal"].waitForExistence(timeout: 5))
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+    }
+
+    func testJournalEntryKeepsItsMoodAndQuestion() {
+        let app = launchEmpty()
+        openFeature("journal", in: app)
+        tapWhenStill(app.buttons["New Entry"].firstMatch)
+        let calm = app.buttons["mood-calm"].firstMatch
+        tapWhenStill(calm)
+        XCTAssertTrue(calm.isSelected)
+        // It starts empty. A question is only there for who asks for one.
+        XCTAssertFalse(app.buttons["Remove the question"].exists)
+        let question = app.buttons["journalQuestion"].firstMatch
+        // On an iPad the form is lower, so the row is made only after scrolling.
+        scroll(to: question, in: app)
+        tapWhenStill(question)
+        capture("70-journal-entry")
+        app.buttons["Save"].firstMatch.tap()
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS 'grateful' AND label CONTAINS 'Calm'")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "The entry has no question or no mood")
+        capture("71-journal")
+        #if os(iOS)
+        // Edit and Delete are behind a swipe.
+        XCTAssertFalse(app.buttons["Delete"].exists)
+        entry.swipeLeft()
+        tapWhenStill(app.buttons["Delete"].firstMatch)
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(entry.waitForNonExistence(timeout: 5), "The entry is still there")
+        #endif
+    }
+
+    func testUnfinishedTaskMovesFromAPastDay() {
+        let app = launchEmpty()
+        select(Calendar.current.date(byAdding: .day, value: -1, to: Date())!, in: app)
+        openTab("To Do", in: app)
+        addTask("Morning run", in: app)
+        // Reminders only has it when someone asks for that.
+        openTab("Reminders", in: app)
+        XCTAssertFalse(app.staticTexts["Not done on earlier days"].waitForExistence(timeout: 2))
+        openTab("To Do", in: app)
+        let move = app.buttons["moveMissed"].firstMatch
+        waitUntilStill(move)
+        capture("72-past-day")
+        move.tap()
+        tapWhenStill(app.buttons["Today"].firstMatch)
+        XCTAssertTrue(move.waitForNonExistence(timeout: 5), "The task is still on the day that has passed")
+        app.buttons["To Do"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark Morning run as done"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testWindDownActivityShowsOnTheDay() {
+        let app = launchEmpty()
+        openFeature("sleep", in: app)
+        let add = app.buttons["addActivity-windDown"].firstMatch
+        scroll(to: add, in: app)
+        tapWhenStill(add)
+        let name = app.textFields["activityName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Read a book")
+        capture("49-activity")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Read a book"].firstMatch.waitForExistence(timeout: 5)
+            || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Read a book'")).firstMatch.exists)
+        closeFeature(in: app)
+        let mark = app.buttons["Mark Read a book as done"].firstMatch
+        scroll(to: mark, in: app)
+        tapWhenStill(mark)
+        XCTAssertTrue(app.buttons["Mark Read a book as not done"].firstMatch.waitForExistence(timeout: 5))
+        capture("50-activity-on-the-day")
+    }
+
+    func testWakeUpIconCanBeChanged() {
+        let app = launchEmpty()
+        let marker = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
+        capture("44-sleep-icons")
+        tapWhenStill(marker)
+        let icon = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up' AND label CONTAINS '☀️'")).firstMatch
+        scroll(to: icon, in: app)
+        tapWhenStill(icon)
+        let search = app.textFields["emojiSearch"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("lobster")
+        tapWhenStill(app.buttons["lobster"].firstMatch)
+        let changed = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up' AND label CONTAINS '🦞'")).firstMatch
+        XCTAssertTrue(changed.waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["Done"].firstMatch)
+        XCTAssertTrue(changed.waitForNonExistence(timeout: 5))
+        capture("45-wake-up-icon")
+        // It is kept.
+        tapWhenStill(marker)
+        XCTAssertTrue(changed.waitForExistence(timeout: 5))
+    }
+
+    /// In the Calendar tab, because on iPad To Do has Apple's calendar, which names days differently.
+    private func select(_ day: Date, in app: XCUIApplication) {
+        openTab("Calendar", in: app)
+        // A day that was opened before is still open.
+        tapWhenStill(app.buttons["Month"].firstMatch)
+        let cell = app.buttons[day.formatted(date: .complete, time: .omitted)].firstMatch
+        if !cell.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        tapWhenStill(cell)
+    }
+
+    private func nextWeekday() -> Date {
+        (0..<7).lazy.map { Calendar.current.date(byAdding: .day, value: $0, to: Date())! }
+            .first { !Calendar.current.isDateInWeekend($0) }!
+    }
+
     func testAssistantPlansReminders() {
         let app = launchEmpty()
         openTab("Reminders", in: app)
@@ -56,6 +524,8 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("Call the bank\n")
+        // Late in the evening, today has no room left before bedtime.
+        select(Calendar.current.date(byAdding: .day, value: 1, to: Date())!, in: app)
         openTab("AI", in: app)
         tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
         let add = app.buttons["Add Call the bank"].firstMatch
@@ -65,6 +535,29 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(add.waitForNonExistence(timeout: 5), "The suggestion was not added")
         openTab("To Do", in: app)
         XCTAssertTrue(app.buttons["Mark Call the bank as done"].waitForExistence(timeout: 5), "The added task is not on the day")
+    }
+
+    func testDeletingAllDataForgetsTheConversation() {
+        let app = launchEmpty()
+        openTab("AI", in: app)
+        tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
+        let reply = app.staticTexts
+            .matching(NSPredicate(format: "label BEGINSWITH 'There is nothing to plan'")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+
+        openTab("To Do", in: app)
+        openSettings(in: app)
+        let delete = app.buttons["Delete All Data"].firstMatch
+        scroll(to: delete, in: app)
+        tapWhenStill(delete)
+        tapWhenStill(app.buttons["Delete Everything"].firstMatch)
+        closeFeature(in: app)
+        // The app starts over, so the welcome screens come back.
+        let skip = app.buttons["Skip all"].firstMatch
+        if skip.waitForExistence(timeout: 5) { tapWhenStill(skip) }
+        openTab("AI", in: app)
+        XCTAssertTrue(app.buttons["Plan my reminders"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(reply.exists, "The conversation is still there")
     }
 
     func testRepeatingTaskIsDoneOneDayAtATime() {
@@ -84,11 +577,106 @@ final class PlannerUITests: XCTestCase {
         let firstOfMonth = Calendar.current.dateInterval(of: .month, for: Date())!.start
         XCTAssertTrue(app.buttons[firstOfMonth.formatted(date: .complete, time: .omitted)].exists)
         app.buttons["Next month"].firstMatch.tap()
-        let open = app.buttons["Mark Stretch as done"].firstMatch
-        scroll(to: open, in: app)
-        XCTAssertTrue(open.exists)
         capture("7-next-month")
+        tapWhenStill(app.buttons["List"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Stretch as done"].firstMatch.waitForExistence(timeout: 5))
     }
+
+    #if os(iOS)
+    func testTaskCanBeDraggedToAnotherTime() {
+        let app = launchEmpty()
+        addTask("Write plan", in: app)
+        let card = app.buttons["Mark Write plan as done"].firstMatch
+        let before = card.value as? String
+        // Up and to the side, which must not open another tab.
+        drag(card, by: CGVector(dx: 60, dy: -150))
+        XCTAssertTrue(waitForValue(of: card, toDifferFrom: before), "The task kept its old time")
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected)
+        capture("17-dragged")
+        let after = card.value as? String
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        XCTAssertEqual(card.value as? String, after)
+
+        // Without a rest at the end. The way before the system reports the drag counts too.
+        waitUntilStill(card)
+        let from = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let way = card.frame.midY < 420 ? 60.0 : -60.0
+        from.press(
+            forDuration: 1.5, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: .default,
+            thenHoldForDuration: 0.5
+        )
+        XCTAssertTrue(waitForValue(of: card, toDifferFrom: after), "A short drag did nothing")
+        let last = card.value as? String
+
+        // Holding the card and letting go changes nothing, and swiping it either way shows its buttons.
+        card.press(forDuration: 1.2)
+        XCTAssertEqual(card.value as? String, last)
+        XCTAssertFalse(app.buttons["Edit Write plan"].exists)
+        card.swipeRight()
+        XCTAssertTrue(app.buttons["Edit Write plan"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected, "The swipe opened another tab")
+        capture("18-swiped")
+        card.swipeLeft()
+        XCTAssertTrue(app.buttons["Edit Write plan"].waitForNonExistence(timeout: 5))
+        card.swipeLeft()
+        tapWhenStill(app.buttons["Delete Write plan"].firstMatch)
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5))
+    }
+
+    func testRepeatingTaskAsksWhichDaysToMove() {
+        let app = launchEmpty()
+        addTask("Stretch", in: app) {
+            let repeats = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat'")).firstMatch
+            self.scroll(to: repeats, in: app)
+            repeats.tap()
+            app.buttons["Every day"].firstMatch.tap()
+        }
+        let card = app.buttons["Mark Stretch as done"].firstMatch
+        let before = card.value as? String
+        drag(card, by: CGVector(dx: 0, dy: -150))
+        let onlyToday = app.buttons["This Day Only"].firstMatch
+        // A busy simulator sometimes misses the hold that picks the card up. Then nothing has moved yet.
+        if !onlyToday.waitForExistence(timeout: 5), card.value as? String == before {
+            drag(card, by: CGVector(dx: 0, dy: -150))
+        }
+        XCTAssertTrue(onlyToday.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["All Days"].exists)
+        capture("19-move-repeating")
+        onlyToday.tap()
+        XCTAssertTrue(waitForValue(of: card, toDifferFrom: before), "Today kept its old time")
+        XCTAssertEqual(app.buttons.matching(identifier: "Mark Stretch as done").count, 1)
+
+        select(Calendar.current.date(byAdding: .day, value: 1, to: Date())!, in: app)
+        openTab("To Do", in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertEqual(card.value as? String, before, "Tomorrow moved too")
+    }
+
+    private func drag(_ element: XCUIElement, by distance: CGVector) {
+        // The page can still be moving after a task was added, and then the hold starts next to the card.
+        waitUntilStill(element)
+        let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        // Just after midnight a new task is at the top of the day, with only the header above it.
+        var distance = distance
+        if element.frame.midY < 420 { distance.dy = abs(distance.dy) }
+        // Long enough for a slow simulator to lift the card before it moves, and to follow it before it drops.
+        from.press(forDuration: 2, thenDragTo: from.withOffset(distance), withVelocity: .slow, thenHoldForDuration: 1.5)
+    }
+
+    private func waitForValue(of element: XCUIElement, toDifferFrom old: String?) -> Bool {
+        let changed = expectation(for: NSPredicate { object, _ in
+            MainActor.assumeIsolated {
+                guard let element = object as? XCUIElement, element.exists else { return false }
+                return element.value as? String != old
+            }
+        }, evaluatedWith: element)
+        return XCTWaiter.wait(for: [changed], timeout: 5) == .completed
+    }
+    #endif
 
     func testTrackersShowUpOnTheDay() {
         let app = launchEmpty()
@@ -98,6 +686,15 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Vitamin D")
+        // Early in the morning the dose of 8:00 still has to come, so there is nothing to ask.
+        let taken = app.switches["Already taken today"].firstMatch
+        // On an iPad it is behind the keyboard, and does not exist until the form scrolls.
+        scroll(to: taken, in: app)
+        if taken.exists {
+            XCTAssertEqual(taken.value as? String, "1", "New medication should start as taken")
+            turnOn(taken)
+            XCTAssertEqual(taken.value as? String, "0")
+        }
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.switches.matching(NSPredicate(format: "label CONTAINS 'Vitamin D'")).firstMatch
             .waitForExistence(timeout: 5))
@@ -122,27 +719,631 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(dose.waitForExistence(timeout: 5))
         capture("14-day-with-trackers")
         dose.tap()
-        XCTAssertTrue(app.buttons["Mark Vitamin D as not done"].firstMatch.waitForExistence(timeout: 5))
+        let undo = app.buttons["Mark Vitamin D as not done"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        // A light touch on the name must not take a dose back by itself. The check mark does.
+        undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -130, dy: 0)).tap()
+        let notTaken = app.buttons["Not Taken"].firstMatch
+        XCTAssertTrue(notTaken.waitForExistence(timeout: 5), "A tap on the card does nothing")
+        XCTAssertFalse(dose.exists, "A tap on the card took the dose back without asking")
+        notTaken.tap()
+        XCTAssertTrue(dose.waitForExistence(timeout: 5))
+        dose.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        undo.tap()
+        XCTAssertTrue(dose.waitForExistence(timeout: 5))
+        dose.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
         capture("15-day-done")
+    }
+
+    func testLunchIsLoggedFromToDo() {
+        let app = launchEmpty()
+        openFeature("food", in: app)
+        let calculate = app.buttons["Calculate My Goals"].firstMatch
+        for _ in 0..<8 where !(calculate.exists && calculate.isHittable) { app.swipeUp() }
+        calculate.tap()
+        XCTAssertTrue(app.navigationBars["Goal Calculator"].waitForExistence(timeout: 5))
+        capture("food-calculator")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Goal Calculator"].waitForNonExistence(timeout: 5))
+        let lunch = app.switches["shows-lunch"].firstMatch
+        for _ in 0..<5 where !(lunch.exists && lunch.isHittable) { app.swipeDown() }
+        turnOn(lunch)
+        capture("food-meal-times")
+        closeFeature(in: app)
+
+        let log = app.buttons["Log Lunch"].firstMatch
+        XCTAssertTrue(log.waitForExistence(timeout: 5))
+        capture("food-lunch-on-to-do")
+        tapWhenStill(log)
+        let search = app.descendants(matching: .any)["foodSearch"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("banaan")
+        capture("food-search")
+        let banana = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banana'")).firstMatch
+        scroll(to: banana, in: app)
+        banana.tap()
+        let double = app.buttons["2 portions"].firstMatch
+        XCTAssertTrue(double.waitForExistence(timeout: 5))
+        double.tap()
+        XCTAssertTrue(app.staticTexts["Calories, 214 kcal"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-amount")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        capture("food-lunch-logged")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Lunch, logged"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-lunch-done")
+
+        // The round icon at the top opens the day's food.
+        tapWhenStill(app.buttons["Food"].firstMatch)
+        let summary = app.descendants(matching: .any)["calorieSummary"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.label.contains("214 eaten"), "The summary says '\(summary.label)'")
+        capture("food-summary")
+        app.buttons["scanFood"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Barcode"].waitForExistence(timeout: 5))
     }
 
     #if os(iOS)
     func testSwipeMovesBetweenTabs() {
         let app = launchEmpty()
+        openTab("Reminders", in: app)
+        waitUntilStill(app.textFields["newReminder"].firstMatch)
         app.swipeLeft()
-        XCTAssertTrue(app.buttons["Next month"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Calendar"].firstMatch.isSelected)
-        capture("16-swiped-to-calendar")
-        app.swipeRight()
-        XCTAssertTrue(app.buttons["To Do"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["featuresButton"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons["Reminders"].firstMatch.isSelected, "Two tabs are selected")
+        capture("16-swiped-to-to-do")
+    }
+
+    func testSwipeOnToDoGoesToTheNextDay() {
+        let app = launchEmpty()
+        addTask("Morning run", in: app)
+        let run = app.buttons["Mark Morning run as done"].firstMatch
+        let quote = app.buttons["quote"].firstMatch
+        XCTAssertTrue(quote.exists)
+        waitUntilStill(run)
+        swipeDay(to: 0.5, from: 0.9, in: app)
+        XCTAssertTrue(run.waitForNonExistence(timeout: 5), "The swipe stayed on today")
+        XCTAssertFalse(quote.exists)
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected, "The swipe opened another tab")
+        capture("17-next-day")
+        swipeDay(to: 0.9, from: 0.5, in: app)
+        XCTAssertTrue(run.waitForExistence(timeout: 5), "The swipe did not go back to today")
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected)
+        // A day further away.
+        select(Calendar.current.date(byAdding: .day, value: 3, to: Date())!, in: app)
+        openTab("To Do", in: app)
+        XCTAssertTrue(run.waitForNonExistence(timeout: 5))
+        app.buttons["To Do"].firstMatch.tap()
+        XCTAssertTrue(run.waitForExistence(timeout: 5))
+    }
+
+    /// On an iPad, the month takes the left part of the screen. A swipe there turns the month instead.
+    private func swipeDay(to end: Double, from start: Double, in app: XCUIApplication) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    func testKindWordsFollowATickWhenTurnedOn() {
+        let app = launchEmpty()
+        addTask("Morning run", in: app)
+        let words = app.buttons["kindWords"].firstMatch
+        tapWhenStill(app.buttons["Mark Morning run as done"].firstMatch)
+        XCTAssertFalse(words.waitForExistence(timeout: 2), "They are off until someone turns them on")
+        openSettings(in: app)
+        let toggle = app.switches["Kind words when you finish something"].firstMatch
+        scroll(to: toggle, in: app)
+        turnOn(toggle)
+        closeFeature(in: app)
+        tapWhenStill(app.buttons["Mark Morning run as not done"].firstMatch)
+        app.buttons["Mark Morning run as done"].firstMatch.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5))
+        capture("62-kind-words")
+        XCTAssertTrue(words.waitForNonExistence(timeout: 10), "They stay on screen")
+    }
+
+    func testTheDayOpensAtTheCurrentTime() {
+        let app = launchEmpty(arguments: ["-opensAtNow"])
+        // On an empty day it is in sight anyway.
+        openFeature("work", in: app)
+        app.buttons["Add Work Hours"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["blockName"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Save"].firstMatch.tap()
+        closeFeature(in: app)
+        for title in ["One", "Two", "Three", "Four"] { addTask(title, in: app) }
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        let now = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Now '")).firstMatch
+        XCTAssertTrue(now.waitForExistence(timeout: 5))
+        waitUntilStill(now)
+        XCTAssertLessThan(now.frame.maxY, app.buttons["addButton"].firstMatch.frame.minY, "The current time is out of sight")
+        XCTAssertGreaterThan(now.frame.minY, 0)
+        capture("63-opened-at-now")
     }
     #endif
+
+    /// Signs in to the sample mail server inside the app, so no real account is needed.
+    func testEventsFromEmailAreOnlyAddedWhenAsked() {
+        let app = launchEmpty(arguments: ["-sampleMail"])
+        app.buttons["featuresButton"].firstMatch.tap()
+        let link = app.buttons["Events from Email"].firstMatch
+        scroll(to: link, in: app)
+        link.tap()
+        XCTAssertTrue(app.buttons["connect-gmail"].firstMatch.waitForExistence(timeout: 5))
+        capture("16-email-providers")
+        app.buttons["connect-gmail"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Make an App Password"].firstMatch.waitForExistence(timeout: 5))
+        capture("16-email-gmail")
+        app.buttons["Cancel"].firstMatch.tap()
+        let other = app.buttons["connect-other"].firstMatch
+        scroll(to: other, in: app)
+        tapWhenStill(other)
+
+        let address = app.textFields["mailAddress"].firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        address.tap()
+        address.typeText("sample@example.com")
+        let password = app.secureTextFields["mailPassword"].firstMatch
+        password.tap()
+        password.typeText("wrong")
+        app.buttons["Connect"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["The mail server did not accept this address and password."]
+            .waitForExistence(timeout: 5))
+        capture("16-email-refused")
+        password.tap()
+        // A secure field starts over when it is edited again. Deleting covers the case where it does not.
+        password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "sample")
+        app.buttons["Connect"].firstMatch.tap()
+        // iOS can still offer to save the password, on top of the app.
+        let notNow = app.buttons["Not Now"].firstMatch
+        if notNow.waitForExistence(timeout: 10) { notNow.tap() }
+
+        let add = app.buttons["Add Project kickoff"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Microsoft Teams"].firstMatch.waitForExistence(timeout: 15))
+        capture("17-email-suggestions")
+        add.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5))
+        let dismiss = app.buttons["Dismiss Bistro Example"].firstMatch
+        scroll(to: dismiss, in: app)
+        dismiss.tap()
+        XCTAssertTrue(dismiss.waitForNonExistence(timeout: 5))
+        closeFeature(in: app)
+
+        openTab("Calendar", in: app)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
+        if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        day.tap()
+        tapWhenStill(app.buttons["List"].firstMatch)
+        let task = app.buttons["Mark Project kickoff as done"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Mark Bistro Example as done"].exists)
+        capture("18-email-event-in-calendar")
+    }
+
+    #if os(iOS)
+    /// The title, the row of days and the page must end on the same day, however fast someone goes.
+    func testRowOfDaysStaysWithThePage() throws {
+        let app = launchEmpty()
+        try XCTSkipUnless(app.buttons["Next week"].firstMatch.exists, "This screen has no row of days")
+        let title = app.descendants(matching: .any)["dayTitle"].firstMatch
+        let picked = app.buttons.matching(identifier: "day").matching(NSPredicate(format: "isSelected == true")).firstMatch
+        func check(_ step: String) {
+            Thread.sleep(forTimeInterval: 2)
+            XCTAssertTrue(picked.exists, "\(step): the picked day is out of sight")
+            XCTAssertEqual(picked.frame.midX, app.frame.midX, accuracy: 8, "\(step): the picked day is not in the middle")
+            // "Wednesday, December 23, 2026" has the number that the title has too.
+            let number = picked.label.split(whereSeparator: { !$0.isNumber }).first.map(String.init) ?? "?"
+            XCTAssertTrue(
+                title.label.split(whereSeparator: { !$0.isNumber }).map(String.init).contains(number),
+                "\(step): the title is \(title.label), the row is on \(picked.label)"
+            )
+            capture("54-\(step)")
+        }
+        app.buttons["Previous week"].firstMatch.tap()
+        swipeDay(to: 0.9, from: 0.5, in: app)
+        check("week and swipe")
+        swipeDay(to: 0.9, from: 0.4, in: app)
+        swipeDay(to: 0.9, from: 0.4, in: app)
+        swipeDay(to: 0.3, from: 0.9, in: app)
+        check("back and forth")
+        picked.swipeLeft(velocity: .fast)
+        swipeDay(to: 0.9, from: 0.4, in: app)
+        check("row and page")
+        swipeDay(to: 0.3, from: 0.9, in: app)
+        app.buttons["Next week"].firstMatch.tap()
+        check("page and arrow")
+        swipeDay(to: 0.3, from: 0.9, in: app)
+        openTab("Calendar", in: app)
+        openTab("To Do", in: app)
+        check("swipe and tab")
+    }
+
+    func testDaysTurnLikeAWheelAndTheTabGoesBackToToday() throws {
+        let app = launchEmpty()
+        // The title above the row has the same date.
+        func cell(_ date: Date) -> XCUIElement {
+            app.buttons.matching(identifier: "day")
+                .matching(NSPredicate(format: "label == %@", date.formatted(date: .complete, time: .omitted))).firstMatch
+        }
+        let today = cell(Date())
+        // An iPad shows a month instead.
+        try XCTSkipUnless(app.buttons["Next week"].firstMatch.exists, "This screen has no row of days")
+        XCTAssertTrue(today.waitForExistence(timeout: 5), "Today is not in the row")
+        XCTAssertTrue(today.isSelected, "Today is not the picked day")
+        let value = today.value as? String ?? ""
+        XCTAssertTrue(value.contains("Today"), "Today is not marked, its value is '\(value)'")
+        let title = app.descendants(matching: .any)["dayTitle"].firstMatch
+        let start = title.label
+        today.swipeLeft()
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected, "The swipe opened another tab")
+        let moved = expectation(for: NSPredicate(format: "label != %@", start), evaluatedWith: title)
+        wait(for: [moved], timeout: 5)
+        let back = app.buttons["backToToday"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "There is no button to go back to today")
+        capture("53-other-day")
+        app.buttons["To Do"].firstMatch.tap()
+        let returned = expectation(for: NSPredicate(format: "label == %@", start), evaluatedWith: title)
+        wait(for: [returned], timeout: 5)
+        XCTAssertTrue(today.waitForExistence(timeout: 5), "Today is out of sight")
+        XCTAssertTrue(today.isSelected, "The tab did not pick today")
+        app.buttons["Next week"].firstMatch.tap()
+        let nextWeek = Calendar.current.date(byAdding: .day, value: 7, to: Date())!
+        let day = cell(nextWeek)
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "The arrow does not reach next week")
+        XCTAssertTrue(day.isSelected, "Next week is not picked")
+        tapWhenStill(back)
+        let isBack = expectation(for: NSPredicate(format: "label == %@", start), evaluatedWith: title)
+        wait(for: [isBack], timeout: 5)
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5), "The button is still there on today")
+    }
+    #endif
+
+    func testAddButtonFollowsThePage() {
+        let app = launchEmpty()
+        let add = app.buttons["addButton"].firstMatch
+        XCTAssertEqual(add.label, "Add task")
+        openTab("Calendar", in: app)
+        XCTAssertEqual(add.label, "Add event")
+        add.tap()
+        XCTAssertTrue(app.navigationBars["New Event"].waitForExistence(timeout: 5))
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Concert")
+        capture("54-new-event")
+        app.buttons["Save"].firstMatch.tap()
+        tapWhenStill(app.buttons["List"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Concert as done"].firstMatch.waitForExistence(timeout: 5))
+        openTab("Reminders", in: app)
+        XCTAssertEqual(add.label, "Add reminder")
+        add.tap()
+        XCTAssertTrue(app.navigationBars["New Reminder"].waitForExistence(timeout: 5))
+    }
+
+    func testImportantRemindersCanBeFiltered() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Buy milk\n")
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
+        app.buttons["flagNewReminder"].firstMatch.tap()
+        field.tap()
+        field.typeText("Pay rent\n")
+        XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["flagNewReminder"].firstMatch.isSelected)
+        // While the question still slides in, a tap next to it does nothing.
+        waitUntilStill(app.buttons.matching(tomorrowChoice).firstMatch)
+        capture("57-priority-reminder")
+        // As a popover, the question has no button to say no. A tap next to it does the same.
+        // It lands below the status bar, because the Dynamic Island keeps taps for itself.
+        let no = app.buttons["No Reminder"].firstMatch
+        if no.exists { no.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.1)).tap() }
+        XCTAssertTrue(app.buttons.matching(tomorrowChoice).firstMatch.waitForNonExistence(timeout: 5))
+        capture("55-reminders-flag")
+
+        tapWhenStill(app.buttons["filter-important"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Pay rent as done"].exists)
+        capture("56-reminders-important")
+        tapWhenStill(app.buttons["filter-other"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].exists)
+    }
+
+    private var tomorrowChoice: NSPredicate { NSPredicate(format: "label BEGINSWITH 'Tomorrow at'") }
+
+    func testRemindersCanBeGrouped() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Buy milk\n")
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
+        let new = app.buttons["newGroup"].firstMatch
+        // On a small iPhone it is past the edge of the row.
+        if !new.isHittable { app.buttons["filter-important"].firstMatch.swipeLeft() }
+        tapWhenStill(new)
+        let name = app.textFields["calendarName"].firstMatch
+        tapWhenStill(name)
+        name.typeText("Family")
+        app.buttons["Save"].firstMatch.tap()
+        let group = app.buttons["filter-group"].firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 5))
+        tapWhenStill(group)
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForNonExistence(timeout: 5))
+        field.tap()
+        field.typeText("Call grandma\n")
+        XCTAssertTrue(app.buttons["Mark Call grandma as done"].waitForExistence(timeout: 5))
+        capture("64-reminder-group")
+        let all = app.buttons["filter-all"].firstMatch
+        if !all.isHittable { group.swipeRight() }
+        tapWhenStill(all)
+        XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Call grandma as done"].exists)
+        capture("65-reminders-by-group")
+    }
+
+    func testFlaggedReminderCanBePlannedRightAway() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        app.buttons["flagNewReminder"].firstMatch.tap()
+        field.tap()
+        field.typeText("Pay rent\n")
+        let tomorrow = app.buttons.matching(tomorrowChoice).firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "Nothing offered a reminder")
+        tapWhenStill(tomorrow)
+        let scheduled = app.buttons["Scheduled (1)"].firstMatch
+        XCTAssertTrue(scheduled.waitForExistence(timeout: 5), "The reminder got no day")
+        tapWhenStill(scheduled)
+        XCTAssertTrue(app.buttons["Mark Pay rent as done"].waitForExistence(timeout: 5))
+    }
+
+    func testThingsAtTheSameTimeStandNextToEachOther() {
+        let app = launchEmpty()
+        // Both get the usual hours.
+        for _ in 1...2 {
+            openFeature("work", in: app)
+            app.buttons["Add Work Hours"].firstMatch.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["blockName"].firstMatch.waitForExistence(timeout: 5))
+            app.buttons["Save"].firstMatch.tap()
+            closeFeature(in: app)
+        }
+        // Work is on weekdays only.
+        select(nextWeekday(), in: app)
+        openTab("To Do", in: app)
+        let open = app.buttons.matching(NSPredicate(format: "label == 'Mark Work as done'"))
+        XCTAssertTrue(open.firstMatch.waitForExistence(timeout: 5), "Work can't be ticked off")
+        scroll(to: open.firstMatch, in: app)
+        XCTAssertEqual(open.count, 2)
+        let (first, second) = (open.element(boundBy: 0).frame, open.element(boundBy: 1).frame)
+        XCTAssertEqual(first.minY, second.minY, accuracy: 1, "They stand below each other")
+        XCTAssertGreaterThan(second.minX, first.maxX)
+        capture("58-same-time")
+        tapWhenStill(open.firstMatch)
+        XCTAssertTrue(app.buttons["Mark Work as not done"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(open.count, 1, "Both were ticked off")
+        capture("59-same-time-done")
+    }
+
+    func testCalendarShowsAWeekAndAList() {
+        let app = launchEmpty()
+        addTask("Dentist", in: app)
+        openTab("Calendar", in: app)
+        tapWhenStill(app.buttons["Week"].firstMatch)
+        XCTAssertTrue(app.buttons["Next week"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForExistence(timeout: 5))
+        capture("19-week")
+        app.buttons["Next week"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Today"].firstMatch.tap()
+        tapWhenStill(app.buttons["List"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Dentist as done"].firstMatch.waitForExistence(timeout: 5))
+        capture("20-list")
+        // A tap in the month opens the day, and the tasks can be hidden.
+        tapWhenStill(app.buttons["Month"].firstMatch)
+        let today = app.buttons[Date().formatted(date: .complete, time: .omitted)].firstMatch
+        capture("68-month")
+        tapWhenStill(today)
+        XCTAssertTrue(app.buttons["Next day"].firstMatch.waitForExistence(timeout: 5))
+        let dentist = app.buttons["Dentist"].firstMatch
+        XCTAssertTrue(dentist.waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["calendarsButton"].firstMatch)
+        let shows = app.switches["Show To Do tasks"].firstMatch
+        XCTAssertTrue(shows.waitForExistence(timeout: 5))
+        shows.switches.firstMatch.tap()
+        tapWhenStill(app.buttons["Done"].firstMatch)
+        XCTAssertTrue(dentist.waitForNonExistence(timeout: 5))
+    }
+
+    func testWelcomeScreensSetUpWhatSomeoneUses() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetData", "-showsWelcome"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 20))
+        capture("21-welcome")
+        XCTAssertFalse(app.buttons["Back"].exists)
+        for page in ["Terms of Use", "Privacy"] {
+            tapWhenStill(app.links[page].firstMatch)
+            XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5), "\(page) did not open")
+            tapWhenStill(app.navigationBars[page].buttons["Done"].firstMatch)
+            XCTAssertTrue(app.navigationBars[page].waitForNonExistence(timeout: 5))
+        }
+        tapWhenStill(app.buttons["Continue"].firstMatch)
+        answer("When does your day start", with: "Continue", in: app)
+        waitForStep("Do you work on fixed days", in: app)
+        app.buttons["Back"].firstMatch.tap()
+        waitForStep("When does your day start", in: app)
+        tapWhenStill(app.buttons["Continue"].firstMatch)
+        answer("Do you work on fixed days", with: "Continue", in: app)
+        answer("Do you go to school", with: "Skip", in: app)
+        // An answer that is taken back leaves nothing behind.
+        waitForStep("Do you work out", in: app)
+        XCTAssertFalse(app.buttons["Continue"].firstMatch.isEnabled, "A workout without a day can be added")
+        tapWhenStill(app.buttons["Tuesday"].firstMatch)
+        answer("Do you work out", with: "Continue", in: app)
+        waitForStep("Do you want to track what you eat", in: app)
+        app.buttons["Back"].firstMatch.tap()
+        answer("Do you work out", with: "Skip", in: app)
+        answer("Do you want to track what you eat", with: "Continue", in: app)
+        answer("Do you want to track how much you drink", with: "Continue", in: app)
+        answer("Do you want to see your steps", with: "Skip", in: app)
+        waitForStep("Do you take medication", in: app)
+        XCTAssertFalse(app.buttons["Continue"].firstMatch.isEnabled, "Medication without a name can be added")
+        answer("Do you take medication", with: "Skip", in: app)
+        answer("Do you want to track your cycle", with: "Skip", in: app)
+        answer("Do you want to keep a journal", with: "Skip", in: app)
+        answer("Make it yours", with: "Continue", in: app)
+        answer("Alerts and your other apps", with: "Continue", in: app)
+        waitForStep("This is your plan", in: app)
+        let week = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Work' AND label CONTAINS 'for yourself'")).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "The work days are not in the plan")
+        answer("This is your plan", with: "Continue", in: app)
+        answer("Your whole day on one line", with: "Continue", in: app)
+        answer("For everything you don't want to forget", with: "Continue", in: app)
+        answer("Look further ahead than today", with: "Continue", in: app)
+        answer("Helps you find a time", with: "Start", in: app)
+        XCTAssertTrue(app.buttons["Water"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Steps"].firstMatch.exists, "A skipped feature is on the day")
+        let lunch = app.buttons["Log Lunch"].firstMatch
+        scroll(to: lunch, in: app)
+        XCTAssertTrue(lunch.exists, "Lunch is not on the day")
+        openFeature("work", in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work' AND label CONTAINS '–'"))
+            .firstMatch.waitForExistence(timeout: 5), "The work hours were not added")
+        closeFeature(in: app)
+        openFeature("sport", in: app)
+        XCTAssertTrue(app.buttons["Add Workout"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Workout'")).firstMatch.exists)
+        closeFeature(in: app)
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.buttons["To Do"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["Welcome to Displini"].exists)
+    }
+
+    func testTheSetupAndTheTourOpenFromSettings() {
+        let app = launchEmpty()
+        openSettings(in: app)
+        let tour = app.buttons["How Displini works"].firstMatch
+        scroll(to: tour, in: app)
+        tapWhenStill(tour)
+        XCTAssertTrue(app.navigationBars["How Displini works"].waitForExistence(timeout: 5))
+        capture("55-tour")
+        app.navigationBars.buttons["Settings"].firstMatch.tap()
+        let setup = app.buttons["Go through the setup again"].firstMatch
+        scroll(to: setup, in: app)
+        tapWhenStill(setup)
+        XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["Skip all"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].exists)
+    }
+
+    func testPrivacySourcesAndExportOpenFromSettings() {
+        let app = launchEmpty()
+        openSettings(in: app)
+        for (link, title, text) in [
+            ("Privacy", "Privacy", "What you enter in Displini is stored"),
+            ("Terms of Use", "Terms of Use", "These terms are an agreement"),
+            ("Where the numbers come from", "Sources", "Displini gives estimates"),
+        ] {
+            let button = app.buttons[link].firstMatch
+            scroll(to: button, in: app)
+            tapWhenStill(button)
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+            let start = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            capture("56-\(title)")
+            app.swipeUp()
+            capture("57-\(title)")
+            app.navigationBars.buttons["Settings"].firstMatch.tap()
+        }
+        let export = app.buttons["Export My Data"].firstMatch
+        scroll(to: export, in: app)
+        tapWhenStill(export)
+        // The system's own screen, where the person picks a place.
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 20))
+        capture("58-export")
+    }
+
+    private func waitForStep(_ title: String, in app: XCUIApplication) {
+        let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5), "The step '\(title)' did not come")
+    }
+
+    private func answer(_ title: String, with button: String, in app: XCUIApplication) {
+        waitForStep(title, in: app)
+        capture("22-welcome-\(title)")
+        tapWhenStill(app.buttons[button].firstMatch)
+    }
+
+    func testStepsCanBeAddedByHand() {
+        let app = launchEmpty()
+        openFeature("steps", in: app)
+        let field = app.textFields["Add steps"].firstMatch
+        scroll(to: field, in: app)
+        field.tap()
+        field.typeText("2500")
+        // The sheet on an iPad moves up for the keyboard.
+        tapWhenStill(app.buttons["Add"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Added today"].firstMatch.waitForExistence(timeout: 5))
+        capture("27-steps")
+        closeFeature(in: app)
+        let card = app.buttons["Steps"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue((card.value as? String ?? "").contains("500"))
+    }
+
+    func testSettingsForColorAndNewTasksAreKept() {
+        var app = launchEmpty()
+        openSettings(in: app)
+        app.buttons["accent-purple"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["accent-purple"].firstMatch.isSelected)
+        capture("24-settings-purple")
+        let icon = app.buttons["icon-Sunset"].firstMatch
+        scroll(to: icon, in: app)
+        XCTAssertTrue(icon.exists)
+        capture("25-settings-icons")
+
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.buttons["featuresButton"].firstMatch.waitForExistence(timeout: 20))
+        capture("26-to-do-purple")
+        openSettings(in: app)
+        XCTAssertTrue(app.buttons["accent-purple"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["accent-purple"].firstMatch.isSelected)
+    }
+
+    private func openSettings(in app: XCUIApplication) {
+        app.buttons["featuresButton"].firstMatch.tap()
+        let link = app.buttons["Settings"].firstMatch
+        scroll(to: link, in: app)
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
 
     /// Opens every screen once, and keeps a picture of each.
     func testEveryFeatureOpens() {
         let app = launchEmpty()
-        for feature in ["work", "school", "cycle", "medication", "water", "food", "sport", "sleep", "journal"] {
+        for feature in ["work", "school", "cycle", "medication", "water", "food", "sport", "steps", "sleep", "journal"] {
             openFeature(feature, in: app)
             capture("feature-\(feature)")
             closeFeature(in: app)
@@ -161,13 +1362,12 @@ final class PlannerUITests: XCTestCase {
     private func openFeature(_ name: String, in app: XCUIApplication) {
         app.buttons["featuresButton"].firstMatch.tap()
         let link = app.descendants(matching: .any)["feature-\(name)"].firstMatch
-        // Links below the edge of the menu don't exist until it scrolls.
-        _ = link.waitForExistence(timeout: 2)
+        // While the menu slides in, a link below its edge can count as tappable, and then the tap misses.
+        waitUntilStill(app.descendants(matching: .any)["feature-work"].firstMatch)
         if name == "work" { capture("9-features") }
         scroll(to: link, in: app)
-        XCTAssertTrue(link.exists)
-        link.tap()
-        XCTAssertTrue(link.waitForNonExistence(timeout: 5))
+        tapWhenStill(link)
+        XCTAssertTrue(link.waitForNonExistence(timeout: 5), "\(name) did not open")
     }
 
     /// Goes back to the menu, then closes it.
@@ -181,11 +1381,15 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
     }
 
-    private func launchEmpty() -> XCUIApplication {
+    private func launchEmpty(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-resetData"]
+        app.launchArguments = ["-resetData"] + arguments
         app.launch()
-        XCTAssertTrue(app.staticTexts["Nothing planned"].waitForExistence(timeout: 20))
+        let wakeUp = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
+        XCTAssertTrue(wakeUp.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mark '")).firstMatch.exists)
+        // The timeline already says how much is free.
+        XCTAssertFalse(app.staticTexts["Nothing planned"].exists)
         return app
     }
 
@@ -199,15 +1403,22 @@ final class PlannerUITests: XCTestCase {
 
     /// A tab slides in after it was picked. A tap during that slide lands on whatever lies next to the element.
     private func tapWhenStill(_ element: XCUIElement) {
+        waitUntilStill(element)
+        element.tap()
+    }
+
+    private func waitUntilStill(_ element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
         var last = CGRect.null
         let deadline = Date(timeIntervalSinceNow: 5)
-        while element.frame != last, Date() < deadline {
+        // Twice, because a busy simulator can pause halfway.
+        var timesStill = 0
+        while timesStill < 2, Date() < deadline {
+            timesStill = element.frame == last ? timesStill + 1 : 0
             last = element.frame
             Thread.sleep(forTimeInterval: 0.25)
         }
         XCTAssertEqual(element.frame, last, "The element keeps moving")
-        element.tap()
     }
 
     /// Taps the control itself, because tapping the middle of the row does nothing.
@@ -216,8 +1427,17 @@ final class PlannerUITests: XCTestCase {
         (control.exists ? control : toggle).tap()
     }
 
+    private func openEditor(of title: String, in app: XCUIApplication) {
+        #if os(iOS)
+        app.buttons["Mark \(title) as done"].firstMatch.swipeLeft()
+        #endif
+        tapWhenStill(app.buttons["Edit \(title)"].firstMatch)
+    }
+
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<5 where !(element.exists && element.isHittable) { app.swipeUp() }
+        // A row that is cut off by the bottom edge counts as hittable, but a tap on its middle misses it.
+        let edge = app.frame.maxY - 40
+        for _ in 0..<7 where !(element.exists && element.isHittable && element.frame.midY < edge) { app.swipeUp() }
     }
 
     private func addTask(_ title: String, in app: XCUIApplication, fillIn: () -> Void = {}) {

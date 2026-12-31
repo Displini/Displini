@@ -2,6 +2,7 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
+/// The food diary of a day.
 struct FoodView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
@@ -9,52 +10,125 @@ struct FoodView: View {
     @AppStorage(Setting.showsFood) private var showsFood = false
     @AppStorage(Setting.calorieGoal) private var calorieGoal = 2000
     @AppStorage(Setting.proteinGoal) private var proteinGoal = 150
+    @AppStorage(Setting.carbsGoal) private var carbsGoal = 0
+    @AppStorage(Setting.fatGoal) private var fatGoal = 0
+    @AppStorage(Setting.showsBreakfast) private var showsBreakfast = false
+    @AppStorage(Setting.showsLunch) private var showsLunch = false
+    @AppStorage(Setting.showsDinner) private var showsDinner = false
+    @AppStorage(Setting.breakfastMinute) private var breakfast = MealTimes.breakfast
+    @AppStorage(Setting.lunchMinute) private var lunch = MealTimes.lunch
+    @AppStorage(Setting.dinnerMinute) private var dinner = MealTimes.dinner
     @State private var editing: Meal?
+    @State private var logging: Meal.Kind?
+    @State private var calculates = false
+    @State private var scans = false
 
     var body: some View {
         let day = selection.day
         let dayMeals = meals.filter { $0.dayString == day.string }
-        Form {
+        let yesterday = meals.filter { $0.dayString == day.adding(days: -1).string }
+        let calories = dayMeals.reduce(0) { $0 + $1.calories }
+        CardForm {
             Section {
                 DayStepper()
-                GoalBar(title: "Calories", value: dayMeals.reduce(0) { $0 + $1.calories }, goal: calorieGoal,
-                        unit: "kcal", color: Feature.food.color)
-                GoalBar(title: "Protein", value: dayMeals.reduce(0) { $0 + $1.protein }, goal: proteinGoal,
-                        unit: "g", color: Feature.food.color)
-                LabeledContent("Carbs", value: "\(dayMeals.reduce(0) { $0 + $1.carbs }) g")
-                LabeledContent("Fat", value: "\(dayMeals.reduce(0) { $0 + $1.fat }) g")
+                CalorieSummary(eaten: calories, goal: calorieGoal)
+                BurnedRow(day: day) { calculates = true }
+            } footer: {
+                Text("What you burn doesn't change your goal.")
             }
-            ForEach(Meal.Kind.allCases, id: \.self) { kind in
-                Section(kind.title) {
-                    ForEach(dayMeals.filter { $0.kind == kind }) { meal in
-                        Button { editing = meal } label: { row(meal) }.buttonStyle(.plain)
-                    }
-                    Button("Add", systemImage: "plus") { editing = Meal(name: "", kind: kind, day: day) }
-                        .tint(.primary)
-                        .accessibilityLabel(Text("Add \(Text(kind.title))"))
+            Section {
+                NutrientRings(
+                    carbs: Nutrient(dayMeals.reduce(0) { $0 + $1.carbs }, of: carbsGoal),
+                    protein: Nutrient(dayMeals.reduce(0) { $0 + $1.protein }, of: proteinGoal),
+                    fat: Nutrient(dayMeals.reduce(0) { $0 + $1.fat }, of: fatGoal)
+                )
+                if carbsGoal == 0 || proteinGoal == 0 || fatGoal == 0 {
+                    Button("Set Your Goals", systemImage: "function") { calculates = true }.tint(.primary)
                 }
             }
+            ForEach(Meal.Kind.allCases, id: \.self) { kind in
+                let eaten = dayMeals.filter { $0.kind == kind }
+                let earlier = yesterday.filter { $0.kind == kind }
+                Section {
+                    ForEach(eaten) { meal in
+                        Button { editing = meal } label: { MealRow(meal: meal) }.buttonStyle(.plain)
+                    }
+                    Button("Add", systemImage: "plus") { logging = kind }
+                        .tint(.primary)
+                        .accessibilityLabel(Text("Add \(Text(kind.title))"))
+                    if eaten.isEmpty, !earlier.isEmpty {
+                        Button("Same as the day before", systemImage: "doc.on.doc") {
+                            Haptics.play(.success)
+                            for meal in earlier { context.insert(meal.copy(kind: kind, day: day)) }
+                            context.saveNow()
+                        }
+                        .tint(.primary)
+                    }
+                } header: {
+                    HStack {
+                        Text(kind.title)
+                        Spacer()
+                        if !eaten.isEmpty { Text("\(eaten.reduce(0) { $0 + $1.calories }) kcal").monospacedDigit() }
+                    }
+                }
+            }
+            Section {
+                mealTime(.breakfast, isOn: $showsBreakfast, minute: $breakfast)
+                mealTime(.lunch, isOn: $showsLunch, minute: $lunch)
+                mealTime(.dinner, isOn: $showsDinner, minute: $dinner)
+                Toggle("Calories of the day", isOn: $showsFood)
+            } header: {
+                Text("On the To Do page")
+            } footer: {
+                Text("Tap a meal on To Do to log what you ate.")
+            }
             Section("Daily goals") {
+                Button("Calculate My Goals", systemImage: "function") { calculates = true }.tint(.primary)
                 AmountField("Calories", value: $calorieGoal, unit: "kcal")
                 AmountField("Protein", value: $proteinGoal, unit: "g")
-                Toggle("Show on the To Do page", isOn: $showsFood)
+                AmountField("Carbs", value: $carbsGoal, unit: "g")
+                AmountField("Fat", value: $fatGoal, unit: "g")
             }
         }
-        .sheet(item: $editing) { MealEditor(meal: $0, earlier: meals) }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Scan a Barcode", systemImage: "barcode.viewfinder") { scans = true }
+                    .accessibilityIdentifier("scanFood")
+            }
+        }
+        .sheet(item: $editing) { MealEditor(meal: $0) }
+        .sheet(isPresented: $scans) {
+            FoodLogView(kind: .usual(at: TimeText.minute(of: Date())), day: day, scans: true)
+        }
+        .sheet(item: $logging) { FoodLogView(kind: $0, day: day) }
+        .sheet(isPresented: $calculates) { GoalCalculator() }
     }
 
-    private func row(_ meal: Meal) -> some View {
+    @ViewBuilder
+    private func mealTime(_ kind: Meal.Kind, isOn: Binding<Bool>, minute: Binding<Int>) -> some View {
+        Toggle(kind.title, isOn: isOn).accessibilityIdentifier("shows-\(kind.rawValue)")
+        if isOn.wrappedValue { MinutePicker("Time", minute: minute) }
+    }
+}
+
+struct MealRow: View {
+    let meal: Meal
+
+    var body: some View {
         HStack {
             VStack(alignment: .leading) {
                 Text(meal.name)
-                Text("\(meal.protein) g protein · \(meal.carbs) g carbs · \(meal.fat) g fat")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(detail).font(.caption).foregroundStyle(Color.muted)
             }
             Spacer()
-            Text("\(meal.calories) kcal").foregroundStyle(.secondary)
+            Text("\(meal.calories) kcal").foregroundStyle(Color.muted)
         }
         .contentShape(Rectangle())
+    }
+
+    private var detail: String {
+        let contents = String(localized: "\(meal.protein) g protein · \(meal.carbs) g carbs · \(meal.fat) g fat")
+        return meal.grams > 0 ? "\(meal.grams) g · \(contents)" : contents
     }
 }
 
@@ -74,59 +148,78 @@ struct DayStepper: View {
             Button("Next day", systemImage: "chevron.right") { selection.day = selection.day.adding(days: 1) }
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .tint(.primary)
+        .buttonStyle(RoomyButtonStyle())
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 }
 
-private struct MealEditor: View {
+/// Changes one thing that was eaten. With a known food, the amount decides the calories.
+struct MealEditor: View {
     @AppStorage(Setting.showsFood) private var showsFood = false
     @Bindable var meal: Meal
-    let earlier: [Meal]
+    /// Whether the calories follow from the amount. Kept, so that the form stays the same while the amount is empty.
+    @State private var isWeighed: Bool
+
+    init(meal: Meal) {
+        self.meal = meal
+        _isWeighed = State(initialValue: meal.portionGrams > 0)
+    }
 
     var body: some View {
-        RecordEditor("Meal", record: meal, canSave: !meal.name.isBlank) {
+        RecordEditor("Meal", record: meal, canSave: !meal.name.isBlank && (!isWeighed || meal.grams > 0)) {
             Section {
-                TextField("What did you eat?", text: $meal.name).accessibilityIdentifier("mealName")
+                PromptField("What did you eat?", text: $meal.name).accessibilityIdentifier("mealName")
                 Picker("Meal", selection: $meal.kindRaw) {
                     ForEach(Meal.Kind.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
                 }
             }
-            Section {
-                AmountField("Calories", value: $meal.calories, unit: "kcal")
-                AmountField("Protein", value: $meal.protein, unit: "g")
-                AmountField("Carbs", value: $meal.carbs, unit: "g")
-                AmountField("Fat", value: $meal.fat, unit: "g")
-            }
-            if !suggestions.isEmpty {
-                Section("Eaten before") {
-                    ForEach(suggestions) { old in
-                        Button {
-                            meal.name = old.name
-                            meal.calories = old.calories
-                            meal.protein = old.protein
-                            meal.carbs = old.carbs
-                            meal.fat = old.fat
-                        } label: {
-                            LabeledContent(old.name, value: "\(old.calories) kcal")
-                        }
-                        .tint(.primary)
-                    }
+            if isWeighed {
+                Section {
+                    AmountField("Amount", value: Binding(get: { meal.grams }, set: { meal.setGrams($0) }), unit: "g")
+                        .accessibilityIdentifier("mealAmount")
+                    portions
+                } footer: {
+                    Text("One portion is \(meal.portionGrams) g. For a drink, count 1 ml as 1 g.")
+                }
+                Section {
+                    total("Calories", meal.calories, unit: "kcal").font(.headline)
+                    total("Protein", meal.protein, unit: "g")
+                    total("Carbs", meal.carbs, unit: "g")
+                    total("Fat", meal.fat, unit: "g")
+                }
+            } else {
+                Section {
+                    AmountField("Calories", value: $meal.calories, unit: "kcal")
+                    AmountField("Protein", value: $meal.protein, unit: "g")
+                    AmountField("Carbs", value: $meal.carbs, unit: "g")
+                    AmountField("Fat", value: $meal.fat, unit: "g")
                 }
             }
         }
         .onDisappear { if meal.modelContext != nil { showsFood = true } }
     }
 
-    /// Earlier meals to fill in again, newest first and each name once.
-    private var suggestions: [Meal] {
-        guard meal.modelContext == nil else { return [] }
-        var names: Set<String> = []
-        let matches = earlier.reversed().filter { old in
-            (meal.name.isBlank || old.name.localizedCaseInsensitiveContains(meal.name))
-                && names.insert(old.name.lowercased()).inserted
+    private var portions: some View {
+        HStack(spacing: 4) {
+            ForEach([0.5, 1, 2, 3], id: \.self) { count in
+                Button {
+                    Haptics.play(.selection)
+                    withAnimation(.feedback) { meal.setGrams(Int((Double(meal.portionGrams) * count).rounded())) }
+                } label: {
+                    Text(verbatim: count < 1 ? "½×" : "\(Int(count))×").frame(maxWidth: .infinity)
+                }
+                .accessibilityLabel(count < 1 ? "Half a portion" : count == 1 ? "1 portion" : "\(Int(count)) portions")
+            }
         }
-        return Array(matches.prefix(5))
+        .buttonStyle(.quiet)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+
+    private func total(_ title: LocalizedStringKey, _ value: Int, unit: String) -> some View {
+        LabeledContent(title) {
+            Text("\(value) \(unit)").monospacedDigit().contentTransition(.numericText(value: Double(value)))
+        }
     }
 }
 
@@ -137,6 +230,24 @@ extension Meal.Kind {
         case .lunch: "Lunch"
         case .dinner: "Dinner"
         case .snack: "Snack"
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .breakfast: String(localized: "Breakfast")
+        case .lunch: String(localized: "Lunch")
+        case .dinner: String(localized: "Dinner")
+        case .snack: String(localized: "Snack")
+        }
+    }
+
+    var emoji: String {
+        switch self {
+        case .breakfast: "🥣"
+        case .lunch: "🥪"
+        case .dinner: "🍽️"
+        case .snack: "🍎"
         }
     }
 }

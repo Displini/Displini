@@ -2,36 +2,73 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// The Calendar tab: a month, and what is on the selected day.
+/// The Calendar tab: a list of what is coming, a day, three days or a week by the hour, or a month that fills the page.
 struct CalendarView: View {
     @Environment(DaySelection.self) private var selection
     @Environment(CalendarStore.self) private var calendar
     @Environment(\.calendar) private var weekCalendar
     @Query(filter: #Predicate<PlannerTask> { $0.dayString != "" }, sort: \PlannerTask.createdAt)
     private var allTasks: [PlannerTask]
+    @Query private var taskCalendars: [TaskCalendar]
     @Trackers() private var trackers
+    @State private var showsCalendars = false
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
+    @AppStorage(Setting.acceptedClashes) private var acceptedClashes = ""
+    @AppStorage(Setting.calendarMode) private var chosenMode = CalendarMode.month
+    /// Whether a day was opened from the month.
+    @State private var visitsDay = false
+    @State private var isSearching = false
+    @State private var openedEvent: CalendarEntry?
     @Binding var editor: EditorRequest?
     let onOpenDay: () -> Void
 
-    private var tasks: [PlannerTask] { showsTasks ? allTasks : [] }
+    private var mode: CalendarMode { visitsDay ? .day : chosenMode }
+
+    private var shownMode: Binding<CalendarMode> {
+        Binding(get: { mode }, set: {
+            visitsDay = false
+            chosenMode = $0
+        })
+    }
+
+    private var tasks: [PlannerTask] {
+        guard showsTasks else { return [] }
+        let hidden = Set(taskCalendars.filter(\.isHidden).map(\.id))
+        guard !hidden.isEmpty else { return allTasks }
+        return allTasks.filter { task in !(task.calendarID.map(hidden.contains) ?? false) }
+    }
 
     var body: some View {
-        let days = selection.day.monthGrid(calendar: weekCalendar)
-        let events = calendar.entries(on: days)
-
         NavigationStack {
-            List {
-                Section {
-                    monthHeader
-                    monthGrid(days: days, events: events)
+            VStack(spacing: 0) {
+                Picker("View", selection: shownMode) {
+                    Text("List").tag(CalendarMode.list)
+                    Text("Day").tag(CalendarMode.day)
+                    Text("3 Days").tag(CalendarMode.threeDays)
+                    Text("Week").tag(CalendarMode.week)
+                    Text("Month").tag(CalendarMode.month)
                 }
-                .listRowSeparator(.hidden)
-                calendarAccess
-                agenda(events: events[selection.day] ?? [])
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 480)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .onChange(of: mode) { Haptics.play(.selection) }
+
+                ZStack {
+                    switch mode {
+                    case .month: month.transition(.opacity)
+                    case .week: week.transition(.opacity)
+                    case .threeDays: threeDays.transition(.opacity)
+                    case .day: dayHours.transition(.opacity)
+                    case .list: list.transition(.opacity)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(.move, value: mode)
             }
-            .clearsBottomBar()
+            .pageLook()
             .navigationTitle("Calendar")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -39,80 +76,190 @@ struct CalendarView: View {
             .featuresMenu()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
+                    Button("Search", systemImage: "magnifyingglass") {
+                        Haptics.play(.tap)
+                        isSearching = true
+                    }
+                    .tint(.primary)
+                    .accessibilityIdentifier("searchCalendar")
+                }
+                ToolbarItem(placement: .primaryAction) {
                     if selection.day != selection.today {
-                        Button("Today") { selection.day = selection.today }
+                        Button("Today") { show(selection.today) }
                     }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Calendars", systemImage: "calendar.badge.plus") {
+                        Haptics.play(.tap)
+                        showsCalendars = true
+                    }
+                    .tint(.primary)
+                    .accessibilityIdentifier("calendarsButton")
+                }
             }
+        }
+        .sheet(isPresented: $showsCalendars) { CalendarsSheet() }
+        .eventSheet($openedEvent)
+        .sheet(isPresented: $isSearching) {
+            CalendarSearch(tasks: tasks, today: selection.today, onOpen: show)
         }
     }
 
-    private var monthHeader: some View {
+    private func show(_ day: DayKey) {
+        withAnimation(.move) { selection.day = day }
+    }
+
+    private var month: some View {
+        let days = selection.day.monthGrid(calendar: weekCalendar), tasks = TaskIndex(tasks)
+        let events = calendar.entries(on: days)
+        return VStack(spacing: 0) {
+            header("Previous month", "Next month") { show(selection.day.adding(months: $0)) }.padding(.horizontal)
+            if calendar.access == .notAsked {
+                Button("Connect Calendars", systemImage: "link") { calendar.connect() }.buttonStyle(.quiet).padding(.bottom, 8)
+            }
+            MonthPage(days: days, selected: selection.day, today: selection.today, onOpen: openDay) { day in
+                let onDay = events[day] ?? []
+                let items = agendaItems(on: day, events: onDay, tasks: tasks)
+                // Trackers come back every day, so their names would fill the month.
+                return DayMarks(
+                    items: items.filter { $0.feature == nil }, count: items.count,
+                    clashes: !clashes(on: day, events: onDay).isEmpty
+                )
+            }
+            // A new month fades in as a whole. Otherwise the days that both months show would fly around.
+            .id(days.first)
+            .transition(.opacity)
+        }
+        .clearsBottomBar()
+    }
+
+    /// Only for now: the next time, the calendar opens with the month again.
+    private func openDay(_ day: DayKey) {
+        Haptics.play(.selection)
+        withAnimation(.move) {
+            selection.day = day
+            visitsDay = true
+        }
+    }
+
+    private var week: some View {
+        columns(
+            selection.day.week(calendar: weekCalendar), header: header("Previous week", "Next week") {
+                show(selection.day.adding(days: $0 * 7))
+            }
+        )
+    }
+
+    /// The selected day and the two after it.
+    private var threeDays: some View {
+        columns(
+            (0..<3).map { selection.day.adding(days: $0) }, header: header("Three days earlier", "Three days later") {
+                show(selection.day.adding(days: $0 * 3))
+            }
+        )
+    }
+
+    private func columns(_ days: [DayKey], header: some View) -> some View {
+        let tasks = TaskIndex(tasks)
+        let events = calendar.entries(on: days)
+        return VStack(spacing: 0) {
+            header
+                .padding(.horizontal)
+            WeekGrid(
+                days: days, today: selection.today, selected: selection.day,
+                items: Dictionary(uniqueKeysWithValues: days.map {
+                    ($0, agendaItems(on: $0, events: events[$0] ?? [], tasks: tasks))
+                }),
+                clashes: days.flatMap { clashes(on: $0, events: events[$0] ?? []) },
+                onSelectDay: { day in
+                    selection.day = day
+                    onOpenDay()
+                },
+                onEdit: { editor = .edit($0, day: $1) }
+            )
+            .id(days.first)
+            .transition(.opacity)
+        }
+    }
+
+    /// One day by the hour.
+    private var dayHours: some View {
+        let day = selection.day
+        let events = calendar.entries(on: day)
+        let items = agendaItems(on: day, events: events, tasks: TaskIndex(tasks))
+        return VStack(spacing: 0) {
+            header("Previous day", "Next day") { show(day.adding(days: $0)) }.padding(.horizontal)
+            WeekGrid(
+                days: [day], today: selection.today, selected: day, items: [day: items],
+                clashes: clashes(on: day, events: events),
+                onSelectDay: { _ in onOpenDay() },
+                onEdit: { editor = .edit($0, day: $1) }
+            )
+            .id(day)
+            .transition(.opacity)
+        }
+    }
+
+    /// The coming four weeks, without the empty days.
+    private var list: some View {
+        let days = (0..<28).map { selection.day.adding(days: $0) }, tasks = TaskIndex(tasks)
+        let events = calendar.entries(on: days)
+        let agendas = days.map { (day: $0, items: agendaItems(on: $0, events: events[$0] ?? [], tasks: tasks)) }
+            .filter { $0.day == selection.day || !$0.items.isEmpty }
+        return CardList {
+            Section { header("Four weeks earlier", "Four weeks later") { show(selection.day.adding(days: $0 * 28)) } }
+            calendarAccess
+            ForEach(agendas, id: \.day) {
+                agenda(
+                    on: $0.day, items: $0.items, clashes: clashes(on: $0.day, events: events[$0.day] ?? [])
+                )
+            }
+        }
+        .clearsBottomBar()
+    }
+
+    private func header(
+        _ previous: LocalizedStringKey, _ next: LocalizedStringKey, onMove: @escaping (Int) -> Void
+    ) -> some View {
         HStack {
-            Text(selection.day.date().formatted(.dateTime.month(.wide).year())).font(.title3.bold())
-                .accessibilityIdentifier("month")
+            DayPickerButton(day: Binding(get: { selection.day }, set: { show($0) }), today: selection.today) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Color.muted) }
+                }
+                .contentTransition(.identity)
+            }
+            .accessibilityIdentifier("month")
             Spacer()
-            Button("Previous month", systemImage: "chevron.left") { selection.day = selection.day.adding(months: -1) }
-            Button("Next month", systemImage: "chevron.right") { selection.day = selection.day.adding(months: 1) }
+            Button(previous, systemImage: "chevron.left") { onMove(-1) }
+            Button(next, systemImage: "chevron.right") { onMove(1) }
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .tint(.primary)
+        .buttonStyle(RoomyButtonStyle())
+        // The month and year stay readable between the arrows.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
-    private func monthGrid(days: [DayKey], events: [DayKey: [CalendarEntry]]) -> some View {
-        let tasks = tasks, trackers = trackers
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
-            // Not identified by day, because the grid would then drop the first week as a duplicate.
-            ForEach(Array(days.prefix(7).enumerated()), id: \.offset) { _, day in
-                Text(day.date().formatted(.dateTime.weekday(.short)))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-            }
-            ForEach(days, id: \.self) { day in
-                let dayTasks = tasks.filter { $0.occurs(on: day) }
-                let dayEvents = events[day] ?? []
-                let items = showsTrackers ? trackers.items(on: day) : []
-                Button { selection.day = day } label: {
-                    dayCell(day, dots: dots(tasks: dayTasks, events: dayEvents, items: items))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
-                .accessibilityValue("\(dayTasks.count + dayEvents.count + items.count) planned")
-                .accessibilityAddTraits(day == selection.day ? .isSelected : [])
-            }
+    private var title: String {
+        switch mode {
+        case .month, .week, .threeDays: selection.day.date().formatted(.dateTime.month(.wide).year())
+        case .day, .list: selection.day.title(today: selection.today)
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
-    /// One for each task and event, and one for each tracker.
-    private func dots(tasks: [PlannerTask], events: [CalendarEntry], items: [TrackerItem]) -> [Color] {
-        let features = Feature.allCases.filter { feature in items.contains { $0.feature == feature } }
-        return tasks.map { Color(hex: $0.colorHex) } + events.map(\.color) + features.map(\.color)
-    }
-
-    private func dayCell(_ day: DayKey, dots: [Color]) -> some View {
-        let isSelected = day == selection.day
-        return VStack(spacing: 3) {
-            Text(day.day, format: .number)
-                .font(.body.weight(day == selection.today ? .bold : .regular))
-                .foregroundStyle(isSelected ? Color.black : Color.primary)
-                .opacity(day.month == selection.day.month ? 1 : 0.35)
-                .frame(width: 34, height: 34)
-                .background {
-                    Circle().fill(isSelected ? Color.accentColor : .clear)
-                    Circle().strokeBorder(day == selection.today ? Color.accentColor : .clear, lineWidth: 2)
-                }
-            HStack(spacing: 2) {
-                ForEach(Array(dots.prefix(3).enumerated()), id: \.offset) { _, color in
-                    Circle().fill(color).frame(width: 5, height: 5)
-                }
-            }
-            .frame(height: 5)
+    /// The week's number, in the views where that says something.
+    private var subtitle: LocalizedStringKey? {
+        let number = weekCalendar.component(.weekOfYear, from: selection.day.date())
+        switch mode {
+        case .month, .list: return nil
+        case .day: return "Week \(number)"
+        case .threeDays:
+            let last = selection.day.adding(days: 2).date().formatted(.dateTime.day().month())
+            return "Week \(number) · \(selection.day.date().formatted(.dateTime.day().month())) – \(last)"
+        case .week:
+            let days = selection.day.week(calendar: weekCalendar).map { $0.date().formatted(.dateTime.day().month()) }
+            return "Week \(number) · \(days[0]) – \(days[6])"
         }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -122,10 +269,10 @@ struct CalendarView: View {
             EmptyView()
         case .notAsked:
             Section {
-                Button("Show my Apple Calendar events", systemImage: "calendar.badge.plus") { calendar.connect() }
+                Button("Connect Calendars", systemImage: "link") { calendar.connect() }
                     .tint(.primary)
             } footer: {
-                Text("Displini only reads your events. It never changes them.")
+                Text("Displini shows your events, and only adds or changes one when you do.")
             }
         case .refused:
             Section {} footer: {
@@ -134,49 +281,69 @@ struct CalendarView: View {
         }
     }
 
-    private func agenda(events: [CalendarEntry]) -> some View {
-        let day = selection.day
-        let dayTasks = tasks.filter { $0.occurs(on: day) }
-        // All-day items come first, then everything by time.
-        let items = (events.map { AgendaItem(start: $0.isAllDay ? -1 : $0.start, content: .event($0)) }
-            + dayTasks.map { AgendaItem(start: $0.startMinute ?? -1, content: .task($0)) }
-            + (showsTrackers ? trackers.items(on: day) : [])
-                .map { AgendaItem(start: $0.start ?? -1, content: .tracker($0)) })
-            .sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+    /// All-day items come first, then everything by time.
+    private func agendaItems(on day: DayKey, events: [CalendarEntry], tasks: TaskIndex) -> [AgendaItem] {
+        let contents: [AgendaItem.Content] = events.map { .event($0) }
+            + tasks.on(day).map { .task($0) }
+            + (showsTrackers ? trackers.items(on: day) : []).map { .tracker($0) }
+        return contents.map(AgendaItem.init).sorted { ($0.start ?? -1, $0.id) < ($1.start ?? -1, $1.id) }
+    }
 
-        return Section {
+    /// Also with tasks and trackers that this page hides, because the person still has to be there.
+    private func clashes(on day: DayKey, events: [CalendarEntry]) -> [DayClash] {
+        guard day >= selection.today else { return [] }
+        let items = events.map { AgendaItem(.event($0)) }
+            + allTasks.filter { $0.occurs(on: day) }.map { AgendaItem(.task($0)) }
+            + trackers.items(on: day).map { AgendaItem(.tracker($0)) }
+        return ClashFinder.find(on: day, among: items, sleep: trackers.sleepPlan(on: day), accepted: acceptedClashes)
+    }
+
+    private func agenda(
+        on day: DayKey, items: [AgendaItem], clashes: [DayClash]
+    ) -> some View {
+        Section {
+            ClashNotice(clashes: clashes)
             if items.isEmpty {
-                Text("Nothing planned").foregroundStyle(.secondary)
+                Text("Nothing planned").foregroundStyle(Color.muted)
             }
             ForEach(items) { item in
                 switch item.content {
-                case .event(let event): EventRow(event: event)
+                case .event(let event):
+                    Button { openedEvent = event } label: { EventRow(event: event).contentShape(.rect) }
+                        .buttonStyle(.plain)
                 case .task(let task): TaskRow(task: task, day: day, editor: $editor)
                 case .tracker(let item): TrackerRow(item: item, day: day)
                 }
             }
-            Button("Open Day Timeline", systemImage: "arrow.right", action: onOpenDay).tint(.primary)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         } header: {
-            Text(day.date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            listHeading(day)
         }
+    }
+
+    /// A big day number, with how far away the day is.
+    private func listHeading(_ day: DayKey) -> some View {
+        let date = day.date()
+        let away = day.ordinal - selection.today.ordinal
+        let relative = RelativeDateTimeFormatter()
+        relative.dateTimeStyle = .named
+        let distance = relative.localizedString(from: DateComponents(day: away))
+        return HStack(spacing: 12) {
+            Text(day.day, format: .number)
+                .font(.largeTitle.weight(.semibold))
+                .foregroundStyle(away == 0 ? Color.brandText : .primary)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(date.formatted(.dateTime.weekday(.wide))).font(.headline).foregroundStyle(.primary)
+                Text("\(date.formatted(.dateTime.month(.wide).year())) · Week \(weekCalendar.component(.weekOfYear, from: date)) · \(distance)")
+                    .font(.caption)
+                    .foregroundStyle(Color.muted)
+            }
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
     }
 }
 
-private struct AgendaItem: Identifiable {
-    enum Content {
-        case event(CalendarEntry)
-        case task(PlannerTask)
-        case tracker(TrackerItem)
-    }
-
-    let start: Int
-    let content: Content
-
-    var id: String {
-        switch content {
-        case .event(let event): event.id
-        case .task(let task): task.id.uuidString
-        case .tracker(let item): item.id
-        }
-    }
+enum CalendarMode: String {
+    case month, week, threeDays, day, list
 }

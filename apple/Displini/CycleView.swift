@@ -38,7 +38,7 @@ struct CycleView: View {
         let periodDays = days.filter { $0.flowRaw != nil }.compactMap { DayKey($0.dayString) }
         let forecast = CycleForecast(periodDays: periodDays)
         let shown = days.filter(filter.matches)
-        Form {
+        CardForm {
             Section {
                 if let next = forecast.nextStart, let cycleDay = forecast.cycleDay(on: today) {
                     LabeledContent("Day of your cycle", value: "\(cycleDay)")
@@ -50,12 +50,13 @@ struct CycleView: View {
                     LabeledContent("Average period", value: String(localized: "\(forecast.periodLength) days"))
                 } else {
                     Text("Log the days of your period, and Displini estimates the next one.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.muted)
                 }
                 if !periodDays.contains(today) {
                     Button("Log period today", systemImage: "drop.fill", action: logPeriod).tint(.primary)
                 }
                 Button("Log a day", systemImage: "plus") { open(today) }.tint(.primary)
+                NavigationLink("How this is estimated") { SourcesView() }
             } footer: {
                 Text("These are estimates from your entries. Don't use them as birth control or as medical advice.")
             }
@@ -64,9 +65,10 @@ struct CycleView: View {
                     Picker("Show", selection: $filter) {
                         ForEach(Filter.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    if shown.isEmpty { Text("No entries").foregroundStyle(.secondary) }
+                    if shown.isEmpty { Text("No entries").foregroundStyle(Color.muted) }
                     ForEach(shown) { day in
                         Button { editing = day } label: { row(day) }.buttonStyle(.plain)
+                            .swipesToEdit(day, onEdit: { editing = day })
                     }
                 }
             }
@@ -97,9 +99,9 @@ struct CycleView: View {
     }
 
     private func row(_ day: CycleDay) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(DayKey(day.dayString)?.date().formatted(date: .abbreviated, time: .omitted) ?? day.dayString)
-            Text(summary(day)).font(.caption).foregroundStyle(.secondary)
+            Text(summary(day)).font(.caption).foregroundStyle(Color.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
@@ -144,7 +146,11 @@ private struct CycleDayEditor: View {
                     ForEach(CycleMood.all) { Text("\($0.emoji) \($0.name)").tag(String?.some($0.id)) }
                 }
             } footer: {
-                if isTaken { Text("This day already has an entry. Open that one to change it.") }
+                if isTaken {
+                    Text("This day already has an entry. Open that one to change it.")
+                } else if entry.isEmpty {
+                    Text("Fill in at least one thing to save this.")
+                }
             }
             Section("Symptoms") {
                 ForEach(CycleSymptom.all) { symptom in
@@ -155,7 +161,7 @@ private struct CycleDayEditor: View {
                 }
             }
             Section("Notes") {
-                TextField("Notes", text: $entry.notes, axis: .vertical).lineLimit(2...6).labelsHidden()
+                TextField("Notes", text: $entry.notes, prompt: Text("Add notes").foregroundStyle(Color.muted), axis: .vertical).lineLimit(2...6).labelsHidden()
             }
         }
     }

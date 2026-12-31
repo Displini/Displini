@@ -4,15 +4,16 @@ import SwiftUI
 
 /// Something from a tracker on the timeline. Tapping it marks it as done, or opens its tracker.
 struct TrackerCard: View {
+    @Environment(\.isCompactCard) private var isCompact
     let item: TrackerItem
     let day: DayKey
+    let overlapsEarlier: Bool
 
     var body: some View {
-        TrackerRow(item: item, day: day)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+        TrackerRow(item: item, day: day, overlapsEarlier: overlapsEarlier)
+            .padding(.horizontal, isCompact ? 8 : 12)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .cardBackground()
     }
 }
 
@@ -20,42 +21,63 @@ struct TrackerRow: View {
     @Environment(\.modelContext) private var context
     let item: TrackerItem
     let day: DayKey
+    var overlapsEarlier = false
     @State private var opensFeature = false
+    @State private var logsMeal = false
+    @State private var asksToTakeBack = false
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.isCompactCard) private var isCompact
+    @Environment(\.isSideBySide) private var isSideBySide
+    @Environment(\.cardPiece) private var piece
+
+    private static let compactButton = 32.0
 
     private var isDone: Bool { item.isDone(on: day) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
+            let line = isCompact
+                ? AnyLayout(ZStackLayout(alignment: .topTrailing)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+            line {
                 Button {
-                    if item.isCheckable { toggle() } else { opensFeature = true }
+                    if item.meal != nil {
+                        logsMeal = true
+                    } else if isTakenDose {
+                        asksToTakeBack = true
+                    } else if item.isCheckable {
+                        toggle()
+                    } else {
+                        opensFeature = true
+                    }
                 } label: {
-                    HStack(spacing: 12) {
-                        EmojiBadge(emoji: item.emoji, color: Color(hex: item.colorHex), isDone: isDone)
-                        details
-                        Spacer(minLength: 0)
-                        if item.isCheckable {
-                            Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                                .font(.title3)
-                                .foregroundStyle(isDone ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                    CardLine(isDone: item.isCheckable ? isDone : nil, buttonWidth: Self.compactButton) {
+                        if !size.isAccessibilitySize {
+                            EmojiBadge(emoji: item.emoji, color: Color(hex: item.colorHex), isDone: isDone)
                         }
+                    } details: {
+                        details
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressCard)
                 .accessibilityLabel(label)
+                .sheet(isPresented: $logsMeal) {
+                    if let kind = item.meal { FoodLogView(kind: kind, day: day) }
+                }
+                .accessibilityValue([time, item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
 
                 Button { opensFeature = true } label: {
-                    Image(systemName: item.feature.symbol)
+                    Image(systemName: "chevron.right")
                         .font(.footnote)
-                        .foregroundStyle(item.feature.color)
-                        .frame(width: 36, height: 44)
+                        .foregroundStyle(Color.muted)
+                        .frame(width: isCompact ? Self.compactButton : 36, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .frame(height: CardLayout.badge)
                 .accessibilityLabel(Text("Open \(Text(item.feature.title))"))
             }
-            if let owner = item.checklistOwner, !item.checklist.isEmpty {
+            if piece?.isFirst != false, let owner = item.checklistOwner, !item.checklist.isEmpty {
                 ChecklistView(
                     items: item.checklist,
                     isChecked: { owner.isChecked($0, on: day) },
@@ -64,31 +86,62 @@ struct TrackerRow: View {
                         context.saveNow()
                     }
                 )
-                .padding(.leading, 56)
+                .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
+            if piece?.isFirst != false, item.hasNote {
+                WindDownNote(day: day, minute: item.start ?? 0)
+                    .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
+            }
+        }
+        .untickedByMark(isDone: isTakenDose, title: item.title, action: toggle)
+        .confirmationDialog(
+            "Mark \(item.title) as not taken?", isPresented: $asksToTakeBack, titleVisibility: .visible
+        ) {
+            Button("Not Taken", action: toggle)
         }
         .padding(.vertical, 4)
         .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
     }
 
+    private var isTakenDose: Bool { isDone && item.isMoment }
+
     private var label: Text {
+        if item.meal != nil { return isDone ? Text("\(item.title), logged") : Text("Log \(item.title)") }
         guard item.isCheckable else { return Text(item.title) }
+        if isTakenDose { return Text("\(item.title), done") }
         return isDone ? Text("Mark \(item.title) as not done") : Text("Mark \(item.title) as done")
     }
 
+    private var time: String {
+        if let piece { return piece.text }
+        guard let time = item.timelineItem else { return "" }
+        return item.duration > 5
+            ? "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))" : TimeText.clock(time.start)
+    }
+
     private var details: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(item.title)
                 .font(.headline)
-                .strikethrough(isDone)
-                .foregroundStyle(isDone ? .secondary : .primary)
+                // What was eaten isn't crossed out.
+                .strikethrough(isDone && item.meal == nil)
+                .foregroundStyle(isDone ? Color.muted : .primary)
+                .fixedSize(horizontal: false, vertical: true)
             if !item.detail.isEmpty {
-                Text(item.detail).font(.footnote).foregroundStyle(.secondary)
+                Text(item.detail).font(.footnote).foregroundStyle(Color.muted)
             }
-            if let time = item.timelineItem {
-                Text(item.duration > 5 ? "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))" : TimeText.clock(time.start))
+            if !time.isEmpty {
+                Text(time)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .lineLimit(size.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(Color.muted)
+            }
+            // Next to each other, it can be seen.
+            if overlapsEarlier, !isSideBySide {
+                Label("Overlaps", systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(Color.muted)
             }
         }
         .multilineTextAlignment(.leading)
@@ -96,39 +149,40 @@ struct TrackerRow: View {
 
     private func toggle() {
         Haptics.play(isDone ? .selection : .success)
-        withAnimation(.snappy) { item.setDone(!isDone, on: day) }
+        withAnimation(.feedback) { item.setDone(!isDone, on: day) }
         context.saveNow()
     }
 }
 
 /// Steps that can be ticked off on a card.
 struct ChecklistView: View {
+    @Environment(\.isOnFlow) private var isOnFlow
     let items: [ChecklistItem]
     let isChecked: (ChecklistItem) -> Bool
     let setChecked: (ChecklistItem, Bool) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(items) { item in
                 let isOn = isChecked(item)
                 Button {
                     Haptics.play(.selection)
-                    withAnimation(.snappy) { setChecked(item, !isOn) }
+                    withAnimation(.feedback) { setChecked(item, !isOn) }
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: isOn ? "checkmark.circle" : "circle")
-                            .foregroundStyle(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(isOn && !isOnFlow ? AnyShapeStyle(Color.brandText) : AnyShapeStyle(.lessImportant))
                         Text(item.text)
                             .font(.subheadline)
                             .strikethrough(isOn)
-                            .foregroundStyle(isOn ? .secondary : .primary)
+                            .foregroundStyle(isOn ? AnyShapeStyle(.lessImportant) : AnyShapeStyle(.primary))
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                     }
-                    .frame(minHeight: 32)
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressCard)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }

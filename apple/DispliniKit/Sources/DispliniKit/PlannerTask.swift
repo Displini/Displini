@@ -32,12 +32,18 @@ public final class PlannerTask {
     public var durationMinutes: Int = 30
     /// Minutes before the start, or nil for no alert.
     public var alertMinutesBefore: Int?
+    /// The `TaskCalendar` it belongs to. A calendar that no longer exists counts as none.
+    public var calendarID: UUID?
+    /// More alerts, also in minutes before the start. They only count next to the first one.
+    public var extraAlerts: [Int] = []
     public var createdAt: Date = Date()
     /// When it was done. Repeating tasks use `completedDays`.
     public var completedAt: Date?
 
     /// A `RepeatRule`, or nil for a task that happens once.
-    public private(set) var repeatRaw: String?
+    public internal(set) var repeatRaw: String?
+    /// The days of the week for `RepeatRule.picksWeekdays`, or empty for the weekday of the first day.
+    public var repeatWeekdays: [Int] = []
     /// The last day of a repeating task, or empty for no end.
     public var repeatEndString: String = ""
     public var completedDays: [String] = []
@@ -45,7 +51,13 @@ public final class PlannerTask {
 
     public var checklist: [ChecklistItem] = []
     /// See `checkKey`.
-    public private(set) var checkedItems: [String] = []
+    public internal(set) var checkedItems: [String] = []
+
+    /// Where it is, see `place`.
+    public var placeName: String = ""
+    public var placeAddress: String = ""
+    public var placeLatitude: Double?
+    public var placeLongitude: Double?
 
     public init(title: String, day: DayKey? = nil) {
         self.title = title
@@ -82,7 +94,12 @@ public final class PlannerTask {
     }
 
     public var schedule: Schedule? {
-        day.map { Schedule(start: $0, rule: repeatRule, end: DayKey(repeatEndString), skipped: Set(skippedDays)) }
+        guard let day else { return nil }
+        let picksWeekdays = repeatRule?.picksWeekdays ?? false
+        return Schedule(
+            start: day, rule: repeatRule, end: DayKey(repeatEndString), skipped: Set(skippedDays),
+            weekdays: picksWeekdays && !repeatWeekdays.isEmpty ? Set(repeatWeekdays) : nil
+        )
     }
 
     public func occurs(on day: DayKey) -> Bool {
@@ -124,21 +141,47 @@ public final class PlannerTask {
 
     // MARK: Planning
 
+    /// Takes one day out of a repeating task, and returns a task for just that day at another time.
+    ///
+    /// The caller inserts the copy with `ModelContext.insert(_:withPhotosOf:)`.
+    public func detachedCopy(on day: DayKey, start: Int) -> PlannerTask {
+        let copy = PlannerTask(title: title, day: day)
+        copy.emoji = emoji
+        copy.colorHex = colorHex
+        copy.notes = notes
+        copy.isImportant = isImportant
+        copy.startMinute = start
+        copy.durationMinutes = durationMinutes
+        copy.alertMinutesBefore = alertMinutesBefore
+        copy.calendarID = calendarID
+        copy.extraAlerts = extraAlerts
+        copy.place = place
+        copy.checklist = checklist
+        for item in checklist where isChecked(item, on: day) { copy.setChecked(true, item, on: day) }
+        copy.setCompleted(isCompleted(on: day), on: day)
+        skippedDays.append(day.string)
+        return copy
+    }
+
     public var timelineItem: TimelineItem? {
         startMinute.map {
             TimelineItem(id: id.uuidString, start: $0, duration: durationMinutes, createdAt: createdAt)
         }
     }
 
-    public var alertSource: AlertSource? {
-        guard let schedule, let startMinute, let alertMinutesBefore else { return nil }
-        let doneDays = repeatRaw == nil ? (completedAt == nil ? [] : [dayString]) : completedDays
-        return AlertSource(
-            id: id.uuidString,
-            schedule: schedule,
-            startMinute: startMinute,
-            minutesBefore: alertMinutesBefore,
-            doneDays: Set(doneDays)
-        )
+    /// The first alert.
+    public var alertSource: AlertSource? { alertSources.first }
+
+    /// One for each alert, all with their own id.
+    public var alertSources: [AlertSource] {
+        guard let schedule, let startMinute, let alertMinutesBefore else { return [] }
+        let doneDays = Set(repeatRaw == nil ? (completedAt == nil ? [] : [dayString]) : completedDays)
+        let extra = Set(extraAlerts).subtracting([alertMinutesBefore]).sorted()
+        return ([alertMinutesBefore] + extra).enumerated().map { index, minutes in
+            AlertSource(
+                id: index == 0 ? id.uuidString : "\(id.uuidString)+\(minutes)",
+                schedule: schedule, startMinute: startMinute, minutesBefore: minutes, doneDays: doneDays
+            )
+        }
     }
 }
