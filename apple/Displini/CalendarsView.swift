@@ -4,6 +4,7 @@ import SwiftUI
 
 /// The person's own calendars and the connected ones, each with a switch to show it.
 struct CalendarsView: View {
+    var title: LocalizedStringKey = "Calendars"
     @Environment(\.modelContext) private var context
     @Environment(\.openURL) private var openURL
     @Environment(CalendarStore.self) private var store
@@ -17,12 +18,18 @@ struct CalendarsView: View {
     var body: some View {
         CardForm {
             Section {
-                Toggle("Show To Do tasks", isOn: $showsTasks)
-                Toggle("Show my trackers", isOn: $showsTrackers)
+                Toggle(isOn: $showsTasks) {
+                    choice("To Do tasks", detail: "Off keeps them on To Do only", symbol: "checkmark.square.fill")
+                }
+                .accessibilityLabel("Show To Do tasks")
+                Toggle(isOn: $showsTrackers) {
+                    choice("My trackers", detail: "Medication, meals and sleep", symbol: "clock.fill")
+                }
+                .accessibilityLabel("Show my trackers")
             } header: {
-                Text("On the Calendar tab")
+                Text("Show on the calendar")
             } footer: {
-                Text("Turning off tasks also hides events that are only in Displini. Everything stays on To Do.")
+                Text("Turning off tasks also hides events that are only in Displini.")
             }
             Section {
                 ForEach(calendars) { row($0) }
@@ -41,6 +48,7 @@ struct CalendarsView: View {
                 Section(account.name) {
                     ForEach(account.calendars) { calendar in
                         Toggle(isOn: shown(calendar)) { CalendarLabel(name: calendar.name, color: calendar.color) }
+                            .toggleStyle(ColorCheckStyle(color: calendar.color))
                     }
                 }
             }
@@ -48,7 +56,7 @@ struct CalendarsView: View {
         }
         .formStyle(.grouped)
         .pageLook()
-        .navigationTitle("Calendars")
+        .navigationTitle(title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -72,6 +80,22 @@ struct CalendarsView: View {
                 }
             ))
             .labelsHidden()
+            .toggleStyle(ColorCheckStyle(color: Color(hex: calendar.colorHex), showsLabel: false))
+        }
+    }
+
+    private func choice(_ title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(Color.brandText)
+                .frame(width: 40, height: 40)
+                .background(Color("Tile"), in: .circle)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(detail).font(.caption).foregroundStyle(Color.muted)
+            }
         }
     }
 
@@ -123,7 +147,7 @@ struct CalendarsSheet: View {
 
     var body: some View {
         NavigationStack {
-            CalendarsView()
+            CalendarsView(title: "Calendar settings")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
@@ -140,6 +164,34 @@ extension [TaskCalendar] {
     var unusedColor: String {
         let used = Set(map(\.colorHex))
         return Color.taskPalette.first { !used.contains($0) } ?? Color.taskPalette[0]
+    }
+}
+
+/// A round mark in the calendar's own color instead of a switch.
+private struct ColorCheckStyle: ToggleStyle {
+    let color: Color
+    var showsLabel = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            Haptics.play(.selection)
+            withAnimation(.feedback) { configuration.isOn.toggle() }
+        } label: {
+            HStack {
+                if showsLabel {
+                    configuration.label.foregroundStyle(.primary)
+                    Spacer(minLength: 8)
+                }
+                Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
+                    .symbolRenderingMode(configuration.isOn ? .palette : .monochrome)
+                    .foregroundStyle(configuration.isOn ? Color.white : Color.muted, color)
+                    .font(.title2.weight(configuration.isOn ? .regular : .light))
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }
 

@@ -116,7 +116,7 @@ struct TabTour: View {
             InfoPoint("calendar.badge.plus", "Give it a day", "Tap the calendar next to it. It then shows up on that day.")
             InfoPoint("clock.arrow.circlepath", "Nothing gets lost", "What you didn't finish on an earlier day comes back here.")
         case .calendar:
-            InfoPoint("calendar", "Tap a day", "Below it you see what is planned. The dots show which days have something.")
+            InfoPoint("calendar", "Tap a day", "It opens with everything that is planned, hour by hour. Swipe to go to the next one.")
             InfoPoint("rectangle.grid.1x2", "Pick your view", "Switch between month, week, day and a list.")
             InfoPoint("plus.circle", "Add with +", "Here it makes an event on the day you picked.")
             InfoPoint("person.crop.circle", "See your other calendars", "Connect Apple Calendar, also for Google and Outlook on this device.")

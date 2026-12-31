@@ -80,19 +80,28 @@ struct RemindersView: View {
 
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("Reminders", selection: $page) {
-                    Text("To schedule (\(open.count + missed.count + openCount(fromAppNow)))").tag(Page.toSchedule)
-                    Text("Scheduled (\(scheduled.count + openCount(fromAppLater)))").tag(Page.scheduled)
+                #if os(iOS)
+                PageHeader(sideWidth: 64) {
+                    PageTitle(
+                        title: String(localized: "Reminders"),
+                        subtitle: selection.today.date().formatted(.dateTime.day().month(.wide).year())
+                    )
+                    .accessibilityIdentifier("remindersTitle")
+                } actions: {
+                    orderMenu
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 420)
+                #endif
+                ViewSwitch(selection: $page, options: [
+                    .init(
+                        choice: .toSchedule, title: "To schedule",
+                        count: open.count + missed.count + openCount(fromAppNow)
+                    ),
+                    .init(choice: .scheduled, title: "Scheduled", count: scheduled.count + openCount(fromAppLater)),
+                ])
+                .frame(maxWidth: 480)
                 .padding(.horizontal)
-                .padding(.vertical, 8)
-                .onChange(of: page) {
-                    addFocused = false
-                    Haptics.play(.selection)
-                }
+                .padding(.top, 8)
+                .onChange(of: page) { addFocused = false }
                 filters
 
                 CardList {
@@ -115,6 +124,7 @@ struct RemindersView: View {
                 .animation(.move, value: filter)
             }
             .pageLook()
+            .environment(\.hasQuietIcons, true)
             // Otherwise the keyboard returns when the editor closes, and hides the bottom bar.
             .onChange(of: editor?.id) { _, id in
                 if id != nil { addFocused = false }
@@ -124,11 +134,14 @@ struct RemindersView: View {
             .navigationTitle("Reminders")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
+            // The header has the bar's buttons, next to a larger title.
+            .toolbar(.hidden, for: .navigationBar)
+            #else
             .featuresMenu()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { orderMenu }
             }
+            #endif
         }
     }
 
@@ -141,7 +154,10 @@ struct RemindersView: View {
             HStack(spacing: 8) {
                 chip(.all, id: "filter-all") { Text("All") }
                 chip(.important, id: "filter-important") {
-                    Image(systemName: "flag.fill").foregroundStyle(.red).accessibilityHidden(true)
+                    // On the accent color, red can be hard to see.
+                    Image(systemName: "flag.fill")
+                        .foregroundStyle(filter == .important ? Color.onBrand : .red)
+                        .accessibilityHidden(true)
                     Text("Important")
                 }
                 chip(.other, id: "filter-other") { Text("Not important") }
@@ -200,7 +216,7 @@ struct RemindersView: View {
             }
             Toggle("Show unfinished To Do tasks", systemImage: "clock.arrow.circlepath", isOn: $showsMissed.animation(.move))
         } label: {
-            Label("Order", systemImage: "arrow.up.arrow.down")
+            HeaderIcon { Label("Order", systemImage: "arrow.up.arrow.down") }
         }
         .pickerStyle(.inline)
         .tint(.primary)
@@ -218,7 +234,7 @@ struct RemindersView: View {
                 Section {
                     ForEach(days[key] ?? []) { row($0, day: day) }
                 } header: {
-                    Label(day.title(today: selection.today), systemImage: "calendar").labelStyle(HeaderLabelStyle())
+                    DayHeading(day: day, today: selection.today)
                 }
             }
         }
@@ -245,12 +261,16 @@ struct RemindersView: View {
                 .accessibilityLabel("Flag the new reminder as important")
                 .accessibilityAddTraits(newIsImportant ? .isSelected : [])
                 .accessibilityIdentifier("flagNewReminder")
-                Button("Add", systemImage: "plus.circle.fill", action: add)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(RoomyButtonStyle())
-                    .foregroundStyle(Color.brandDark)
-                    .disabled(trimmedTitle.isEmpty)
-                    .accessibilityLabel("Add reminder")
+                Button(action: add) {
+                    Image(systemName: "plus")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.onBrand)
+                        .frame(width: 34, height: 34)
+                        .background(Color.brand, in: .circle)
+                }
+                .buttonStyle(RoomyButtonStyle())
+                .disabled(trimmedTitle.isEmpty)
+                .accessibilityLabel("Add reminder")
             }
         }
         let byGroup = Dictionary(grouping: open) { group(of: $0)?.id }
@@ -299,26 +319,12 @@ struct RemindersView: View {
     }
 
     private func row(_ task: PlannerTask, day: DayKey?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // On the other page, the day is above the rows.
-            if page == .toSchedule {
-                Group {
-                    if let day {
-                        Text(day.date().formatted(.dateTime.weekday(.wide).day().month()))
-                    } else {
-                        Text("Added \(task.createdAt.formatted(.dateTime.day().month()))")
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(Color.muted)
-            }
-            TaskRow(
-                task: task, day: day, editor: $editor,
-                onMoveToToday: day == selection.today ? nil : { moveToToday(task) },
-                onSchedule: day == nil ? { editor = .schedule(task) } : nil,
-                groups: groups
-            )
-        }
+        TaskRow(
+            task: task, day: day, editor: $editor,
+            onMoveToToday: day == selection.today ? nil : { moveToToday(task) },
+            onSchedule: day == nil ? { editor = .schedule(task) } : nil,
+            groups: groups, detail: detail(of: task, day: day)
+        )
         .keepsSwipesFromTabs()
         .swipeActions(edge: .leading) {
             if task.completedAt == nil, day != selection.today {
@@ -338,6 +344,13 @@ struct RemindersView: View {
             Button("Edit", systemImage: "pencil") { editor = .edit(task, day: day) }
                 .tint(Color.brandDark)
         }
+    }
+
+    /// On the other page, the day is above the rows.
+    private func detail(of task: PlannerTask, day: DayKey?) -> String? {
+        guard page == .toSchedule else { return nil }
+        if let day { return day.date().formatted(.dateTime.weekday(.wide).day().month()) }
+        return String(localized: "Added \(task.createdAt.formatted(.dateTime.day().month(.wide)))")
     }
 
     private var trimmedTitle: String { newTitle.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -386,18 +399,14 @@ private struct ChipLabel<Content: View>: View {
 
     var body: some View {
         HStack(spacing: 4) { content }
-            .foregroundStyle(isSelected ? .primary : Color.muted)
-            .font(.footnote.weight(isSelected ? .semibold : .regular))
+            .foregroundStyle(isSelected ? Color.onBrand : .primary)
+            .font(.footnote.weight(isSelected ? .semibold : .medium))
             .lineLimit(1)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 32)
-            .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? Color("Track") : Color("Card"))
-                    .strokeBorder(Color("Track"))
-            }
-            // Easy to hit, although it looks lower.
-            .padding(.vertical, 6)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 34)
+            .background { if isSelected { Capsule().fill(Color.brand) } else { SoftSurface(shape: .capsule) } }
+            // Easy to hit, although it looks lower. It also keeps the shadow from being cut off.
+            .padding(.vertical, 8)
             .contentShape(.rect)
     }
 }

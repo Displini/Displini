@@ -47,7 +47,9 @@ final class WidgetUITests: XCTestCase {
         for (link, title) in [("reminders", "Reminders"), ("assistant", "AI Assistant"), ("food", "Food")] {
             app.open(URL(string: "displini://\(link)")!)
             // The tabs lie next to each other, so only the one on screen can be tapped.
-            let bar = app.navigationBars[title].firstMatch
+            // Reminders has a header of its own instead of a navigation bar.
+            let bar = link == "reminders"
+                ? app.descendants(matching: .any)["remindersTitle"].firstMatch : app.navigationBars[title].firstMatch
             XCTAssertTrue(bar.waitForExistence(timeout: 20), title)
             let isOnScreen = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: bar)
             wait(for: [isOnScreen], timeout: 10)

@@ -26,6 +26,10 @@ struct AgendaItem {
         if case .tracker(let item) = content { item.feature } else { nil }
     }
 
+    var isTask: Bool {
+        if case .task = content { true } else { false }
+    }
+
     func isDone(on day: DayKey) -> Bool {
         switch content {
         case .event: false
@@ -64,8 +68,10 @@ struct WeekGrid: View {
     @State private var openedFeature: Feature?
     @State private var openedEvent: CalendarEntry?
 
-    private let hourHeight = 48.0
-    private let timeWidth = 44.0
+    private var isOneDay: Bool { days.count == 1 }
+    /// One day has room for icons and round marks.
+    private var hourHeight: Double { isOneDay ? 72 : 48 }
+    private var timeWidth: Double { isOneDay ? 56 : 44 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -112,23 +118,8 @@ struct WeekGrid: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach((items[day] ?? []).filter { $0.start == nil }) { item in
-                    Button { open(item, on: day) } label: {
-                        let isDone = item.isDone(on: day)
-                        HStack(spacing: 4) {
-                            if isDone { Image(systemName: "checkmark").accessibilityHidden(true) }
-                            Text("\(item.emoji) \(item.title)").strikethrough(isDone).lineLimit(1)
-                        }
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(isDone ? Color.muted : .primary)
-                        .padding(.horizontal, 8)
-                        .frame(minHeight: 32)
-                        .background(item.color.opacity(isDone ? 0.15 : 0.4), in: .rect(cornerRadius: 8))
-                        .padding(.vertical, 6)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.press)
-                    .accessibilityLabel(item.title)
-                    .accessibilityValue(item.isDone(on: day) ? Text("Done") : Text(verbatim: ""))
+                    Button { open(item, on: day) } label: { WholeDayPill(item: item, isDone: item.isDone(on: day)) }
+                        .buttonStyle(.press)
                 }
             }
             .padding(.horizontal)
@@ -150,12 +141,14 @@ struct WeekGrid: View {
                         Button { open(item, on: day) } label: {
                             Text("\(item.emoji) \(item.title)")
                                 .strikethrough(item.isDone(on: day))
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(item.isDone(on: day) ? Color.muted : .primary)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(item.isDone(on: day) ? Color.muted : item.color.readable)
                                 .lineLimit(1)
                                 .padding(.horizontal, 6)
                                 .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                                .background(item.color.opacity(item.isDone(on: day) ? 0.15 : 0.4), in: .rect(cornerRadius: 6))
+                                .background(
+                                    SoftTint(color: item.color, isFaint: item.isDone(on: day)), in: .rect(cornerRadius: 8)
+                                )
                                 .contentShape(.rect)
                         }
                         .buttonStyle(.press)
@@ -189,12 +182,9 @@ struct WeekGrid: View {
                 Text(day.date().formatted(.dateTime.weekday(days.count > 3 ? .narrow : .abbreviated))).font(.caption2).foregroundStyle(Color.muted)
                 Text(day.day, format: .number)
                     .font(.callout.weight(day == today ? .semibold : .regular))
-                    .foregroundStyle(day == selected ? Color("Page") : Color.primary)
+                    .foregroundStyle(day == today ? Color.onBrand : Color.primary)
                     .frame(width: 32, height: 32)
-                    .background {
-                        Circle().fill(day == selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear))
-                        Circle().strokeBorder(day == today && day != selected ? Color.brand : .clear, lineWidth: 2)
-                    }
+                    .background(day == today ? Color.brand : day == selected ? Color("Track") : .clear, in: .circle)
                 HStack(spacing: 4) {
                     // With a few days, their names are below.
                     ForEach(days.count > 3 ? allDay.prefix(3) : []) { Circle().fill($0.color).frame(width: 4, height: 4) }
@@ -224,7 +214,26 @@ struct WeekGrid: View {
                     .id(hour)
             }
         }
+        .overlay(alignment: .topTrailing) { if isOneDay, days.contains(today) { nowLabel } }
         .accessibilityHidden(true)
+    }
+
+    /// The time it is now, with a dot in the accent color. It covers an hour that is close by.
+    private var nowLabel: some View {
+        TimelineView(.everyMinute) { clock in
+            let minute = TimeText.minute(of: clock.date)
+            HStack(spacing: 3) {
+                Text(TimeText.clock(minute))
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Circle().fill(Color.brand).frame(width: 9, height: 9)
+            }
+            .frame(height: 16)
+            .background(Color("Page"))
+            .offset(y: Double(minute) / 60 * hourHeight - 8)
+        }
+        .padding(.trailing, 2)
     }
 
     private var lines: some View {
@@ -238,6 +247,25 @@ struct WeekGrid: View {
     }
 
     private func column(_ day: DayKey) -> some View {
+        // Only one day has room for how far something is.
+        Group {
+            if isOneDay, day == today {
+                TimelineView(.everyMinute) { blocks(on: day, now: TimeText.minute(of: $0.date)) }
+            } else {
+                blocks(on: day, now: nil)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: hourHeight * 24)
+        .padding(.trailing, isOneDay ? 16 : 0)
+        .overlay(alignment: .leading) { if !isOneDay { Divider() } }
+        // Behind the blocks, so it doesn't cross out their text.
+        .background(alignment: .top) {
+            if day == today { nowLine }
+        }
+    }
+
+    private func blocks(on day: DayKey, now: Int?) -> some View {
         // The grid ends at midnight.
         let timed = (items[day] ?? []).filter { ($0.start ?? Timeline.minutesPerDay) < Timeline.minutesPerDay }
         let lanes = Timeline.lanes(for: timed.compactMap(\.timelineItem))
@@ -248,24 +276,33 @@ struct WeekGrid: View {
                 if let time = item.timelineItem {
                     let lane = lanes[item.id]
                     let width = space.size.width / Double(lane?.count ?? 1)
-                    block(item, on: day, isBehind: lane == nil && time.duration > 30, isNarrow: width < 44)
-                        .frame(width: max(0, width - 2), height: height(of: time))
-                        .offset(x: width * Double(lane?.index ?? 0) + 1, y: Double(time.start) / 60 * hourHeight)
+                    let size = CGSize(width: max(0, width - (isOneDay ? 4 : 2)), height: height(of: time))
+                    Group {
+                        if isOneDay {
+                            DayBlock(
+                                item: item, day: day, size: size,
+                                minutesLeft: now.flatMap { $0 >= time.start && $0 < time.end ? time.end - $0 : nil },
+                                clashes: hasClash(item, on: day), isBehind: lane == nil && time.duration > 30,
+                                onOpen: { open(item, on: day) }
+                            )
+                        } else {
+                            block(item, on: day, isBehind: lane == nil && time.duration > 30, isNarrow: width < 44)
+                        }
+                    }
+                    .frame(width: size.width, height: size.height)
+                    .offset(x: width * Double(lane?.index ?? 0) + 1, y: Double(time.start) / 60 * hourHeight)
                 }
             }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: hourHeight * 24)
-        .overlay(alignment: .leading) { Divider() }
-        // Behind the blocks, so it doesn't cross out their text.
-        .background(alignment: .top) {
-            if day == today { nowLine }
-        }
+    }
+
+    private func hasClash(_ item: AgendaItem, on day: DayKey) -> Bool {
+        clashes.contains { $0.day == day && ($0.first.id == item.id || $0.second.id == item.id) }
     }
 
     /// Short things stay tall enough to tap, without covering what comes right after them by much.
     private func height(of time: TimelineItem) -> Double {
-        max(20, Double(min(time.end, Timeline.minutesPerDay) - time.start) / 60 * hourHeight - 1)
+        max(isOneDay ? 28 : 20, Double(min(time.end, Timeline.minutesPerDay) - time.start) / 60 * hourHeight - (isOneDay ? 3 : 1))
     }
 
     private var nowLine: some View {
@@ -285,7 +322,7 @@ struct WeekGrid: View {
         return Button { open(item, on: day) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    if clashes.contains(where: { $0.day == day && ($0.first.id == item.id || $0.second.id == item.id) }) {
+                    if hasClash(item, on: day) {
                         Image(systemName: "exclamationmark.triangle.fill").imageScale(.small).foregroundStyle(.orange)
                     }
                     if isDone && !isNarrow { Image(systemName: "checkmark").imageScale(.small) }
@@ -293,7 +330,7 @@ struct WeekGrid: View {
                     Text(isNarrow && !item.emoji.isEmpty ? item.emoji : "\(item.emoji) \(item.title)")
                         .strikethrough(isDone)
                 }
-                if days.count <= 3, !isNarrow, let time = item.timelineItem, time.duration >= 45 {
+                if !isNarrow, days.count <= 3, let time = item.timelineItem, time.duration >= 45 {
                     Text("\(TimeText.clock(time.start)) – \(TimeText.clock(time.end % Timeline.minutesPerDay))")
                         .font(.caption2)
                         .foregroundStyle(Color.muted)
@@ -301,19 +338,14 @@ struct WeekGrid: View {
                         .minimumScaleFactor(0.8)
                 }
             }
-                .font(days.count > 1 ? .caption2.weight(.medium) : .footnote.weight(.medium))
-                .foregroundStyle(isDone ? Color.muted : .primary)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(isDone ? Color.muted : item.isTask ? .primary : item.color.readable)
                 .multilineTextAlignment(.leading)
                 // Less than elsewhere, because a day is only 48 points wide on an iPhone.
-                .padding(2)
-                .padding(.leading, 3)
+                .padding(4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(item.color.opacity(isBehind || isDone ? 0.15 : 0.4), in: .rect(cornerRadius: 6))
-                .overlay(alignment: .leading) {
-                    Rectangle().fill(item.color.opacity(isDone ? 0.4 : 1)).frame(width: 3)
-                }
-                .background(isBehind ? Color.clear : Color("Card"), in: .rect(cornerRadius: 6))
-                .clipShape(.rect(cornerRadius: 6))
+                .clipShape(.rect(cornerRadius: 8))
+                .background { BlockSurface(item: item, isBehind: isBehind, isFaint: isDone, corner: 8) }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press)
@@ -327,5 +359,131 @@ struct WeekGrid: View {
         case .tracker(let tracker): openedFeature = tracker.feature
         case .event(let event): openedEvent = event
         }
+    }
+}
+
+/// A soft card for a task, and the color of its calendar for anything else.
+private struct BlockSurface: View {
+    let item: AgendaItem
+    let isBehind: Bool
+    let isFaint: Bool
+    let corner: Double
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        if item.isTask, !isBehind {
+            SoftSurface(shape: shape)
+        } else {
+            shape
+                .fill(SoftTint(color: item.color, isFaint: isFaint || isBehind))
+                // The lines of the hours don't show through.
+                .background { if !isBehind { shape.fill(Color("Page")) } }
+        }
+    }
+}
+
+/// Something on the page of one day. What is going on now has the flowing color and the bar for its time, as on To Do.
+private struct DayBlock: View {
+    @Environment(\.modelContext) private var context
+    let item: AgendaItem
+    let day: DayKey
+    let size: CGSize
+    /// Set only while it is going on.
+    let minutesLeft: Int?
+    let clashes: Bool
+    let isBehind: Bool
+    let onOpen: () -> Void
+
+    private var isDone: Bool { item.isDone(on: day) }
+    private var isWide: Bool { size.width >= 240 }
+    /// Next to something else it stays calm, because that can be going on too.
+    private var isNow: Bool { minutesLeft != nil && !isDone && !isBehind && isWide && size.height >= 44 }
+    private var hasBadge: Bool { !item.emoji.isEmpty && size.height >= (isWide ? 60 : 110) }
+    private var hasCheck: Bool { item.isTask && size.height >= 44 }
+
+    var body: some View {
+        Button(action: onOpen) { label }
+            .buttonStyle(.pressCard)
+            .accessibilityLabel(item.title)
+            .accessibilityValue(value)
+            .overlay(alignment: .topTrailing) {
+                if case .task(let task) = item.content, hasCheck {
+                    Button { toggle(task) } label: {
+                        CheckMark(isDone: isDone).frame(width: 44, height: 44).contentShape(.rect)
+                    }
+                    .buttonStyle(.press)
+                    .padding(.top, hasBadge ? 8 : 0)
+                    .padding(.trailing, 4)
+                    .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
+                }
+            }
+            .flowBackground(isOn: isNow)
+            .background {
+                if !isNow { BlockSurface(item: item, isBehind: isBehind, isFaint: isDone, corner: size.height < 44 ? 10 : 16) }
+            }
+    }
+
+    private var value: String {
+        let start = item.start.map(TimeText.clock) ?? ""
+        return isDone ? "\(start), \(String(localized: "Done"))" : start
+    }
+
+    private var label: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let line = isWide || !hasBadge
+                ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            line {
+                if hasBadge { EmojiBadge(emoji: item.emoji, color: item.color, isDone: isDone) }
+                words
+            }
+            Spacer(minLength: 0)
+            if isNow, size.height >= 90, let minutesLeft, let time = item.timelineItem {
+                ElapsedLine(minutesLeft: minutesLeft, from: time.start, to: time.end)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, size.height < 44 ? 4 : hasBadge ? 8 : 6)
+        .padding(.bottom, isNow && size.height >= 90 ? 6 : 0)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .clipShape(.rect(cornerRadius: 10))
+        .contentShape(.rect)
+    }
+
+    @ViewBuilder
+    private var words: some View {
+        let words = VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {
+                Text(hasBadge || item.emoji.isEmpty ? item.title : "\(item.emoji) \(item.title)")
+                    .font(size.height < 52 ? .footnote.weight(.semibold) : .headline)
+                    .strikethrough(isDone)
+                if clashes { Image(systemName: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
+            }
+            if size.height >= 44, let time = item.timelineItem {
+                Text(timeText(time)).font(.footnote).opacity(isColored ? 0.85 : 1).foregroundStyle(timeStyle)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        // Clear of the round mark, which lies on top.
+        .padding(.trailing, hasCheck && (isWide || !hasBadge) ? 36 : 0)
+        .padding(.top, hasBadge && isWide ? 2 : 0)
+        if isColored { words.foregroundStyle(item.color.readable) } else { words.foregroundStyle(isDone ? .secondary : .primary) }
+    }
+
+    /// Whether the words have the color of the calendar.
+    private var isColored: Bool { !item.isTask && !isNow && !isDone }
+
+    private var timeStyle: AnyShapeStyle { isColored ? AnyShapeStyle(item.color.readable) : AnyShapeStyle(.lessImportant) }
+
+    private func timeText(_ time: TimelineItem) -> String {
+        let span = "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end % Timeline.minutesPerDay))"
+        guard isNow, let minutesLeft else { return span }
+        return String(localized: "\(span), \(TimeText.duration(minutesLeft)) left")
+    }
+
+    private func toggle(_ task: PlannerTask) {
+        Haptics.play(isDone ? .selection : .success)
+        withAnimation(.feedback) { task.setCompleted(!isDone, on: day) }
+        context.saveNow()
     }
 }

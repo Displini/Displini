@@ -19,6 +19,8 @@ struct CalendarView: View {
     /// Whether a day was opened from the month.
     @State private var visitsDay = false
     @State private var isSearching = false
+    /// How far the list goes.
+    @State private var listWeeks = 4
     @State private var openedEvent: CalendarEntry?
     @Binding var editor: EditorRequest?
     let onOpenDay: () -> Void
@@ -42,19 +44,16 @@ struct CalendarView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("View", selection: shownMode) {
-                    Text("List").tag(CalendarMode.list)
-                    Text("Day").tag(CalendarMode.day)
-                    Text("3 Days").tag(CalendarMode.threeDays)
-                    Text("Week").tag(CalendarMode.week)
-                    Text("Month").tag(CalendarMode.month)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                header
+                ViewSwitch(selection: shownMode, options: [
+                    .init(choice: .list, title: "List"), .init(choice: .day, title: "Day"),
+                    .init(choice: .threeDays, title: "3 Days"), .init(choice: .week, title: "Week"),
+                    .init(choice: .month, title: "Month"),
+                ])
                 .frame(maxWidth: 480)
                 .padding(.horizontal)
-                .padding(.vertical, 8)
-                .onChange(of: mode) { Haptics.play(.selection) }
+                .padding(.top, 8)
+                .padding(.bottom, 4)
 
                 ZStack {
                     switch mode {
@@ -67,37 +66,23 @@ struct CalendarView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.move, value: mode)
+                .overlay(alignment: .bottom) {
+                    BackToToday(isAway: isAway, isPast: selection.day < selection.today) { show(selection.today) }
+                }
             }
             .pageLook()
+            .environment(\.hasQuietIcons, true)
             .navigationTitle("Calendar")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
+            // The header has the bar's buttons, next to a larger title.
+            .toolbar(.hidden, for: .navigationBar)
+            #else
             .featuresMenu()
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Search", systemImage: "magnifyingglass") {
-                        Haptics.play(.tap)
-                        isSearching = true
-                    }
-                    .tint(.primary)
-                    .accessibilityIdentifier("searchCalendar")
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    if selection.day != selection.today {
-                        Button("Today") { show(selection.today) }
-                    }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Calendars", systemImage: "calendar.badge.plus") {
-                        Haptics.play(.tap)
-                        showsCalendars = true
-                    }
-                    .tint(.primary)
-                    .accessibilityIdentifier("calendarsButton")
-                }
-            }
+            .toolbar { ToolbarItemGroup(placement: .primaryAction) { actions } }
+            #endif
         }
+        .onChange(of: selection.day) { listWeeks = 4 }
         .sheet(isPresented: $showsCalendars) { CalendarsSheet() }
         .eventSheet($openedEvent)
         .sheet(isPresented: $isSearching) {
@@ -105,32 +90,117 @@ struct CalendarView: View {
         }
     }
 
+    /// Whether today is not on the page.
+    private var isAway: Bool {
+        guard let step else { return selection.day != selection.today }
+        if step == .threeDays { return !(0..<3).contains(selection.today.ordinal - selection.day.ordinal) }
+        return step.pages(from: selection.today, to: selection.day, calendar: weekCalendar) != 0
+    }
+
+    /// How far a swipe goes. The list has no pages.
+    private var step: CalendarStep? {
+        switch mode {
+        case .month: .month
+        case .week: .week
+        case .threeDays: .threeDays
+        case .day: .day
+        case .list: nil
+        }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        Button("Search", systemImage: "magnifyingglass") {
+            Haptics.play(.tap)
+            isSearching = true
+        }
+        .tint(.primary)
+        .accessibilityIdentifier("searchCalendar")
+        Button("Calendar settings", systemImage: "slider.horizontal.3") {
+            Haptics.play(.tap)
+            showsCalendars = true
+        }
+        .tint(.primary)
+        .accessibilityIdentifier("calendarsButton")
+    }
+
+    @ViewBuilder
+    private var header: some View {
+        #if os(iOS)
+        PageHeader(sideWidth: 108) { titleButton } actions: { actions }
+        #else
+        HStack {
+            if let step {
+                Button("Previous", systemImage: "chevron.left") { show(step.moving(selection.day, by: -1)) }
+            }
+            Spacer()
+            titleButton
+            Spacer()
+            if let step {
+                Button("Next", systemImage: "chevron.right") { show(step.moving(selection.day, by: 1)) }
+            }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(RoomyButtonStyle())
+        .padding(.horizontal)
+        .padding(.top, 8)
+        #endif
+    }
+
+    /// Opens a calendar to pick a day. VoiceOver turns the page with a swipe up or down.
+    private var titleButton: some View {
+        DayPickerButton(day: Binding(get: { selection.day }, set: { show($0) }), today: selection.today) {
+            PageTitle(title: title, subtitle: subtitle)
+        }
+        .accessibilityAdjustableAction { direction in
+            guard let step else { return }
+            show(step.moving(selection.day, by: direction == .increment ? 1 : -1))
+        }
+        .accessibilityIdentifier("calendarTitle")
+    }
+
+    /// The page on screen, with the ones before and after it next to it. On a Mac a new page fades in.
+    @ViewBuilder
+    private func pages<Page: View>(_ step: CalendarStep, @ViewBuilder page: @escaping (DayKey) -> Page) -> some View {
+        #if os(iOS)
+        CalendarPager(selection: Bindable(selection).day, step: step, page: page)
+        #else
+        ZStack {
+            page(selection.day)
+                .id(step.pages(from: selection.today, to: selection.day, calendar: weekCalendar) ?? selection.day.ordinal)
+                .transition(.opacity)
+        }
+        #endif
+    }
+
     private func show(_ day: DayKey) {
         withAnimation(.move) { selection.day = day }
     }
 
     private var month: some View {
-        let days = selection.day.monthGrid(calendar: weekCalendar), tasks = TaskIndex(tasks)
-        let events = calendar.entries(on: days)
-        return VStack(spacing: 0) {
-            header("Previous month", "Next month") { show(selection.day.adding(months: $0)) }.padding(.horizontal)
+        VStack(spacing: 0) {
             if calendar.access == .notAsked {
-                Button("Connect Calendars", systemImage: "link") { calendar.connect() }.buttonStyle(.quiet).padding(.bottom, 8)
+                Button("Connect Calendars", systemImage: "link") { calendar.connect() }
+                    .buttonStyle(.quiet)
+                    .padding(.vertical, 8)
             }
-            MonthPage(days: days, selected: selection.day, today: selection.today, onOpen: openDay) { day in
-                let onDay = events[day] ?? []
-                let items = agendaItems(on: day, events: onDay, tasks: tasks)
-                // Trackers come back every day, so their names would fill the month.
-                return DayMarks(
-                    items: items.filter { $0.feature == nil }, count: items.count,
-                    clashes: !clashes(on: day, events: onDay).isEmpty
-                )
-            }
-            // A new month fades in as a whole. Otherwise the days that both months show would fly around.
-            .id(days.first)
-            .transition(.opacity)
+            let tasks = TaskIndex(self.tasks)
+            pages(.month) { monthPage($0, tasks: tasks).clearsBottomBar() }
         }
-        .clearsBottomBar()
+    }
+
+    private func monthPage(_ selected: DayKey, tasks: TaskIndex) -> some View {
+        let days = selected.monthGrid(calendar: weekCalendar)
+        let events = calendar.entries(on: days)
+        return MonthPage(days: days, selected: selected, today: selection.today, onOpen: openDay) { day in
+            let onDay = events[day] ?? []
+            let items = agendaItems(on: day, events: onDay, tasks: tasks)
+            // Trackers come back every day, so their names would fill the month.
+            return DayMarks(
+                items: items.filter { $0.feature == nil }, count: items.count,
+                clashes: !clashes(on: day, events: onDay).isEmpty
+            )
+        }
     }
 
     /// Only for now: the next time, the calendar opens with the month again.
@@ -143,123 +213,108 @@ struct CalendarView: View {
     }
 
     private var week: some View {
-        columns(
-            selection.day.week(calendar: weekCalendar), header: header("Previous week", "Next week") {
-                show(selection.day.adding(days: $0 * 7))
-            }
-        )
+        let tasks = TaskIndex(self.tasks)
+        return pages(.week) { columns($0.week(calendar: weekCalendar), selected: $0, tasks: tasks) }
     }
 
     /// The selected day and the two after it.
     private var threeDays: some View {
-        columns(
-            (0..<3).map { selection.day.adding(days: $0) }, header: header("Three days earlier", "Three days later") {
-                show(selection.day.adding(days: $0 * 3))
-            }
+        let tasks = TaskIndex(self.tasks)
+        return pages(.threeDays) { first in
+            columns((0..<3).map { first.adding(days: $0) }, selected: first, tasks: tasks)
+        }
+    }
+
+    private func columns(_ days: [DayKey], selected: DayKey, tasks: TaskIndex) -> some View {
+        let events = calendar.entries(on: days)
+        return WeekGrid(
+            days: days, today: selection.today, selected: selected,
+            items: Dictionary(uniqueKeysWithValues: days.map {
+                ($0, agendaItems(on: $0, events: events[$0] ?? [], tasks: tasks))
+            }),
+            clashes: days.flatMap { clashes(on: $0, events: events[$0] ?? []) },
+            onSelectDay: { day in
+                selection.day = day
+                onOpenDay()
+            },
+            onEdit: { editor = .edit($0, day: $1) }
         )
     }
 
-    private func columns(_ days: [DayKey], header: some View) -> some View {
-        let tasks = TaskIndex(tasks)
-        let events = calendar.entries(on: days)
-        return VStack(spacing: 0) {
-            header
-                .padding(.horizontal)
-            WeekGrid(
-                days: days, today: selection.today, selected: selection.day,
-                items: Dictionary(uniqueKeysWithValues: days.map {
-                    ($0, agendaItems(on: $0, events: events[$0] ?? [], tasks: tasks))
-                }),
-                clashes: days.flatMap { clashes(on: $0, events: events[$0] ?? []) },
-                onSelectDay: { day in
-                    selection.day = day
-                    onOpenDay()
-                },
-                onEdit: { editor = .edit($0, day: $1) }
-            )
-            .id(days.first)
-            .transition(.opacity)
-        }
-    }
-
-    /// One day by the hour.
+    /// One day by the hour, below the days of its week.
     private var dayHours: some View {
-        let day = selection.day
-        let events = calendar.entries(on: day)
-        let items = agendaItems(on: day, events: events, tasks: TaskIndex(tasks))
+        let tasks = TaskIndex(self.tasks)
         return VStack(spacing: 0) {
-            header("Previous day", "Next day") { show(day.adding(days: $0)) }.padding(.horizontal)
-            WeekGrid(
-                days: [day], today: selection.today, selected: day, items: [day: items],
-                clashes: clashes(on: day, events: events),
-                onSelectDay: { _ in onOpenDay() },
-                onEdit: { editor = .edit($0, day: $1) }
-            )
-            .id(day)
-            .transition(.opacity)
+            // Gives the row its height, because pages take all there is.
+            DaysOfWeek(day: selection.day, today: selection.today, colors: { _ in [] }, onPick: { _ in })
+                .hidden()
+                .accessibilityHidden(true)
+                .overlay {
+                    pages(.week) { day in
+                        let events = calendar.entries(on: day.week(calendar: weekCalendar))
+                        DaysOfWeek(day: day, today: selection.today, colors: { day in
+                            agendaItems(on: day, events: events[day] ?? [], tasks: tasks)
+                                .filter { $0.feature == nil }.map(\.color)
+                        }, onPick: { day in
+                            Haptics.play(.selection)
+                            show(day)
+                        })
+                    }
+                }
+            pages(.day) { columns([$0], selected: $0, tasks: tasks) }
         }
     }
 
-    /// The coming four weeks, without the empty days.
+    /// The coming weeks, without the empty days.
     private var list: some View {
-        let days = (0..<28).map { selection.day.adding(days: $0) }, tasks = TaskIndex(tasks)
+        let days = (0..<listWeeks * 7).map { selection.day.adding(days: $0) }, tasks = TaskIndex(self.tasks)
         let events = calendar.entries(on: days)
         let agendas = days.map { (day: $0, items: agendaItems(on: $0, events: events[$0] ?? [], tasks: tasks)) }
             .filter { $0.day == selection.day || !$0.items.isEmpty }
         return CardList {
-            Section { header("Four weeks earlier", "Four weeks later") { show(selection.day.adding(days: $0 * 28)) } }
             calendarAccess
             ForEach(agendas, id: \.day) {
                 agenda(
                     on: $0.day, items: $0.items, clashes: clashes(on: $0.day, events: events[$0.day] ?? [])
                 )
             }
+            Section {
+                Button("Show Later Days", systemImage: "chevron.down") {
+                    Haptics.play(.tap)
+                    withAnimation(.move) { listWeeks += 4 }
+                }
+                .tint(.primary)
+            }
         }
         .clearsBottomBar()
     }
 
-    private func header(
-        _ previous: LocalizedStringKey, _ next: LocalizedStringKey, onMove: @escaping (Int) -> Void
-    ) -> some View {
-        HStack {
-            DayPickerButton(day: Binding(get: { selection.day }, set: { show($0) }), today: selection.today) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Color.muted) }
-                }
-                .contentTransition(.identity)
-            }
-            .accessibilityIdentifier("month")
-            Spacer()
-            Button(previous, systemImage: "chevron.left") { onMove(-1) }
-            Button(next, systemImage: "chevron.right") { onMove(1) }
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(RoomyButtonStyle())
-        // The month and year stay readable between the arrows.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    }
-
     private var title: String {
         switch mode {
-        case .month, .week, .threeDays: selection.day.date().formatted(.dateTime.month(.wide).year())
-        case .day, .list: selection.day.title(today: selection.today)
+        case .month, .week, .threeDays, .list: selection.day.date().formatted(.dateTime.month(.wide))
+        case .day: selection.day.date().formatted(.dateTime.weekday(.wide))
         }
     }
 
-    /// The week's number, in the views where that says something.
-    private var subtitle: LocalizedStringKey? {
+    /// The year, and the week's number in the views where that says something.
+    private var subtitle: String {
         let number = weekCalendar.component(.weekOfYear, from: selection.day.date())
         switch mode {
-        case .month, .list: return nil
-        case .day: return "Week \(number)"
+        case .month, .list:
+            return selection.day.date().formatted(.dateTime.year())
+        case .day:
+            let date = selection.day.date().formatted(.dateTime.day().month(.wide).year())
+            return String(localized: "\(date) · Week \(number)")
         case .threeDays:
-            let last = selection.day.adding(days: 2).date().formatted(.dateTime.day().month())
-            return "Week \(number) · \(selection.day.date().formatted(.dateTime.day().month())) – \(last)"
+            return String(localized: "Week \(number) · \(span(selection.day, selection.day.adding(days: 2)))")
         case .week:
-            let days = selection.day.week(calendar: weekCalendar).map { $0.date().formatted(.dateTime.day().month()) }
-            return "Week \(number) · \(days[0]) – \(days[6])"
+            let days = selection.day.week(calendar: weekCalendar)
+            return String(localized: "Week \(number) · \(span(days[0], days[6]))")
         }
+    }
+
+    private func span(_ first: DayKey, _ last: DayKey) -> String {
+        [first, last].map { $0.date().formatted(.dateTime.day().month()) }.joined(separator: " – ")
     }
 
     @ViewBuilder
@@ -301,46 +356,138 @@ struct CalendarView: View {
     private func agenda(
         on day: DayKey, items: [AgendaItem], clashes: [DayClash]
     ) -> some View {
-        Section {
+        // A birthday or holiday stands next to the day's name. Anything else gets a row.
+        let special = items.first { if case .event(let event) = $0.content { event.isAllDay && event.special != nil } else { false } }
+        return Section {
             ClashNotice(clashes: clashes)
             if items.isEmpty {
                 Text("Nothing planned").foregroundStyle(Color.muted)
             }
-            ForEach(items) { item in
+            ForEach(items.filter { $0.id != special?.id }) { item in
                 switch item.content {
                 case .event(let event):
-                    Button { openedEvent = event } label: { EventRow(event: event).contentShape(.rect) }
-                        .buttonStyle(.plain)
+                    Button { openedEvent = event } label: { AgendaEventRow(event: event) }.buttonStyle(.plain)
                 case .task(let task): TaskRow(task: task, day: day, editor: $editor)
                 case .tracker(let item): TrackerRow(item: item, day: day)
                 }
             }
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         } header: {
-            listHeading(day)
-        }
-    }
-
-    /// A big day number, with how far away the day is.
-    private func listHeading(_ day: DayKey) -> some View {
-        let date = day.date()
-        let away = day.ordinal - selection.today.ordinal
-        let relative = RelativeDateTimeFormatter()
-        relative.dateTimeStyle = .named
-        let distance = relative.localizedString(from: DateComponents(day: away))
-        return HStack(spacing: 12) {
-            Text(day.day, format: .number)
-                .font(.largeTitle.weight(.semibold))
-                .foregroundStyle(away == 0 ? Color.brandText : .primary)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(date.formatted(.dateTime.weekday(.wide))).font(.headline).foregroundStyle(.primary)
-                Text("\(date.formatted(.dateTime.month(.wide).year())) · Week \(weekCalendar.component(.weekOfYear, from: date)) · \(distance)")
-                    .font(.caption)
-                    .foregroundStyle(Color.muted)
+            HStack(spacing: 12) {
+                DayHeading(day: day, today: selection.today).layoutPriority(1)
+                Spacer(minLength: 0)
+                if let special, case .event(let event) = special.content {
+                    Button { openedEvent = event } label: { WholeDayPill(item: special, isDone: false) }
+                        .buttonStyle(.press)
+                        .textCase(nil)
+                }
             }
         }
-        .textCase(nil)
+    }
+}
+
+/// An event in the list, with its times in front and a line in the color of its calendar.
+private struct AgendaEventRow: View {
+    @ScaledMetric(relativeTo: .footnote) private var timeWidth = 48.0
+    let event: CalendarEntry
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                if event.isAllDay {
+                    Text("All day").fontWeight(.semibold)
+                } else {
+                    Text(TimeText.clock(event.start)).fontWeight(.semibold)
+                    Text(TimeText.clock(event.end % Timeline.minutesPerDay)).foregroundStyle(Color.muted)
+                }
+            }
+            .font(.footnote)
+            .lineLimit(2)
+            .minimumScaleFactor(0.7)
+            .frame(width: timeWidth, alignment: .leading)
+            Capsule().fill(event.color).frame(width: 4).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(event.emoji.map { "\($0) \(event.title)" } ?? event.title).font(.headline)
+                Text(event.calendarName).font(.caption).foregroundStyle(Color.muted)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: 44)
+        .padding(.vertical, 2)
+        .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The days of a week, with the picked one filled and a dot in the color of what is on each day.
+private struct DaysOfWeek: View {
+    @Environment(\.calendar) private var calendar
+    let day: DayKey
+    let today: DayKey
+    let colors: (DayKey) -> [Color]
+    let onPick: (DayKey) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(day.week(calendar: calendar), id: \.self) { item in
+                let colors = colors(item)
+                Button { onPick(item) } label: { label(item, colors: colors) }
+                    .buttonStyle(.press)
+                    .accessibilityLabel(item.date().formatted(date: .complete, time: .omitted))
+                    .accessibilityValue("\(colors.count) planned")
+                    .accessibilityAddTraits(item == day ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private func label(_ item: DayKey, colors: [Color]) -> some View {
+        let isPicked = item == day
+        return VStack(spacing: 4) {
+            Text(item.date().formatted(.dateTime.weekday(.abbreviated)))
+                .font(.caption2.weight(isPicked ? .semibold : .regular))
+                .foregroundStyle(isPicked ? .primary : Color.muted)
+            Text(item.day, format: .number)
+                .font(.body.weight(isPicked ? .bold : item == today ? .semibold : .regular))
+                .foregroundStyle(isPicked ? Color.onBrand : item == today ? Color.brandText : .primary)
+                .frame(width: 34, height: 34)
+                .background(isPicked ? Color.brand : .clear, in: .circle)
+            HStack(spacing: 3) {
+                ForEach(Array(colors.prefix(3).enumerated()), id: \.offset) { Circle().fill($0.element).frame(width: 5, height: 5) }
+            }
+            .frame(height: 5)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect)
+    }
+}
+
+/// Something that takes the whole day, in its own color.
+struct WholeDayPill: View {
+    let item: AgendaItem
+    let isDone: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if isDone { Image(systemName: "checkmark").accessibilityHidden(true) }
+            Text(item.emoji.isEmpty ? item.title : "\(item.emoji) \(item.title)").strikethrough(isDone).lineLimit(1)
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(isDone ? Color.muted : item.color.readable)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 30)
+        .background(SoftTint(color: item.color, isFaint: isDone), in: .capsule)
+        // Easy to hit, although it looks lower.
+        .padding(.vertical, 7)
+        .contentShape(.rect)
+        .accessibilityElement()
+        .accessibilityLabel(item.title)
+        .accessibilityValue(isDone ? Text("Done") : Text(verbatim: ""))
     }
 }
 

@@ -78,32 +78,10 @@ struct PlannerView: View {
         #endif
     }
 
-    /// The way back from another day. The arrow points to where today is.
     private var todayButton: some View {
-        let isAway = selection.day != selection.today, isPast = selection.day < selection.today
-        return ZStack {
-            if isAway {
-                Button { selection.day = selection.today } label: {
-                    HStack(spacing: 8) {
-                        if !isPast { Image(systemName: "chevron.left").font(.footnote) }
-                        Text("Today").font(.subheadline.weight(.semibold))
-                        if isPast { Image(systemName: "chevron.right").font(.footnote) }
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .cardBackground()
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.press)
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .accessibilityLabel("Back to today")
-                .accessibilityIdentifier("backToToday")
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+        BackToToday(isAway: selection.day != selection.today, isPast: selection.day < selection.today) {
+            selection.day = selection.today
         }
-        .padding(.bottom, 12)
-        .clearsBottomBar()
-        .animation(.move, value: isAway)
     }
 
     @ViewBuilder

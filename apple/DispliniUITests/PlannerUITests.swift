@@ -147,9 +147,9 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(app.buttons["Mark Dentist as done"].firstMatch)
         openTab("Calendar", in: app)
         XCTAssertTrue((app.buttons["Dentist"].firstMatch.value as? String ?? "").contains("Done"))
-        app.buttons["Next day"].firstMatch.tap()
+        turnCalendar(forward: true, in: app)
         XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForNonExistence(timeout: 5))
-        app.buttons["Previous day"].firstMatch.tap()
+        turnCalendar(forward: false, in: app)
         XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForExistence(timeout: 5))
     }
 
@@ -508,8 +508,21 @@ final class PlannerUITests: XCTestCase {
         // A day that was opened before is still open.
         tapWhenStill(app.buttons["Month"].firstMatch)
         let cell = app.buttons[day.formatted(date: .complete, time: .omitted)].firstMatch
-        if !cell.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        if !cell.waitForExistence(timeout: 5) { turnCalendar(forward: true, in: app) }
         tapWhenStill(cell)
+    }
+
+    /// To the next or previous page of the calendar. A Mac has arrows for it.
+    private func turnCalendar(forward: Bool, in app: XCUIApplication) {
+        #if os(macOS)
+        app.buttons[forward ? "Next" : "Previous"].firstMatch.tap()
+        #else
+        // Not on the edge, where a swipe can belong to the system.
+        let height = 0.6
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: height))
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: height))
+        (forward ? right : left).press(forDuration: 0.02, thenDragTo: forward ? left : right, withVelocity: .fast, thenHoldForDuration: 0)
+        #endif
     }
 
     private func nextWeekday() -> Date {
@@ -572,11 +585,11 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Stretch as not done"].waitForExistence(timeout: 5))
 
         openTab("Calendar", in: app)
-        XCTAssertTrue(app.buttons["Next month"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["calendarTitle"].waitForExistence(timeout: 5))
         capture("6-calendar")
         let firstOfMonth = Calendar.current.dateInterval(of: .month, for: Date())!.start
         XCTAssertTrue(app.buttons[firstOfMonth.formatted(date: .complete, time: .omitted)].exists)
-        app.buttons["Next month"].firstMatch.tap()
+        turnCalendar(forward: true, in: app)
         capture("7-next-month")
         tapWhenStill(app.buttons["List"].firstMatch)
         XCTAssertTrue(app.buttons["Mark Stretch as done"].firstMatch.waitForExistence(timeout: 5))
@@ -919,7 +932,7 @@ final class PlannerUITests: XCTestCase {
         openTab("Calendar", in: app)
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
         let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
-        if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
+        if !day.waitForExistence(timeout: 5) { turnCalendar(forward: true, in: app) }
         day.tap()
         tapWhenStill(app.buttons["List"].firstMatch)
         let task = app.buttons["Mark Project kickoff as done"].firstMatch
@@ -1143,12 +1156,12 @@ final class PlannerUITests: XCTestCase {
         addTask("Dentist", in: app)
         openTab("Calendar", in: app)
         tapWhenStill(app.buttons["Week"].firstMatch)
-        XCTAssertTrue(app.buttons["Next week"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForExistence(timeout: 5))
         capture("19-week")
-        app.buttons["Next week"].firstMatch.tap()
+        turnCalendar(forward: true, in: app)
         XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForNonExistence(timeout: 5))
-        app.buttons["Today"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Calendar"].firstMatch.isSelected, "The swipe opened another tab")
+        tapWhenStill(app.buttons["backToToday"].firstMatch)
         tapWhenStill(app.buttons["List"].firstMatch)
         XCTAssertTrue(app.buttons["Mark Dentist as done"].firstMatch.waitForExistence(timeout: 5))
         capture("20-list")
@@ -1157,7 +1170,7 @@ final class PlannerUITests: XCTestCase {
         let today = app.buttons[Date().formatted(date: .complete, time: .omitted)].firstMatch
         capture("68-month")
         tapWhenStill(today)
-        XCTAssertTrue(app.buttons["Next day"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Day"].firstMatch.isSelected, "The day did not open")
         let dentist = app.buttons["Dentist"].firstMatch
         XCTAssertTrue(dentist.waitForExistence(timeout: 5))
         tapWhenStill(app.buttons["calendarsButton"].firstMatch)
@@ -1167,6 +1180,31 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(app.buttons["Done"].firstMatch)
         XCTAssertTrue(dentist.waitForNonExistence(timeout: 5))
     }
+
+    #if os(iOS)
+    func testCalendarAndRemindersAtNight() {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let app = launchEmpty()
+        for title in ["Dentist", "Groceries"] { addTask(title, in: app) }
+        openTab("Calendar", in: app)
+        for (index, mode) in ["Month", "Week", "3 Days", "Day", "List"].enumerated() {
+            tapWhenStill(app.buttons[mode].firstMatch)
+            XCTAssertTrue(app.buttons[mode].firstMatch.isSelected)
+            capture("80-\(index)-calendar-at-night")
+        }
+        // The round mark in the list does the same as on To Do.
+        tapWhenStill(app.buttons["Mark Dentist as done"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Dentist as not done"].firstMatch.waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["calendarsButton"].firstMatch)
+        XCTAssertTrue(app.switches["Show To Do tasks"].firstMatch.waitForExistence(timeout: 5))
+        capture("81-calendar-settings-at-night")
+        tapWhenStill(app.buttons["Done"].firstMatch)
+        openTab("Reminders", in: app)
+        tapWhenStill(app.buttons["Scheduled (1)"].firstMatch)
+        capture("82-reminders-at-night")
+    }
+    #endif
 
     func testWelcomeScreensSetUpWhatSomeoneUses() {
         let app = XCUIApplication()

@@ -14,6 +14,8 @@ struct TaskRow: View {
     var onSchedule: (() -> Void)?
     /// Adds "Move to Group" to the menu.
     var groups: [TaskCalendar] = []
+    /// A quiet line below the title, such as when it was added.
+    var detail: String?
     @State private var confirmsDelete = false
     /// Set right after flagging, to offer a reminder.
     @State private var flagged: PlannerTask?
@@ -123,6 +125,7 @@ struct TaskRow: View {
                     .strikethrough(isDone)
                     .foregroundStyle(isDone ? Color.muted : .primary)
             }
+            if let detail { Text(detail).font(.caption).foregroundStyle(Color.muted) }
             if let place = task.place { PlaceLine(place: place).font(.caption) }
             // In large text, the time gets a line of its own.
             let line = size.isAccessibilitySize

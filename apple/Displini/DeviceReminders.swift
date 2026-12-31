@@ -41,13 +41,6 @@ struct DeviceReminders: View {
     private func row(_ reminder: DeviceReminder) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 4) {
-                    Circle().fill(reminder.listColor).frame(width: 8, height: 8).accessibilityHidden(true)
-                    Text(detail(of: reminder))
-                    if reminder.isRepeating { Image(systemName: "repeat").accessibilityLabel("Repeats") }
-                }
-                .font(.caption)
-                .foregroundStyle(Color.muted)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if reminder.isImportant {
                         Image(systemName: "flag.fill").font(.caption).foregroundStyle(.red)
@@ -58,6 +51,13 @@ struct DeviceReminders: View {
                         .strikethrough(reminder.isDone)
                         .foregroundStyle(reminder.isDone ? Color.muted : .primary)
                 }
+                HStack(spacing: 4) {
+                    Circle().fill(reminder.listColor).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text(detail(of: reminder))
+                    if reminder.isRepeating { Image(systemName: "repeat").accessibilityLabel("Repeats") }
+                }
+                .font(.caption)
+                .foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
             if canPlan(reminder) {

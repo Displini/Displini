@@ -32,9 +32,7 @@ struct MonthPage: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(0..<rows, id: \.self) { row in
-                            HStack(spacing: 0) {
-                                ForEach(days[(row * 7)..<(row * 7 + 7)], id: \.self) { button($0, height: height) }
-                            }
+                            week(Array(days[(row * 7)..<(row * 7 + 7)]), width: space.size.width / 7, height: height)
                         }
                     }
                 }
@@ -64,9 +62,44 @@ struct MonthPage: View {
 
     private func isWeekend(_ day: DayKey) -> Bool { calendar.isDateInWeekend(day.date()) }
 
-    private func button(_ day: DayKey, height: Double) -> some View {
-        let marks = marks(day)
-        return Button { onOpen(day) } label: { cell(day, marks: marks, height: height) }
+    /// The days, with the names on top of them, so that what takes several days is one bar.
+    private func week(_ days: [DayKey], width: Double, height: Double) -> some View {
+        let marks = days.map { self.marks($0) }
+        let room = max(1, Int((height - numberHeight - 4) / lineHeight))
+        let keys = zip(days, marks).map { day, marks in marks.items.map { $0.monthKey(on: day) } }
+        let lanes = WeekLanes(keys, room: room)
+        return HStack(spacing: 0) {
+            ForEach(Array(zip(days, marks)), id: \.0) { button($0, marks: $1, height: height) }
+        }
+        .overlay(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(lanes.bars.enumerated()), id: \.offset) { _, bar in
+                    if let index = keys[bar.day].firstIndex(of: bar.key) {
+                        name(marks[bar.day].items[index], on: days[bar.day], days: bar.length)
+                            .frame(width: width * Double(bar.length), height: lineHeight, alignment: .leading)
+                            .offset(x: width * Double(bar.day), y: numberHeight + 2 + lineHeight * Double(bar.lane))
+                    }
+                }
+                ForEach(Array(lanes.hidden.enumerated()), id: \.offset) { day, count in
+                    if count > 0 {
+                        Text(verbatim: "+\(count)")
+                            .font(.caption2)
+                            .foregroundStyle(Color.muted)
+                            .padding(.leading, 5)
+                            .frame(height: lineHeight)
+                            .offset(x: width * Double(day), y: numberHeight + 2 + lineHeight * Double(room - 1))
+                    }
+                }
+            }
+            // A tap goes to the day below it, which also says what is planned.
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .clipped()
+    }
+
+    private func button(_ day: DayKey, marks: DayMarks, height: Double) -> some View {
+        Button { onOpen(day) } label: { cell(day, clashes: marks.clashes, height: height) }
             .buttonStyle(.plain)
             .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
             .accessibilityValue(marks.clashes ? "\(marks.count) planned, some at the same time" : "\(marks.count) planned")
@@ -74,31 +107,19 @@ struct MonthPage: View {
             .accessibilityAddTraits(day == selected ? .isSelected : [])
     }
 
-    private func cell(_ day: DayKey, marks: DayMarks, height: Double) -> some View {
-        let room = max(1, Int((height - numberHeight - 4) / lineHeight))
-        let shown = marks.items.count > room ? Array(marks.items.prefix(room - 1)) : marks.items
-        return VStack(alignment: .leading, spacing: 0) {
-            top(of: day, clashes: marks.clashes)
-            ForEach(shown) { name($0, on: day) }
-            if marks.items.count > shown.count {
-                Text(verbatim: "+\(marks.items.count - shown.count)")
-                    .font(.caption2)
-                    .foregroundStyle(Color.muted)
-                    .padding(.leading, 3)
-                    .frame(height: lineHeight)
+    private func cell(_ day: DayKey, clashes: Bool, height: Double) -> some View {
+        top(of: day, clashes: clashes)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+            .background(isWeekend(day) ? Color("Track").opacity(0.4) : .clear)
+            .overlay(alignment: .top) { line(isThick: startsMonth(day, after: 7)).frame(height: startsMonth(day, after: 7) ? 2 : 0.5) }
+            .overlay(alignment: .leading) {
+                // The first day of a week has the edge of the page.
+                if !isFirstOfWeek(day) {
+                    line(isThick: startsMonth(day, after: 1)).frame(width: startsMonth(day, after: 1) ? 2 : 0.5)
+                }
             }
-        }
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
-        .background(isWeekend(day) ? Color("Track").opacity(0.4) : .clear)
-        .overlay(alignment: .top) { line(isThick: startsMonth(day, after: 7)).frame(height: startsMonth(day, after: 7) ? 2 : 0.5) }
-        .overlay(alignment: .leading) {
-            // The first day of a week has the edge of the page.
-            if !isFirstOfWeek(day) {
-                line(isThick: startsMonth(day, after: 1)).frame(width: startsMonth(day, after: 1) ? 2 : 0.5)
-            }
-        }
-        .clipped()
-        .contentShape(Rectangle())
+            .clipped()
+            .contentShape(Rectangle())
     }
 
     private func line(isThick: Bool) -> some View {
@@ -125,10 +146,11 @@ struct MonthPage: View {
                 Image(systemName: phase.symbol).font(.system(size: 11)).foregroundStyle(Color.muted)
             }
             Text(day.day == 1 ? day.date().formatted(.dateTime.day().month(.abbreviated)) : day.day.formatted())
-                .font(.footnote.weight(day == today || day.day == 1 ? .semibold : .regular))
-                .foregroundStyle(day == today ? Color.brandText : day.month == selected.month ? .primary : .muted)
-                .padding(.horizontal, 3)
-                .background(day == selected ? Color("Track") : .clear, in: .rect(cornerRadius: 5))
+                .font(.footnote.weight(day == today || day.day == 1 ? .bold : .medium))
+                .foregroundStyle(day == today ? Color.onBrand : day.month == selected.month ? .primary : .muted)
+                .padding(.horizontal, 4)
+                .frame(minWidth: 22, minHeight: 22)
+                .background(day == today ? Color.brand : day == selected ? Color("Track") : .clear, in: .capsule)
                 .layoutPriority(1)
         }
         .lineLimit(1)
@@ -137,25 +159,43 @@ struct MonthPage: View {
         .frame(height: numberHeight)
     }
 
-    /// A filled pill for the whole day, and text in its color for something with a time.
-    private func name(_ item: AgendaItem, on day: DayKey) -> some View {
+    /// A soft bar for the whole day or several days, and text in its color for something with a time.
+    /// A task has a small circle in front, which is filled once it is done.
+    private func name(_ item: AgendaItem, on day: DayKey, days: Int) -> some View {
         let isDone = item.isDone(on: day)
-        let isAllDay = item.start == nil
-        return Text(item.title)
-            .font(.caption2)
-            .strikethrough(isDone)
-            // Mixed with the text color, because a light color can't be read on a white page.
-            .foregroundStyle(isDone ? Color.muted : isAllDay ? .primary : item.color.mix(with: .primary, by: 0.4))
-            .lineLimit(1)
-            // Cut off at the edge, because three dots would take the room of two letters.
-            .fixedSize()
-            .padding(.leading, isAllDay ? 5 : 3)
-            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            .frame(height: lineHeight - 2)
-            .background(isAllDay ? item.color.opacity(isDone ? 0.15 : 0.4) : .clear)
-            .clipShape(.rect(cornerRadius: isAllDay ? 7 : 0))
-            .padding(.horizontal, isAllDay ? 1 : 0)
-            .padding(.bottom, 2)
+        let isBar = item.start == nil || days > 1
+        return HStack(spacing: 3) {
+            if item.isTask {
+                Circle()
+                    .strokeBorder(item.color.readable, lineWidth: 1.5)
+                    .background(isDone ? item.color.readable : .clear, in: .circle)
+                    .frame(width: 8, height: 8)
+            }
+            Text(isBar && !item.emoji.isEmpty && !item.isTask ? "\(item.emoji) \(item.title)" : item.title)
+                .font(.caption2.weight(isBar ? .semibold : .medium))
+                .strikethrough(isDone)
+                .foregroundStyle(isDone ? Color.muted : item.isTask ? .primary : item.color.readable)
+                .lineLimit(1)
+                // Fades out at the edge, because three dots would take the room of two letters.
+                .fixedSize()
+        }
+        .padding(.leading, isBar ? 5 : 4)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: lineHeight - 2, maxHeight: lineHeight - 2, alignment: .leading)
+        .mask {
+            HStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 8)
+            }
+        }
+        .background { if isBar { Capsule().fill(SoftTint(color: item.color, isFaint: isDone)) } }
+        .padding(.horizontal, isBar ? 2 : 0)
+    }
+}
+
+private extension AgendaItem {
+    /// The same on each day of an event that takes several. A task that repeats is another one each day.
+    func monthKey(on day: DayKey) -> String {
+        if case .event(let event) = content { event.eventKey } else { "\(id)|\(day.string)" }
     }
 }
 
