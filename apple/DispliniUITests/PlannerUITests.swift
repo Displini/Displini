@@ -1183,14 +1183,14 @@ final class PlannerUITests: XCTestCase {
 
     #if os(iOS)
     func testCalendarAndRemindersAtNight() {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
-        let app = launchEmpty()
+        let app = launchEmpty(arguments: ["-appearance", "dark"])
         for title in ["Dentist", "Groceries"] { addTask(title, in: app) }
         openTab("Calendar", in: app)
         for (index, mode) in ["Month", "Week", "3 Days", "Day", "List"].enumerated() {
             tapWhenStill(app.buttons[mode].firstMatch)
             XCTAssertTrue(app.buttons[mode].firstMatch.isSelected)
+            // The page before it fades out.
+            Thread.sleep(forTimeInterval: 1)
             capture("80-\(index)-calendar-at-night")
         }
         // The round mark in the list does the same as on To Do.

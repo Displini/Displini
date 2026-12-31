@@ -58,10 +58,19 @@ struct HeaderIcon<Content: View>: View {
 struct PageTitle: View {
     let title: String
     let subtitle: String
+    /// Whether it opens something. The arrow hangs beside the name, which stays in the middle.
+    var showsArrow = false
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(title).font(.title.weight(.semibold))
+            Text(title)
+                .font(.title.weight(.semibold))
+                .padding(.horizontal, showsArrow ? 18 : 0)
+                .overlay(alignment: .trailing) {
+                    if showsArrow {
+                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(Color.muted)
+                    }
+                }
             Text(subtitle).font(.footnote).foregroundStyle(Color.muted)
         }
         // Two names that fade into each other can't be read.
@@ -134,9 +143,9 @@ struct DayHeading: View {
         HStack(spacing: 12) {
             Text(day.day, format: .number)
                 .font(.largeTitle.weight(.semibold))
-                .foregroundStyle(away == 0 ? Color.brandText : .primary)
+                .foregroundStyle(away == 0 ? Color.brandText : Color.primary)
             VStack(alignment: .leading, spacing: 0) {
-                Text(day.date().formatted(.dateTime.weekday(.wide))).font(.headline).foregroundStyle(.primary)
+                Text(day.date().formatted(.dateTime.weekday(.wide))).font(.headline).foregroundStyle(Color.primary)
                 Text(detail(away: away)).font(.caption).foregroundStyle(Color.muted)
             }
         }

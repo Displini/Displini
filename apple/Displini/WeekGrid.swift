@@ -95,7 +95,8 @@ struct WeekGrid: View {
                         ForEach(days, id: \.self) { column($0) }
                     }
                     .background(alignment: .top) { lines }
-                    .padding(.bottom, 8)
+                    // Room for the button that goes back to today.
+                    .padding(.bottom, days.contains(today) ? 8 : 64)
                 }
                 // Keeps the first hour just below the edge, which would cut its label in half.
                 .contentMargins(.top, 10, for: .scrollContent)
@@ -442,7 +443,7 @@ private struct HourBlock: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, size.height < 44 ? 4 : hasBadge ? 8 : 6)
+        .padding(.vertical, size.height < 44 ? max(4, size.height / 2 - 10) : hasBadge ? 8 : 6)
         .padding(.bottom, isNow && size.height >= 90 ? 6 : 0)
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipShape(.rect(cornerRadius: 10))

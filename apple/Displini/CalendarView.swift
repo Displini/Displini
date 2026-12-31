@@ -149,8 +149,8 @@ struct CalendarView: View {
 
     /// Opens a calendar to pick a day. VoiceOver turns the page with a swipe up or down.
     private var titleButton: some View {
-        DayPickerButton(day: Binding(get: { selection.day }, set: { show($0) }), today: selection.today) {
-            PageTitle(title: title, subtitle: subtitle)
+        DayPickerButton(day: Binding(get: { selection.day }, set: { show($0) }), today: selection.today, showsArrow: false) {
+            PageTitle(title: title, subtitle: subtitle, showsArrow: true)
         }
         .accessibilityAdjustableAction { direction in
             guard let step else { return }
@@ -286,6 +286,9 @@ struct CalendarView: View {
                 .tint(.primary)
             }
         }
+        .contentMargins(.top, 12, for: .scrollContent)
+        // Room for the button that goes back to today.
+        .contentMargins(.bottom, isAway ? 64 : 16, for: .scrollContent)
         .clearsBottomBar()
     }
 

@@ -117,6 +117,7 @@ struct RemindersView: View {
                         DeviceReminders(reminders: fromAppLater, today: selection.today, editor: $editor)
                     }
                 }
+                .contentMargins(.top, 8, for: .scrollContent)
                 .scrollDismissesKeyboard(.immediately)
                 .keepsOpenRowsFromTabs()
                 .clearsBottomBar()

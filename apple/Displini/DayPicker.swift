@@ -5,6 +5,8 @@ import SwiftUI
 struct DayPickerButton<Title: View>: View {
     @Binding var day: DayKey
     let today: DayKey
+    /// Off when the title has its own arrow.
+    var showsArrow = true
     @ViewBuilder let title: Title
     @State private var isOpen = false
 
@@ -15,7 +17,9 @@ struct DayPickerButton<Title: View>: View {
         } label: {
             HStack(spacing: 4) {
                 title
-                Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(Color.muted)
+                if showsArrow {
+                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(Color.muted)
+                }
             }
             .contentShape(.rect)
         }
