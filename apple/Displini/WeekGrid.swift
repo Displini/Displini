@@ -279,7 +279,7 @@ struct WeekGrid: View {
                     let size = CGSize(width: max(0, width - (isOneDay ? 4 : 2)), height: height(of: time))
                     Group {
                         if isOneDay {
-                            DayBlock(
+                            HourBlock(
                                 item: item, day: day, size: size,
                                 minutesLeft: now.flatMap { $0 >= time.start && $0 < time.end ? time.end - $0 : nil },
                                 clashes: hasClash(item, on: day), isBehind: lane == nil && time.duration > 30,
@@ -383,7 +383,7 @@ private struct BlockSurface: View {
 }
 
 /// Something on the page of one day. What is going on now has the flowing color and the bar for its time, as on To Do.
-private struct DayBlock: View {
+private struct HourBlock: View {
     @Environment(\.modelContext) private var context
     let item: AgendaItem
     let day: DayKey
