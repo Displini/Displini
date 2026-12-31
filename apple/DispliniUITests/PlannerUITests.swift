@@ -1380,12 +1380,23 @@ final class PlannerUITests: XCTestCase {
 
     /// Opens every screen once, and keeps a picture of each.
     func testEveryFeatureOpens() {
-        let app = launchEmpty()
-        for feature in ["work", "school", "cycle", "medication", "water", "food", "sport", "steps", "sleep", "journal"] {
+        openAndClose(["work", "school", "cycle", "medication", "water"], in: launchEmpty())
+    }
+
+    func testTheOtherFeaturesOpen() {
+        openAndClose(["food", "sport", "steps", "sleep", "journal"], in: launchEmpty())
+    }
+
+    private func openAndClose(_ features: [String], in app: XCUIApplication) {
+        for feature in features {
             openFeature(feature, in: app)
             capture("feature-\(feature)")
             closeFeature(in: app)
         }
+    }
+
+    func testStatisticsAndSettingsOpen() {
+        let app = launchEmpty()
         for screen in ["Statistics", "Settings"] {
             app.buttons["featuresButton"].firstMatch.tap()
             let link = app.buttons[screen].firstMatch
