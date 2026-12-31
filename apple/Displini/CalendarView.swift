@@ -2,7 +2,7 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// The Calendar tab: a list of what is coming, a day, three days or a week by the hour, or a month with the selected day.
+/// The Calendar tab: a list of what is coming, a day, three days or a week by the hour, or a month that fills the page.
 struct CalendarView: View {
     @Environment(DaySelection.self) private var selection
     @Environment(CalendarStore.self) private var calendar
@@ -15,11 +15,22 @@ struct CalendarView: View {
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
     @AppStorage(Setting.acceptedClashes) private var acceptedClashes = ""
-    @AppStorage(Setting.calendarMode) private var mode = CalendarMode.month
+    @AppStorage(Setting.calendarMode) private var chosenMode = CalendarMode.month
+    /// Whether a day was opened from the month.
+    @State private var visitsDay = false
     @State private var isSearching = false
     @State private var openedEvent: CalendarEntry?
     @Binding var editor: EditorRequest?
     let onOpenDay: () -> Void
+
+    private var mode: CalendarMode { visitsDay ? .day : chosenMode }
+
+    private var shownMode: Binding<CalendarMode> {
+        Binding(get: { mode }, set: {
+            visitsDay = false
+            chosenMode = $0
+        })
+    }
 
     private var tasks: [PlannerTask] {
         guard showsTasks else { return [] }
@@ -31,7 +42,7 @@ struct CalendarView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("View", selection: $mode) {
+                Picker("View", selection: shownMode) {
                     Text("List").tag(CalendarMode.list)
                     Text("Day").tag(CalendarMode.day)
                     Text("3 Days").tag(CalendarMode.threeDays)
@@ -101,26 +112,34 @@ struct CalendarView: View {
     private var month: some View {
         let days = selection.day.monthGrid(calendar: weekCalendar), tasks = TaskIndex(tasks)
         let events = calendar.entries(on: days)
-        return CardList {
-            Section {
-                header("Previous month", "Next month") { show(selection.day.adding(months: $0)) }
-                // The stack keeps this one row, so what is below it stays in place.
-                ZStack {
-                    monthGrid(days: days, events: events, tasks: tasks)
-                        // A new month fades in as a whole. Otherwise the days that both months show would fly around.
-                        .id(days.first)
-                        .transition(.opacity)
-                }
+        return VStack(spacing: 0) {
+            header("Previous month", "Next month") { show(selection.day.adding(months: $0)) }.padding(.horizontal)
+            if calendar.access == .notAsked {
+                Button("Connect Calendars", systemImage: "link") { calendar.connect() }.buttonStyle(.quiet).padding(.bottom, 8)
             }
-            .listRowSeparator(.hidden)
-            calendarAccess
-            agenda(
-                on: selection.day, opensDay: true,
-                items: agendaItems(on: selection.day, events: events[selection.day] ?? [], tasks: tasks),
-                clashes: clashes(on: selection.day, events: events[selection.day] ?? [])
-            )
+            MonthPage(days: days, selected: selection.day, today: selection.today, onOpen: openDay) { day in
+                let onDay = events[day] ?? []
+                let items = agendaItems(on: day, events: onDay, tasks: tasks)
+                // Trackers come back every day, so their names would fill the month.
+                return DayMarks(
+                    items: items.filter { $0.feature == nil }, count: items.count,
+                    clashes: !clashes(on: day, events: onDay).isEmpty
+                )
+            }
+            // A new month fades in as a whole. Otherwise the days that both months show would fly around.
+            .id(days.first)
+            .transition(.opacity)
         }
         .clearsBottomBar()
+    }
+
+    /// Only for now: the next time, the calendar opens with the month again.
+    private func openDay(_ day: DayKey) {
+        Haptics.play(.selection)
+        withAnimation(.move) {
+            selection.day = day
+            visitsDay = true
+        }
     }
 
     private var week: some View {
@@ -192,7 +211,7 @@ struct CalendarView: View {
             calendarAccess
             ForEach(agendas, id: \.day) {
                 agenda(
-                    on: $0.day, opensDay: false, items: $0.items, clashes: clashes(on: $0.day, events: events[$0.day] ?? [])
+                    on: $0.day, items: $0.items, clashes: clashes(on: $0.day, events: events[$0.day] ?? [])
                 )
             }
         }
@@ -243,17 +262,6 @@ struct CalendarView: View {
         }
     }
 
-    private func monthGrid(days: [DayKey], events: [DayKey: [CalendarEntry]], tasks: TaskIndex) -> some View {
-        MonthGrid(days: days, selected: selection.day, today: selection.today, onSelect: show) { day in
-            let items = agendaItems(on: day, events: events[day] ?? [], tasks: tasks)
-            let used = Set(items.compactMap(\.feature))
-            return DayMarks(
-                items: items.filter { $0.feature == nil }, dots: Feature.allCases.filter(used.contains).map(\.color),
-                count: items.count, clashes: !clashes(on: day, events: events[day] ?? []).isEmpty
-            )
-        }
-    }
-
     @ViewBuilder
     private var calendarAccess: some View {
         switch calendar.access {
@@ -291,7 +299,7 @@ struct CalendarView: View {
     }
 
     private func agenda(
-        on day: DayKey, opensDay: Bool, items: [AgendaItem], clashes: [DayClash]
+        on day: DayKey, items: [AgendaItem], clashes: [DayClash]
     ) -> some View {
         Section {
             ClashNotice(clashes: clashes)
@@ -308,11 +316,8 @@ struct CalendarView: View {
                 }
             }
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-            if opensDay {
-                Button("Open Day Timeline", systemImage: "arrow.right", action: onOpenDay).tint(.primary)
-            }
         } header: {
-            if opensDay { Text(day.title(today: selection.today)) } else { listHeading(day) }
+            listHeading(day)
         }
     }
 

@@ -90,7 +90,7 @@ struct SettingsView: View {
                     Text("Same as device").tag(0)
                     ForEach([2, 7, 1], id: \.self) { Text(Calendar.current.weekdaySymbols[$0 - 1]).tag($0) }
                 }
-                Toggle("Show my tasks", isOn: $showsTasks)
+                Toggle("Show To Do tasks", isOn: $showsTasks)
                 Toggle("Show my trackers", isOn: $showsTrackers)
                 NavigationLink("Calendars") { CalendarsView() }
                 NavigationLink("Reminders app") { ReminderListsView() }

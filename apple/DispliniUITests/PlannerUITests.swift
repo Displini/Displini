@@ -502,6 +502,8 @@ final class PlannerUITests: XCTestCase {
     /// In the Calendar tab, because on iPad To Do has Apple's calendar, which names days differently.
     private func select(_ day: Date, in app: XCUIApplication) {
         openTab("Calendar", in: app)
+        // A day that was opened before is still open.
+        tapWhenStill(app.buttons["Month"].firstMatch)
         let cell = app.buttons[day.formatted(date: .complete, time: .omitted)].firstMatch
         if !cell.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
         tapWhenStill(cell)
@@ -572,10 +574,9 @@ final class PlannerUITests: XCTestCase {
         let firstOfMonth = Calendar.current.dateInterval(of: .month, for: Date())!.start
         XCTAssertTrue(app.buttons[firstOfMonth.formatted(date: .complete, time: .omitted)].exists)
         app.buttons["Next month"].firstMatch.tap()
-        let open = app.buttons["Mark Stretch as done"].firstMatch
-        scroll(to: open, in: app)
-        XCTAssertTrue(open.exists)
         capture("7-next-month")
+        tapWhenStill(app.buttons["List"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Stretch as done"].firstMatch.waitForExistence(timeout: 5))
     }
 
     #if os(iOS)
@@ -911,9 +912,9 @@ final class PlannerUITests: XCTestCase {
         let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
         if !day.waitForExistence(timeout: 5) { app.buttons["Next month"].firstMatch.tap() }
         day.tap()
+        tapWhenStill(app.buttons["List"].firstMatch)
         let task = app.buttons["Mark Project kickoff as done"].firstMatch
-        scroll(to: task, in: app)
-        XCTAssertTrue(task.exists)
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Mark Bistro Example as done"].exists)
         capture("18-email-event-in-calendar")
     }
@@ -1107,6 +1108,20 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(app.buttons["List"].firstMatch)
         XCTAssertTrue(app.buttons["Mark Dentist as done"].firstMatch.waitForExistence(timeout: 5))
         capture("20-list")
+        // A tap in the month opens the day, and the tasks can be hidden.
+        tapWhenStill(app.buttons["Month"].firstMatch)
+        let today = app.buttons[Date().formatted(date: .complete, time: .omitted)].firstMatch
+        capture("68-month")
+        tapWhenStill(today)
+        XCTAssertTrue(app.buttons["Next day"].firstMatch.waitForExistence(timeout: 5))
+        let dentist = app.buttons["Dentist"].firstMatch
+        XCTAssertTrue(dentist.waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["calendarsButton"].firstMatch)
+        let shows = app.switches["Show To Do tasks"].firstMatch
+        XCTAssertTrue(shows.waitForExistence(timeout: 5))
+        shows.switches.firstMatch.tap()
+        tapWhenStill(app.buttons["Done"].firstMatch)
+        XCTAssertTrue(dentist.waitForNonExistence(timeout: 5))
     }
 
     func testWelcomeScreensSetUpWhatSomeoneUses() {
