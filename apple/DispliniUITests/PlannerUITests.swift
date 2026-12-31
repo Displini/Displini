@@ -845,9 +845,11 @@ final class PlannerUITests: XCTestCase {
 
     /// On an iPad, the month takes the left part of the screen. A swipe there turns the month instead.
     private func swipeDay(to end: Double, from start: Double, in app: XCUIApplication) {
-        // Below the tasks, because on a card a swipe shows its buttons. Where a card is depends on the time of day.
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.8))
-        let to = app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.8))
+        // Over the row for waking up, because on a card a swipe shows its buttons, and cards are at any other height.
+        let wakeUp = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
+        let height = wakeUp.exists ? wakeUp.frame.midY / app.frame.height : 0.5
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: height))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: height))
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
     }
 
