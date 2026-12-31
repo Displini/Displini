@@ -24,6 +24,7 @@ struct SettingsView: View {
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.showsFood) private var showsFood = false
     @AppStorage(Setting.showsSteps) private var showsSteps = false
+    @AppStorage(Setting.showsWeather) private var showsWeather = false
     @AppStorage(SleepTimes.isOnKey) private var showsSleep = true
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
@@ -75,7 +76,7 @@ struct SettingsView: View {
                 }
                 PalettePicker("Color", selection: $newTaskColor)
             }
-            Section("To Do page") {
+            Section {
                 Toggle("Open today at the current time", isOn: $scrollsToNow)
                 Toggle("Wake and sleep times", isOn: $showsSleep)
                 Toggle("Water", isOn: $showsWater)
@@ -84,6 +85,21 @@ struct SettingsView: View {
                 Toggle("Quote of the day", isOn: shown($showsQuote, removedOn: $quoteRemovedOn))
                 Toggle("Daily inspiration", isOn: shown($showsAffirmation, removedOn: $affirmationRemovedOn))
                 Toggle("Ideas from the AI", isOn: shown($showsIdeas, removedOn: $ideasRemovedOn))
+                Toggle("Weather now", isOn: $showsWeather)
+                    .onChange(of: showsWeather) { _, isOn in if isOn { WeatherStore.shared.turnOn() } }
+                #if os(iOS)
+                if showsWeather, WeatherStore.shared.isRefused {
+                    Button("Open System Settings", systemImage: "gearshape", action: openSystemSettings).tint(.primary)
+                }
+                #endif
+            } header: {
+                Text("To Do page")
+            } footer: {
+                if showsWeather, WeatherStore.shared.isRefused {
+                    Text("There is no weather, because Displini may not use your location. You can allow it in your device's settings.")
+                } else {
+                    Text("The weather is an icon next to All day. It comes from the nearest airport, so it needs your approximate location.")
+                }
             }
             Section("Calendar page") {
                 Picker("Week starts on", selection: $firstWeekday) {

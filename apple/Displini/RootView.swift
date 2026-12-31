@@ -189,6 +189,12 @@ struct RootView: View {
                 context.saveNow()
                 Task { await steps.refresh(context) }
             }
+            .task(id: scenePhase) {
+                while scenePhase == .active, !Task.isCancelled {
+                    WeatherStore.shared.refresh()
+                    try? await Task.sleep(for: .seconds(10 * 60))
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
                 selection.refreshToday()
             }

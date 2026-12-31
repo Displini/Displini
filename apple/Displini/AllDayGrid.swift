@@ -13,6 +13,8 @@ struct AllDayGrid: View {
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.showsFood) private var showsFood = false
     @AppStorage(Setting.showsSteps) private var showsSteps = false
+    @AppStorage(Setting.showsWeather) private var showsWeather = false
+    @Environment(DaySelection.self) private var selection
     let day: DayKey
     let tasks: [PlannerTask]
     let events: [CalendarEntry]
@@ -25,13 +27,20 @@ struct AllDayGrid: View {
         !showsWater && !showsFood && !showsSteps && tasks.isEmpty && events.isEmpty && items.isEmpty
     }
 
+    /// Only today has a "now".
+    private var weather: WeatherReport? { showsWeather && day == selection.today ? WeatherStore.shared.report : nil }
+
     var body: some View {
-        if isEmpty {
+        if isEmpty && weather == nil {
             EmptyView()
         } else if isSmall {
             VStack(spacing: 0) {
                 ScrollView(.horizontal) {
-                    HStack(spacing: 0) { tiles }.padding(.horizontal, 12)
+                    HStack(spacing: 0) {
+                        if let weather { WeatherIcon(report: weather).frame(minWidth: 44, minHeight: 44) }
+                        tiles
+                    }
+                    .padding(.horizontal, 12)
                 }
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
@@ -44,16 +53,22 @@ struct AllDayGrid: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
-                    Image(systemName: "sun.max").accessibilityHidden(true)
+                    if let weather {
+                        WeatherIcon(report: weather)
+                    } else {
+                        Image(systemName: "sun.max").accessibilityHidden(true)
+                    }
                     Text("All day")
                 }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 68), spacing: 8, alignment: .top)],
-                    alignment: .leading, spacing: 12
-                ) { tiles }
+                if !isEmpty {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 68), spacing: 8, alignment: .top)],
+                        alignment: .leading, spacing: 12
+                    ) { tiles }
+                }
             }
             .padding(.bottom, 20)
         }
