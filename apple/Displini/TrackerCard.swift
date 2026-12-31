@@ -24,6 +24,7 @@ struct TrackerRow: View {
     var overlapsEarlier = false
     @State private var opensFeature = false
     @State private var logsMeal = false
+    @State private var asksToTakeBack = false
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.isCompactCard) private var isCompact
     @Environment(\.isSideBySide) private var isSideBySide
@@ -41,6 +42,8 @@ struct TrackerRow: View {
                 Button {
                     if item.meal != nil {
                         logsMeal = true
+                    } else if isTakenDose {
+                        asksToTakeBack = true
                     } else if item.isCheckable {
                         toggle()
                     } else {
@@ -57,8 +60,6 @@ struct TrackerRow: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressCard)
-                // A meal that is logged still opens.
-                .allowsHitTesting(!isTicked)
                 .accessibilityLabel(label)
                 .sheet(isPresented: $logsMeal) {
                     if let kind = item.meal { FoodLogView(kind: kind, day: day) }
@@ -92,17 +93,23 @@ struct TrackerRow: View {
                     .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
         }
-        .untickedByMark(isDone: isTicked, title: item.title, action: toggle)
+        .untickedByMark(isDone: isTakenDose, title: item.title, action: toggle)
+        .confirmationDialog(
+            "Mark \(item.title) as not taken?", isPresented: $asksToTakeBack, titleVisibility: .visible
+        ) {
+            Button("Not Taken", action: toggle)
+        }
         .padding(.vertical, 4)
         .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
     }
 
-    private var isTicked: Bool { isDone && item.meal == nil }
+    private var isTakenDose: Bool { isDone && item.isMoment }
 
     private var label: Text {
         if item.meal != nil { return isDone ? Text("\(item.title), logged") : Text("Log \(item.title)") }
         guard item.isCheckable else { return Text(item.title) }
-        return isDone ? Text("\(item.title), done") : Text("Mark \(item.title) as done")
+        if isTakenDose { return Text("\(item.title), done") }
+        return isDone ? Text("Mark \(item.title) as not done") : Text("Mark \(item.title) as done")
     }
 
     private var time: String {

@@ -28,8 +28,8 @@ struct MarkBounds: PreferenceKey {
 }
 
 extension View {
-    /// A tap anywhere on a card ticks it off. Once it is done, only a tap on its check mark takes that back, because a
-    /// light touch while scrolling would do it unnoticed. It matters most for medication.
+    /// For medication that was taken. A tap on its check mark takes that back right away, while a tap elsewhere on the
+    /// card asks first, because a light touch while scrolling would do it unnoticed.
     func untickedByMark(isDone: Bool, title: String, action: @escaping () -> Void) -> some View {
         overlayPreferenceValue(MarkBounds.self) { anchor in
             GeometryReader { space in

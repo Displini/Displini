@@ -717,9 +717,15 @@ final class PlannerUITests: XCTestCase {
         dose.tap()
         let undo = app.buttons["Mark Vitamin D as not done"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
-        // A light touch on the name must not take a dose back. The check mark does.
+        // A light touch on the name must not take a dose back by itself. The check mark does.
         undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -130, dy: 0)).tap()
-        XCTAssertFalse(dose.waitForExistence(timeout: 2), "A tap on the card took the dose back")
+        let notTaken = app.buttons["Not Taken"].firstMatch
+        XCTAssertTrue(notTaken.waitForExistence(timeout: 5), "A tap on the card does nothing")
+        XCTAssertFalse(dose.exists, "A tap on the card took the dose back without asking")
+        notTaken.tap()
+        XCTAssertTrue(dose.waitForExistence(timeout: 5))
+        dose.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
         undo.tap()
         XCTAssertTrue(dose.waitForExistence(timeout: 5))
         dose.tap()
