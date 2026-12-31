@@ -42,8 +42,6 @@ struct TimelineRowView<Content: View>: View {
     let isDone: Bool
     /// The time now, if the line ends in this row.
     let currentMinute: Int?
-    /// Whether it is going on now. More rows can be, when they overlap.
-    let isCurrent: Bool
     /// More things at the same time have a card of their own.
     let isShared: Bool
     let isFirst: Bool
@@ -79,10 +77,10 @@ struct TimelineRowView<Content: View>: View {
     private func stretch(minHeight: Double) -> some View {
         HStack(alignment: row.isGap ? .center : .top, spacing: 8) {
             Color.clear.frame(width: timeWidth + barWidth + 8, height: 1)
-            content
+            FillsRow(minHeight: row.isGap || isShared ? 0 : minHeight - 8) { content }
                 .background {
-                    // Only what is going on now gets a card, so it stands out without a colour.
-                    if isCurrent, !row.isGap, !isShared { Color.clear.cardBackground() }
+                    // Everything planned has the same card. Things that share a row have one each.
+                    if !row.isGap, !isShared { Color.clear.cardBackground() }
                 }
                 .padding(.vertical, row.isGap ? 0 : 4)
                 .padding(.leading, row.isGap ? 12 : 0)
@@ -286,6 +284,20 @@ struct TimelineRowView<Content: View>: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Changes your sleep times and icons")
+    }
+}
+
+/// Makes a card as high as its time, or higher when its texts need that.
+private struct FillsRow: Layout {
+    let minHeight: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
+        return CGSize(width: size.width, height: max(size.height, CGFloat(minHeight)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

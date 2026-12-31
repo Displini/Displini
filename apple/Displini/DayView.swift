@@ -208,11 +208,10 @@ struct DayView: View {
                             ),
                             isDone: isDone(row.id) ?? false,
                             currentMinute: line.isMoving && line.index == index ? moment.minute : nil,
-                            isCurrent: moment.isDuring(row),
                             isShared: groups[index].isShared,
                             isFirst: index == 0,
                             isLast: index == rows.count - 1,
-                            showsStart: index == 0 || showsStart(row, after: rows[index - 1], itemsByID: itemsByID),
+                            showsStart: index == 0 || showsStart(row, after: rows[index - 1]),
                             // The next row shows the same time, or an earlier one when the two overlap.
                             // A moment, such as taking medication, has none.
                             showsEnd: (index == rows.count - 1 || rows[index + 1].isGap)
@@ -436,14 +435,10 @@ struct DayView: View {
     }
 
     /// Whether a row shows its start. Not when the row above it already shows the same time.
-    private func showsStart(_ row: TimelineRow, after last: TimelineRow, itemsByID: [String: TrackerItem]) -> Bool {
-        let isMoment = { (row: TimelineRow) in row.itemID.flatMap { itemsByID[$0] }?.isMoment == true }
+    private func showsStart(_ row: TimelineRow, after last: TimelineRow) -> Bool {
         // Free time only shows one when what is above it ended earlier, such as the break of a work day.
         if row.isGap { return row.content == .freeTime && last.end < row.start }
-        guard last.start == row.start else { return true }
-        if last.content == .wake { return false }
-        // Something that starts together with medication shows it too, but not what only goes on after it.
-        return !isMoment(last) || (!isMoment(row) && row.piece == 0)
+        return last.start != row.start
     }
 
     /// Never suggests a time that has already passed.
@@ -515,10 +510,6 @@ enum DayMoment: Equatable {
     /// Only for today.
     var minute: Int? {
         if case .today(let minute) = self { minute } else { nil }
-    }
-
-    func isDuring(_ row: TimelineRow) -> Bool {
-        minute.map { $0 >= row.start && $0 < row.end } ?? false
     }
 
     func line(through rows: [TimelineRow]) -> TimelineLine {
