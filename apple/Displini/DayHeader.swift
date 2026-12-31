@@ -77,8 +77,8 @@ private struct DailyTextRow<Content: View>: View {
             .accessibilityIdentifier(id)
             Menu {
                 Section("You can turn it back on in Settings.") {
-                    Button("Remove for Today", systemImage: "sun.max") { remove { removedOn = day.ordinal } }
-                    Button("Remove Every Day", systemImage: "xmark") { remove { isOn = false } }
+                    Button("Remove for Today") { remove { removedOn = day.ordinal } }
+                    Button("Remove Every Day") { remove { isOn = false } }
                 }
             } label: {
                 Image(systemName: "xmark")

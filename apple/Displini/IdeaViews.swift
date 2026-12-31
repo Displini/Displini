@@ -101,8 +101,8 @@ struct IdeaLine: View {
                     .accessibilityIdentifier("ideaLine")
                     Menu {
                         Section("You can turn it back on in Settings.") {
-                            Button("Remove for Today", systemImage: "sun.max") { withAnimation(.move) { removedOn = day.ordinal } }
-                            Button("Remove Every Day", systemImage: "xmark") { withAnimation(.move) { showsIdeas = false } }
+                            Button("Remove for Today") { withAnimation(.move) { removedOn = day.ordinal } }
+                            Button("Remove Every Day") { withAnimation(.move) { showsIdeas = false } }
                         }
                     } label: {
                         Image(systemName: "xmark").font(.footnote).foregroundStyle(Color.muted)
