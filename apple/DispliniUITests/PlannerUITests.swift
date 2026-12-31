@@ -26,6 +26,14 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Write plan as done"].exists)
     }
 
+    func testWeatherIsNextToAllDay() {
+        let app = launchEmpty(arguments: ["-sampleWeather", "-showsWeather", "YES"])
+        let weather = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Weather now: rain'")).firstMatch
+        XCTAssertTrue(weather.waitForExistence(timeout: 5))
+        capture("weather")
+    }
+
     func testReminderCanBeScheduled() {
         let app = launchEmpty()
         openTab("Reminders", in: app)

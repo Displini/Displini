@@ -23,7 +23,9 @@ struct PrivacyView: View {
                 Text("Only what is listed here, and only when you use it. Whoever receives it can also see your IP address.")
                 Text("When you look up a barcode, its number goes to Open Food Facts, a French non-profit.")
                 Link("Privacy at Open Food Facts", destination: URL(string: "https://world.openfoodfacts.org/privacy")!)
-                Text("When you search for a place, the words you type go to Apple Maps, and so does the place when its map is shown. Displini doesn't ask where you are.")
+                Text("When you search for a place, the words you type go to Apple Maps, and so does the place when its map is shown.")
+                Text("If you turn on the weather, your device asks the US National Weather Service, a government service in the United States, for the airports in an area of about 200 km around you. The middle of that area is rounded to about 10 km. Displini doesn't keep where you are, and uses it for nothing else.")
+                Link("Privacy at the National Weather Service", destination: URL(string: "https://www.weather.gov/privacy")!)
                 Text("When you connect an email account, your device signs in at your own email provider and reads new mail there. It never sends, changes or deletes an email, and nothing from your email goes to us.")
                 #if os(iOS)
                 Text("If you install Displini on your Apple Watch, your plan for seven days goes from your iPhone to your watch, with the names of medication but without your cycle.")
@@ -41,6 +43,7 @@ struct PrivacyView: View {
                 permission("Calendar", "To show your events, and to add or change one when you do. An event you put in a calendar of iCloud, Google or another account also goes to that account.")
                 permission("Reminders", "To show them, and to tick them off when you do.")
                 permission("Microphone and Speech Recognition", "To write down what you say in your journal. That happens on your device, and the sound isn't kept.")
+                permission("Location", "To show the weather, if you turn that on. Your approximate location is enough.")
                 #if os(iOS)
                 permission("Motion & Fitness", "To count your steps.")
                 permission("Camera", "To scan a barcode, which saves no picture, and to take a photo for a task or journal entry.")
@@ -63,7 +66,7 @@ struct PrivacyView: View {
             } header: {
                 Text("Who is responsible")
             } footer: {
-                Text("Last changed on 30 December 2026.")
+                Text("Last changed on 31 December 2026.")
             }
         }
         .formStyle(.grouped)
@@ -116,6 +119,10 @@ struct SourcesView: View {
                 Text("Displini starts with 2 liters a day. The European Food Safety Authority finds 2 liters enough for women and 2.5 for men, and that includes the water in food.")
                 source("EFSA, 2010", "https://www.efsa.europa.eu/en/press/news/nda100326")
                 Text("The goal of 10,000 steps is a round number, not medical advice. You can change both goals.")
+            }
+            Section("Weather") {
+                Text("The weather is what the nearest airport last reported, so it can differ from what you see outside. The reports come from the US National Weather Service, which doesn't endorse Displini.")
+                source("Aviation Weather Center", "https://aviationweather.gov/")
             }
             Section("Moving color") {
                 Text("The moving color behind your current task is based on Paper Shaders, under the Apache License 2.0.")
