@@ -92,6 +92,7 @@ struct ViewSwitch<Choice: Hashable>: View {
         var count: Int?
     }
 
+    @Environment(\.colorScheme) private var colorScheme
     @Binding var selection: Choice
     let options: [Option]
     @Namespace private var space
@@ -107,7 +108,7 @@ struct ViewSwitch<Choice: Hashable>: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(option.title).foregroundStyle(isPicked ? .primary : Color.muted)
-                        if let count = option.count { Text(count, format: .number).foregroundStyle(Color.muted) }
+                        if let count = option.count { Text(count, format: .number).foregroundStyle(isPicked ? .primary : Color.muted) }
                     }
                     .font(.footnote.weight(isPicked ? .semibold : .medium))
                     .lineLimit(1)
@@ -115,7 +116,12 @@ struct ViewSwitch<Choice: Hashable>: View {
                     .padding(.horizontal, 4)
                     .frame(maxWidth: .infinity, minHeight: 34)
                     .background {
-                        if isPicked { SoftSurface(shape: .capsule).matchedGeometryEffect(id: "picked", in: space) }
+                        if isPicked {
+                            SoftSurface(shape: .capsule)
+                                // At night a card is darker than the bar, and the choice has to stand out.
+                                .overlay { Capsule().fill(.white.opacity(colorScheme == .dark ? 0.16 : 0)) }
+                                .matchedGeometryEffect(id: "picked", in: space)
+                        }
                     }
                     // Easy to hit, although it looks lower.
                     .padding(.vertical, 5)
