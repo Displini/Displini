@@ -293,7 +293,8 @@ private struct FillsRow: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let size = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
-        return CGSize(width: size.width, height: max(size.height, CGFloat(minHeight)))
+        // The whole width, or a rounded one makes a text break that just fits.
+        return CGSize(width: proposal.width ?? size.width, height: max(size.height, CGFloat(minHeight)))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
