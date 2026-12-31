@@ -117,6 +117,11 @@ struct SourcesView: View {
                 source("EFSA, 2010", "https://www.efsa.europa.eu/en/press/news/nda100326")
                 Text("The goal of 10,000 steps is a round number, not medical advice. You can change both goals.")
             }
+            Section("Moving color") {
+                Text("The moving color behind your current task is based on Paper Shaders, under the Apache License 2.0.")
+                source("Powered by Paper Shaders", "https://shaders.paper.design")
+                source("Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0")
+            }
         }
         .formStyle(.grouped)
         .pageLook()

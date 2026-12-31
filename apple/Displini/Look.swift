@@ -70,7 +70,7 @@ struct CheckMark: View {
                     .foregroundStyle(Color("Page"), Color.primary)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             } else {
-                Image(systemName: "circle").fontWeight(.light).foregroundStyle(Color.muted)
+                Image(systemName: "circle").fontWeight(.light).foregroundStyle(.lessImportant)
             }
         }
         .font(.title2)

@@ -1116,6 +1116,12 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 20))
         capture("21-welcome")
         XCTAssertFalse(app.buttons["Back"].exists)
+        for page in ["Terms of Use", "Privacy"] {
+            tapWhenStill(app.links[page].firstMatch)
+            XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5), "\(page) did not open")
+            tapWhenStill(app.navigationBars[page].buttons["Done"].firstMatch)
+            XCTAssertTrue(app.navigationBars[page].waitForNonExistence(timeout: 5))
+        }
         tapWhenStill(app.buttons["Continue"].firstMatch)
         answer("When does your day start", with: "Continue", in: app)
         waitForStep("Do you work on fixed days", in: app)
@@ -1142,6 +1148,11 @@ final class PlannerUITests: XCTestCase {
         answer("Do you want to keep a journal", with: "Skip", in: app)
         answer("Make it yours", with: "Continue", in: app)
         answer("Alerts and your other apps", with: "Continue", in: app)
+        waitForStep("This is your plan", in: app)
+        let week = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Work' AND label CONTAINS 'for yourself'")).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "The work days are not in the plan")
+        answer("This is your plan", with: "Continue", in: app)
         answer("Your whole day on one line", with: "Continue", in: app)
         answer("For everything you don't want to forget", with: "Continue", in: app)
         answer("Look further ahead than today", with: "Continue", in: app)

@@ -51,6 +51,8 @@ struct AccentColors {
     let dark: Color
     /// The system's calendar, which uses one colour behind white text and for today's number.
     let calendar: Color
+    /// The colour of `fill` by day and by night, for what is worked out from it.
+    let light: RGB, night: RGB
 
     private static let nightCard = RGB(hex: "161719") ?? .black
 
@@ -66,6 +68,8 @@ struct AccentColors {
         (fill, onFill, dark) = (accent.color, .black, accent.dark)
         text = Color(light: accent.dark, dark: accent.color)
         calendar = Self.calendar(RGB(hex: accent.hexes.dark) ?? .black)
+        light = RGB(hex: accent.hexes.color) ?? .black
+        night = light
     }
 
     /// Any colour someone picks. It changes only where it could not be seen or read otherwise.
@@ -83,6 +87,7 @@ struct AccentColors {
         text = Color(light: Color(dark), dark: Color(nightText))
         self.dark = Color(dark)
         calendar = Self.calendar(dark)
+        (self.light, self.night) = (light, night)
     }
 }
 
