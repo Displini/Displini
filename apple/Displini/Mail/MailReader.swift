@@ -58,7 +58,7 @@ enum MailReader {
         return try await session.respond(
             to: "Received on \(weekday) \(date) from \(sender.prefix(100)).\n\nEmail:\n\(text)",
             generating: FoundEvents.self,
-            options: GenerationOptions(sampling: .greedy)
+            options: GenerationOptions(temperature: 0)
         ).content.events
     }
 }
