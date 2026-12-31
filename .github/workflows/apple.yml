@@ -63,8 +63,8 @@ jobs:
   app:
     name: ${{ matrix.device }}
     runs-on: macos-26
-    # The screen tests take about 45 minutes on GitHub's Macs, and longer on a slow one.
-    timeout-minutes: 80
+    # The screen tests take about 60 minutes on GitHub's Macs, and more than twice that on a slow one.
+    timeout-minutes: 170
     strategy:
       fail-fast: false
       matrix:
