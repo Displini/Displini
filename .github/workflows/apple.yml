@@ -102,6 +102,12 @@ jobs:
             grep -E "Button|StaticText|TextField|Switch|Sheet|Alert|NavigationBar" "screenshots/$file" | cut -c1-160 | sed -n 1,250p
             echo "::endgroup::"
           done
+          # What the app was doing when a test took too long.
+          for file in $(jq -r '.[].attachments[] | select(.suggestedHumanReadableName | contains("Spindump")) | .exportedFileName' screenshots/manifest.json); do
+            echo "::group::Busy with, $file"
+            grep -n -A400 "^Process: *Displini \\[" "screenshots/$file" | cut -c1-200 | sed -n 1,400p
+            echo "::endgroup::"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
