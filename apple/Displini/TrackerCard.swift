@@ -131,11 +131,6 @@ struct TrackerRow: View {
             ? "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))" : TimeText.clock(time.start)
     }
 
-    private var timeWithRest: String {
-        guard let minutesLeft, !isCompact else { return time }
-        return String(localized: "\(time), \(TimeText.duration(minutesLeft)) left")
-    }
-
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.title)
@@ -146,11 +141,8 @@ struct TrackerRow: View {
                 Text(item.detail).font(.footnote).foregroundStyle(.lessImportant)
             }
             if !time.isEmpty {
-                Text(timeWithRest)
-                    .rolls(minutesLeft ?? 0)
+                CardTime(time: time, minutesLeft: isCompact ? nil : minutesLeft)
                     .font(.caption)
-                    .lineLimit(size.isAccessibilitySize ? nil : 1)
-                    .minimumScaleFactor(0.7)
                     .foregroundStyle(.lessImportant)
             }
             // Next to each other, it can be seen.

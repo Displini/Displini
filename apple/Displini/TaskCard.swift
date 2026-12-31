@@ -126,11 +126,8 @@ struct TaskCard: View {
                 PlaceLine(place: place).font(.footnote).anchorPreference(key: PlaceBounds.self, value: .bounds) { $0 }
             }
             if let time = task.timelineItem {
-                Text(timeText(time))
+                CardTime(time: timeText(time), minutesLeft: isDone || isCompact ? nil : minutesLeft)
                     .font(.footnote)
-                    .rolls(minutesLeft ?? 0)
-                    .lineLimit(size.isAccessibilitySize ? nil : 1)
-                    .minimumScaleFactor(0.7)
                     .foregroundStyle(.lessImportant)
             }
             if !task.notes.isEmpty {
@@ -158,8 +155,7 @@ struct TaskCard: View {
     private func timeText(_ time: TimelineItem) -> String {
         let start = piece?.start ?? time.start, end = piece?.end ?? time.end
         let span = "\(TimeText.clock(start)) – \(TimeText.clock(end))"
-        if isCompact { return span }
-        if let minutesLeft, !isDone { return String(localized: "\(span), \(TimeText.duration(minutesLeft)) left") }
+        if isCompact || (minutesLeft != nil && !isDone) { return span }
         return "\(span), \(TimeText.duration(end - start))"
     }
 
@@ -221,6 +217,27 @@ private struct SpokenDetails: ViewModifier {
         content
             .accessibilityCustomContent(AccessibilityCustomContentKey("Details"), details)
             .accessibilityCustomContent(AccessibilityCustomContentKey("Notes"), notes)
+    }
+}
+
+/// When something is, and how long it still takes. That goes on a line of its own when it doesn't fit next to it.
+struct CardTime: View {
+    let time: String
+    let minutesLeft: Int?
+
+    var body: some View {
+        if let minutesLeft {
+            let left = TimeText.duration(minutesLeft)
+            ViewThatFits(in: .horizontal) {
+                Text("\(time), \(left) left").rolls(minutesLeft).lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(time).monospacedDigit()
+                    Text("\(left) left").rolls(minutesLeft)
+                }
+            }
+        } else {
+            Text(time).monospacedDigit()
+        }
     }
 }
 
