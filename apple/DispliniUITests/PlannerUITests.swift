@@ -845,8 +845,9 @@ final class PlannerUITests: XCTestCase {
 
     /// On an iPad, the month takes the left part of the screen. A swipe there turns the month instead.
     private func swipeDay(to end: Double, from start: Double, in app: XCUIApplication) {
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5))
-        let to = app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5))
+        // Below the tasks, because on a card a swipe shows its buttons. Where a card is depends on the time of day.
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.8))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.8))
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
     }
 
@@ -1497,6 +1498,13 @@ final class PlannerUITests: XCTestCase {
         // A row that is cut off by the bottom edge counts as hittable, but a tap on its middle misses it.
         let edge = app.frame.maxY - 40
         for _ in 0..<7 where !(element.exists && element.isHittable && element.frame.midY < edge) { app.swipeUp() }
+        // One swipe can go too far. Behind the bar at the top it counts as hittable too, and the bar gets the tap.
+        for _ in 0..<3 where element.exists && app.navigationBars.allElementsBoundByIndex.contains(where: {
+            $0.frame.intersects(element.frame)
+        }) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 100)))
+        }
     }
 
     private func addTask(_ title: String, in app: XCUIApplication, fillIn: () -> Void = {}) {
