@@ -85,6 +85,12 @@ public struct TimelineLane: Hashable, Sendable {
     public let count: Int
 }
 
+/// The place of a card in a row that it shares.
+public struct CardSpot: Hashable, Sendable {
+    public let top: Double
+    public let height: Double
+}
+
 /// What overlaps in time and shares one row of the timeline, side by side.
 public struct TimelineGroup: Identifiable, Hashable, Sendable {
     /// The first of them, but until the last one ends.
@@ -298,6 +304,58 @@ public enum Timeline {
     /// Longer gaps look longer too, but take less room than tasks.
     public static func height(forGap minutes: Int) -> Double {
         min(120, max(28, Double(minutes) * 0.6))
+    }
+
+    /// Where cards that share a row go, so each starts at its own time and ends when it ends. The same time is at the
+    /// same height in every column.
+    ///
+    /// `heights` is the least each card needs for its texts. The row grows where a short one needs more room. Each card
+    /// leaves `spacing` free below it.
+    public static func spots(
+        for columns: [[TimelineRow]], heights: [[Double]], minHeight: Double = 0, spacing: Double = 0
+    ) -> [[CardSpot]] {
+        let spans = columns.map { column in
+            var free = Int.min
+            return column.indices.map { index in
+                let start = max(column[index].start, free)
+                // Something without a length still takes its place.
+                var end = max(column[index].end, start + 1)
+                if index + 1 < column.count { end = min(end, max(column[index + 1].start, start + 1)) }
+                free = end
+                return (start: start, end: end)
+            }
+        }
+        let minutes = Set(spans.joined().flatMap { [$0.start, $0.end] }).sorted()
+        var tops: [Int: Double] = [:]
+        for (index, minute) in minutes.enumerated() {
+            var top = 0.0
+            if index > 0 {
+                let earlier = minutes[index - 1]
+                top = tops[earlier, default: 0] + min(120, Double(minute - earlier) * 0.6)
+            }
+            for (column, spans) in spans.enumerated() {
+                for (row, span) in spans.enumerated() where span.end == minute {
+                    let least = max(heights[column][row], height(forDuration: span.end - span.start) - spacing)
+                    top = max(top, tops[span.start, default: 0] + least + spacing)
+                }
+            }
+            if index == minutes.count - 1 { top = max(top, minHeight + spacing) }
+            tops[minute] = top
+        }
+        return spans.map { column in
+            column.map { span in
+                let top = tops[span.start, default: 0]
+                return CardSpot(top: top, height: tops[span.end, default: 0] - top - spacing)
+            }
+        }
+    }
+
+    /// The height of a time between known ones, such as the time now next to cards that share a row.
+    public static func height(at minute: Int, between marks: [Int: Double]) -> Double {
+        let known = marks.sorted { $0.key < $1.key }
+        guard let next = known.first(where: { $0.key >= minute }) else { return known.last?.value ?? 0 }
+        guard let last = known.last(where: { $0.key <= minute }), last.key < next.key else { return next.value }
+        return last.value + (next.value - last.value) * Double(minute - last.key) / Double(next.key - last.key)
     }
 
     /// How much of a row has passed, from 0 to 1.

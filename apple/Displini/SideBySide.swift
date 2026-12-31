@@ -1,3 +1,4 @@
+import DispliniKit
 import SwiftUI
 
 /// One piece of something that is split because medication comes in the middle.
@@ -85,13 +86,67 @@ struct CardLine<Badge: View, Details: View>: View {
     }
 }
 
+/// When a card that shares its row starts and ends, and where it stands. The line and the times next to it follow that.
+struct SharedCard: Equatable {
+    let start: Int
+    let end: Int
+    let bounds: Anchor<CGRect>
+}
+
+struct SharedCards: PreferenceKey {
+    static var defaultValue: [SharedCard] { [] }
+    static func reduce(value: inout [SharedCard], nextValue: () -> [SharedCard]) { value += nextValue() }
+}
+
+/// Puts each card at the height of its own time. The cards come column by column, from top to bottom.
+private struct TimeColumns: Layout {
+    let columns: [[TimelineRow]]
+    let minHeight: Double
+    let spacing: Double
+
+    private func places(_ subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        var next = 0
+        let grouped = columns.map { column in
+            defer { next += column.count }
+            return Array(sizes[min(next, sizes.count)..<min(next + column.count, sizes.count)])
+        }
+        // One of the two can be a moment behind while a card comes or goes.
+        guard sizes.count == columns.joined().count else { return ([], .zero) }
+        let spots = Timeline.spots(
+            for: columns, heights: grouped.map { $0.map(\.height) }, minHeight: minHeight, spacing: spacing
+        )
+        var frames: [CGRect] = []
+        var x = 0.0
+        for (column, spots) in zip(grouped, spots) {
+            let width = column.map(\.width).max() ?? 0
+            frames += spots.map { CGRect(x: x, y: $0.top, width: width, height: $0.height) }
+            x += width + spacing
+        }
+        return (frames, CGSize(width: max(0, x - spacing), height: frames.map(\.maxY).max() ?? 0))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        places(subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, places(subviews).frames) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size)
+            )
+        }
+    }
+}
+
 /// Cards for things whose times overlap, next to each other. They share the width when there is room for that, with
 /// their texts below their icons if need be. Otherwise the next one looks around the corner, and a swipe brings it
 /// closer.
 struct SideBySide<Card: View>: View {
     /// Things in one column follow each other, from top to bottom.
-    let columns: [[String]]
-    /// For a column with one card, so it is as high as its neighbors.
+    let columns: [[TimelineRow]]
+    /// The least for all of them together.
     let minHeight: Double
     /// Whether this one is going on now.
     let isCurrent: (String) -> Bool
@@ -107,25 +162,24 @@ struct SideBySide<Card: View>: View {
         // Before the width is known, it is most likely a narrow one.
         let isCompact = width == 0 || columnWidth(in: width) < 240
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: spacing) {
-                ForEach(columns, id: \.first) { column in
-                    VStack(spacing: spacing) {
-                        ForEach(column, id: \.self) { id in
-                            card(id)
-                                .environment(\.isSideBySide, true)
-                                .environment(\.isInScrollingRow, scrolls(in: width))
-                                .environment(\.isCompactCard, isCompact)
-                                .frame(minHeight: column.count == 1 ? minHeight : nil)
-                                .background {
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(isCurrent(id) ? Color("Card") : .clear)
-                                        .strokeBorder(Color("Track"))
-                                }
+            TimeColumns(columns: columns, minHeight: minHeight, spacing: spacing) {
+                ForEach(columns.flatMap(\.self)) { row in
+                    card(row.id)
+                        .environment(\.isSideBySide, true)
+                        .environment(\.isInScrollingRow, scrolls(in: width))
+                        .environment(\.isCompactCard, isCompact)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .background {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(isCurrent(row.id) ? Color("Card") : .clear)
+                                .strokeBorder(Color("Track"))
                         }
-                    }
-                    .containerRelativeFrame(.horizontal) { width, _ in
-                        columnWidth(in: width)
-                    }
+                        .containerRelativeFrame(.horizontal) { width, _ in
+                            columnWidth(in: width)
+                        }
+                        .anchorPreference(key: SharedCards.self, value: .bounds) {
+                            [SharedCard(start: row.start, end: row.end, bounds: $0)]
+                        }
                 }
             }
             .scrollTargetLayout()

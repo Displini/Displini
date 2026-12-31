@@ -328,7 +328,7 @@ struct DayView: View {
         if group.isShared {
             let members = Dictionary(group.members.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             SideBySide(
-                columns: group.columns.map { $0.map(\.id) },
+                columns: group.columns,
                 // Without the space above and below the cards.
                 minHeight: Timeline.height(forDuration: group.row.end - group.row.start) - 8,
                 isCurrent: { id in members[id].map(moment(at: now).isDuring) ?? false }

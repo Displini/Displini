@@ -89,10 +89,12 @@ struct TimelineRowView<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: minHeight)
-        .background(alignment: .topLeading) {
+        .backgroundPreferenceValue(SharedCards.self, alignment: .topLeading) { cards in
             GeometryReader { space in
                 let height = space.size.height
-                bar(height: height).offset(x: timeWidth + 8)
+                let cards = cards.map { (start: $0.start, end: $0.end, bounds: space[$0.bounds]) }
+                let progress = progress(next: cards, height: height)
+                bar(height: height, fill: currentMinute != nil && fill > 0 ? progress : fill).offset(x: timeWidth + 8)
                 let endX = timeWidth + 8 + barWidth / 2 - endDotSize / 2
                 if isFirst { endDot(isReached: fill > 0).offset(x: endX) }
                 if isLast { endDot(isReached: fill >= 1).offset(x: endX, y: height - endDotSize) }
@@ -102,9 +104,39 @@ struct TimelineRowView<Content: View>: View {
                         y: min(max(height * progress - nowDotSize / 2, 0), height - nowDotSize)
                     )
                 }
-                times(height: height).frame(width: timeWidth, alignment: .trailing)
+                times(height: height, progress: progress, cards: cards).frame(width: timeWidth, alignment: .trailing)
             }
         }
+    }
+
+    /// Cards that share the row stand at their own times, and the time now stands next to the right part of them.
+    private func progress(next cards: [(start: Int, end: Int, bounds: CGRect)], height: Double) -> Double {
+        guard let currentMinute, !cards.isEmpty, height > 0 else { return progress }
+        var marks: [Int: Double] = [:]
+        for card in cards {
+            // Halfway the space between two cards.
+            marks[card.start] = card.bounds.minY - 4
+            if card.end > card.start { marks[card.end] = card.bounds.maxY + 4 }
+        }
+        marks[row.start] = 0
+        marks[row.end] = height
+        return min(1, max(0, Timeline.height(at: currentMinute, between: marks) / height))
+    }
+
+    /// The times at which cards further down start, where there is room for them.
+    private func laterStarts(
+        _ cards: [(start: Int, end: Int, bounds: CGRect)], from first: Double, height: Double, nowTop: Double?
+    ) -> [(minute: Int, top: Double)] {
+        var taken = [first] + (nowTop.map { [$0] } ?? [])
+        if showsEnd { taken.append(height - 18) }
+        var starts: [(minute: Int, top: Double)] = []
+        for card in cards.sorted(by: { $0.start < $1.start }) where card.start > row.start {
+            let top = card.bounds.minY - 4 + first
+            guard top <= height - 18, taken.allSatisfy({ abs($0 - top) >= 18 }) else { continue }
+            taken.append(top)
+            starts.append((card.start, top))
+        }
+        return starts
     }
 
     private let nowDotSize = 16.0
@@ -129,7 +161,7 @@ struct TimelineRowView<Content: View>: View {
             .accessibilityHidden(true)
     }
 
-    private func bar(height: Double) -> some View {
+    private func bar(height: Double, fill: Double) -> some View {
         ZStack(alignment: .top) {
             Color("Track")
             // Stays below the fill, which slides over it when the task is done after all.
@@ -154,7 +186,9 @@ struct TimelineRowView<Content: View>: View {
     }
 
     @ViewBuilder
-    private func times(height: Double) -> some View {
+    private func times(
+        height: Double, progress: Double, cards: [(start: Int, end: Int, bounds: CGRect)]
+    ) -> some View {
         // Stays inside this row, so it never covers a time in the next one.
         let nowTop = currentMinute.map { _ in min(max(height * progress - 9, 0), height - 18) }
         let startTop = CardLayout.titleTop + titleLine / 2 - 9
@@ -165,6 +199,10 @@ struct TimelineRowView<Content: View>: View {
                 if showsStart, nowTop.map({ $0 >= startTop + 18 }) ?? true {
                     label(row.start).foregroundStyle(Color.muted).frame(height: 18).offset(y: startTop)
                         // VoiceOver already hears the time from the card.
+                        .accessibilityHidden(true)
+                }
+                ForEach(laterStarts(cards, from: startTop, height: height, nowTop: nowTop), id: \.minute) { start in
+                    label(start.minute).foregroundStyle(Color.muted).frame(height: 18).offset(y: start.top)
                         .accessibilityHidden(true)
                 }
                 if showsEnd, row.end > row.start, nowTop.map({ $0 <= height - 36 }) ?? true {
@@ -225,7 +263,7 @@ struct TimelineRowView<Content: View>: View {
                     .overlay {
                         GeometryReader { space in
                             let height = space.size.height
-                            bar(height: isEnd ? height / 2 : height)
+                            bar(height: isEnd ? height / 2 : height, fill: fill)
                                 .frame(height: height, alignment: isFirst ? .bottom : .top)
                         }
                     }

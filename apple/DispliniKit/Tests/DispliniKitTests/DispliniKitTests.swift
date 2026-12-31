@@ -362,6 +362,36 @@ struct TimelineTests {
         #expect(groups[1].row.start == 1140 && groups[1].row.end == 1320)
     }
 
+    @Test func sharedCardsStartAtTheirOwnTime() {
+        func spots(_ items: [TimelineItem], height: Double = 100) -> [[CardSpot]] {
+            let columns = Timeline.groups(Timeline.rows(for: items))[0].columns
+            return Timeline.spots(for: columns, heights: columns.map { $0.map { _ in height } }, spacing: 8)
+        }
+        // Half an hour near the end of a long shift is low in the row, and much shorter.
+        let shift = spots([named("shift", 480, 930), named("home", 840, 870)])
+        #expect(shift[0][0].top == 0)
+        #expect(shift[1][0].top == 120)
+        #expect(shift[1][0].height == 100)
+        #expect(shift[0][0].height > 250)
+
+        // The same start and end are at the same height in each column.
+        let calls = spots([named("1", 540, 720), named("2", 540, 630), named("3", 630, 720)])
+        #expect(calls[1][0].top == 0)
+        #expect(calls[1][1].top == calls[1][0].height + 8)
+        #expect(calls[1][1].top + calls[1][1].height == calls[0][0].height)
+
+        // Without a length it still has room for its texts.
+        #expect(spots([named("a", 600, 600), named("b", 600, 600)]).allSatisfy { $0[0].top == 0 && $0[0].height == 100 })
+    }
+
+    @Test func timeNowFollowsTheCards() {
+        let marks = [480: 0.0, 840: 120, 870: 220, 930: 260]
+        #expect(Timeline.height(at: 480, between: marks) == 0)
+        #expect(Timeline.height(at: 660, between: marks) == 60)
+        #expect(Timeline.height(at: 855, between: marks) == 170)
+        #expect(Timeline.height(at: 930, between: marks) == 260)
+    }
+
     @Test func thingsThatFollowEachOtherShareAColumn() {
         // Two calls during work: one below the other, next to it.
         #expect(columns([named("work", 540, 1020), named("a", 600, 630), named("b", 630, 660)])
