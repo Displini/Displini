@@ -22,7 +22,7 @@ struct WindDownNote: View {
             if let entry = entries.first {
                 Button { editing = entry } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        if !entry.title.isBlank { Text(entry.title).foregroundStyle(Color.muted) }
+                        if !entry.title.isBlank { Text(entry.title).foregroundStyle(.lessImportant) }
                         if !entry.text.isBlank { Text(entry.text).lineLimit(3) }
                     }
                     .font(.subheadline)
@@ -39,7 +39,7 @@ struct WindDownNote: View {
                     .accessibilityIdentifier("windDownNote")
             }
         }
-        .sheet(item: $editing) { JournalEditor(entry: $0) }
+        .sheet(item: $editing) { JournalEditor(entry: $0).leavesCard() }
     }
 
     private func write() {

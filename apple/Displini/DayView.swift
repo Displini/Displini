@@ -28,6 +28,8 @@ struct DayView: View {
     @State private var opened = 1.0
     @State private var allDayHeight = 0.0
     @State private var hidesAllDay = false
+    /// Whether part of the day is out of sight above.
+    @State private var isScrolled = false
     @State private var isMovingToNow = false
     private let day: DayKey
 
@@ -244,6 +246,12 @@ struct DayView: View {
             } action: { _, isPast in
                 withAnimation(.feedback) { hidesAllDay = isPast }
             }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > 4
+            } action: { _, isPast in
+                withAnimation(.feedback) { isScrolled = isPast }
+            }
+            .overlay(alignment: .top) { if isScrolled, !hidesAllDay { Divider() } }
             .overlay(alignment: .top) {
                 if hidesAllDay {
                     AllDayGrid(
@@ -254,6 +262,7 @@ struct DayView: View {
                 }
             }
             .clipped()
+            .environment(\.hasQuietIcons, true)
             .onAppear {
                 if day == selection.today, !selection.willFill { scrollToNow(scroll, rows: rows) }
             }
@@ -330,8 +339,7 @@ struct DayView: View {
             SideBySide(
                 columns: group.columns,
                 // Without the space above and below the cards.
-                minHeight: Timeline.height(forDuration: group.row.end - group.row.start) - 8,
-                isCurrent: { id in members[id].map(moment(at: now).isDuring) ?? false }
+                minHeight: Timeline.height(forDuration: group.row.end - group.row.start) - 8
             ) { id in
                 if let row = members[id] {
                     rowContent(row, tasksByID: tasksByID, eventsByID: eventsByID, itemsByID: itemsByID, now: now)
@@ -360,9 +368,11 @@ struct DayView: View {
                     editor: $editor
                 )
             } else if let event = eventsByID[id] {
-                EventCard(event: event)
+                EventCard(event: event, minutesLeft: minutesLeft(in: row, now: now))
             } else if let item = itemsByID[id] {
-                TrackerCard(item: item, day: day, overlapsEarlier: overlaps)
+                TrackerCard(
+                    item: item, day: day, overlapsEarlier: overlaps, minutesLeft: minutesLeft(in: row, now: now)
+                )
             }
         case .freeTime:
             let left = minutesLeft(in: row, now: now)
@@ -384,10 +394,17 @@ struct DayView: View {
                 .accessibilityElement(children: .combine)
                 // Tasks start on a quarter, and most don't fit in a few minutes.
                 if free >= 15, !isOver(row.end) {
-                    Button("Add task", systemImage: "plus") {
-                        editor = .newTask(day: day, startMinute: freeStart(in: row))
+                    Button { editor = .newTask(day: day, startMinute: freeStart(in: row)) } label: {
+                        Label("Add task", systemImage: "plus")
+                            .labelStyle(.titleAndIcon)
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, 8)
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
                     }
-                    .buttonStyle(.quiet)
+                    .buttonStyle(.press)
+                    // Easy to hit, without making the row higher.
+                    .padding(.vertical, -4)
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
             }
@@ -522,7 +539,7 @@ struct DayTitle: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(day.date().formatted(.dateTime.weekday(.wide)))
-                .font(.title3.weight(.semibold))
+                .font(.title.weight(.semibold))
                 // Two names that fade into each other can't be read.
                 .contentTransition(.identity)
             Text(day.date().formatted(.dateTime.day().month(.wide).year()))

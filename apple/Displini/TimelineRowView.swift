@@ -64,7 +64,7 @@ struct TimelineRowView<Content: View>: View {
     @AppStorage(SleepTimes.sleepEmojiKey) private var sleepEmoji = SleepTimes.defaultSleepEmoji
 
     private let timeWidth = 54.0
-    private let barWidth = 5.0
+    private let barWidth = 4.0
     @ScaledMetric(relativeTo: .headline) private var titleLine = CardLayout.titleLine
 
     var body: some View {

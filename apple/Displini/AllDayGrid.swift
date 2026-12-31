@@ -54,9 +54,8 @@ struct AllDayGrid: View {
                     columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 68), spacing: 8, alignment: .top)],
                     alignment: .leading, spacing: 12
                 ) { tiles }
-                Divider().padding(.top, 8)
             }
-            .padding(.bottom, 16)
+            .padding(.bottom, 20)
         }
     }
 
@@ -104,7 +103,6 @@ private struct TileName: View {
         VStack(spacing: 0) {
             title
                 .font(.caption.weight(.medium))
-                .strikethrough(isDone)
                 .foregroundStyle(isDone ? Color.muted : .primary)
                 .lineLimit(2)
             if let detail {
@@ -123,7 +121,6 @@ private struct TileName: View {
 private struct TileIcon: View {
     @Environment(\.isSmallTile) private var isSmall
     let emoji: String
-    let color: Color
     let isDone: Bool
 
     var body: some View {
@@ -131,8 +128,8 @@ private struct TileIcon: View {
             .font(isSmall ? .body : .title)
             .dynamicTypeSize(.large)
             .frame(width: Tile.size(isSmall: isSmall), height: Tile.size(isSmall: isSmall))
-            .background(color, in: .circle)
             .opacity(isDone ? 0.45 : 1)
+            .background { SoftSurface(shape: .circle) }
             .overlay(alignment: .bottomTrailing) {
                 if isDone {
                     CheckMark(isDone: true)
@@ -158,7 +155,7 @@ private struct TaskTile: View {
     var body: some View {
         VStack(spacing: 4) {
             Button(action: toggle) {
-                TileIcon(emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone)
+                TileIcon(emoji: task.emoji, isDone: isDone)
                     .overlay(alignment: .topLeading) { if task.isImportant { PriorityFlag().offset(x: -4, y: -4) } }
             }
             .buttonStyle(.press)
@@ -208,7 +205,7 @@ private struct TrackerTile: View {
             Button {
                 if item.isCheckable { toggle() } else { opensFeature = true }
             } label: {
-                TileIcon(emoji: item.emoji, color: Color(hex: item.colorHex), isDone: isDone)
+                TileIcon(emoji: item.emoji, isDone: isDone)
             }
             .buttonStyle(.press)
             .accessibilityLabel(label)
@@ -222,7 +219,7 @@ private struct TrackerTile: View {
             .buttonStyle(.press)
             .accessibilityLabel(Text("Open \(Text(item.feature.title))"))
         }
-        .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
+        .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature).leavesCard() }
     }
 
     private var label: Text {
@@ -246,7 +243,7 @@ private struct EventTile: View {
             EventIcon(event: event, emojiFont: isSmall ? .body : .title, symbolFont: isSmall ? .footnote : .title3)
                 .dynamicTypeSize(.large)
                 .frame(width: Tile.size(isSmall: isSmall), height: Tile.size(isSmall: isSmall))
-                .background(event.color.opacity(0.18), in: .circle)
+                .background { SoftSurface(shape: .circle) }
                 .tileTapArea(isSmall: isSmall)
             TileName(title: Text(event.title), detail: Text(event.calendarName))
         }
@@ -325,6 +322,7 @@ private struct GoalTile: View {
                     .symbolEffect(.bounce, value: reduceMotion ? 0 : value)
                     .frame(width: Tile.size(isSmall: isSmall), height: Tile.size(isSmall: isSmall))
                     .background { ProgressRing(fraction: isShown ? fraction : 0, width: isSmall ? 3 : 4) }
+                    .background { SoftSurface(shape: .circle) }
                     .tileTapArea(isSmall: isSmall)
                 TileName(
                     title: Text(feature.title),
@@ -340,6 +338,6 @@ private struct GoalTile: View {
         .onAppear { isShown = true }
         .accessibilityLabel(Text(feature.title))
         .accessibilityValue("\(value) of \(goal) \(unit)")
-        .sheet(isPresented: $isOpen) { FeatureSheet(feature: feature).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $isOpen) { FeatureSheet(feature: feature).leavesCard().presentationDetents([.medium, .large]) }
     }
 }

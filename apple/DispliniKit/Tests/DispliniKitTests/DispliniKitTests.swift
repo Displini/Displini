@@ -571,7 +571,7 @@ struct RGBTests {
         #expect(RGB(red: 1.2, green: -0.1, blue: 0.5).hex == "FF0080")
     }
 
-    @Test(arguments: ["30C4FF", "FFD400", "FF6B6B", "B08CFF", "4B1DDB", "777777", "E7055D", "000000", "FFFFFF"])
+    @Test(arguments: ["30C4FF", "FFD400", "FF6B6B", "B08CFF", "4B1DDB", "777777", "E7055D", "2A0A78", "000000", "FFFFFF"])
     func textOnTheCurrentTaskCanBeRead(hex: String) throws {
         let color = try #require(RGB(hex: hex))
         #expect(color.flowShades.count == 4)

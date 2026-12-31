@@ -26,13 +26,6 @@ struct TaskCard: View {
     /// Whether the card has the flowing colour. When it is done, it is as calm as the others.
     private var isNow: Bool { minutesLeft != nil && !isDone }
 
-    /// How much of its time has passed, from 0 to 1.
-    private var elapsed: Double {
-        guard let minutesLeft, let time = task.timelineItem else { return 0 }
-        let length = (piece?.end ?? time.end) - (piece?.start ?? time.start)
-        return length > 0 ? min(1, max(0, 1 - Double(minutesLeft) / Double(length))) : 0
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             let line = isCompact
@@ -57,10 +50,9 @@ struct TaskCard: View {
                 if !task.checklist.isEmpty { checklist }
                 TaskExtras(task: task)
             }
-            if isNow {
+            if isNow, let minutesLeft, let time = task.timelineItem {
                 Spacer(minLength: 0)
-                ElapsedLine(fraction: elapsed)
-                    .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
+                ElapsedLine(minutesLeft: minutesLeft, from: piece?.start ?? time.start, to: piece?.end ?? time.end)
                     .padding(.bottom, 4)
             }
         }
@@ -100,7 +92,7 @@ struct TaskCard: View {
                 // Without it, a title in large text has room for its words.
                 if !size.isAccessibilitySize {
                     EmojiBadge(
-                        emoji: task.emoji, color: isNow ? .white.opacity(0.5) : Color(hex: task.colorHex), isDone: isDone, isFlagged: task.isImportant
+                        emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone, isFlagged: task.isImportant
                     )
                 }
             } details: {
@@ -128,7 +120,6 @@ struct TaskCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(task.title)
                 .font(.headline)
-                .strikethrough(isDone)
                 .foregroundStyle(isDone ? AnyShapeStyle(.lessImportant) : AnyShapeStyle(.primary))
                 .fixedSize(horizontal: false, vertical: true)
             if let place = task.place {
@@ -236,14 +227,27 @@ private struct SpokenDetails: ViewModifier {
 /// A calendar event on the timeline.
 struct EventCard: View {
     @Environment(\.isCompactCard) private var isCompact
+    @Environment(\.isSideBySide) private var isSideBySide
     let event: CalendarEntry
+    /// Set only while it is going on.
+    let minutesLeft: Int?
+
+    /// Next to something else, that is what has the flowing colour.
+    private var isNow: Bool { minutesLeft != nil && !isSideBySide }
 
     var body: some View {
-        EventRow(event: event, alignment: .top)
-            .padding(.horizontal, isCompact ? 8 : 12)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .contentShape(.rect)
-            .canLeaveToDo(event)
+        VStack(alignment: .leading, spacing: 8) {
+            EventRow(event: event, alignment: .top)
+            if isNow, let minutesLeft {
+                Spacer(minLength: 0)
+                ElapsedLine(minutesLeft: minutesLeft, from: event.start, to: event.end).padding(.bottom, 8)
+            }
+        }
+        .padding(.horizontal, isCompact ? 8 : 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .flowBackground(isOn: isNow)
+        .contentShape(.rect)
+        .canLeaveToDo(event)
     }
 }

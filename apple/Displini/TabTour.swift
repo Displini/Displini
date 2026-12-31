@@ -186,7 +186,7 @@ private struct ToDoExample: View {
                 Color("Track")
                 Color.brand.frame(height: isFilled ? lineHeight : 0)
             }
-            .frame(width: 5, height: lineHeight)
+            .frame(width: 4, height: lineHeight)
             .frame(height: height, alignment: .bottom)
             .overlay { if isStart { Circle().fill(Color.brand).frame(width: 13, height: 13) } }
             content().frame(maxWidth: .infinity, alignment: .leading)
@@ -202,6 +202,7 @@ private struct ToDoExample: View {
             ExampleTitle(title: title, detail: "\(TimeText.clock(start)) – \(TimeText.clock(end))", isDone: isDone)
             CheckMark(isDone: isDone)
         }
+        .environment(\.hasQuietIcons, true)
     }
 }
 

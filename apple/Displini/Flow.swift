@@ -6,6 +6,8 @@ extension EnvironmentValues {
     @Entry var isOnFlow = false
     /// Whether the tab that something is on is the one on screen.
     @Entry var isPageShown = true
+    /// Light or dark as on the page, when something stands on the flowing colour.
+    @Entry var pageColorScheme: ColorScheme?
 }
 
 /// Like `Color.muted`, but it can also be read on the flowing colour.
@@ -23,6 +25,21 @@ extension ShapeStyle where Self == LessImportantStyle {
 extension View {
     /// Makes what is going on now stand out, with the accent colour flowing slowly behind it.
     func flowBackground(isOn: Bool) -> some View { modifier(FlowBackground(isOn: isOn)) }
+
+    /// For a sheet that a card opens, which would otherwise look as if it stands on that card.
+    func leavesCard() -> some View { modifier(LeavesCard()) }
+}
+
+private struct LeavesCard: ViewModifier {
+    @Environment(\.pageColorScheme) private var pageColorScheme
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.isOnFlow, false)
+            .environment(\.hasQuietIcons, false)
+            .environment(\.colorScheme, pageColorScheme ?? colorScheme)
+    }
 }
 
 private struct FlowBackground: ViewModifier {
@@ -33,6 +50,7 @@ private struct FlowBackground: ViewModifier {
         let color = colorScheme == .dark ? Theme.shared.colors.night : Theme.shared.colors.light
         content
             .environment(\.isOnFlow, isOn)
+            .environment(\.pageColorScheme, isOn ? colorScheme : nil)
             // Text becomes black or white, whichever can be read on the colour.
             .environment(\.colorScheme, isOn ? (color.text == .black ? .light : .dark) : colorScheme)
             .background {
@@ -59,7 +77,7 @@ private struct Flow: View {
             minimumInterval: 1 / 20, paused: reduceMotion || savesPower || !isPageShown || !isVisible
         )) { clock in
             let time = reduceMotion ? 148 : clock.date.timeIntervalSince(Self.start)
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: CardLayout.corner, style: .continuous)
                 .colorEffect(ShaderLibrary.flow(
                     .boundingRect, .color(colors[0]), .color(colors[1]), .color(colors[2]), .color(colors[3]),
                     .float(time)
@@ -73,9 +91,13 @@ private struct Flow: View {
     }
 }
 
-/// How much of the current task's time has passed.
+/// How much of the time of what is going on now has passed.
 struct ElapsedLine: View {
     let fraction: Double
+
+    init(minutesLeft: Int, from start: Int, to end: Int) {
+        fraction = end > start ? min(1, max(0, 1 - Double(minutesLeft) / Double(end - start))) : 0
+    }
 
     var body: some View {
         Capsule()

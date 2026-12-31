@@ -33,7 +33,6 @@ struct PlannerView: View {
                         Divider()
                         VStack(spacing: 0) {
                             DayTitle(day: selection.day).padding(.vertical, 8)
-                            Divider()
                             dayPage
                         }
                     }
@@ -41,7 +40,6 @@ struct PlannerView: View {
                     VStack(spacing: 0) {
                         topRow
                         WeekStrip(selection: $selection.day, today: selection.today)
-                        Divider()
                         dayPage
                     }
                 }

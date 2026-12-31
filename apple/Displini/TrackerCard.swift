@@ -8,12 +8,17 @@ struct TrackerCard: View {
     let item: TrackerItem
     let day: DayKey
     let overlapsEarlier: Bool
+    /// Set only while it is going on.
+    let minutesLeft: Int?
+
+    private var isNow: Bool { minutesLeft != nil && !item.isMoment && !item.isDone(on: day) }
 
     var body: some View {
-        TrackerRow(item: item, day: day, overlapsEarlier: overlapsEarlier)
+        TrackerRow(item: item, day: day, overlapsEarlier: overlapsEarlier, minutesLeft: isNow ? minutesLeft : nil)
             .padding(.horizontal, isCompact ? 8 : 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .flowBackground(isOn: isNow)
     }
 }
 
@@ -22,6 +27,8 @@ struct TrackerRow: View {
     let item: TrackerItem
     let day: DayKey
     var overlapsEarlier = false
+    /// Set when it stands on the flowing colour.
+    var minutesLeft: Int?
     @State private var opensFeature = false
     @State private var logsMeal = false
     @State private var asksToTakeBack = false
@@ -62,14 +69,14 @@ struct TrackerRow: View {
                 .buttonStyle(.pressCard)
                 .accessibilityLabel(label)
                 .sheet(isPresented: $logsMeal) {
-                    if let kind = item.meal { FoodLogView(kind: kind, day: day) }
+                    if let kind = item.meal { FoodLogView(kind: kind, day: day).leavesCard() }
                 }
                 .accessibilityValue([time, item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
 
                 Button { opensFeature = true } label: {
                     Image(systemName: "chevron.right")
                         .font(.footnote)
-                        .foregroundStyle(Color.muted)
+                        .foregroundStyle(.lessImportant)
                         .frame(width: isCompact ? Self.compactButton : 36, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -92,6 +99,11 @@ struct TrackerRow: View {
                 WindDownNote(day: day, minute: item.start ?? 0)
                     .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
+            if let minutesLeft, let time = item.timelineItem {
+                Spacer(minLength: 0)
+                ElapsedLine(minutesLeft: minutesLeft, from: piece?.start ?? time.start, to: piece?.end ?? time.end)
+                    .padding(.bottom, 4)
+            }
         }
         .untickedByMark(isDone: isTakenDose, title: item.title, action: toggle)
         .confirmationDialog(
@@ -100,7 +112,7 @@ struct TrackerRow: View {
             Button("Not Taken", action: toggle)
         }
         .padding(.vertical, 4)
-        .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
+        .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature).leavesCard() }
     }
 
     private var isTakenDose: Bool { isDone && item.isMoment }
@@ -119,29 +131,33 @@ struct TrackerRow: View {
             ? "\(TimeText.clock(time.start)) – \(TimeText.clock(time.end))" : TimeText.clock(time.start)
     }
 
+    private var timeWithRest: String {
+        guard let minutesLeft, !isCompact else { return time }
+        return String(localized: "\(time), \(TimeText.duration(minutesLeft)) left")
+    }
+
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.title)
                 .font(.headline)
-                // What was eaten isn't crossed out.
-                .strikethrough(isDone && item.meal == nil)
-                .foregroundStyle(isDone ? Color.muted : .primary)
+                .foregroundStyle(isDone ? AnyShapeStyle(.lessImportant) : AnyShapeStyle(.primary))
                 .fixedSize(horizontal: false, vertical: true)
             if !item.detail.isEmpty {
-                Text(item.detail).font(.footnote).foregroundStyle(Color.muted)
+                Text(item.detail).font(.footnote).foregroundStyle(.lessImportant)
             }
             if !time.isEmpty {
-                Text(time)
+                Text(timeWithRest)
+                    .rolls(minutesLeft ?? 0)
                     .font(.caption)
                     .lineLimit(size.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.7)
-                    .foregroundStyle(Color.muted)
+                    .foregroundStyle(.lessImportant)
             }
             // Next to each other, it can be seen.
             if overlapsEarlier, !isSideBySide {
                 Label("Overlaps", systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(Color.muted)
+                    .foregroundStyle(.lessImportant)
             }
         }
         .multilineTextAlignment(.leading)

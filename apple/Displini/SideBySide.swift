@@ -148,8 +148,6 @@ struct SideBySide<Card: View>: View {
     let columns: [[TimelineRow]]
     /// The least for all of them together.
     let minHeight: Double
-    /// Whether this one is going on now.
-    let isCurrent: (String) -> Bool
     @ViewBuilder let card: (String) -> Card
 
     @State private var width: CGFloat = 0
@@ -169,11 +167,7 @@ struct SideBySide<Card: View>: View {
                         .environment(\.isInScrollingRow, scrolls(in: width))
                         .environment(\.isCompactCard, isCompact)
                         .frame(maxHeight: .infinity, alignment: .top)
-                        .background {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(isCurrent(row.id) ? Color("Card") : .clear)
-                                .strokeBorder(Color("Track"))
-                        }
+                        .cardBackground()
                         .containerRelativeFrame(.horizontal) { width, _ in
                             columnWidth(in: width)
                         }
@@ -187,6 +181,8 @@ struct SideBySide<Card: View>: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.hidden)
+        // Leaves room for the shadows, unless cards would then slide over the times.
+        .scrollClipDisabled(!scrolls(in: width))
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .keepsSwipesFromTabs()
         .accessibilityElement(children: .contain)

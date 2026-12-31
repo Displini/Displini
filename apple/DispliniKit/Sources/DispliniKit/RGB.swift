@@ -58,8 +58,15 @@ public struct RGB: Hashable, Sendable {
         let isLight = text == .black
         let shades = isLight
             ? [mixed(with: .white, amount: 0.62), self, mixed(with: .white, amount: 0.3), mixed(with: .black, amount: 0.14)]
-            : [mixed(with: .black, amount: 0.4), self, mixed(with: .black, amount: 0.2), mixed(with: .white, amount: 0.08)]
+            : [mixed(with: vivid, amount: 0.6), self, mixed(with: vivid, amount: 0.35), mixed(with: .black, amount: 0.25)]
         return shades.map { $0.adjusted(towards: isLight ? .white : .black, contrast: 7, on: text) }
+    }
+
+    /// The same hue at its brightest, so that a dark colour also has light in it.
+    private var vivid: RGB {
+        let most = max(red, green, blue)
+        guard most > 0.05 else { return mixed(with: .white, amount: 0.4) }
+        return RGB(red: red / most, green: green / most, blue: blue / most).mixed(with: .white, amount: 0.15)
     }
 
     /// This colour, moved towards `end` only as far as it takes to stand out from `background`.

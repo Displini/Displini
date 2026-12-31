@@ -147,7 +147,7 @@ extension View {
     /// Looks like the buttons in a navigation bar, for the page without one.
     @ViewBuilder
     func navigationBarLook() -> some View {
-        if #available(iOS 26, macOS 26, *) { glassEffect(.regular.interactive(), in: .circle) } else { self }
+        background { SoftSurface(shape: .circle) }
     }
 }
 

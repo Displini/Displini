@@ -176,7 +176,7 @@ struct EventRow: View {
             if !size.isAccessibilitySize {
                 EventIcon(event: event, emojiFont: .title2, symbolFont: .body)
                     .frame(width: CardLayout.badge, height: CardLayout.badge)
-                    .background(event.color.opacity(0.18), in: .circle)
+                    .iconCircle(event.color.opacity(0.18))
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -186,9 +186,9 @@ struct EventRow: View {
                         .font(.caption)
                         .lineLimit(size.isAccessibilitySize ? nil : 1)
                         .minimumScaleFactor(0.7)
-                        .foregroundStyle(Color.muted)
+                        .foregroundStyle(.lessImportant)
                 }
-                Text(event.calendarName).font(.caption).foregroundStyle(Color.muted)
+                Text(event.calendarName).font(.caption).foregroundStyle(.lessImportant)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -199,6 +199,7 @@ struct EventRow: View {
 
 /// The emoji of a birthday or holiday. Any other event has a calendar in its own color.
 struct EventIcon: View {
+    @Environment(\.isOnFlow) private var isOnFlow
     let event: CalendarEntry
     let emojiFont: Font
     let symbolFont: Font
@@ -207,7 +208,7 @@ struct EventIcon: View {
         if let emoji = event.emoji {
             Text(emoji).font(emojiFont)
         } else {
-            Image(systemName: "calendar").font(symbolFont).foregroundStyle(event.color)
+            Image(systemName: "calendar").font(symbolFont).foregroundStyle(isOnFlow ? Color.primary : event.color)
         }
     }
 }
@@ -222,7 +223,7 @@ struct EmojiBadge: View {
         Text(emoji)
             .font(.title2)
             .frame(width: CardLayout.badge, height: CardLayout.badge)
-            .background(color, in: .circle)
+            .iconCircle(color)
             .opacity(isDone ? 0.45 : 1)
             .overlay(alignment: .topLeading) { if isFlagged { PriorityFlag().offset(x: -4, y: -4) } }
             .accessibilityHidden(true)

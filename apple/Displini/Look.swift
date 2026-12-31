@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The parts that give every screen the same look.
 ///
-/// It is flat on purpose: black and white like the logo, with colour only where it says something. No gradients,
-/// glows or tinted boxes.
+/// It is calm on purpose: black and white like the logo, with colour only where it says something. Cards lie on the page
+/// with a soft shadow instead of an outline. No gradients, glows or tinted boxes.
 extension View {
     /// The page behind a screen, also behind its list or form.
     func pageLook() -> some View {
@@ -11,12 +11,56 @@ extension View {
     }
 
     func cardBackground() -> some View {
-        background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color("Card"))
-                .strokeBorder(Color("Track"))
-        }
+        background { SoftSurface(shape: .rect(cornerRadius: CardLayout.corner, style: .continuous)) }
     }
+}
+
+/// What cards and round buttons are made of. At night a shadow can't be seen, so there the surface is lighter.
+struct SoftSurface<Surface: InsettableShape>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    let shape: Surface
+
+    var body: some View {
+        let isNight = colorScheme == .dark
+        shape
+            .fill(
+                Color("Card")
+                    .shadow(.drop(color: .black.opacity(isNight ? 0 : 0.05), radius: 1, y: 1))
+                    .shadow(.drop(color: .black.opacity(isNight ? 0 : 0.06), radius: 9, y: 6))
+            )
+            .strokeBorder(edge(isNight: isNight))
+    }
+
+    /// Someone who asks for more contrast still gets an outline.
+    private func edge(isNight: Bool) -> Color {
+        if contrast == .increased { return Color("Track") }
+        return isNight ? .white.opacity(0.05) : .clear
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether icons stand on a quiet grey instead of the color of their task, as on To Do.
+    @Entry var hasQuietIcons = false
+}
+
+extension View {
+    /// The circle behind the icon of something planned.
+    func iconCircle(_ color: Color) -> some View { modifier(IconCircle(color: color)) }
+}
+
+private struct IconCircle: ViewModifier {
+    @Environment(\.hasQuietIcons) private var isQuiet
+    @Environment(\.isOnFlow) private var isOnFlow
+    @Environment(\.colorScheme) private var colorScheme
+    let color: Color
+
+    private var fill: Color {
+        if isOnFlow { return .white.opacity(colorScheme == .dark ? 0.18 : 0.5) }
+        return isQuiet ? Color("Tile") : color
+    }
+
+    func body(content: Content) -> some View { content.background(fill, in: .circle) }
 }
 
 /// A form whose rows are the same surface as the cards. The system's own rows are a lighter grey at night.
@@ -67,7 +111,7 @@ struct CheckMark: View {
             if isDone {
                 Image(systemName: "checkmark.circle.fill")
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color("Page"), Color.primary)
+                    .foregroundStyle(Color.onBrand, Color.brand)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             } else {
                 Image(systemName: "circle").fontWeight(.light).foregroundStyle(.lessImportant)
@@ -81,6 +125,7 @@ struct CheckMark: View {
 
 /// Where the first line of a title on the timeline is, so its time can stand level with it.
 enum CardLayout {
+    static let corner = 18.0
     static let badge = 44.0
     /// From the badge's edge to the title.
     static let titleLeading = badge + 12
