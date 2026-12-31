@@ -59,9 +59,9 @@ struct MissedTasks: View {
 
     private func moveMenu(_ tasks: [PlannerTask], @ViewBuilder label: () -> Text) -> some View {
         Menu {
-            Button("Today", systemImage: "sun.max") { move(tasks, to: selection.today) }
-            Button("Tomorrow", systemImage: "sunrise") { move(tasks, to: selection.today.adding(days: 1)) }
-            Button("Pick a Day…", systemImage: "calendar") { picking = Picking(tasks: tasks) }
+            Button("Today") { move(tasks, to: selection.today) }
+            Button("Tomorrow") { move(tasks, to: selection.today.adding(days: 1)) }
+            Button("Pick a Day…") { picking = Picking(tasks: tasks) }
         } label: {
             label()
         }
