@@ -11,9 +11,19 @@ struct CalendarsView: View {
     @Environment(DaySelection.self) private var selection: DaySelection?
     @Query(sort: \TaskCalendar.createdAt) private var calendars: [TaskCalendar]
     @State private var edited: TaskCalendar?
+    @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
+    @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
 
     var body: some View {
         CardForm {
+            Section {
+                Toggle("Show To Do tasks", isOn: $showsTasks)
+                Toggle("Show my trackers", isOn: $showsTrackers)
+            } header: {
+                Text("On the Calendar tab")
+            } footer: {
+                Text("Turning off tasks also hides events that are only in Displini. Everything stays on To Do.")
+            }
             Section {
                 ForEach(calendars) { row($0) }
                 Button("New Calendar", systemImage: "plus") {
