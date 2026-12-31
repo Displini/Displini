@@ -92,12 +92,13 @@ final class CalendarsUITests: XCTestCase {
         title.typeText(name)
         capture("44-event-only-in-displini")
 
-        tapWhenStill(app.buttons["Connect Calendars"].firstMatch)
+        // The month behind the editor has a button with the same name.
+        tapWhenStill(app.buttons["connectForEvent"].firstMatch)
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"].firstMatch
         // A busy simulator takes a while to ask.
         XCTAssertTrue(allow.waitForExistence(timeout: 30))
         allow.tap()
-        XCTAssertTrue(app.buttons["Connect Calendars"].firstMatch.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["connectForEvent"].firstMatch.waitForNonExistence(timeout: 10))
         tapWhenStill(app.descendants(matching: .any)["eventCalendar"].firstMatch)
         XCTAssertTrue(app.staticTexts["Only in Displini"].firstMatch.waitForExistence(timeout: 5))
         capture("45-calendar-choice")

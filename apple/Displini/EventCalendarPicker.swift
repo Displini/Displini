@@ -57,7 +57,9 @@ struct EventCalendarPicker: View {
             #endif
             .accessibilityIdentifier("eventCalendar")
             if store.access == .notAsked {
-                Button("Connect Calendars", systemImage: "link") { store.connect() }.tint(.primary)
+                Button("Connect Calendars", systemImage: "link") { store.connect() }
+                    .tint(.primary)
+                    .accessibilityIdentifier("connectForEvent")
             }
         } footer: {
             switch selection {
