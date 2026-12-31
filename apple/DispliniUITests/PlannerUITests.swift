@@ -419,7 +419,10 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(calm.isSelected)
         // It starts empty. A question is only there for who asks for one.
         XCTAssertFalse(app.buttons["Remove the question"].exists)
-        app.buttons["journalQuestion"].firstMatch.tap()
+        let question = app.buttons["journalQuestion"].firstMatch
+        // On an iPad the form is lower, so the row is made only after scrolling.
+        scroll(to: question, in: app)
+        tapWhenStill(question)
         capture("70-journal-entry")
         app.buttons["Save"].firstMatch.tap()
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS 'grateful' AND label CONTAINS 'Calm'")).firstMatch
@@ -1017,10 +1020,8 @@ final class PlannerUITests: XCTestCase {
         field.typeText("Concert")
         capture("54-new-event")
         app.buttons["Save"].firstMatch.tap()
-        let event = app.buttons["Mark Concert as done"].firstMatch
-        _ = event.waitForExistence(timeout: 5)
-        scroll(to: event, in: app)
-        XCTAssertTrue(event.exists)
+        tapWhenStill(app.buttons["List"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Concert as done"].firstMatch.waitForExistence(timeout: 5))
         openTab("Reminders", in: app)
         XCTAssertEqual(add.label, "Add reminder")
         add.tap()

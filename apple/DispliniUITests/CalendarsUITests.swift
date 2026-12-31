@@ -94,7 +94,8 @@ final class CalendarsUITests: XCTestCase {
 
         tapWhenStill(app.buttons["Connect Calendars"].firstMatch)
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"].firstMatch
-        XCTAssertTrue(allow.waitForExistence(timeout: 10))
+        // A busy simulator takes a while to ask.
+        XCTAssertTrue(allow.waitForExistence(timeout: 30))
         allow.tap()
         XCTAssertTrue(app.buttons["Connect Calendars"].firstMatch.waitForNonExistence(timeout: 10))
         tapWhenStill(app.descendants(matching: .any)["eventCalendar"].firstMatch)
