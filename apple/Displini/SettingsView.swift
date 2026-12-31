@@ -27,6 +27,7 @@ struct SettingsView: View {
     @AppStorage(SleepTimes.isOnKey) private var showsSleep = true
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
+    @AppStorage(Setting.showsMoonInCalendar) private var showsMoon = true
     @AppStorage(Setting.newTaskMinutes) private var newTaskMinutes = PlannerTask.defaultDuration
     @AppStorage(Setting.newTaskAlert) private var newTaskAlert = -1
     @AppStorage(Setting.newTaskColor) private var newTaskColor = Color.taskPalette[0]
@@ -92,6 +93,7 @@ struct SettingsView: View {
                 }
                 Toggle("Show To Do tasks", isOn: $showsTasks)
                 Toggle("Show my trackers", isOn: $showsTrackers)
+                Toggle("Show moon phases", isOn: $showsMoon)
                 NavigationLink("Calendars") { CalendarsView() }
                 NavigationLink("Reminders app") { ReminderListsView() }
             }

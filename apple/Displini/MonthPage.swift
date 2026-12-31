@@ -9,47 +9,68 @@ struct DayMarks {
     var clashes = false
 }
 
-/// A month that fills the page, with the names of what is on each day.
-struct MonthPage: View {
-    @Environment(\.calendar) private var calendar
-    @ScaledMetric(relativeTo: .caption2) private var lineHeight = 17.0
-    let days: [DayKey]
-    /// Decides which month this is.
-    let selected: DayKey
-    let today: DayKey
-    let onOpen: (DayKey) -> Void
-    let marks: (DayKey) -> DayMarks
+/// Reads what the days of a week have. A new one means that something changed, so while the page only scrolls, the weeks
+/// on it are not drawn again.
+@MainActor
+final class MonthSource {
+    let marks: ([DayKey]) -> [DayMarks]
 
-    private let numberHeight = 24.0
+    init(marks: @escaping ([DayKey]) -> [DayMarks]) { self.marks = marks }
+}
+
+/// The first day of the month on the page. It changes while the page scrolls, so only the title reads it.
+@MainActor
+@Observable
+final class ShownMonth {
+    var first: DayKey
+
+    init(_ day: DayKey) { first = day.startOfMonth }
+}
+
+extension DayKey {
+    var startOfMonth: DayKey { DayKey(year: year, month: month, day: 1) }
+}
+
+extension EnvironmentValues {
+    /// Days of other months are grey.
+    @Entry fileprivate var shownMonth: DayKey?
+}
+
+/// Weeks that fill the page, with the names of what is on each day. They scroll on to the next and previous months, and
+/// a tap on a day opens it below its week.
+struct MonthPage<Details: View>: View {
+    @Environment(\.calendar) private var calendar
+    @Binding var selection: DayKey
+    let today: DayKey
+    let shown: ShownMonth
+    let source: MonthSource
+    let showsMoon: Bool
+    @ViewBuilder let details: (DayKey) -> Details
 
     var body: some View {
         VStack(spacing: 0) {
             weekdays
             GeometryReader { space in
-                let rows = max(1, days.count / 7)
-                // On an iPhone on its side the weeks would be too low, so there the page scrolls.
-                let height = max(72, space.size.height / Double(rows))
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(0..<rows, id: \.self) { row in
-                            week(Array(days[(row * 7)..<(row * 7 + 7)]), width: space.size.width / 7, height: height)
-                        }
-                    }
+                if space.size.height > 0 {
+                    MonthWeeks(
+                        selection: $selection, today: today, size: space.size, calendar: calendar, shown: shown,
+                        source: source, showsMoon: showsMoon, details: details
+                    )
+                    .id(calendar.firstWeekday)
                 }
-                .scrollBounceBehavior(.basedOnSize)
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .keepsSwipesFromTabs()
     }
 
     private var weekdays: some View {
         HStack(spacing: 0) {
-            ForEach(days.prefix(7), id: \.self) { day in
+            ForEach(today.week(calendar: calendar), id: \.self) { day in
                 Text(day.date().formatted(.dateTime.weekday(.abbreviated)))
                     .textCase(.uppercase)
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(
-                        day.weekdayIndex == today.weekdayIndex ? Color.brandText : isWeekend(day) ? Color.muted : .primary
+                        day == today ? Color.brandText : calendar.isDateInWeekend(day.date()) ? Color.muted : .primary
                     )
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -57,19 +78,276 @@ struct MonthPage: View {
             }
         }
         .padding(.vertical, 6)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityHidden(true)
+    }
+}
+
+/// The weeks below each other. Only those on the page exist, at the place that `WeekScroll` gives them.
+private struct MonthWeeks<Details: View>: View {
+    /// Where the page is. It changes with each frame, and nothing is drawn from it.
+    private final class Place { var y = 0.0 }
+
+    @Binding var selection: DayKey
+    let today: DayKey
+    let size: CGSize
+    let calendar: Calendar
+    let shown: ShownMonth
+    let source: MonthSource
+    let showsMoon: Bool
+    let details: (DayKey) -> Details
+
+    /// The day around which the weeks are counted.
+    @State private var anchor: DayKey
+    @State private var position: ScrollPosition
+    @State private var first: Int
+    /// The weeks that a scroll by itself passes. They stay until it is there.
+    @State private var passing: ClosedRange<Int>?
+    @State private var openDay: DayKey?
+    @State private var panelHeight = 0.0
+    /// The day that this page picked itself, so it doesn't have to go there.
+    @State private var ownPick: DayKey?
+    @State private var place = Place()
+    @State private var isMoving = false
+    /// Whether another month came up since the finger went down.
+    @State private var passedMonth = false
+
+    init(
+        selection: Binding<DayKey>, today: DayKey, size: CGSize, calendar: Calendar, shown: ShownMonth,
+        source: MonthSource, showsMoon: Bool, details: @escaping (DayKey) -> Details
+    ) {
+        _selection = selection
+        self.today = today
+        self.size = size
+        self.calendar = calendar
+        self.shown = shown
+        self.source = source
+        self.showsMoon = showsMoon
+        self.details = details
+        let height = Self.weekHeight(in: size)
+        let layout = WeekScroll(anchor: today, weekHeight: height, calendar: calendar)
+        let start = layout.start(for: selection.wrappedValue, rows: Int(size.height / height))
+        _anchor = State(initialValue: today)
+        _first = State(initialValue: start)
+        _position = State(initialValue: ScrollPosition(y: layout.top(of: start)))
+    }
+
+    /// Five weeks fill the page. On an iPhone on its side they would be too low, so there it has fewer.
+    private static func weekHeight(in size: CGSize) -> Double { max(72, size.height / 5) }
+
+    private var height: Double { Self.weekHeight(in: size) }
+    private var rows: Int { Int(size.height / height) }
+
+    private var layout: WeekScroll {
+        var layout = WeekScroll(anchor: anchor, weekHeight: height, calendar: calendar)
+        layout.openWeek = openDay.map { layout.week(of: $0) }
+        layout.panelHeight = panelHeight
+        return layout
+    }
+
+    private var weeks: ClosedRange<Int> {
+        let onPage = max(0, first - 1)...min(WeekScroll.count - 1, first + rows + 2)
+        guard let passing else { return onPage }
+        return min(onPage.lowerBound, passing.lowerBound)...max(onPage.upperBound, passing.upperBound)
+    }
+
+    var body: some View {
+        let layout = layout
+        ScrollView {
+            ZStack(alignment: .topLeading) {
+                Color.clear.frame(maxWidth: .infinity).frame(height: layout.totalHeight)
+                ForEach(weeks, id: \.self) { week in
+                    let days = layout.days(of: week)
+                    MonthWeek(
+                        days: days, selected: days.contains(selection) ? selection : nil, today: today,
+                        width: size.width / 7, height: height, showsMoon: showsMoon, source: source, onOpen: open
+                    )
+                    .equatable()
+                    .offset(y: layout.top(of: week))
+                }
+                if let openDay {
+                    let week = layout.week(of: openDay)
+                    panel(for: openDay)
+                        .id(week)
+                        .offset(y: layout.top(of: week) + height)
+                        .transition(.opacity)
+                }
+            }
+        }
+        .scrollPosition($position)
+        .scrollIndicators(.hidden)
+        .environment(\.shownMonth, shown.first)
+        .overlay(alignment: .top) { monthName }
+        .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+            moved(to: y)
+        }
+        .onScrollPhaseChange { _, phase in
+            withAnimation(.feedback) {
+                isMoving = phase == .interacting || phase == .decelerating
+                if !isMoving { passedMonth = false }
+            }
+        }
+        .onChange(of: size) { position.scrollTo(y: self.layout.top(of: first)) }
+        .onChange(of: selection) {
+            defer { ownPick = nil }
+            if selection != ownPick { go(to: selection) }
+        }
+        .onAppear {
+            place.y = layout.top(of: first)
+            shown.first = layout.month(at: place.y)
+        }
+        .task(id: shown.first) { await pickShownMonth() }
+    }
+
+    private func moved(to y: Double) {
+        // Before the page has its place, it reports the very top.
+        guard y > 0 || first < 10 else { return }
+        place.y = y
+        let layout = layout, week = layout.week(at: y), month = layout.month(at: y)
+        if week != first { first = week }
+        if month != shown.first {
+            shown.first = month
+            if isMoving { withAnimation(.feedback) { passedMonth = true } }
+        }
+    }
+
+    /// A moment after the page came to another month, the rest of the app goes along, such as the + button.
+    private func pickShownMonth() async {
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled else { return }
+        // A tap on the clock of an iPhone goes to the very top, which is 20 years back.
+        if first == 0, selection != today {
+            go(to: today)
+            return
+        }
+        let month = shown.first
+        guard selection.startOfMonth != month, openDay == nil || openDay != selection || !isInSight(selection) else { return }
+        let day = today.startOfMonth == month ? today : month
+        ownPick = day
+        selection = day
+    }
+
+    private func isInSight(_ day: DayKey) -> Bool {
+        let top = layout.top(of: layout.week(of: day))
+        return top + height > place.y && top < place.y + size.height
+    }
+
+    private func go(to day: DayKey) {
+        openDay = nil
+        panelHeight = 0
+        let layout = layout, start = layout.start(for: day, rows: rows)
+        // Further away, it would only be a blur.
+        guard abs(start - first) <= 10 else {
+            position.scrollTo(y: layout.top(of: start))
+            return
+        }
+        passing = max(0, min(first, start) - 1)...min(WeekScroll.count - 1, max(first, start) + rows + 1)
+        withAnimation(.move) { position.scrollTo(y: layout.top(of: start)) }
+        Task {
+            try? await Task.sleep(for: .seconds(0.6))
+            passing = nil
+        }
+    }
+
+    private func open(_ day: DayKey) {
+        Haptics.play(.selection)
+        if openDay == day {
+            withAnimation(.move) {
+                openDay = nil
+                panelHeight = 0
+            }
+            return
+        }
+        if selection != day {
+            ownPick = day
+            selection = day
+        }
+        withAnimation(.move) {
+            openDay = day
+            if panelHeight > 0 { reveal() }
+        }
+    }
+
+    private func reveal() {
+        let y = layout.revealing(from: place.y, viewport: size.height)
+        if abs(y - place.y) > 1 { position.scrollTo(y: y) }
+    }
+
+    /// What is on the open day. The weeks below it make room once its height is known.
+    private func panel(for day: DayKey) -> some View {
+        details(day)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardBackground()
+            .padding(12)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: Double.self) { $0.size.height } action: { height in
+                withAnimation(.move) {
+                    panelHeight = height
+                    reveal()
+                }
+            }
+            .frame(height: panelHeight, alignment: .top)
+            .background(Color("Track").opacity(0.6))
+            .clipped()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("openDay")
+    }
+
+    /// Large, because the title is far from the finger.
+    @ViewBuilder
+    private var monthName: some View {
+        if isMoving, passedMonth {
+            Text(shown.first.date().formatted(.dateTime.month(.wide).year()))
+                .font(.title2.weight(.semibold))
+                .contentTransition(.identity)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .background { SoftSurface(shape: .capsule) }
+                .padding(.top, 12)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .transition(.opacity)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// One week of the month page.
+private struct MonthWeek: View, Equatable {
+    @Environment(\.calendar) private var calendar
+    @ScaledMetric(relativeTo: .caption2) private var lineHeight = 17.0
+    let days: [DayKey]
+    let selected: DayKey?
+    let today: DayKey
+    let width: Double
+    let height: Double
+    let showsMoon: Bool
+    let source: MonthSource
+    let onOpen: (DayKey) -> Void
+
+    private let numberHeight = 24.0
+
+    nonisolated static func == (one: MonthWeek, other: MonthWeek) -> Bool {
+        one.days == other.days && one.selected == other.selected && one.today == other.today && one.width == other.width
+            && one.height == other.height && one.showsMoon == other.showsMoon && one.source === other.source
+    }
+
+    var body: some View {
+        week.dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func isWeekend(_ day: DayKey) -> Bool { calendar.isDateInWeekend(day.date()) }
 
     /// The days, with the names on top of them, so that what takes several days is one bar.
-    private func week(_ days: [DayKey], width: Double, height: Double) -> some View {
-        let marks = days.map { self.marks($0) }
+    private var week: some View {
+        let marks = source.marks(days)
         let room = max(1, Int((height - numberHeight - 4) / lineHeight))
         let keys = zip(days, marks).map { day, marks in marks.items.map { $0.monthKey(on: day) } }
         let lanes = WeekLanes(keys, room: room)
         return HStack(spacing: 0) {
-            ForEach(Array(zip(days, marks)), id: \.0) { button($0, marks: $1, height: height) }
+            ForEach(Array(zip(days, marks)), id: \.0) { button($0, marks: $1) }
         }
         .overlay(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
@@ -98,16 +376,16 @@ struct MonthPage: View {
         .clipped()
     }
 
-    private func button(_ day: DayKey, marks: DayMarks, height: Double) -> some View {
-        Button { onOpen(day) } label: { cell(day, clashes: marks.clashes, height: height) }
+    private func button(_ day: DayKey, marks: DayMarks) -> some View {
+        Button { onOpen(day) } label: { cell(day, clashes: marks.clashes) }
             .buttonStyle(.plain)
             .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
             .accessibilityValue(marks.clashes ? "\(marks.count) planned, some at the same time" : "\(marks.count) planned")
-            .accessibilityHint("Opens the day")
+            .accessibilityHint("Shows or hides what is on this day")
             .accessibilityAddTraits(day == selected ? .isSelected : [])
     }
 
-    private func cell(_ day: DayKey, clashes: Bool, height: Double) -> some View {
+    private func cell(_ day: DayKey, clashes: Bool) -> some View {
         top(of: day, clashes: clashes)
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
             .background(isWeekend(day) ? Color("Track").opacity(0.4) : .clear)
@@ -126,13 +404,10 @@ struct MonthPage: View {
         Rectangle().fill(isThick ? Color.muted.opacity(0.7) : Color("Track"))
     }
 
-    /// Whether the day so many days earlier is on the page and in another month.
-    private func startsMonth(_ day: DayKey, after distance: Int) -> Bool {
-        let earlier = day.adding(days: -distance)
-        return earlier >= (days.first ?? day) && earlier.month != day.month
-    }
+    /// Whether the day so many days earlier is in another month.
+    private func startsMonth(_ day: DayKey, after distance: Int) -> Bool { day.day <= distance }
 
-    private func isFirstOfWeek(_ day: DayKey) -> Bool { (day.ordinal - (days.first?.ordinal ?? 0)) % 7 == 0 }
+    private func isFirstOfWeek(_ day: DayKey) -> Bool { day == days.first }
 
     private func top(of day: DayKey, clashes: Bool) -> some View {
         HStack(spacing: 2) {
@@ -142,15 +417,10 @@ struct MonthPage: View {
             Spacer(minLength: 0)
             if clashes {
                 Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(.orange)
-            } else if let phase = MoonPhase.on(day) {
+            } else if showsMoon, let phase = MoonPhase.on(day) {
                 Image(systemName: phase.symbol).font(.system(size: 11)).foregroundStyle(Color.muted)
             }
-            Text(day.day == 1 ? day.date().formatted(.dateTime.day().month(.abbreviated)) : day.day.formatted())
-                .font(.footnote.weight(day == today || day.day == 1 ? .bold : .medium))
-                .foregroundStyle(day == today ? Color.onBrand : day.month == selected.month ? .primary : .muted)
-                .padding(.horizontal, 4)
-                .frame(minWidth: 22, minHeight: 22)
-                .background(day == today ? Color.brand : day == selected ? Color("Track") : .clear, in: .capsule)
+            DayNumber(day: day, today: today, isSelected: day == selected)
                 .layoutPriority(1)
         }
         .lineLimit(1)
@@ -192,6 +462,23 @@ struct MonthPage: View {
     }
 }
 
+/// Apart from its week, because only this changes when another month comes on the page.
+private struct DayNumber: View {
+    @Environment(\.shownMonth) private var shownMonth
+    let day: DayKey
+    let today: DayKey
+    let isSelected: Bool
+
+    var body: some View {
+        Text(day.day == 1 ? day.date().formatted(.dateTime.day().month(.abbreviated)) : day.day.formatted())
+            .font(.footnote.weight(day == today || day.day == 1 ? .bold : .medium))
+            .foregroundStyle(day == today ? Color.onBrand : day.startOfMonth == shownMonth ? .primary : .muted)
+            .padding(.horizontal, 4)
+            .frame(minWidth: 22, minHeight: 22)
+            .background(day == today ? Color.brand : isSelected ? Color("Track") : .clear, in: .capsule)
+    }
+}
+
 private extension AgendaItem {
     /// The same on each day of an event that takes several. A task that repeats is another one each day.
     func monthKey(on day: DayKey) -> String {
@@ -199,7 +486,7 @@ private extension AgendaItem {
     }
 }
 
-private extension MoonPhase {
+extension MoonPhase {
     var symbol: String {
         switch self {
         case .new: "moonphase.new.moon"

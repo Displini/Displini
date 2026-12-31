@@ -41,6 +41,7 @@ enum Setting {
     static let newEventCalendar = "newEventCalendar"
     static let showsTasksInCalendar = "showsTasksInCalendar"
     static let showsTrackersInCalendar = "showsTrackersInCalendar"
+    static let showsMoonInCalendar = "showsMoonInCalendar"
     /// Identifiers of connected calendars that are turned off. Read them through `CalendarStore`.
     static let hiddenCalendars = "hiddenCalendars"
     /// Identifiers of connected calendars that stay off To Do.
@@ -139,6 +140,7 @@ enum Setting {
             shortensDailyText: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
+            showsMoonInCalendar: true,
             hiddenCalendars: [String](),
             calendarsOffToDo: [String](),
             eventsOffToDo: [String: Double](),
@@ -215,7 +217,8 @@ enum Setting {
         reset([
             appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
             scrollsToNow, encourages, remindersShowMissed, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
-            showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, SleepTimes.isOnKey,
+            showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, showsMoonInCalendar,
+            SleepTimes.isOnKey,
             quoteRemovedOn, affirmationRemovedOn, showsIdeas, ideasRemovedOn,
         ])
     }

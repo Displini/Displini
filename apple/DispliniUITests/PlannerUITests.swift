@@ -508,7 +508,7 @@ final class PlannerUITests: XCTestCase {
         // A day that was opened before is still open.
         tapWhenStill(app.buttons["Month"].firstMatch)
         let cell = app.buttons[day.formatted(date: .complete, time: .omitted)].firstMatch
-        if !cell.waitForExistence(timeout: 5) { turnCalendar(forward: true, in: app) }
+        if !cell.waitForExistence(timeout: 5) { scrollMonth(forward: true, in: app) }
         tapWhenStill(cell)
     }
 
@@ -522,6 +522,19 @@ final class PlannerUITests: XCTestCase {
         let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: height))
         let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: height))
         (forward ? right : left).press(forDuration: 0.02, thenDragTo: forward ? left : right, withVelocity: .fast, thenHoldForDuration: 0)
+        #endif
+    }
+
+    /// Two or three weeks on or back in the month. A Mac has arrows for a whole month.
+    private func scrollMonth(forward: Bool, in app: XCUIApplication) {
+        #if os(macOS)
+        app.buttons[forward ? "Next" : "Previous"].firstMatch.tap()
+        #else
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        (forward ? low : high).press(
+            forDuration: 0.02, thenDragTo: forward ? high : low, withVelocity: .default, thenHoldForDuration: 0.2
+        )
         #endif
     }
 
@@ -589,7 +602,7 @@ final class PlannerUITests: XCTestCase {
         capture("6-calendar")
         let firstOfMonth = Calendar.current.dateInterval(of: .month, for: Date())!.start
         XCTAssertTrue(app.buttons[firstOfMonth.formatted(date: .complete, time: .omitted)].exists)
-        turnCalendar(forward: true, in: app)
+        scrollMonth(forward: true, in: app)
         capture("7-next-month")
         tapWhenStill(app.buttons["List"].firstMatch)
         XCTAssertTrue(app.buttons["Mark Stretch as done"].firstMatch.waitForExistence(timeout: 5))
@@ -932,8 +945,8 @@ final class PlannerUITests: XCTestCase {
         openTab("Calendar", in: app)
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
         let day = app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch
-        if !day.waitForExistence(timeout: 5) { turnCalendar(forward: true, in: app) }
-        day.tap()
+        if !day.waitForExistence(timeout: 5) { scrollMonth(forward: true, in: app) }
+        tapWhenStill(day)
         tapWhenStill(app.buttons["List"].firstMatch)
         let task = app.buttons["Mark Project kickoff as done"].firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 5))
@@ -1165,14 +1178,35 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(app.buttons["List"].firstMatch)
         XCTAssertTrue(app.buttons["Mark Dentist as done"].firstMatch.waitForExistence(timeout: 5))
         capture("20-list")
-        // A tap in the month opens the day, and the tasks can be hidden.
+        // A tap in the month opens the day there, and the tasks can be hidden.
         tapWhenStill(app.buttons["Month"].firstMatch)
         let today = app.buttons[Date().formatted(date: .complete, time: .omitted)].firstMatch
         // The page is still turning when the button answers.
         Thread.sleep(forTimeInterval: 1)
         capture("68-month")
+        // It opens below its week, and the task in it works.
+        let day = app.descendants(matching: .any)["openDay"].firstMatch
+        XCTAssertFalse(day.exists)
         tapWhenStill(today)
-        XCTAssertTrue(app.buttons["Day"].firstMatch.isSelected, "The day did not open")
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "The day did not open")
+        let check = app.buttons["Mark Dentist as done"].firstMatch
+        waitUntilStill(check)
+        XCTAssertTrue(check.isHittable, "The open day is not in sight")
+        capture("69-open-day")
+        check.tap()
+        XCTAssertTrue(app.buttons["Mark Dentist as not done"].firstMatch.waitForExistence(timeout: 5))
+        tapWhenStill(today)
+        XCTAssertTrue(day.waitForNonExistence(timeout: 5), "The day did not close")
+        // The months go on below each other.
+        let title = app.buttons["calendarTitle"].firstMatch, month = title.label
+        for _ in 0..<3 { scrollMonth(forward: true, in: app) }
+        XCTAssertNotEqual(title.label, month, "The title kept its month")
+        capture("69-next-month")
+        tapWhenStill(app.buttons["backToToday"].firstMatch)
+        waitUntilStill(today)
+        XCTAssertTrue(today.isHittable)
+        XCTAssertEqual(title.label, month)
+        tapWhenStill(app.buttons["Day"].firstMatch)
         let dentist = app.buttons["Dentist"].firstMatch
         XCTAssertTrue(dentist.waitForExistence(timeout: 5))
         tapWhenStill(app.buttons["calendarsButton"].firstMatch)

@@ -78,7 +78,8 @@ final class CalendarStore {
     @ObservationIgnored private var store = EKEventStore()
     /// The status can lag behind the answer that the person just gave.
     @ObservationIgnored private var wasJustGranted = false
-    /// What was read before. The calendar has three pages ready, and draws them again with each small change.
+    /// What was read before. The calendar has more weeks ready than are on the page, and draws them again with each small
+    /// change.
     @ObservationIgnored private var known: (source: [String], entries: [ClosedRange<DayKey>: [DayKey: [CalendarEntry]]]) = ([], [:])
 
     init() { refresh() }
@@ -213,7 +214,7 @@ final class CalendarStore {
         _ = revision
         guard access == .granted, let first = days.first, let last = days.last else { return [:] }
         let source = ["\(revision)", TimeZone.current.identifier] + hidden.sorted()
-        if known.source != source || known.entries.count > 24 { known = (source, [:]) }
+        if known.source != source || known.entries.count > 100 { known = (source, [:]) }
         if let entries = known.entries[first...last] { return entries }
         let calendar = Calendar.current
         let from = calendar.startOfDay(for: first.date())

@@ -1,4 +1,5 @@
 import DispliniKit
+import Foundation
 import Testing
 
 struct CalendarPageTests {
@@ -42,5 +43,52 @@ struct CalendarPageTests {
         let week = WeekLanes([["a"], [], ["a", "a"]], room: 2)
         #expect(week.bars.map(\.day) == [0, 2])
         #expect(week.bars.map(\.length) == [1, 1])
+    }
+
+    private var scroll: WeekScroll {
+        var monday = Calendar(identifier: .gregorian)
+        monday.firstWeekday = 2
+        return WeekScroll(anchor: DayKey(year: 2026, month: 12, day: 31), weekHeight: 100, calendar: monday)
+    }
+
+    @Test func weeksOfTheMonthPageFollowEachOther() {
+        let scroll = scroll, reach = WeekScroll.reach
+        #expect(scroll.days(of: reach).first == DayKey(year: 2026, month: 12, day: 28))
+        #expect(scroll.week(of: DayKey(year: 2027, month: 1, day: 3)) == reach)
+        #expect(scroll.week(of: DayKey(year: 2027, month: 1, day: 4)) == reach + 1)
+        #expect(scroll.week(of: DayKey(year: 2026, month: 12, day: 27)) == reach - 1)
+        #expect(scroll.week(of: DayKey(year: 1900, month: 1, day: 1)) == 0)
+        #expect(scroll.week(at: scroll.top(of: reach)) == reach)
+    }
+
+    @Test func monthPageStartsWithItsMonth() {
+        let scroll = scroll
+        for month in 1...12 {
+            for day in [1, 15, 28] {
+                let day = DayKey(year: 2027, month: month, day: day)
+                let start = scroll.start(for: day, rows: 5)
+                #expect(scroll.month(at: scroll.top(of: start)) == DayKey(year: 2027, month: month, day: 1))
+                #expect((start..<(start + 5)).contains(scroll.week(of: day)))
+            }
+        }
+        // August has six weeks here, so its last days need the page to start a week later.
+        let last = DayKey(year: 2027, month: 8, day: 31)
+        #expect(scroll.start(for: last, rows: 5) == scroll.week(of: last) - 4)
+    }
+
+    @Test func openDayMakesRoomBelowItsWeek() {
+        var scroll = scroll
+        let week = WeekScroll.reach, top = scroll.top(of: week)
+        scroll.openWeek = week
+        scroll.panelHeight = 250
+        #expect(scroll.top(of: week) == top)
+        #expect(scroll.top(of: week + 1) == top + 350)
+        #expect(scroll.week(at: top + 200) == week)
+        #expect(scroll.week(at: top + 350) == week + 1)
+        // In sight already, below the page, above the page, and too high for the page.
+        #expect(scroll.revealing(from: top - 100, viewport: 500) == top - 100)
+        #expect(scroll.revealing(from: top - 400, viewport: 500) == top - 150)
+        #expect(scroll.revealing(from: top + 50, viewport: 500) == top)
+        #expect(scroll.revealing(from: top - 100, viewport: 300) == top)
     }
 }
