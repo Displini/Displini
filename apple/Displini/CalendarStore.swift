@@ -23,6 +23,8 @@ struct CalendarEntry: Identifiable {
     /// Minutes after midnight, cut off where the event continues on another day.
     let start: Int
     let end: Int
+    /// Where to change an event that is not in the device's calendars.
+    var link: URL?
 
     var emoji: String? { special?.emoji(title: title) }
 
@@ -93,7 +95,7 @@ final class CalendarStore {
         revision += 1
     }
 
-    var accounts: [CalendarAccount] { accounts { _ in true } }
+    var accounts: [CalendarAccount] { accounts { _ in true } + GoogleEvents.shared.calendarAccounts }
 
     /// Without calendars that only show events, such as birthdays and holidays.
     var writableAccounts: [CalendarAccount] { accounts(where: \.allowsContentModifications) }
@@ -208,6 +210,18 @@ final class CalendarStore {
 
     /// `days` must be in order.
     func entries(on days: [DayKey]) -> [DayKey: [CalendarEntry]] {
+        deviceEntries(on: days).merging(GoogleEvents.shared.entries(on: days, hidden: hidden)) { device, google in
+            // The same Google account can also be in the device's settings.
+            device + google.filter { event in
+                !device.contains {
+                    $0.title == event.title && $0.isAllDay == event.isAllDay
+                        && (event.isAllDay || ($0.start == event.start && $0.end == event.end))
+                }
+            }
+        }
+    }
+
+    private func deviceEntries(on days: [DayKey]) -> [DayKey: [CalendarEntry]] {
         _ = revision
         guard access == .granted, let first = days.first, let last = days.last else { return [:] }
         let calendar = Calendar.current

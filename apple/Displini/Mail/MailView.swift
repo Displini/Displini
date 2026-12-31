@@ -37,7 +37,10 @@ struct MailView: View {
         CardForm {
             if !accounts.isEmpty { found }
             if !accounts.isEmpty { connected }
-            if accounts.isEmpty || showsProviders { providers }
+            if accounts.isEmpty || showsProviders {
+                if GoogleAccount.isReady { google }
+                providers
+            }
         }
         .formStyle(.grouped)
         .pageLook()
@@ -88,6 +91,14 @@ struct MailView: View {
         }
     }
 
+    private var google: some View {
+        Section {
+            GoogleSignInButton()
+        } footer: {
+            Text("Finds events in your Gmail and shows your Google calendar. You don't need a password for apps.")
+        }
+    }
+
     private var providers: some View {
         Section {
             ForEach(MailServer.Provider.connectable) { provider in
@@ -125,8 +136,8 @@ struct MailView: View {
         Task {
             defer { isSigningIn = false }
             do {
-                guard let tokens = try await MicrosoftAccount.signIn(with: webSession) else { return }
-                try mail.connect(tokens, context: context)
+                guard let tokens = try await WebAccount.signIn(MicrosoftAccount.service, with: webSession) else { return }
+                try mail.connect(tokens, google: false, context: context)
                 Haptics.play(.success)
             } catch {
                 signInProblem = error as? MailError ?? .unreachable
@@ -248,6 +259,7 @@ private struct SuggestionRow: View {
                     if isInCalendar {
                         Text("Already in your calendar").font(.footnote.weight(.semibold))
                     }
+                    ClashLabel(titles: clashes)
                     if !suggestion.location.isEmpty {
                         Text(suggestion.location).font(.footnote).foregroundStyle(Color.muted)
                     }
@@ -287,6 +299,14 @@ private struct SuggestionRow: View {
         return parts.joined(separator: ", ")
     }
 
+    private var clashes: [String] {
+        guard let day = suggestion.day, let start = suggestion.startMinute, !isInCalendar else { return [] }
+        return ClashFinder.titles(
+            clashingWith: suggestion.title, on: day, start: start, duration: suggestion.durationMinutes,
+            isOnline: suggestion.call != nil, in: context, calendar: calendar
+        )
+    }
+
     /// Google puts many invitations in the calendar by itself, and that calendar may be connected here.
     private var isInCalendar: Bool {
         guard let day = suggestion.day else { return false }
@@ -305,8 +325,9 @@ private extension View {
 private extension MailServer.Provider {
     /// The ones that work in this version, best known first.
     static var connectable: [Self] {
-        var all = withPassword
-        if MicrosoftAccount.isReady { all.insert(.microsoft, at: 2) }
+        // Gmail has its own button then.
+        var all = withPassword.filter { $0 != .gmail || !GoogleAccount.isReady }
+        if MicrosoftAccount.isReady { all.insert(.microsoft, at: all.count - 3) }
         return all
     }
 
@@ -496,7 +517,8 @@ extension MailError {
         switch self {
         case .signInRefused: "The mail server did not accept this address and password."
         case .unreachable: "The mail server could not be reached. Check your connection and try again."
-        case .signInExpired: "Microsoft asks you to sign in again. Connect Outlook once more."
+        case .signInExpired: "You have to sign in again. Connect this account once more."
+        case .notPermitted: "Displini didn't get permission. Connect again, and tick the boxes for Gmail and Google Calendar."
         case .passwordMissing: "The password is no longer on this device. Connect this email address again to enter it."
         case .unexpectedAnswer: "Something went wrong while reading your email. Please try again."
         }

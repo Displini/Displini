@@ -285,11 +285,16 @@ struct AccentPicker: View {
 
 extension ModelContext {
     /// Deletes one by one, because a batch delete leaves the open screens showing what is gone.
+    @MainActor
     func deleteEverything() throws {
         func deleteAll<Model: PersistentModel>(_ type: Model.Type) throws {
             for model in try fetch(FetchDescriptor<Model>()) { delete(model) }
         }
-        for account in try fetch(FetchDescriptor<MailAccount>()) { MailPassword.delete(for: account.id) }
+        for account in try fetch(FetchDescriptor<MailAccount>()) {
+            if account.host == GmailInbox.host { GoogleAccount.revoke(for: account.id) }
+            MailPassword.delete(for: account.id)
+        }
+        GoogleEvents.shared.removeAll()
         for type in DispliniSchema.models { try deleteAll(type) }
         try save()
         try PlannerStore.app.removeOriginal()

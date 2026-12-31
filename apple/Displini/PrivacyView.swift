@@ -15,7 +15,8 @@ struct PrivacyView: View {
             }
             Section("What Displini stores") {
                 Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks and journal entries. We take out of a photo where it was taken.")
-                Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password is in the keychain of your device.")
+                Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password, or the key you get when you sign in with Google or Microsoft, is in the keychain of your device.")
+                Text("If you sign in with Google: a copy of the events in your Google calendar, so that you also see them without a connection.")
                 Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your age, sex, height and weight for the goal calculator and the calories you burn. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
                 Text("If you make backups of your device, for example with iCloud, your Displini data is part of them.")
             }
@@ -25,6 +26,9 @@ struct PrivacyView: View {
                 Link("Privacy at Open Food Facts", destination: URL(string: "https://world.openfoodfacts.org/privacy")!)
                 Text("When you search for a place, the words you type go to Apple Maps, and so does the place when its map is shown. Displini doesn't ask where you are.")
                 Text("When you connect an email account, your device signs in at your own email provider and reads new mail there. It never sends, changes or deletes an email, and nothing from your email goes to us.")
+                Text("When you sign in with Google, you choose on Google's page whether Displini may read your Gmail and your calendar. It can't change them. Your device gets both straight from Google. Disconnecting the account takes the permission back.")
+                Text("What Displini gets from Google is used only to show you your events and to find new ones. This follows the Google API Services User Data Policy, including its Limited Use requirements.")
+                Link("Google API Services User Data Policy", destination: URL(string: "https://developers.google.com/terms/api-services-user-data-policy")!)
                 #if os(iOS)
                 Text("If you install Displini on your Apple Watch, your plan for seven days goes from your iPhone to your watch, with the names of medication but without your cycle.")
                 #endif

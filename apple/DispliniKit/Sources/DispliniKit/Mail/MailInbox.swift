@@ -10,6 +10,8 @@ public struct MailReference: Equatable, Sendable {
 public struct ReceivedMessage: Sendable {
     public let received: Date
     public let content: MailMessage
+    /// Only when the reference could not tell it, see `MailReference.position`.
+    public var position: Int?
 }
 
 /// An inbox that can be read, whichever way its provider offers.

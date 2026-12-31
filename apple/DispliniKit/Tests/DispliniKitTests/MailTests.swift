@@ -404,7 +404,7 @@ struct AppointmentFinderTests {
 }
 
 struct MicrosoftMailTests {
-    private let signIn = MicrosoftSignIn(clientID: "app id", state: "s1", verifier: "v1")
+    private let signIn = WebSignIn(service: .microsoft(clientID: "app id"), state: "s1", verifier: "v1")
 
     private func body(_ request: URLRequest?) -> String { String(decoding: request?.httpBody ?? Data(), as: UTF8.self) }
 
@@ -433,13 +433,13 @@ struct MicrosoftMailTests {
         let claims = Data(#"{"preferred_username":"sam@outlook.com"}"#.utf8).base64EncodedString()
             .replacingOccurrences(of: "=", with: "")
         let json = #"{"access_token":"a","refresh_token":"r","id_token":"x.\#(claims).y"}"#
-        let tokens = try MicrosoftSignIn.tokens(from: Data(json.utf8), status: 200)
-        #expect(tokens == .init(access: "a", refresh: "r", address: "sam@outlook.com"))
+        let tokens = try WebSignIn.tokens(from: Data(json.utf8), status: 200)
+        #expect(tokens == .init(access: "a", refresh: "r", address: "sam@outlook.com", scopes: []))
         #expect(throws: MailError.signInExpired) {
-            try MicrosoftSignIn.tokens(from: Data(#"{"error":"invalid_grant"}"#.utf8), status: 400)
+            try WebSignIn.tokens(from: Data(#"{"error":"invalid_grant"}"#.utf8), status: 400)
         }
-        #expect(throws: MailError.unreachable) { try MicrosoftSignIn.tokens(from: Data(), status: 503) }
-        #expect(body(MicrosoftSignIn.refreshRequest(clientID: "app", token: "r+1")).contains("refresh_token=r%2B1&"))
+        #expect(throws: MailError.unreachable) { try WebSignIn.tokens(from: Data(), status: 503) }
+        #expect(body(WebSignIn.Service.microsoft(clientID: "app").refreshRequest(token: "r+1")).contains("refresh_token=r%2B1"))
     }
 
     @Test func readsTheInbox() async throws {
@@ -474,5 +474,110 @@ struct MicrosoftMailTests {
         await #expect(throws: MailError.signInExpired) { try await expired.references(after: 0, since: day) }
         let busy = MicrosoftInbox(token: "t") { _, _ in (Data(), 429) }
         await #expect(throws: MailError.unreachable) { try await busy.references(after: 0, since: day) }
+    }
+}
+
+struct GoogleTests {
+    private let service = WebSignIn.Service.google(clientID: "123-abc.apps.googleusercontent.com")
+
+    @Test func signsInWithTheAddressGoogleExpects() throws {
+        #expect(service.redirectScheme == "com.googleusercontent.apps.123-abc")
+        let signIn = WebSignIn(service: service, state: "s", verifier: "v")
+        let page = signIn.page(challenge: "c").absoluteString
+        #expect(page.hasPrefix("https://accounts.google.com/o/oauth2/v2/auth?client_id=123-abc.apps.googleusercontent.com&"))
+        #expect(page.contains("redirect_uri=com.googleusercontent.apps.123-abc%3A%2Foauth2redirect&"))
+        #expect(page.contains("gmail.readonly%20https"))
+        #expect(page.contains("calendar.readonly&"))
+        let callback = URL(string: "com.googleusercontent.apps.123-abc:/oauth2redirect?state=s&code=4%2F0A&scope=email")!
+        let request = try signIn.tokenRequest(after: callback)
+        #expect(request?.url?.absoluteString == "https://oauth2.googleapis.com/token")
+        let body = String(decoding: request?.httpBody ?? Data(), as: UTF8.self)
+        #expect(body.contains("code=4%2F0A&"))
+    }
+
+    @Test func knowsWhatThePersonAllowed() throws {
+        let json = #"{"access_token":"a","scope":"openid \#(GmailInbox.scope)"}"#
+        let scopes = try WebSignIn.tokens(from: Data(json.utf8), status: 200).scopes
+        #expect(scopes.contains(GmailInbox.scope))
+        #expect(!scopes.contains(GoogleCalendar.scope))
+    }
+
+    @Test(arguments: [false, true])
+    func readsGmail(isCutOff: Bool) async throws {
+        let mail = SampleMailServer.inbox(on: day)[0] + (isCutOff ? String(repeating: "x", count: 500_000) : "")
+        let raw = Data(mail.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+        let inbox = GmailInbox(token: "t") { request, limit in
+            let address = request.url!.absoluteString
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer t")
+            #expect(address.hasPrefix("https://gmail.googleapis.com/gmail/v1/users/me/messages"))
+            if address.contains("messages?") {
+                #expect(address.contains("labelIds=INBOX&"))
+                #expect(address.contains("q=after%3A1798794000"))
+                return (Data(#"{"messages":[{"id":"new","threadId":"x"},{"id":"old"}]}"#.utf8), 200)
+            }
+            if address.contains("messages/gone") { return (Data(), 404) }
+            let time = #""internalDate": "1798797600123""#
+            if address.contains("format=minimal") { return (Data("{\(time)}".utf8), 200) }
+            return (Data(#"{"raw": "\#(raw)", \#(time)}"#.utf8.prefix(limit)), 200)
+        }
+        let found = try await inbox.references(after: 1_798_794_000, since: DayKey(year: 2026, month: 12, day: 1))
+        #expect(found.map(\.id) == ["old", "new"])
+        let message = try await inbox.message(found[0])
+        #expect(message?.position == 1_798_797_600)
+        #expect(message?.content.statedEvents().first?.title == "Project kickoff")
+        #expect(try await inbox.message(MailReference(position: 0, id: "gone")) == nil)
+    }
+
+    @Test func readsAnEmptyGmail() async throws {
+        let inbox = GmailInbox(token: "t") { _, _ in (Data(#"{"resultSizeEstimate":0}"#.utf8), 200) }
+        #expect(try await inbox.references(after: 0, since: day).isEmpty)
+    }
+
+    @Test func tellsARefusalFromABusyServer() async {
+        func inbox(_ body: String) -> GmailInbox { GmailInbox(token: "t") { _, _ in (Data(body.utf8), 403) } }
+        await #expect(throws: MailError.notPermitted) {
+            try await inbox(#"{"error":{"status":"PERMISSION_DENIED"}}"#).references(after: 0, since: day)
+        }
+        await #expect(throws: MailError.unreachable) {
+            try await inbox(#"{"error":{"errors":[{"reason":"userRateLimitExceeded"}]}}"#).references(after: 0, since: day)
+        }
+    }
+
+    @Test func readsTheCalendar() async throws {
+        let reader = GoogleCalendarReader(token: "t", timeZone: amsterdam) { request, _ in
+            let address = request.url!.absoluteString
+            #expect(address.hasPrefix("https://www.googleapis.com/calendar/v3/"))
+            if address.contains("calendarList") {
+                return (Data(#"""
+                    {"items":[{"id":"me@gmail.com","summary":"me@gmail.com","summaryOverride":"Mine","backgroundColor":"#9fe1e7",
+                    "primary":true},{"id":"off","summary":"Off"}]}
+                    """#.utf8), 200)
+            }
+            #expect(address.contains("calendars/me%40gmail.com/events?singleEvents=true&"))
+            #expect(address.contains("timeMin=2027-01-01T00:00:00Z&timeMax=2027-02-01T00:00:00Z"))
+            if address.contains("pageToken=p2") {
+                return (Data(#"{"items":[{"id":"c","start":{"date":"2027-01-05"},"end":{"date":"2027-01-06"}}]}"#.utf8), 200)
+            }
+            return (Data(#"""
+                {"nextPageToken":"p2","items":[
+                {"id":"a","summary":"Dentist","description":"<a href=\"https://teams.microsoft.com/meet/1?p=a\">Join</a>","htmlLink":"https://calendar.google.com/x",
+                "start":{"dateTime":"2027-01-05T13:20:00Z"},"end":{"dateTime":"2027-01-05T14:50:00+01:00"}},
+                {"id":"b","summary":"No thanks","start":{"dateTime":"2027-01-05T13:20:00Z"},
+                "end":{"dateTime":"2027-01-05T14:20:00Z"},"attendees":[{"self":true,"responseStatus":"declined"}]}]}
+                """#.utf8), 200)
+        }
+        let found = try await reader.calendars(
+            from: DayKey(year: 2027, month: 1, day: 1), to: DayKey(year: 2027, month: 2, day: 1)
+        )
+        #expect(found.map(\.name) == ["Mine"])
+        #expect(found.first?.colorHex == "9FE1E7")
+        let events = try #require(found.first?.events)
+        #expect(events.map(\.id) == ["a", "c"])
+        #expect(events[0].end.timeIntervalSince(events[0].start) == 1800)
+        // Midnight in Amsterdam.
+        #expect(events[1].start == ISO8601DateFormatter().date(from: "2027-01-04T23:00:00Z"))
+        #expect(events[1].isAllDay)
+        #expect(events.map(\.isOnline) == [true, false])
     }
 }

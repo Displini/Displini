@@ -8,13 +8,15 @@ public enum MailError: Error, Equatable {
     case signInExpired
     /// The keychain has no password for the account, for example after a restore or when the app's signing team changed.
     case passwordMissing
+    /// The person left a box empty on the provider's page, or an administrator blocks it.
+    case notPermitted
 }
 
 /// Where someone's inbox can be read, derived from their address.
 public struct MailServer: Equatable, Sendable {
     public enum Provider: String, CaseIterable, Identifiable, Sendable {
         case gmail, iCloud, yahoo, ziggo, kpn, other
-        /// Microsoft only accepts its own sign-in page, see `MicrosoftSignIn`.
+        /// Microsoft only accepts its own sign-in page, see `WebSignIn`.
         case microsoft
 
         public var id: String { rawValue }
