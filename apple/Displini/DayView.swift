@@ -231,6 +231,8 @@ struct DayView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 20)
+                // Room for the button that goes back to today, so it isn't in the way of the last rows.
+                .padding(.bottom, day == selection.today ? 0 : 56)
                 .id(Self.top)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
