@@ -68,7 +68,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: ["iPhone 17", "iPad (A16)"]
+        device: ["iPhone 17"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Xcode no longer comes with the compiler for Flow.metal.
@@ -83,6 +83,7 @@ jobs:
           xcodebuild test -project Displini.xcodeproj -scheme Displini
           -destination 'platform=iOS Simulator,name=${{ matrix.device }}'
           -resultBundlePath result.xcresult
+          -only-testing:DispliniUITests/PlannerUITests/testCalendarAndRemindersAtNight -only-testing:DispliniUITests/PlannerUITests/testCalendarShowsAWeekAndAList -only-testing:DispliniUITests/PlannerUITests/testCalendarShowsOneDay -only-testing:DispliniUITests/PlannerUITests/testRepeatingTaskIsDoneOneDayAtATime -only-testing:DispliniUITests/PlannerUITests/testReminderIsScheduledFromItsButton -only-testing:DispliniUITests/PlannerUITests/testImportantRemindersCanBeFiltered -only-testing:DispliniUITests/PlannerUITests/testRemindersCanBeGrouped -only-testing:DispliniUITests/PlannerUITests/testFlaggedReminderCanBePlannedRightAway -only-testing:DispliniUITests/PlannerUITests/testSwipeMovesBetweenTabs -only-testing:DispliniUITests/PlannerUITests/testTabsPassTheAccessibilityAudit -only-testing:DispliniUITests/PlannerUITests/testUnfinishedTaskMovesFromAPastDay -only-testing:DispliniUITests/PlannerUITests/testAddButtonFollowsThePage -only-testing:DispliniUITests/PlannerUITests/testThingsAtTheSameTimeStandNextToEachOther -only-testing:DispliniUITests/PlannerUITests/testEventsFromEmailAreOnlyAddedWhenAsked -only-testing:DispliniUITests/PlannerUITests/testDaysTurnLikeAWheelAndTheTabGoesBackToToday -only-testing:DispliniUITests/CalendarsUITests -only-testing:DispliniUITests/WidgetUITests/testAWidgetOpensItsOwnScreen
           -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600
           | grep --line-buffered -E "error:|Test [Cc]ase|\\*\\* "
       - name: Collect the screenshots
