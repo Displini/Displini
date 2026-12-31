@@ -919,6 +919,43 @@ final class PlannerUITests: XCTestCase {
     }
 
     #if os(iOS)
+    /// The title, the row of days and the page must end on the same day, however fast someone goes.
+    func testRowOfDaysStaysWithThePage() throws {
+        let app = launchEmpty()
+        try XCTSkipUnless(app.buttons["Next week"].firstMatch.exists, "This screen has no row of days")
+        let title = app.descendants(matching: .any)["dayTitle"].firstMatch
+        let picked = app.buttons.matching(identifier: "day").matching(NSPredicate(format: "isSelected == true")).firstMatch
+        func check(_ step: String) {
+            Thread.sleep(forTimeInterval: 2)
+            XCTAssertTrue(picked.exists, "\(step): the picked day is out of sight")
+            XCTAssertEqual(picked.frame.midX, app.frame.midX, accuracy: 8, "\(step): the picked day is not in the middle")
+            // "Wednesday, December 23, 2026" has the number that the title has too.
+            let number = picked.label.split(whereSeparator: { !$0.isNumber }).first.map(String.init) ?? "?"
+            XCTAssertTrue(
+                title.label.split(whereSeparator: { !$0.isNumber }).map(String.init).contains(number),
+                "\(step): the title is \(title.label), the row is on \(picked.label)"
+            )
+            capture("54-\(step)")
+        }
+        app.buttons["Previous week"].firstMatch.tap()
+        swipeDay(to: 0.9, from: 0.5, in: app)
+        check("week and swipe")
+        swipeDay(to: 0.9, from: 0.4, in: app)
+        swipeDay(to: 0.9, from: 0.4, in: app)
+        swipeDay(to: 0.3, from: 0.9, in: app)
+        check("back and forth")
+        picked.swipeLeft(velocity: .fast)
+        swipeDay(to: 0.9, from: 0.4, in: app)
+        check("row and page")
+        swipeDay(to: 0.3, from: 0.9, in: app)
+        app.buttons["Next week"].firstMatch.tap()
+        check("page and arrow")
+        swipeDay(to: 0.3, from: 0.9, in: app)
+        openTab("Calendar", in: app)
+        openTab("To Do", in: app)
+        check("swipe and tab")
+    }
+
     func testDaysTurnLikeAWheelAndTheTabGoesBackToToday() throws {
         let app = launchEmpty()
         // The title above the row has the same date.

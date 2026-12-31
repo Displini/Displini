@@ -139,7 +139,7 @@ struct TaskCard: View {
             if let time = task.timelineItem {
                 Text(timeText(time))
                     .font(.footnote)
-                    .monospacedDigit()
+                    .rolls(minutesLeft ?? 0)
                     .lineLimit(size.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.7)
                     .foregroundStyle(.lessImportant)

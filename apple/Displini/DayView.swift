@@ -380,6 +380,7 @@ struct DayView: View {
                     }
                 }
                 .foregroundStyle(Color.muted)
+                .rolls(free)
                 .accessibilityElement(children: .combine)
                 // Tasks start on a quarter, and most don't fit in a few minutes.
                 if free >= 15, !isOver(row.end) {
@@ -520,15 +521,17 @@ struct DayTitle: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(day.date().formatted(.dateTime.weekday(.wide))).font(.title3.weight(.semibold))
+            Text(day.date().formatted(.dateTime.weekday(.wide)))
+                .font(.title3.weight(.semibold))
+                // Two names that fade into each other can't be read.
+                .contentTransition(.identity)
             Text(day.date().formatted(.dateTime.day().month(.wide).year()))
                 .font(.footnote)
                 .foregroundStyle(Color.muted)
+                .rolls(day.ordinal)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        // Two names that fade into each other can't be read.
-        .contentTransition(.identity)
         .frame(minHeight: 44)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine)

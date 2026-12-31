@@ -58,9 +58,15 @@ private struct FewDays: ScrollTargetBehavior {
     let dayWidth: Double
     /// Where the wheel is when the finger lets go.
     let current: Double
+    /// The app itself moves to an exact place, which this must not pull back.
+    let isByHand: Bool
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         guard dayWidth > 0 else { return }
+        guard isByHand else {
+            target.rect.origin.x = (target.rect.minX / dayWidth).rounded() * dayWidth
+            return
+        }
         let start = context.originalTarget.rect.minX
         let calmer = current + (target.rect.minX - current) * 0.4
         let limited = min(max(calmer, start - 7 * dayWidth), start + 7 * dayWidth)
@@ -192,6 +198,15 @@ private struct WheelScroll<Days: View>: View {
 
     @State private var position: ScrollPosition
     @State private var isTurnedByHand = false
+    @State private var isMoving = false
+
+    /// Changes as long as something still moves.
+    private struct Rest: Equatable {
+        let index: Int
+        let middle: Int
+        let isMoving: Bool
+        let swipedTo: Double?
+    }
 
     init(
         index: Int, anchor: Int, dayWidth: Double, middle: Binding<Int>, onTurned: @escaping (Int) -> Void,
@@ -209,11 +224,15 @@ private struct WheelScroll<Days: View>: View {
     var body: some View {
         ScrollView(.horizontal) { content }
             // One flick passes a few days at most, and always stops with a day in the middle.
-            .scrollTargetBehavior(FewDays(dayWidth: dayWidth, current: Self.offset(of: Double(middle), dayWidth: dayWidth)))
+            .scrollTargetBehavior(FewDays(
+                dayWidth: dayWidth, current: Self.offset(of: Double(middle), dayWidth: dayWidth),
+                isByHand: isTurnedByHand
+            ))
             .scrollIndicators(.hidden)
             .scrollPosition($position)
             .onScrollGeometryChange(for: Int.self) { middle(in: $0) } action: { _, new in middle = new }
             .onScrollPhaseChange { _, phase, context in
+                isMoving = phase != .idle
                 // A quick flick can skip `interacting`. A turn by the app itself is `animating`.
                 if phase == .interacting || phase == .decelerating { isTurnedByHand = true }
                 guard phase == .idle else { return }
@@ -238,6 +257,16 @@ private struct WheelScroll<Days: View>: View {
             .onChange(of: index) {
                 // A finger on the page or on the wheel leads the way already.
                 if days.swipedTo == nil, !isTurnedByHand { turn(to: Double(index), animated: true) }
+            }
+            // The row, the title and the page must never stay on different days, whatever got lost on the way.
+            .task(id: Rest(index: index, middle: middle, isMoving: isMoving, swipedTo: days.swipedTo)) {
+                guard !isMoving, middle != index else { return }
+                guard (try? await Task.sleep(for: .seconds(0.4))) != nil else { return }
+                isTurnedByHand = false
+                // Asking for the same place again does nothing, so this first lets go of it.
+                position = ScrollPosition()
+                await Task.yield()
+                turn(to: Double(index), animated: true)
             }
             // It may not be there yet when it comes back after a while.
             .onAppear { turn(to: Double(index), animated: false) }
