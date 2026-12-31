@@ -115,8 +115,8 @@ struct TimelineRowView<Content: View>: View {
         var marks: [Int: Double] = [:]
         for card in cards {
             // Halfway the space between two cards.
-            marks[card.start] = card.bounds.minY - 4
-            if card.end > card.start { marks[card.end] = card.bounds.maxY + 4 }
+            marks[card.start] = Double(card.bounds.minY) - 4
+            if card.end > card.start { marks[card.end] = Double(card.bounds.maxY) + 4 }
         }
         marks[row.start] = 0
         marks[row.end] = height
@@ -131,7 +131,7 @@ struct TimelineRowView<Content: View>: View {
         if showsEnd { taken.append(height - 18) }
         var starts: [(minute: Int, top: Double)] = []
         for card in cards.sorted(by: { $0.start < $1.start }) where card.start > row.start {
-            let top = card.bounds.minY - 4 + first
+            let top = Double(card.bounds.minY) - 4 + first
             guard top <= height - 18, taken.allSatisfy({ abs($0 - top) >= 18 }) else { continue }
             taken.append(top)
             starts.append((card.start, top))

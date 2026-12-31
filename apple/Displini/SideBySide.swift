@@ -114,16 +114,18 @@ private struct TimeColumns: Layout {
         // One of the two can be a moment behind while a card comes or goes.
         guard sizes.count == columns.joined().count else { return ([], .zero) }
         let spots = Timeline.spots(
-            for: columns, heights: grouped.map { $0.map(\.height) }, minHeight: minHeight, spacing: spacing
+            for: columns, heights: grouped.map { $0.map { Double($0.height) } }, minHeight: minHeight, spacing: spacing
         )
         var frames: [CGRect] = []
-        var x = 0.0
+        var x: CGFloat = 0
         for (column, spots) in zip(grouped, spots) {
-            let width = column.map(\.width).max() ?? 0
-            frames += spots.map { CGRect(x: x, y: $0.top, width: width, height: $0.height) }
-            x += width + spacing
+            let width: CGFloat = column.map { $0.width }.max() ?? 0
+            for spot in spots {
+                frames.append(CGRect(x: x, y: CGFloat(spot.top), width: width, height: CGFloat(spot.height)))
+            }
+            x += width + CGFloat(spacing)
         }
-        return (frames, CGSize(width: max(0, x - spacing), height: frames.map(\.maxY).max() ?? 0))
+        return (frames, CGSize(width: max(0, x - CGFloat(spacing)), height: frames.map { $0.maxY }.max() ?? 0))
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
