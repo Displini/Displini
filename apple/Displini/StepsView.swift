@@ -11,6 +11,7 @@ struct StepsView: View {
     @Query private var records: [StepDay]
     @AppStorage(Setting.showsSteps) private var showsSteps = false
     @AppStorage(Setting.stepGoal) private var goal = 10_000
+    @AppStorage(Setting.usesHealth) private var usesHealth = false
     @State private var extra = 0
 
     var body: some View {
@@ -34,11 +35,15 @@ struct StepsView: View {
                     Link("Allow Motion & Fitness in Settings", destination: settings)
                 }
             } footer: {
-                switch counter.access {
-                case .granted: Text("Counted by this iPhone while you carry it.")
-                case .notAsked: Text("Your iPhone already counts your steps. Displini only reads them.")
-                case .refused: Text("Displini has no access to your steps.")
-                case .unavailable: Text("This device doesn't count steps, but you can add them yourself.")
+                if usesHealth {
+                    Text("From Apple Health, with the steps of your Apple Watch if you wear one.")
+                } else {
+                    switch counter.access {
+                    case .granted: Text("Counted by this iPhone while you carry it.")
+                    case .notAsked: Text("Your iPhone already counts your steps. Displini only reads them.")
+                    case .refused: Text("Displini has no access to your steps.")
+                    case .unavailable: Text("This device doesn't count steps, but you can add them yourself.")
+                    }
                 }
             }
             Section("Last 7 days") {
@@ -63,6 +68,13 @@ struct StepsView: View {
                 .frame(height: 180)
                 .padding(.vertical, 8)
             }
+            let workouts = HealthStore.shared.workouts.filter { DayKey($0.start) >= week[0] }
+            if !workouts.isEmpty {
+                Section("Workouts in the last 7 days") {
+                    ForEach(workouts) { WorkoutRow(workout: $0) }
+                }
+            }
+            HealthSection(showsOnToDo: $showsSteps)
             Section {
                 HStack(spacing: 8) {
                     AmountField("Add steps", value: $extra, unit: String(localized: "steps"))
@@ -86,7 +98,9 @@ struct StepsView: View {
                     }
                 }
             } footer: {
-                Text("For a walk without your iPhone. These are added to today's count.")
+                Text(usesHealth
+                     ? "For a walk that isn't in Apple Health. These are added to today's count."
+                     : "For a walk without your iPhone. These are added to today's count.")
             }
             Section("Goal") {
                 AmountField("Daily goal", value: $goal, unit: String(localized: "steps"))

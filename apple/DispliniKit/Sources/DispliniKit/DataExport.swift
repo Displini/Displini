@@ -134,7 +134,8 @@ extension Meal: Exportable {
             "id": id, "name": name, "kindRaw": kindRaw, "dayString": dayString, "createdAt": createdAt,
             "calories": calories, "protein": protein, "carbs": carbs, "fat": fat, "grams": grams,
             "portionGrams": portionGrams, "caloriesPer100": caloriesPer100, "proteinPer100": proteinPer100,
-            "carbsPer100": carbsPer100, "fatPer100": fatPer100,
+            "carbsPer100": carbsPer100, "fatPer100": fatPer100, "healthID": healthID,
+            "healthSource": healthSource,
         ]
     }
 }

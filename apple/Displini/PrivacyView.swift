@@ -17,6 +17,9 @@ struct PrivacyView: View {
                 Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks and journal entries. We take out of a photo where it was taken.")
                 Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password is in the keychain of your device.")
                 Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your age, sex, height and weight for the goal calculator and the calories you burn. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
+                #if os(iOS)
+                Text("If you turn on Apple Health: your steps, and the food that other apps put there. Workouts and calories burned are only shown, not stored. Turning it off removes that food.")
+                #endif
                 Text("If you make backups of your device, for example with iCloud, your Displini data is part of them.")
             }
             Section("What leaves your device") {
@@ -45,6 +48,7 @@ struct PrivacyView: View {
                 permission("Microphone and Speech Recognition", "To write down what you say in your journal. That happens on your device, and the sound isn't kept.")
                 permission("Location", "To show the weather, if you turn that on. Your approximate location is enough.")
                 #if os(iOS)
+                permission("Apple Health", "To show your steps, workouts, calories burned and the food you log in other apps. Displini only reads them, and they don't leave your device.")
                 permission("Motion & Fitness", "To count your steps.")
                 permission("Camera", "To scan a barcode, which saves no picture, and to take a photo for a task or journal entry.")
                 #endif
@@ -66,7 +70,7 @@ struct PrivacyView: View {
             } header: {
                 Text("Who is responsible")
             } footer: {
-                Text("Last changed on 31 December 2026.")
+                Text("Last changed on 1 January 2027.")
             }
         }
         .formStyle(.grouped)
@@ -102,7 +106,8 @@ struct SourcesView: View {
                 source("Sports nutrition society, 2017", "https://pubmed.ncbi.nlm.nih.gov/28642676/")
             }
             Section("Calories burned") {
-                Text("This is what your steps use on top of what your body uses at rest. It comes from the walking equation of the American College of Sports Medicine, which is about half a calorie for each kilo and each kilometer on flat ground. A step is counted as 41% of your height, a rule of thumb. Your own number can be a good deal higher or lower.")
+                Text("If you use Apple Health, this is the active energy it has for the day, unless the estimate from your steps is higher. Without Apple Health it is always that estimate.")
+                Text("The estimate is what your steps use on top of what your body uses at rest. It comes from the walking equation of the American College of Sports Medicine, which is about half a calorie for each kilo and each kilometer on flat ground. A step is counted as 41% of your height, a rule of thumb. Your own number can be a good deal higher or lower.")
                 source("The walking equation, in a 2020 study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC7356312/")
             }
             Section("Foods") {

@@ -211,6 +211,8 @@ extension Meal: StoredModel {
     public func copyForMove() -> Meal {
         let copy = copy(kind: kind, day: DayKey(Date()))
         copy.id = id
+        copy.healthID = healthID
+        copy.healthSource = healthSource
         copy.kindRaw = kindRaw
         copy.dayString = dayString
         copy.createdAt = createdAt

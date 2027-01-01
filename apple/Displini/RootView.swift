@@ -187,7 +187,10 @@ struct RootView: View {
                 // Takes over what changed in the Reminders app. Only the next alerts fit on the device,
                 // so opening the app also tops them up.
                 context.saveNow()
-                Task { await steps.refresh(context) }
+                Task {
+                    await steps.refresh(context)
+                    await HealthStore.shared.refresh(context)
+                }
             }
             .task(id: scenePhase) {
                 while scenePhase == .active, !Task.isCancelled {
