@@ -51,11 +51,7 @@ struct FoodView: View {
                 let earlier = yesterday.filter { $0.kind == kind }
                 Section {
                     ForEach(eaten) { meal in
-                        if meal.isFromHealth {
-                            MealRow(meal: meal)
-                        } else {
-                            Button { editing = meal } label: { MealRow(meal: meal) }.buttonStyle(.plain)
-                        }
+                        MealButton(meal: meal) { editing = meal }
                     }
                     Button("Add", systemImage: "plus") { logging = kind }
                         .tint(.primary)
@@ -113,6 +109,20 @@ struct FoodView: View {
     private func mealTime(_ kind: Meal.Kind, isOn: Binding<Bool>, minute: Binding<Int>) -> some View {
         Toggle(kind.title, isOn: isOn).accessibilityIdentifier("shows-\(kind.rawValue)")
         if isOn.wrappedValue { MinutePicker("Time", minute: minute) }
+    }
+}
+
+/// Opens a meal, unless it comes from Apple Health: then it can only be changed in the app that wrote it there.
+struct MealButton: View {
+    let meal: Meal
+    let onEdit: () -> Void
+
+    var body: some View {
+        if meal.isFromHealth {
+            MealRow(meal: meal)
+        } else {
+            Button(action: onEdit) { MealRow(meal: meal) }.buttonStyle(.plain)
+        }
     }
 }
 
