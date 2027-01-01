@@ -1358,6 +1358,8 @@ final class PlannerUITests: XCTestCase {
             app.swipeUp()
             capture("57-\(title)")
             app.navigationBars.buttons["Settings"].firstMatch.tap()
+            // Until the page is gone, it can still catch the next tap.
+            XCTAssertTrue(app.navigationBars[title].waitForNonExistence(timeout: 5))
         }
         let export = app.buttons["Export My Data"].firstMatch
         scroll(to: export, in: app)
@@ -1421,7 +1423,7 @@ final class PlannerUITests: XCTestCase {
         app.buttons["featuresButton"].firstMatch.tap()
         let link = app.buttons["Settings"].firstMatch
         scroll(to: link, in: app)
-        link.tap()
+        tapWhenStill(link)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
@@ -1533,7 +1535,11 @@ final class PlannerUITests: XCTestCase {
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
         // A row that is cut off by the bottom edge counts as hittable, but a tap on its middle misses it.
         let edge = app.frame.maxY - 40
-        for _ in 0..<7 where !(element.exists && element.isHittable && element.frame.midY < edge) { app.swipeUp() }
+        for _ in 0..<7 where !(element.exists && element.isHittable && element.frame.midY < edge) {
+            app.swipeUp()
+            // Halfway a scroll the place of a row can't be told.
+            if element.exists { waitUntilStill(element) }
+        }
         // One swipe can go too far. Behind the bar at the top it counts as hittable too, and the bar gets the tap.
         for _ in 0..<3 where element.exists && app.navigationBars.allElementsBoundByIndex.contains(where: {
             $0.frame.intersects(element.frame)
