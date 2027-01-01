@@ -345,8 +345,6 @@ let laterChecks = [
 
 /// Not used to improve the assistant yet, so these lists say how it does with words it was not made for.
 /// Move them up after using them, and write new ones. In English, because that is what the app's users write.
-let freshChecks = freshPlanning + freshTalk
-
 /// About the planner.
 let freshPlanning = [
     Check(question: "I won't have the energy for groceries tonight, can we do that tomorrow?", proposes: { one($0) { isMove($0) && $0.title == "Groceries" && $0.day == today.adding(days: 1) } }),
@@ -395,6 +393,9 @@ let freshTalk = [
     Check(question: "Who was he?", history: ["Person: What is the theory of relativity?", "You: It is Albert Einstein's theory about space, time and gravity."],
           says: ["Einstein", "physicist"], proposes: none),
 ]
+
+/// Below both lists, because this file runs from top to bottom.
+let freshChecks = freshPlanning + freshTalk
 
 let model = OnDeviceModel()
 guard model.availability == .ready else { fatalError("Apple Intelligence is not ready on this Mac") }
