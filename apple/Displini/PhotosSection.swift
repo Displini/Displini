@@ -154,7 +154,7 @@ struct PhotosSection: View {
 
 #if os(iOS)
 /// The system's camera, for one photo.
-private struct Camera: UIViewControllerRepresentable {
+struct Camera: UIViewControllerRepresentable {
     @Environment(\.dismiss) private var dismiss
     let onPhoto: (Data) -> Void
 

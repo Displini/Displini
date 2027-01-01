@@ -70,6 +70,7 @@ struct StatisticsView: View {
         return Section("Food") {
             row("Meals logged", meals.count)
             average("Calories per day", total: meals.reduce(0) { $0 + $1.calories }, days: days, unit: "kcal")
+            average("Calories from drinks", total: meals.reduce(0) { $0 + ($1.isDrink ? $1.calories : 0) }, days: days, unit: "kcal")
             average("Protein per day", total: meals.reduce(0) { $0 + $1.protein }, days: days, unit: "g")
         }
     }

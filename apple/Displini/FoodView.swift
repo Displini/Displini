@@ -22,11 +22,14 @@ struct FoodView: View {
     @State private var logging: Meal.Kind?
     @State private var calculates = false
     @State private var scans = false
+    @State private var photographs = false
+    @State private var logsDrink = false
 
     var body: some View {
         let day = selection.day
         let dayMeals = meals.filter { $0.dayString == day.string }
         let yesterday = meals.filter { $0.dayString == day.adding(days: -1).string }
+        let drinks = dayMeals.filter(\.isDrink)
         let calories = dayMeals.reduce(0) { $0 + $1.calories }
         CardForm {
             Section {
@@ -47,8 +50,8 @@ struct FoodView: View {
                 }
             }
             ForEach(Meal.Kind.allCases, id: \.self) { kind in
-                let eaten = dayMeals.filter { $0.kind == kind }
-                let earlier = yesterday.filter { $0.kind == kind }
+                let eaten = dayMeals.filter { $0.kind == kind && !$0.isDrink }
+                let earlier = yesterday.filter { $0.kind == kind && !$0.isDrink }
                 Section {
                     ForEach(eaten) { meal in
                         Button { editing = meal } label: { MealRow(meal: meal) }.buttonStyle(.plain)
@@ -73,6 +76,23 @@ struct FoodView: View {
                 }
             }
             Section {
+                ForEach(drinks) { drink in
+                    Button { editing = drink } label: { MealRow(meal: drink) }.buttonStyle(.plain)
+                }
+                Button("Add", systemImage: "plus") { logsDrink = true }
+                    .tint(.primary)
+                    .accessibilityLabel("Add a drink")
+                WaterRow(day: day)
+            } header: {
+                HStack {
+                    Text("Drinks")
+                    Spacer()
+                    if !drinks.isEmpty {
+                        Text("\(drinks.reduce(0) { $0 + $1.grams }) ml · \(drinks.reduce(0) { $0 + $1.calories }) kcal").monospacedDigit()
+                    }
+                }
+            }
+            Section {
                 mealTime(.breakfast, isOn: $showsBreakfast, minute: $breakfast)
                 mealTime(.lunch, isOn: $showsLunch, minute: $lunch)
                 mealTime(.dinner, isOn: $showsDinner, minute: $dinner)
@@ -91,6 +111,11 @@ struct FoodView: View {
             }
         }
         .toolbar {
+            if FoodScanner.isOffered {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Scan Food With a Photo", systemImage: "camera.viewfinder") { photographs = true }
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Scan a Barcode", systemImage: "barcode.viewfinder") { scans = true }
                     .accessibilityIdentifier("scanFood")
@@ -100,6 +125,10 @@ struct FoodView: View {
         .sheet(isPresented: $scans) {
             FoodLogView(kind: .usual(at: TimeText.minute(of: Date())), day: day, scans: true)
         }
+        .sheet(isPresented: $photographs) {
+            FoodLogView(kind: .usual(at: TimeText.minute(of: Date())), day: day, photographs: true)
+        }
+        .sheet(isPresented: $logsDrink) { FoodLogView(kind: .snack, day: day, onlyDrinks: true) }
         .sheet(item: $logging) { FoodLogView(kind: $0, day: day) }
         .sheet(isPresented: $calculates) { GoalCalculator() }
     }
@@ -128,7 +157,9 @@ struct MealRow: View {
 
     private var detail: String {
         let contents = String(localized: "\(meal.protein) g protein · \(meal.carbs) g carbs · \(meal.fat) g fat")
-        return meal.grams > 0 ? "\(meal.grams) g · \(contents)" : contents
+        let text = meal.grams > 0 ? "\(meal.grams) \(meal.unit) · \(contents)" : contents
+        // A long line breaks between two amounts, and not within "0 g fat".
+        return text.split(separator: " · ").map { $0.replacing(" ", with: "\u{a0}") }.joined(separator: " · ")
     }
 }
 
@@ -168,18 +199,19 @@ struct MealEditor: View {
     var body: some View {
         RecordEditor("Meal", record: meal, canSave: !meal.name.isBlank && (!isWeighed || meal.grams > 0)) {
             Section {
-                PromptField("What did you eat?", text: $meal.name).accessibilityIdentifier("mealName")
+                PromptField("What was it?", text: $meal.name).accessibilityIdentifier("mealName")
+                Toggle("Drink", isOn: $meal.isDrink)
                 Picker("Meal", selection: $meal.kindRaw) {
                     ForEach(Meal.Kind.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
                 }
             }
             if isWeighed {
                 Section {
-                    AmountField("Amount", value: Binding(get: { meal.grams }, set: { meal.setGrams($0) }), unit: "g")
+                    AmountField("Amount", value: Binding(get: { meal.grams }, set: { meal.setGrams($0) }), unit: meal.unit)
                         .accessibilityIdentifier("mealAmount")
-                    portions
+                    PortionButtons(portion: meal.portionGrams) { meal.setGrams($0) }
                 } footer: {
-                    Text("One portion is \(meal.portionGrams) g. For a drink, count 1 ml as 1 g.")
+                    Text("One portion is \(meal.portionGrams) \(meal.unit).")
                 }
                 Section {
                     total("Calories", meal.calories, unit: "kcal").font(.headline)
@@ -199,12 +231,24 @@ struct MealEditor: View {
         .onDisappear { if meal.modelContext != nil { showsFood = true } }
     }
 
-    private var portions: some View {
+    private func total(_ title: LocalizedStringKey, _ value: Int, unit: String) -> some View {
+        LabeledContent(title) {
+            Text("\(value) \(unit)").monospacedDigit().contentTransition(.numericText(value: Double(value)))
+        }
+    }
+}
+
+/// Sets an amount to half a portion, or to one, two or three.
+struct PortionButtons: View {
+    let portion: Int
+    let onPick: (Int) -> Void
+
+    var body: some View {
         HStack(spacing: 4) {
             ForEach([0.5, 1, 2, 3], id: \.self) { count in
                 Button {
                     Haptics.play(.selection)
-                    withAnimation(.feedback) { meal.setGrams(Int((Double(meal.portionGrams) * count).rounded())) }
+                    withAnimation(.feedback) { onPick(Int((Double(portion) * count).rounded())) }
                 } label: {
                     Text(verbatim: count < 1 ? "½×" : "\(Int(count))×").frame(maxWidth: .infinity)
                 }
@@ -215,10 +259,26 @@ struct MealEditor: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
+}
 
-    private func total(_ title: LocalizedStringKey, _ value: Int, unit: String) -> some View {
-        LabeledContent(title) {
-            Text("\(value) \(unit)").monospacedDigit().contentTransition(.numericText(value: Double(value)))
+extension Meal {
+    /// What its amount is in.
+    var unit: String { isDrink ? "ml" : "g" }
+}
+
+/// The day's water, which has a tracker of its own.
+private struct WaterRow: View {
+    @Query private var drinks: [WaterDrink]
+    @AppStorage(Setting.waterUnit) private var unit = WaterUnit.ml
+
+    init(day: DayKey) {
+        let key = day.string
+        _drinks = Query(filter: #Predicate<WaterDrink> { $0.dayString == key })
+    }
+
+    var body: some View {
+        NavigationLink { FeatureScreen(feature: .water) } label: {
+            LabeledContent("Water", value: "\(unit.amount(fromMl: drinks.reduce(0) { $0 + $1.ml })) \(unit.rawValue)")
         }
     }
 }

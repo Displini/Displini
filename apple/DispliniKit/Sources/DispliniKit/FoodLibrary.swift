@@ -5,7 +5,9 @@ import Foundation
 /// The numbers per 100 grams come from the USDA National Nutrient Database for Standard Reference, release 28, which
 /// is in the public domain. The usual portions are our own round numbers. For drinks, a gram stands for a milliliter.
 public enum FoodLibrary {
-    public static let foods: [FoodItem] = table.split(separator: "\n").compactMap { FoodItem(row: $0) }
+    public static let foods: [FoodItem] = table.split(separator: "\n").compactMap { FoodItem(row: $0, isDrink: false) }
+    public static let drinks: [FoodItem] = drinkTable.split(separator: "\n").compactMap { FoodItem(row: $0, isDrink: true) }
+    static let drinkNames = Set(drinks.map { $0.name.lowercased() })
 
     /// Name, Dutch names, kcal, protein, carbs, fat, grams in a portion and what that portion is called.
     private static let table = """
@@ -108,13 +110,6 @@ Brie|brie kaas|334|20.8|0.5|27.7|30|portion
 Parmesan|parmezaanse kaas|392|35.8|3.2|25.8|10|portion
 Cream cheese|roomkaas zuivelspread|350|6.2|5.5|34.4|15|portion
 Cottage cheese|huttenkase cottage|81|10.4|4.8|2.3|100|portion
-Whole milk|volle melk|61|3.1|4.8|3.2|200|glass
-Semi-skimmed milk|halfvolle melk|50|3.3|4.8|2|200|glass
-Skimmed milk|magere melk|34|3.4|5|0.1|200|glass
-Buttermilk|karnemelk|40|3.3|4.8|0.9|200|glass
-Chocolate milk|chocolademelk chocomel|76|3|12.1|1.9|200|glass
-Soy milk|sojamelk sojadrink|54|3.3|6.3|1.8|200|glass
-Almond milk, unsweetened|amandelmelk|15|0.6|0.6|1.1|200|glass
 Yogurt, whole milk|volle yoghurt|61|3.5|4.7|3.2|150|bowl
 Yogurt, low fat|magere yoghurt halfvolle|63|5.2|7|1.6|150|bowl
 Greek yogurt, fat free|griekse yoghurt mager|59|10.2|3.6|0.4|150|bowl
@@ -162,6 +157,18 @@ Macaroni and cheese|macaroni kaas|164|6.7|23.1|5|250|portion
 Burrito with beans and beef|burrito|191|11.5|19.5|7.5|240|piece
 Potato salad|aardappelsalade|143|2.7|11.2|8.2|150|portion
 Tomato soup|tomatensoep soep|32|0.7|7.5|0.2|250|bowl
+Whey protein powder|eiwitpoeder whey|352|78.1|6.2|1.6|30|scoop
+"""
+
+    /// The same for drinks, in milliliters.
+    private static let drinkTable = """
+Whole milk|volle melk|61|3.1|4.8|3.2|200|glass
+Semi-skimmed milk|halfvolle melk|50|3.3|4.8|2|200|glass
+Skimmed milk|magere melk|34|3.4|5|0.1|200|glass
+Buttermilk|karnemelk|40|3.3|4.8|0.9|200|glass
+Chocolate milk|chocolademelk chocomel|76|3|12.1|1.9|200|glass
+Soy milk|sojamelk sojadrink|54|3.3|6.3|1.8|200|glass
+Almond milk, unsweetened|amandelmelk|15|0.6|0.6|1.1|200|glass
 Coffee, black|koffie zwart|1|0.1|0|0|150|cup
 Tea, black|thee|1|0|0.3|0|200|cup
 Cola|cola frisdrank|42|0|10.4|0.2|330|can
@@ -169,12 +176,29 @@ Orange juice|sinaasappelsap jus|49|0.7|11.5|0.1|200|glass
 Apple juice|appelsap|46|0.1|11.3|0.1|200|glass
 Beer|bier pils|43|0.5|3.5|0|250|glass
 Wine|wijn|83|0.1|2.7|0|150|glass
-Whey protein powder|eiwitpoeder whey|352|78.1|6.2|1.6|30|scoop
+Espresso|espresso koffie|9|0.1|1.7|0.2|30|cup
+Iced coffee|ijskoffie|60|1.5|11.4|1|250|glass
+Hot chocolate|warme chocolademelk|77|3.5|10.7|2.3|200|cup
+Iced tea|ijsthee ice tea|36|0|9.1|0|330|can
+Diet cola|cola light zero frisdrank|0|0|0.1|0|330|can
+Lemon-lime soda|sprite 7up frisdrank|41|0.1|10.4|0|330|can
+Orange soda|sinas fanta frisdrank|48|0|12.3|0|330|can
+Ginger ale|ginger ale frisdrank|34|0|8.8|0|200|glass
+Tonic water|tonic frisdrank|34|0|8.8|0|200|glass
+Lemonade|limonade citroen|40|0.1|10.4|0|250|glass
+Energy drink|energiedrank red bull|43|0.5|10.2|0|250|can
+Energy drink, sugar free|energiedrank suikervrij|5|0.3|0.7|0.1|250|can
+Sports drink|sportdrank|32|0|7.8|0.1|500|bottle
+Fruit smoothie|smoothie fruit|52|0.4|12.4|0.3|250|glass
+Cranberry juice drink|cranberrysap|52|0|12.3|0.3|200|glass
+Alcohol-free beer|alcoholvrij bier 0.0|37|0.2|8.1|0.1|330|bottle
+Light beer|licht bier|29|0.2|1.6|0|250|glass
+Spirits|sterke drank gin rum vodka whisky jenever|231|0|0|0|35|glass
 """
 }
 
 extension FoodItem {
-    init?(row: Substring) {
+    init?(row: Substring, isDrink: Bool) {
         let parts = row.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 8, let portion = Int(parts[6]) else { return nil }
         let numbers = parts[2...5].compactMap(Double.init)
@@ -182,7 +206,7 @@ extension FoodItem {
         self.init(
             name: parts[0], otherNames: parts[1],
             per100: Nutrition(calories: numbers[0], protein: numbers[1], carbs: numbers[2], fat: numbers[3]),
-            portionGrams: portion, portionName: parts[7]
+            portionGrams: portion, portionName: parts[7], isDrink: isDrink
         )
     }
 }

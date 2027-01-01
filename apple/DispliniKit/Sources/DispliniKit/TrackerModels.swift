@@ -307,6 +307,8 @@ public final class Meal {
     public private(set) var proteinPer100: Double = 0
     public private(set) var carbsPer100: Double = 0
     public private(set) var fatPer100: Double = 0
+    /// "food", "drink", or empty when nobody said which.
+    public private(set) var formRaw: String = ""
 
     public init(name: String, kind: Kind, day: DayKey) {
         self.name = name
@@ -322,7 +324,14 @@ public final class Meal {
         proteinPer100 = food.per100.protein
         carbsPer100 = food.per100.carbs
         fatPer100 = food.per100.fat
+        isDrink = food.isDrink
         setGrams(food.portionGrams)
+    }
+
+    /// Meals from before this was kept go by their name.
+    public var isDrink: Bool {
+        get { formRaw.isEmpty ? FoodLibrary.drinkNames.contains(name.lowercased()) : formRaw == "drink" }
+        set { formRaw = newValue ? "drink" : "food" }
     }
 
     public var kind: Kind { Kind(rawValue: kindRaw) ?? .snack }
@@ -345,6 +354,7 @@ public final class Meal {
         (copy.grams, copy.portionGrams) = (grams, portionGrams)
         (copy.caloriesPer100, copy.proteinPer100) = (caloriesPer100, proteinPer100)
         (copy.carbsPer100, copy.fatPer100) = (carbsPer100, fatPer100)
+        copy.formRaw = formRaw
         return copy
     }
 }
@@ -361,6 +371,7 @@ public final class SavedFood {
     public var carbs: Double = 0
     public var fat: Double = 0
     public var portionGrams: Int = 100
+    public var isDrink: Bool = false
     public var createdAt: Date = Date()
 
     public init(name: String) { self.name = name }
@@ -370,12 +381,13 @@ public final class SavedFood {
         self.barcode = barcode
         (calories, protein, carbs, fat) = (food.per100.calories, food.per100.protein, food.per100.carbs, food.per100.fat)
         portionGrams = food.portionGrams
+        isDrink = food.isDrink
     }
 
     public var item: FoodItem {
         FoodItem(
             name: name, per100: Nutrition(calories: calories, protein: protein, carbs: carbs, fat: fat),
-            portionGrams: max(1, portionGrams)
+            portionGrams: max(1, portionGrams), isDrink: isDrink
         )
     }
 }

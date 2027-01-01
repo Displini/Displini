@@ -37,6 +37,9 @@ struct PrivacyView: View {
                 Text("You talk to a computer, not to a person, and it can be wrong. It runs on your device with Apple Intelligence. It uses your question and what is planned on your days, but never your medication or cycle. It doesn't change your plan until you tap Add.")
                 Text("It also reads the emails of an account you connect, to find events. You decide which ones to add.")
             }
+            Section("The food scanner") {
+                Text("Apple Intelligence looks at your photo on your device and guesses what is on it. The photo isn't kept and isn't sent anywhere. The guesses can be wrong, and nothing is logged until you tick it and tap Add.")
+            }
             Section("What Displini asks for") {
                 Text("Each of these is your choice, and the rest of the app works without it. You can change it in your device's settings.")
                 permission("Notifications", "To remind you.")
@@ -46,7 +49,7 @@ struct PrivacyView: View {
                 permission("Location", "To show the weather, if you turn that on. Your approximate location is enough.")
                 #if os(iOS)
                 permission("Motion & Fitness", "To count your steps.")
-                permission("Camera", "To scan a barcode, which saves no picture, and to take a photo for a task or journal entry.")
+                permission("Camera", "To scan a barcode or a plate of food, which saves no picture, and to take a photo for a task or journal entry.")
                 #endif
             }
             #if os(iOS)

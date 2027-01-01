@@ -840,6 +840,48 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Barcode"].waitForExistence(timeout: 5))
     }
 
+    func testDrinksAreKeptApartFromFood() {
+        let app = launchEmpty()
+        openFeature("food", in: app)
+        let add = app.buttons["Add a drink"].firstMatch
+        for _ in 0..<8 where !(add.exists && add.isHittable) { app.swipeUp() }
+        tapWhenStill(add)
+        XCTAssertTrue(app.navigationBars["Drinks"].waitForExistence(timeout: 5))
+        let search = app.descendants(matching: .any)["foodSearch"].firstMatch
+        search.tap()
+        search.typeText("appel")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple juice'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple pie'")).firstMatch.exists)
+        let juice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple juice'")).firstMatch
+        scroll(to: juice, in: app)
+        juice.tap()
+        XCTAssertTrue(app.staticTexts["Calories, 92 kcal"].firstMatch.waitForExistence(timeout: 5))
+        capture("drink-amount")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+        let total = app.staticTexts.matching(NSPredicate(format: "label ==[c] '200 ml · 92 kcal'")).firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 5))
+        capture("drinks-in-the-diary")
+    }
+
+    func testScannedFoodIsLoggedOnlyWhenTicked() {
+        let app = launchEmpty(arguments: ["-sampleFoodScan"])
+        openFeature("food", in: app)
+        tapWhenStill(app.buttons["Scan Food With a Photo"].firstMatch)
+        let banana = app.buttons.matching(NSPredicate(format: "label == 'Banana, 107 kcal'")).firstMatch
+        XCTAssertTrue(banana.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Add"].firstMatch.isEnabled, "Something is ticked before the person did")
+        tapWhenStill(banana)
+        XCTAssertTrue(banana.isSelected)
+        waitUntilStill(app.buttons["2 portions"].firstMatch)
+        capture("food-scan")
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Scan Food"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total, 107 kcal"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-scan-logged")
+    }
+
     #if os(iOS)
     func testSwipeMovesBetweenTabs() {
         let app = launchEmpty()
