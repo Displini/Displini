@@ -53,6 +53,14 @@ final class AssistantUITests: XCTestCase {
 
     func testReadyMadeAnswers() {
         let app = launchAssistant()
+        // The day starts with questions. After the first one the page is about the day.
+        XCTAssertTrue(app.staticTexts["Ask me"].exists)
+        XCTAssertFalse(app.buttons["More questions"].exists)
+        tapWhenStill(app.buttons["When am I free?"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Nothing left today"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Ask me"].exists)
+        capture("56-assistant-asked")
+        tapWhenStill(app.buttons["More questions"].firstMatch)
         tapWhenStill(app.buttons["What is left today?"].firstMatch)
         XCTAssertTrue(app.staticTexts["Nothing is planned for today."].waitForExistence(timeout: 5))
 
@@ -60,10 +68,41 @@ final class AssistantUITests: XCTestCase {
         send("Buy stamps", in: app)
         tapWhenStill(app.buttons["Add Buy stamps"].firstMatch)
         XCTAssertTrue(app.buttons["Add Buy stamps"].waitForNonExistence(timeout: 5))
-        tapWhenStill(app.buttons["Catch up on missed tasks"].firstMatch)
+        tapWhenStill(app.buttons["More questions"].firstMatch)
+        tapWhenStill(app.buttons["What did I miss?"].firstMatch)
         XCTAssertTrue(starting("You're up to date", in: app).waitForExistence(timeout: 5))
         send("How are you?", in: app)
         XCTAssertTrue(starting("I can't answer free questions", in: app).waitForExistence(timeout: 5))
+
+        // The same day it doesn't start over, also when the conversation is gone.
+        app.terminate()
+        app.launchArguments = ["-noLanguageModel"]
+        app.launch()
+        tapWhenStill(app.buttons["AI"].firstMatch)
+        XCTAssertTrue(app.buttons["More questions"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Ask me"].exists)
+        capture("57-assistant-later-that-day")
+    }
+
+    func testSeveralSuggestionsHaveOneButton() {
+        let app = launchAssistant(arguments: ["-appearance", "dark"])
+        capture("58-assistant-at-night")
+        for title in ["Buy stamps", "Call the bank"] {
+            send(title, in: app)
+            tapWhenStill(app.buttons["Add \(title)"].firstMatch)
+            XCTAssertTrue(app.buttons["Add \(title)"].waitForNonExistence(timeout: 5))
+        }
+        // Late in the evening it plans them tomorrow.
+        tapWhenStill(app.buttons["More questions"].firstMatch)
+        tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
+        let both = app.buttons["Add both"].firstMatch
+        XCTAssertTrue(both.waitForExistence(timeout: 5))
+        capture("59-assistant-two-at-night")
+        tapWhenStill(app.buttons["Choose"].firstMatch)
+        tapWhenStill(app.buttons["Add Buy stamps"].firstMatch)
+        XCTAssertTrue(app.buttons["Add Buy stamps"].waitForNonExistence(timeout: 5))
+        tapWhenStill(app.buttons["Add Call the bank"].firstMatch)
+        XCTAssertTrue(app.buttons["Add Call the bank"].waitForNonExistence(timeout: 5))
     }
 
     /// An open reminder makes the assistant offer a plan by itself, on To Do and on its own tab.
@@ -89,9 +128,9 @@ final class AssistantUITests: XCTestCase {
 
     private var isLate: Bool { Calendar.current.component(.hour, from: Date()) >= 17 }
 
-    private func launchAssistant() -> XCUIApplication {
+    private func launchAssistant(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-resetData", "-noLanguageModel"]
+        app.launchArguments = ["-resetData", "-noLanguageModel"] + arguments
         app.launch()
         let wakeUp = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
         XCTAssertTrue(wakeUp.waitForExistence(timeout: 20))

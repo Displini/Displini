@@ -22,10 +22,12 @@ struct PageHeader<Title: View, Actions: View>: View {
                     .padding(.leading, 12)
             }
             .overlay(alignment: .topTrailing) {
-                HStack(spacing: 0) { actions }
-                    .buttonStyle(HeaderButtonStyle())
-                    .background { SoftSurface(shape: .capsule) }
-                    .padding(.trailing, 12)
+                if Actions.self != EmptyView.self {
+                    HStack(spacing: 0) { actions }
+                        .buttonStyle(HeaderButtonStyle())
+                        .background { SoftSurface(shape: .capsule) }
+                        .padding(.trailing, 12)
+                }
             }
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .sheet(isPresented: $showsFeatures) { FeaturesView() }
