@@ -19,6 +19,17 @@ final class PrivacyCover: NSObject {
         guard let scene = note.object as? UIWindowScene else { return }
         let page = UIViewController()
         page.view.backgroundColor = UIColor(named: "Page")
+        // Without the logo it looks like an app that hangs.
+        let logo = UIImageView(image: UIImage(named: AppIcon.current.imageName))
+        logo.contentMode = .scaleAspectFit
+        logo.translatesAutoresizingMaskIntoConstraints = false
+        page.view.addSubview(logo)
+        NSLayoutConstraint.activate([
+            logo.centerXAnchor.constraint(equalTo: page.view.centerXAnchor),
+            logo.centerYAnchor.constraint(equalTo: page.view.centerYAnchor),
+            logo.widthAnchor.constraint(equalToConstant: 112),
+            logo.heightAnchor.constraint(equalToConstant: 112),
+        ])
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
         window.overrideUserInterfaceStyle = scene.keyWindow?.traitCollection.userInterfaceStyle ?? .unspecified

@@ -2,7 +2,7 @@ import DispliniKit
 import SwiftUI
 
 extension View {
-    /// Shows Edit and Delete when a task's card is swiped to the left or right.
+    /// Shows Edit and Delete when a task's card is swiped to the left.
     @ViewBuilder
     func swipesToEdit(
         _ task: PlannerTask, isOn: Bool, onEdit: @escaping () -> Void, onDelete: @escaping () -> Void
@@ -43,13 +43,13 @@ private struct CardSwipe: ViewModifier {
             .background {
                 if offset != 0 {
                     buttons
-                        .frame(maxWidth: .infinity, alignment: offset < 0 ? .trailing : .leading)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                         .opacity(min(1, abs(offset) / Self.openWidth))
                 }
             }
             // Slides away under the card's edge, not over the times.
             .clipped()
-            .gesture(SidewaysPan(onStart: { origin = offset }, onMove: move, onEnd: end))
+            .gesture(SidewaysPan(isOpen: isOpen, onStart: { origin = offset }, onMove: move, onEnd: end))
             .onChange(of: isOpen) { if !isOpen { settle(at: 0) } }
             .onDisappear { if isOpen { drag.openCard = nil } }
     }
@@ -86,25 +86,20 @@ private struct CardSwipe: ViewModifier {
 
     private func move(_ distance: Double) {
         guard !drag.isActive else { return }
-        var target = origin + distance
-        // Swiping an open card back closes it, and never opens the other side at once.
-        if origin != 0 { target = origin > 0 ? max(0, target) : min(0, target) }
+        let width = max(0, -(origin + distance))
         // Pulls back a little once both buttons are out.
-        let extra = max(0, abs(target) - Self.openWidth)
-        offset = (min(abs(target), Self.openWidth) + extra * 0.2) * (target < 0 ? -1 : 1)
+        offset = -(min(width, Self.openWidth) + max(0, width - Self.openWidth) * 0.2)
     }
 
     private func end(_ velocity: Double) {
-        let landing = offset + velocity * 0.15
-        // Never flies past closed to the other side.
-        let opens = abs(landing) > Self.openWidth / 2 && landing * offset > 0
+        let opens = offset + velocity * 0.15 < -Self.openWidth / 2
         if opens, !isOpen {
             Haptics.play(.selection)
             drag.openCard = task.id
         } else if !opens, isOpen {
             drag.openCard = nil
         }
-        settle(at: opens ? (landing < 0 ? -Self.openWidth : Self.openWidth) : 0, velocity: velocity)
+        settle(at: opens ? -Self.openWidth : 0, velocity: velocity)
     }
 
     /// Goes on at the speed of the finger.
@@ -116,8 +111,9 @@ private struct CardSwipe: ViewModifier {
     }
 }
 
-/// A pan that only starts sideways, and that scrolling and the swipe between tabs wait for.
+/// A pan that only starts to the left, or either way on an open card. Scrolling and the swipe between days wait for it.
 private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let isOpen: Bool
     let onStart: () -> Void
     let onMove: (Double) -> Void
     /// Gets the speed in points per second.
@@ -129,7 +125,12 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
         let pan = UIPanGestureRecognizer()
         pan.maximumNumberOfTouches = 1
         pan.delegate = context.coordinator
+        context.coordinator.isOpen = isOpen
         return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.isOpen = isOpen
     }
 
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
@@ -145,10 +146,12 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var isOpen = false
+
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
             let speed = pan.velocity(in: pan.view)
-            return abs(speed.x) > abs(speed.y)
+            return abs(speed.x) > abs(speed.y) && (isOpen || speed.x < 0)
         }
 
         func gestureRecognizer(
