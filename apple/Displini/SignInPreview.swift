@@ -12,6 +12,10 @@ struct SignInPreview: View {
                 .font(.largeTitle.bold())
                 .accessibilityAddTraits(.isHeader)
             Text("Sign in to use it on your other devices.").foregroundStyle(Color.muted).padding(.top, 8)
+            Label("Only a preview. Signing in doesn't work yet.", systemImage: "info.circle")
+                .font(.footnote)
+                .foregroundStyle(Color.muted)
+                .padding(.top, 16)
             Spacer(minLength: 24)
             VStack(spacing: 10) {
                 Button { showsNote = true } label: {

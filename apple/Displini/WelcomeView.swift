@@ -7,12 +7,27 @@ struct WelcomeSheet: ViewModifier {
     @AppStorage(Setting.hasSeenWelcome) private var hasSeen = false
     @AppStorage(Setting.welcomeRound) private var round = 0
     @Environment(\.isCoveredByLogo) private var isCovered
+    @State private var isShown = false
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
-        content.welcomeCover(isPresented: Binding(get: { isNeeded && !isCovered }, set: { if !$0 { finish() } })) {
-            // Someone who did this before only tries it out.
-            WelcomeView(isTrial: hasSeen, onFinish: finish)
-        }
+        content
+            #if os(iOS)
+            // The day would be seen for a moment before the welcome screen is there.
+            .overlay {
+                if isNeeded { Color("Page").environment(\.colorScheme, .dark).ignoresSafeArea() }
+            }
+            #endif
+            .onChange(of: isNeeded && !isCovered, initial: true) { _, isNeeded in
+                // It is just there when the logo goes, and slides away at the end.
+                var change = Transaction()
+                change.disablesAnimations = isNeeded
+                withTransaction(change) { isShown = isNeeded }
+            }
+            .welcomeCover(isPresented: Binding(get: { isShown }, set: { if !$0 { finish() } })) {
+                // Someone who did this before only tries it out.
+                WelcomeView(isTrial: hasSeen, pageScheme: colorScheme, onFinish: finish)
+            }
     }
 
     private var isNeeded: Bool { !hasSeen || (TryOut.isOn && round < TryOut.welcomeRound) }
@@ -62,10 +77,13 @@ struct WelcomeView: View {
     @State private var isFinished = false
     /// Starts like it does for a new person, and stores nothing.
     private let isTrial: Bool
+    /// Light or dark like the page that opened it. Its own would stay dark after the first screen.
+    private let pageScheme: ColorScheme
     private let onFinish: () -> Void
 
-    init(isTrial: Bool, onFinish: @escaping () -> Void) {
+    init(isTrial: Bool, pageScheme: ColorScheme, onFinish: @escaping () -> Void) {
         self.isTrial = isTrial
+        self.pageScheme = pageScheme
         self.onFinish = onFinish
         _answers = State(initialValue: WelcomeAnswers(isTrial: isTrial))
     }
@@ -101,9 +119,10 @@ struct WelcomeView: View {
         .frame(maxWidth: .infinity)
         .pageLook()
         // Black like the logo, and then the look someone's device has.
-        .environment(\.colorScheme, step == .hello ? .dark : colorScheme)
+        .environment(\.colorScheme, step == .hello ? .dark : pageScheme)
         #if os(iOS)
-        .statusBarHidden(step == .hello)
+        // Also for the clock and the battery.
+        .preferredColorScheme(step == .hello ? .dark : pageScheme)
         #else
         .frame(width: 480, height: 720)
         #endif
@@ -112,35 +131,38 @@ struct WelcomeView: View {
         }
     }
 
-    @Environment(\.colorScheme) private var colorScheme
-
     private var header: some View {
         let steps = self.steps
         let number = (steps.firstIndex(of: step) ?? 0) + 1
         return HStack {
-            Button("Back", systemImage: "chevron.left", action: back)
-                .labelStyle(.iconOnly)
-                .font(.title3.weight(.semibold))
-                .frame(width: 64, height: 44, alignment: .leading)
-                .contentShape(.rect)
-                .buttonStyle(.plain)
+            Button(action: back) {
+                // On the label, or only the arrow itself can be tapped.
+                Image(systemName: "chevron.left")
+                    .font(.title3.weight(.semibold))
+                    .frame(width: 64, height: 44, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back")
             Spacer()
             ProgressLine(value: number, goal: steps.count, height: 5)
                 .frame(width: 140, height: 5)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Step \(number) of \(steps.count)")
             Spacer()
-            Button("Skip all", action: finish)
-                .font(.subheadline)
-                .foregroundStyle(Color.muted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(width: 64, height: 44, alignment: .trailing)
-                .contentShape(.rect)
-                .buttonStyle(.plain)
-                .opacity(isLast ? 0 : 1)
-                .disabled(isLast)
-                .accessibilityHidden(isLast)
+            Button(action: finish) {
+                Text("Skip all")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: 64, height: 44, alignment: .trailing)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .opacity(isLast ? 0 : 1)
+            .disabled(isLast)
+            .accessibilityHidden(isLast)
         }
         .padding(.horizontal, 24)
         .padding(.top, 8)

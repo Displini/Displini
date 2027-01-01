@@ -1293,6 +1293,18 @@ final class PlannerUITests: XCTestCase {
         waitForStep("Do you want to add work or school", in: app)
         XCTAssertFalse(app.buttons["Continue"].exists, "Going on without an answer is the button that says no")
         app.buttons["Back"].firstMatch.tap()
+        waitForStep("When does your day start and end", in: app)
+        // One row up from 7:00. It started at the top of its list once, and went to 3:15.
+        let wheel = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Start'")).firstMatch
+        XCTAssertTrue((wheel.value as? String ?? "").contains("7:00"))
+        let middle = wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(
+            forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -65)), withVelocity: .slow,
+            thenHoldForDuration: 0.3
+        )
+        let turned = NSPredicate(format: "value CONTAINS '7:15' OR value CONTAINS '7:30'")
+        expectation(for: turned, evaluatedWith: wheel)
+        waitForExpectations(timeout: 5)
         answer("When does your day start and end", with: "Continue", in: app)
         waitForStep("Do you want to add work or school", in: app)
         tapWhenStill(app.buttons["Both"].firstMatch)

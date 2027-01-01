@@ -20,8 +20,7 @@ struct WelcomePlan: View {
         let line = lineItems(on: day)
         let allDay = allDayItems
         WelcomePage("This is your day", text: day.map(summary)) {
-            if !allDay.isEmpty { AllDayRow(items: allDay) }
-            DayLine(items: line, reached: reached)
+            // Above the day, which can be longer than the screen.
             ForEach(plan.clashes) { clash in
                 Label {
                     Text("\(clash.first.name) and \(clash.second.name) overlap on \(WeekdayPicker.text(clash.weekdays)). Go back to change a time, or leave it like this.")
@@ -32,6 +31,8 @@ struct WelcomePlan: View {
                 .font(.subheadline)
                 .accessibilityElement(children: .combine)
             }
+            if !allDay.isEmpty { AllDayRow(items: allDay) }
+            DayLine(items: line, reached: reached)
             if isTrial {
                 Label("You are trying this out. Your answers are not saved, and what you already had stays the same.", systemImage: "info.circle")
                     .font(.subheadline)

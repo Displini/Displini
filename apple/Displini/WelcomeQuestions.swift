@@ -253,6 +253,7 @@ struct WelcomeHello: View {
 
 struct AboutQuestion: View {
     @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .subheadline) private var textSize = 14.0
     @Bindable var answers: WelcomeAnswers
 
     var body: some View {
@@ -262,7 +263,7 @@ struct AboutQuestion: View {
         ) {
             // Equally wide, so that the middle one is in the middle of the screen.
             let row = size.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 6))
             row { sexes }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Date of birth").font(.headline)
@@ -298,11 +299,11 @@ struct AboutQuestion: View {
             answers.sex = isOn ? nil : value
         } label: {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.system(size: textSize, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .foregroundStyle(isOn ? Color.onBrand : Color.primary)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background {
                     if isOn { Capsule().fill(Color.brand) } else { SoftSurface(shape: .capsule) }

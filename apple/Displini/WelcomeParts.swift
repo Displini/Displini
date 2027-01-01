@@ -336,8 +336,12 @@ struct TimeWheel: View {
     private let title: LocalizedStringKey
     private let minutes: [Int]
     @Binding private var minute: Int
-    @State private var position: Int?
-    private static let row = 60.0
+    /// Which row is in the middle.
+    @State private var index: Int
+    @State private var scroll: ScrollPosition
+    /// Only someone who turns it changes the time, not the wheel that finds its place.
+    @State private var isTurned = false
+    private nonisolated static let row = 60.0
     private static let height = 300.0
 
     /// `range` can go past midnight. What is picked is always a time on the clock.
@@ -353,15 +357,17 @@ struct TimeWheel: View {
             minutes.sort()
         }
         self.minutes = minutes
-        _position = State(initialValue: minutes.first { $0 % Timeline.minutesPerDay == current })
+        let index = minutes.firstIndex { $0 % Timeline.minutesPerDay == current } ?? 0
+        _index = State(initialValue: index)
+        _scroll = State(initialValue: ScrollPosition(y: Double(index) * Self.row))
     }
 
     var body: some View {
         ScrollView {
             // Not lazy: it has to open on the right row.
             VStack(spacing: 0) {
-                ForEach(minutes, id: \.self) { value in
-                    let isPicked = value == position
+                ForEach(Array(minutes.enumerated()), id: \.element) { row, value in
+                    let isPicked = row == index
                     Text(TimeText.clock(value % Timeline.minutesPerDay))
                         .font(.system(size: 46, weight: .semibold))
                         .monospacedDigit()
@@ -374,11 +380,11 @@ struct TimeWheel: View {
                         .animation(.feedback, value: isPicked)
                 }
             }
-            .scrollTargetLayout()
+            // Part of the content, so that a row is in the middle at a whole number of rows.
+            .padding(.vertical, (Self.height - Self.row) / 2)
         }
-        .contentMargins(.vertical, (Self.height - Self.row) / 2, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $position, anchor: .center)
+        .scrollTargetBehavior(RowSnap(row: Self.row))
+        .scrollPosition($scroll)
         .scrollIndicators(.hidden)
         .frame(height: Self.height)
         .mask {
@@ -390,19 +396,38 @@ struct TimeWheel: View {
                 startPoint: .top, endPoint: .bottom
             )
         }
-        .onChange(of: position) { _, new in
-            guard let new, new % Timeline.minutesPerDay != minute else { return }
-            minute = new % Timeline.minutesPerDay
-            Haptics.play(.selection)
+        .onAppear { scroll.scrollTo(y: Double(index) * Self.row) }
+        .onScrollPhaseChange { _, phase in if phase == .interacting { isTurned = true } }
+        .onScrollGeometryChange(for: Int.self) { space in
+            Int((Double(space.contentOffset.y) / Self.row).rounded())
+        } action: { _, row in
+            guard isTurned, minutes.indices.contains(row), row != index else { return }
+            pick(row)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
         .accessibilityValue(TimeText.clock(minute))
         .accessibilityAdjustableAction { direction in
-            guard let index = minutes.firstIndex(where: { $0 == position }) else { return }
             let next = direction == .increment ? index + 1 : index - 1
-            if minutes.indices.contains(next) { position = minutes[next] }
+            guard minutes.indices.contains(next) else { return }
+            pick(next)
+            scroll.scrollTo(y: Double(next) * Self.row)
         }
+    }
+
+    private func pick(_ row: Int) {
+        index = row
+        minute = minutes[row] % Timeline.minutesPerDay
+        Haptics.play(.selection)
+    }
+}
+
+/// Comes to rest with a row in the middle.
+private struct RowSnap: ScrollTargetBehavior {
+    let row: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        target.rect.origin.y = (target.rect.minY / row).rounded() * row
     }
 }
 
@@ -494,16 +519,18 @@ struct AmountDial: View {
     }
 
     private func button(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol) {
+        Button {
             Haptics.play(.selection)
             action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.title2.weight(.medium))
+                .frame(width: 60, height: 60)
+                .background { SoftSurface(shape: .circle) }
+                .contentShape(.circle)
         }
-        .labelStyle(.iconOnly)
-        .font(.title2.weight(.medium))
-        .frame(width: 60, height: 60)
-        .background { SoftSurface(shape: .circle) }
-        .contentShape(.circle)
         .buttonStyle(.press)
+        .accessibilityLabel(Text(title))
         .buttonRepeatBehavior(.enabled)
     }
 }

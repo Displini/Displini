@@ -39,6 +39,7 @@ struct SettingsView: View {
     @State private var export: ExportedData?
     @State private var exportFailed = false
     @State private var showsWelcome = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         CardForm {
@@ -195,7 +196,9 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .pageLook()
         .navigationTitle("Settings")
-        .welcomeCover(isPresented: $showsWelcome) { WelcomeView(isTrial: TryOut.isOn) { showsWelcome = false } }
+        .welcomeCover(isPresented: $showsWelcome) {
+            WelcomeView(isTrial: TryOut.isOn, pageScheme: colorScheme) { showsWelcome = false }
+        }
         .fileExporter(
             isPresented: Binding(get: { export != nil }, set: { if !$0 { export = nil } }),
             document: export, contentType: .json, defaultFilename: "Displini \(DayKey(Date()).string)"
