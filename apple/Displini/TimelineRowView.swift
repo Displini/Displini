@@ -120,7 +120,7 @@ struct TimelineRowView<Content: View>: View {
         var taken = [first] + (nowTop.map { [$0] } ?? [])
         if showsEnd { taken.append(height - 18) }
         var starts: [(minute: Int, top: Double)] = []
-        for card in cards.sorted(by: { $0.start < $1.start }) where card.start > row.start {
+        for card in cards.sorted(by: { $0.start < $1.start }) where card.start > row.start && card.start != currentMinute {
             let top = Double(card.bounds.minY) - 4 + first
             guard top <= height - 18, taken.allSatisfy({ abs($0 - top) >= 18 }) else { continue }
             taken.append(top)

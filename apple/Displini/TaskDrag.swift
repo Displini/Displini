@@ -105,31 +105,26 @@ struct DayBlock: Identifiable {
     let id: String
     let title: String
     let color: Color
-    let start: Int
-    let end: Int
+    let time: TimelineItem
 }
 
 extension DayBlock {
     init?(_ task: PlannerTask) {
         guard let item = task.timelineItem else { return nil }
         self.init(
-            id: item.id, title: "\(task.emoji) \(task.title)", color: Color(hex: task.colorHex),
-            start: item.start, end: item.end
-        )
+            id: item.id, title: "\(task.emoji) \(task.title)", color: Color(hex: task.colorHex), time: item)
     }
 
     init?(_ event: CalendarEntry) {
         guard let item = event.timelineItem else { return nil }
-        self.init(id: item.id, title: event.title, color: event.color, start: item.start, end: item.end)
+        self.init(id: item.id, title: event.title, color: event.color, time: item)
     }
 
     @MainActor
     init?(_ tracker: TrackerItem) {
         guard let item = tracker.timelineItem else { return nil }
         self.init(
-            id: item.id, title: "\(tracker.emoji) \(tracker.title)", color: Color(hex: tracker.colorHex),
-            start: item.start, end: item.end
-        )
+            id: item.id, title: "\(tracker.emoji) \(tracker.title)", color: Color(hex: tracker.colorHex), time: item)
     }
 }
 
@@ -321,8 +316,16 @@ private struct DragHours: View {
                     .frame(height: 20)
                     .offset(y: y(hour * 60) - 10)
                 }
-                ForEach(blocks.filter { $0.id != drag.task?.id.uuidString }) { other in
-                    block(other.title, color: other.color, opacity: 0.3, from: other.start, to: other.end)
+                let others = blocks.filter { $0.id != drag.task?.id.uuidString }
+                let lanes = Timeline.lanes(for: others.map(\.time))
+                let width = min(space.size.width, 640) - 24 - timeWidth - 12
+                // Work and school lie behind the rest. What overlaps stands side by side, so the names can be read.
+                ForEach(others.filter { lanes[$0.id] == nil } + others.filter { lanes[$0.id] != nil }) { other in
+                    let lane = lanes[other.id]
+                    let share = width / Double(lane?.count ?? 1)
+                    block(other.title, color: other.color, opacity: 0.3, from: other.time.start, to: other.time.end)
+                        .frame(width: max(0, timeWidth + 12 + share - (lane.map { $0.count > 1 } ?? false ? 4 : 0)))
+                        .offset(x: share * Double(lane?.index ?? 0))
                 }
                 now
                 if let task = drag.task {
