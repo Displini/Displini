@@ -192,7 +192,7 @@ struct RootView: View {
             .task(id: scenePhase) {
                 while scenePhase == .active, !Task.isCancelled {
                     WeatherStore.shared.refresh()
-                    try? await Task.sleep(for: .seconds(10 * 60))
+                    try? await Task.sleep(for: WeatherStore.shared.pause)
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
