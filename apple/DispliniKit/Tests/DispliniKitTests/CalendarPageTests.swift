@@ -39,6 +39,24 @@ struct CalendarPageTests {
         #expect(bars.bars.map(\.key) == ["x", "y"])
     }
 
+    @Test func longNamesTakeTwoLinesWhereThereIsRoom() {
+        let days = [["trip", "a", "b"], ["trip", "a2", "b2", "c2"], ["a3"]]
+        let week = WeekLanes(days, room: 5, long: ["a", "b", "a2", "b2", "c2", "trip"])
+        func bar(_ key: String) -> [Int] { week.bars.first { $0.key == key }.map { [$0.lane, $0.lines] } ?? [] }
+        #expect(bar("trip") == [0, 1])
+        #expect(bar("a") == [1, 2])
+        #expect(bar("b") == [3, 2])
+        // The first one gets the only line that is left.
+        #expect(bar("a2") == [1, 2])
+        #expect(bar("b2") == [3, 1])
+        #expect(bar("c2") == [4, 1])
+        #expect(bar("a3") == [0, 1])
+        // Nothing grows on a day where something is left out.
+        let full = WeekLanes([["a", "b", "c"]], room: 2, long: ["a"])
+        #expect(full.hidden == [2])
+        #expect(full.bars.map(\.lines) == [1])
+    }
+
     @Test func theSameNameOnLaterDaysIsAnotherBar() {
         let week = WeekLanes([["a"], [], ["a", "a"]], room: 2)
         #expect(week.bars.map(\.day) == [0, 2])

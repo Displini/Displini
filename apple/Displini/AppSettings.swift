@@ -36,6 +36,11 @@ enum Setting {
     /// The line on To Do with what the assistant offers.
     static let showsIdeas = "showsIdeas"
     static let ideasRemovedOn = "ideasRemovedOn"
+    /// "Not now" on the AI tab. See `DayIdea.settingAside`.
+    static let ideasSetAside = "ideasSetAside"
+    /// `DayKey.ordinal` of the last day on which the assistant was asked something, or 0.
+    static let assistantAskedOn = "assistantAskedOn"
+    static let offersMail = "offersMail"
     static let calendarMode = "calendarMode"
     /// Clashes that the person wants to keep, one per line. See `DayClash.acceptedKey`.
     static let acceptedClashes = "acceptedClashes"
@@ -142,6 +147,9 @@ enum Setting {
             affirmationRemovedOn: 0,
             showsIdeas: true,
             ideasRemovedOn: 0,
+            ideasSetAside: "",
+            assistantAskedOn: 0,
+            offersMail: true,
             shortensDailyText: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
@@ -226,7 +234,7 @@ enum Setting {
             showsWeather,
             showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, showsMoonInCalendar,
             SleepTimes.isOnKey,
-            quoteRemovedOn, affirmationRemovedOn, showsIdeas, ideasRemovedOn,
+            quoteRemovedOn, affirmationRemovedOn, showsIdeas, ideasRemovedOn, ideasSetAside, offersMail,
         ])
     }
 

@@ -191,7 +191,10 @@ struct MailView: View {
 struct MailCard: View {
     @Query private var accounts: [MailAccount]
     @WaitingSuggestions() private var suggestions
+    @AppStorage(Setting.offersMail) private var offersMail = true
     @State private var showsMail = false
+
+    private var offers: Bool { accounts.isEmpty && offersMail }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -201,19 +204,24 @@ struct MailCard: View {
                 if suggestions.count > 3 {
                     Button("Show all \(suggestions.count)") { showsMail = true }.tint(.primary)
                 }
-            } else if accounts.isEmpty {
+            } else if offers {
                 Label("Find appointments in your email", systemImage: "envelope").font(.headline)
                 Text("I can look for appointments, reservations and tickets, and suggest them for your calendar.")
                     .font(.subheadline)
                     .foregroundStyle(Color.muted)
-                Button("Connect Email") { showsMail = true }
-                    .buttonStyle(.quiet)
+                HStack(spacing: 8) {
+                    Button("Connect Email") { showsMail = true }.buttonStyle(WideButtonStyle(isMain: true))
+                    Button("No thanks") { withAnimation(.move) { offersMail = false } }
+                        .buttonStyle(WideButtonStyle(isMain: false))
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .padding(.top, 4)
             }
         }
-        .padding(suggestions.isEmpty && !accounts.isEmpty ? 0 : 16)
+        .padding(suggestions.isEmpty && !offers ? 0 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            if !suggestions.isEmpty || accounts.isEmpty { Color.clear.cardBackground() }
+            if !suggestions.isEmpty || offers { Color.clear.cardBackground() }
         }
         .sheet(isPresented: $showsMail) {
             NavigationStack {

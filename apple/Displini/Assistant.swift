@@ -4,6 +4,7 @@ import SwiftData
 
 struct ChatMessage: Identifiable {
     let id = UUID()
+    let date = Date()
     let isFromPerson: Bool
     var text: String
     var proposals: [AssistantProposal] = []
@@ -21,7 +22,12 @@ struct ChatMessage: Identifiable {
 @MainActor
 @Observable
 final class Assistant {
-    private(set) var messages: [ChatMessage] = []
+    private(set) var messages: [ChatMessage] = [] {
+        didSet {
+            guard messages.count > oldValue.count, messages.last?.isFromPerson == true else { return }
+            UserDefaults.standard.set(DayKey(Date()).ordinal, forKey: Setting.assistantAskedOn)
+        }
+    }
     private(set) var isThinking = false
     @ObservationIgnored private let model = OnDeviceModel()
     /// Goes up when the conversation is cleared, so an answer that arrives later is dropped.
@@ -51,6 +57,13 @@ final class Assistant {
         messages = []
         memory = AssistantMemory()
         payday = nil
+    }
+
+    /// Puts away what was said on an earlier day, unless the person was still talking a moment ago.
+    func startDay() {
+        guard !isThinking, let last = messages.last?.date, DayKey(last) != DayKey(Date()), last.timeIntervalSinceNow < -1800
+        else { return }
+        clear()
     }
 
     // MARK: Ideas
@@ -333,7 +346,7 @@ final class Assistant {
     /// Everything that is still open, in the free time of the day, with pauses.
     func planDay(_ day: DayKey, calendar: CalendarStore, context: ModelContext) {
         let planner = AssistantSnapshot(calendar: calendar, context: context)
-        messages.append(ChatMessage(isFromPerson: true, text: String(localized: "Help me plan my day")))
+        messages.append(ChatMessage(isFromPerson: true, text: String(localized: "Plan my day")))
         var maker = ProposalMaker(snapshot: planner.read(question: "", selected: day)) { planner.day($0) }
         planDay(day, with: &maker, planner: planner, isDutch: false)
     }
@@ -352,7 +365,7 @@ final class Assistant {
     /// Moves unfinished tasks from earlier days to today.
     func planMissed(calendar: CalendarStore, context: ModelContext) {
         let planner = AssistantSnapshot(calendar: calendar, context: context)
-        plan(planner.missed, on: DayKey(Date()), planner: planner, question: String(localized: "Catch up on missed tasks"),
+        plan(planner.missed, on: DayKey(Date()), planner: planner, question: String(localized: "What did I miss?"),
              none: String(localized: "You're up to date. Nothing is left from earlier days."),
              full: String(localized: "Today has no room left for your missed tasks."),
              some: String(localized: "These tasks from earlier days still fit into today."))
@@ -367,7 +380,10 @@ final class Assistant {
         let planned = maker.planSoon(entries, on: day, limit: 5)
         let fits = planned == max(day, planner.now.day)
             ? some : String(localized: "Today has no room left, but tomorrow does. It fits like this.")
-        answer(entries.isEmpty ? none : maker.proposals.isEmpty ? full : fits, maker.proposals)
+        let others = entries.count - maker.proposals.count
+        let rest = maker.proposals.count < 5 && others > 0
+            ? " " + String(localized: "There is no room for everything. Still without a time: \(others).") : ""
+        answer(entries.isEmpty ? none : maker.proposals.isEmpty ? full : fits + rest, maker.proposals)
     }
 
     func tellWhatIsLeft(calendar: CalendarStore, context: ModelContext) {
@@ -375,11 +391,13 @@ final class Assistant {
         let day = AssistantSnapshot(calendar: calendar, context: context).day(DayKey(Date()))
         let now = TimeText.minute(of: Date())
         // A task stays until it is done. An event or a work day is over when its time is.
-        let left = day.entries.filter { entry in
+        // Something from a calendar that takes all day, such as a holiday, is not something to do.
+        let entries = day.entries.filter { $0.source != .event || $0.start != nil }
+        let left = entries.filter { entry in
             !entry.isDone && (entry.taskID != nil || entry.start.map { $0 + entry.duration > now } ?? true)
         }
         guard !left.isEmpty else {
-            return answer(day.entries.isEmpty
+            return answer(entries.isEmpty
                           ? String(localized: "Nothing is planned for today.")
                           : String(localized: "Nothing is left. You're done for today."))
         }
