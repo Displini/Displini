@@ -1231,7 +1231,7 @@ final class PlannerUITests: XCTestCase {
     #if os(iOS)
     func testCalendarAndRemindersAtNight() {
         let app = launchEmpty(arguments: ["-appearance", "dark"])
-        for title in ["Dentist", "Groceries"] { addTask(title, in: app) }
+        for title in ["Dentist", "Groceries", "Water all the plants"] { addTask(title, in: app) }
         openTab("Calendar", in: app)
         for (index, mode) in ["Month", "Week", "3 Days", "Day", "List"].enumerated() {
             tapWhenStill(app.buttons[mode].firstMatch)
@@ -1248,7 +1248,7 @@ final class PlannerUITests: XCTestCase {
         capture("81-calendar-settings-at-night")
         tapWhenStill(app.buttons["Done"].firstMatch)
         openTab("Reminders", in: app)
-        tapWhenStill(app.buttons["Scheduled (1)"].firstMatch)
+        tapWhenStill(app.buttons["Scheduled (2)"].firstMatch)
         capture("82-reminders-at-night")
     }
     #endif
