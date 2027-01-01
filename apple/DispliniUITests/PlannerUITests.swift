@@ -1313,6 +1313,12 @@ final class PlannerUITests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS 'Work' AND label CONTAINS 'for yourself'")).firstMatch
         XCTAssertTrue(week.waitForExistence(timeout: 5), "The work days are not in the plan")
         answer("This is your plan", with: "Continue", in: app)
+        waitForStep("Sign in", in: app)
+        tapWhenStill(app.buttons["Sign in with Google"].firstMatch)
+        let note = app.alerts["Signing in doesn't work yet"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        tapWhenStill(note.buttons["OK"])
+        answer("Sign in", with: "Continue without an account", in: app)
         answer("Your whole day on one line", with: "Continue", in: app)
         answer("For everything you don't want to forget", with: "Continue", in: app)
         answer("Look further ahead than today", with: "Continue", in: app)
@@ -1336,6 +1342,27 @@ final class PlannerUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["To Do"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["Welcome to Displini"].exists)
+    }
+
+    func testTheWelcomeScreensReopenOnceAndKeepEverything() {
+        let app = launchEmpty()
+        addTask("Morning run", in: app)
+        app.buttons["Mark Morning run as done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark Morning run as not done"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launchArguments = ["-reopensWelcome"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 20))
+        tapWhenStill(app.buttons["Skip all"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Morning run as not done"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.buttons["Mark Morning run as not done"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["Welcome to Displini"].exists, "The welcome screens came back a second time")
     }
 
     func testTheSetupAndTheTourOpenFromSettings() {
