@@ -56,69 +56,6 @@ public enum PayFrequency: String, CaseIterable, Sendable {
     }
 }
 
-/// An estimate of the next periods, from the days that were logged.
-public struct CycleForecast: Hashable, Sendable {
-    public struct Period: Hashable, Sendable {
-        public let start: DayKey
-        /// In days.
-        public let length: Int
-    }
-
-    public static let defaultCycle = 28
-    public static let defaultPeriod = 5
-
-    /// Oldest first.
-    public let periods: [Period]
-    public let cycleLength: Int
-    public let periodLength: Int
-
-    public init(periodDays: [DayKey]) {
-        var periods: [Period] = []
-        for day in Set(periodDays).sorted() {
-            // One day without an entry does not start a new period.
-            if let last = periods.last, day.ordinal - last.start.ordinal <= last.length + 1 {
-                periods[periods.count - 1] = Period(start: last.start, length: day.ordinal - last.start.ordinal + 1)
-            } else {
-                periods.append(Period(start: day, length: 1))
-            }
-        }
-        self.periods = periods
-
-        // A distance outside this range is more likely a missing entry than a cycle.
-        let cycles = zip(periods, periods.dropFirst())
-            .map { $1.start.ordinal - $0.start.ordinal }
-            .filter { (15...60).contains($0) }
-        cycleLength = Self.average(cycles.suffix(6)) ?? Self.defaultCycle
-        // The newest period may still be going on.
-        periodLength = Self.average(periods.dropLast().suffix(6).map(\.length)) ?? Self.defaultPeriod
-    }
-
-    public var nextStart: DayKey? {
-        periods.last?.start.adding(days: cycleLength)
-    }
-
-    /// Usually 14 days before the next period.
-    public var nextOvulation: DayKey? {
-        nextStart?.adding(days: -14)
-    }
-
-    /// Looks `cycles` periods ahead.
-    public func predictsPeriod(on day: DayKey, cycles: Int = 3) -> Bool {
-        guard let nextStart else { return false }
-        let distance = day.ordinal - nextStart.ordinal
-        return distance >= 0 && distance < cycleLength * cycles && distance % cycleLength < periodLength
-    }
-
-    /// The number of the cycle's day, where 1 is the first day of the period.
-    public func cycleDay(on day: DayKey) -> Int? {
-        periods.last { $0.start <= day }.map { day.ordinal - $0.start.ordinal + 1 }
-    }
-
-    private static func average(_ values: some Collection<Int>) -> Int? {
-        values.isEmpty ? nil : Int((Double(values.reduce(0, +)) / Double(values.count)).rounded())
-    }
-}
-
 public enum WaterUnit: String, CaseIterable, Codable, Sendable {
     case ml, oz
 

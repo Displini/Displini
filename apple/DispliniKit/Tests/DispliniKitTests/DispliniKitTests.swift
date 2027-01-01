@@ -705,31 +705,6 @@ struct TrackerTests {
         #expect(!PayFrequency.weekly.isPayday(day("2026-12-25"), first: day("2027-01-01")))
     }
 
-    @Test func forecastsTheNextPeriod() {
-        let logged = ["2026-10-01", "2026-10-02", "2026-10-04", "2026-10-31", "2026-11-01", "2026-11-02",
-                      "2026-11-03", "2026-11-30"].map(day)
-        let forecast = CycleForecast(periodDays: logged)
-        #expect(forecast.periods.map(\.start.string) == ["2026-10-01", "2026-10-31", "2026-11-30"])
-        #expect(forecast.periods.map(\.length) == [4, 4, 1])
-        #expect(forecast.cycleLength == 30)
-        #expect(forecast.periodLength == 4)
-        #expect(forecast.nextStart?.string == "2026-12-30")
-        #expect(forecast.nextOvulation?.string == "2026-12-16")
-        #expect(forecast.predictsPeriod(on: day("2027-01-02")))
-        #expect(!forecast.predictsPeriod(on: day("2027-01-03")))
-        #expect(forecast.predictsPeriod(on: day("2027-01-29")))
-        #expect(forecast.cycleDay(on: day("2026-12-26")) == 27)
-    }
-
-    @Test func forecastWithoutEntries() {
-        let empty = CycleForecast(periodDays: [])
-        #expect(empty.nextStart == nil)
-        #expect(!empty.predictsPeriod(on: day("2026-12-26")))
-        let one = CycleForecast(periodDays: [day("2026-12-01")])
-        #expect(one.nextStart?.string == "2026-12-29")
-        #expect(one.periodLength == 5)
-    }
-
     @Test func waterUnits() {
         #expect(WaterUnit.oz.ml(from: 8) == 237)
         #expect(WaterUnit.oz.amount(fromMl: 237) == 8)

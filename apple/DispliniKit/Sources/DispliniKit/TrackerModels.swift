@@ -260,21 +260,51 @@ public final class JournalEntry {
 /// What was logged about the cycle on one day.
 @Model
 public final class CycleDay {
-    public enum Flow: String, CaseIterable, Sendable {
-        case light, medium, heavy
-    }
+    public typealias Flow = CycleFlow
 
     public var id: UUID = UUID()
     public var dayString: String = ""
-    /// Nil when it was not a day of the period.
+    /// Nil without any blood.
     public var flowRaw: String?
     public var isOvulation: Bool = false
     public var symptoms: [String] = []
+    /// How bad a symptom was, such as "cramps@3". A symptom from before this was asked has none. See `level(of:)`.
+    public var symptomLevels: [String] = []
     public var moodRaw: String?
     public var notes: String = ""
 
     public init(day: DayKey) {
         dayString = day.string
+    }
+
+    public var flow: Flow? { flowRaw.flatMap(Flow.init) }
+
+    /// Spotting doesn't make it a day of the period.
+    public var isPeriod: Bool { flowRaw != nil && flow != .spotting }
+
+    /// Nil when the symptom wasn't there, or nobody said how bad it was.
+    public func level(of symptom: String) -> SymptomLevel? {
+        let start = symptom + "@"
+        guard symptoms.contains(symptom), let stored = symptomLevels.first(where: { $0.hasPrefix(start) }) else { return nil }
+        return Int(stored.dropFirst(start.count)).flatMap(SymptomLevel.init)
+    }
+
+    /// Nil takes the symptom away.
+    public func setLevel(_ level: SymptomLevel?, of symptom: String) {
+        symptoms.removeAll { $0 == symptom }
+        symptomLevels.removeAll { $0.hasPrefix(symptom + "@") }
+        guard let level else { return }
+        symptoms.append(symptom)
+        symptomLevels.append("\(symptom)@\(level.rawValue)")
+    }
+
+    public var log: CycleLog? {
+        DayKey(dayString).map { day in
+            CycleLog(
+                day: day, flow: flowRaw.map { Flow(rawValue: $0) ?? .medium },
+                symptoms: Dictionary(symptoms.map { ($0, level(of: $0)) }, uniquingKeysWith: { first, _ in first })
+            )
+        }
     }
 
     public var isEmpty: Bool {

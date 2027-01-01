@@ -123,7 +123,7 @@ extension CycleDay: Exportable {
     public var exported: [String: (any Encodable)?] {
         [
             "id": id, "dayString": dayString, "flowRaw": flowRaw, "isOvulation": isOvulation, "symptoms": symptoms,
-            "moodRaw": moodRaw, "notes": notes,
+            "symptomLevels": symptomLevels, "moodRaw": moodRaw, "notes": notes,
         ]
     }
 }

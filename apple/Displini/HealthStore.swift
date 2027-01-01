@@ -76,6 +76,16 @@ final class HealthStore {
         if (try? context.deleteHealthMeals()) == true { context.saveNow() }
     }
 
+    /// The days with blood that another app logged in the last two years. Asks for permission the first time,
+    /// apart from the rest, so that someone who only counts steps never gets this question.
+    func cycleDays() async throws -> [DayKey: CycleFlow] {
+        #if os(iOS)
+        CycleHealthSample.days(from: try await HealthReader.readCycle(since: DayKey(Date()).adding(months: -24)))
+        #else
+        [:]
+        #endif
+    }
+
     func forget() { (burned, workouts, hasFailed) = ([:], [], false) }
 
     /// Never asks for permission.
@@ -188,6 +198,36 @@ private enum HealthReader {
         return samples
     }
 
+    static func readCycle(since day: DayKey) async throws -> [CycleHealthSample] {
+        #if DEBUG
+        if isSample { return sampleCycle }
+        #endif
+        let flow = HKCategoryType(.menstrualFlow), spotting = HKCategoryType(.intermenstrualBleeding)
+        try await store.requestAuthorization(toShare: [], read: [flow, spotting])
+        let since = HKQuery.predicateForSamples(withStart: Calendar.current.startOfDay(for: day.date()), end: nil)
+        let query = HKSampleQueryDescriptor(
+            predicates: [.categorySample(type: flow, predicate: since), .categorySample(type: spotting, predicate: since)],
+            sortDescriptors: [SortDescriptor(\.startDate)]
+        )
+        return try await query.result(for: store).map { sample in
+            CycleHealthSample(
+                first: DayKey(sample.startDate),
+                // A whole day ends at midnight, which already belongs to the next one.
+                last: DayKey(max(sample.startDate, sample.endDate.addingTimeInterval(-1))),
+                flow: sample.categoryType == spotting ? .spotting : strength(sample.value)
+            )
+        }
+    }
+
+    private static func strength(_ value: Int) -> CycleFlow? {
+        switch HKCategoryValueVaginalBleeding(rawValue: value) {
+        case .some(.none): nil
+        case .some(.light): .light
+        case .some(.heavy): .heavy
+        default: .medium
+        }
+    }
+
     private static func describe(_ type: HKWorkoutActivityType) -> (String, String) {
         switch type {
         case .walking: (String(localized: "Walking"), "figure.walk")
@@ -212,6 +252,14 @@ private enum HealthReader {
 
     #if DEBUG
     private static var isSample: Bool { ProcessInfo.processInfo.arguments.contains("-sampleHealth") }
+
+    /// Three periods of four days. The next one is expected in a week.
+    private static var sampleCycle: [CycleHealthSample] {
+        [77, 49, 21].map { days in
+            let start = DayKey(Date()).adding(days: -days)
+            return CycleHealthSample(first: start, last: start.adding(days: 3), flow: .medium)
+        }
+    }
 
     /// For the screen tests, which can't answer Apple's question.
     private static var sample: HealthReading {

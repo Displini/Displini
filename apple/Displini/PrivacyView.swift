@@ -18,7 +18,7 @@ struct PrivacyView: View {
                 Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password is in the keychain of your device.")
                 Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your age, sex, height and weight for the goal calculator and the calories you burn. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
                 #if os(iOS)
-                Text("If you turn on Apple Health: your steps, and the food that other apps put there. Workouts and calories burned are only shown, not stored. Turning it off removes that food.")
+                Text("If you turn on Apple Health: your steps, and the food that other apps put there. Workouts and calories burned are only shown, not stored. Turning it off removes that food. Your periods are only read when you tap the button for it on the cycle page, and then belong to your own entries.")
                 #endif
                 Text("If you make backups of your device, for example with iCloud, your Displini data is part of them.")
             }
@@ -34,6 +34,7 @@ struct PrivacyView: View {
                 Text("If you install Displini on your Apple Watch, your plan for seven days goes from your iPhone to your watch, with the names of medication but without your cycle.")
                 #endif
                 Text("If you share app analytics with developers in your device's settings, Apple sends us crash reports and usage numbers that don't say who you are.")
+                Text("The cycle page can make a PDF for your doctor. It goes only to the person or app you share it with.")
                 Text("If you email us, we use your address and message only to help you.")
             }
             Section("The AI assistant") {
@@ -48,7 +49,7 @@ struct PrivacyView: View {
                 permission("Microphone and Speech Recognition", "To write down what you say in your journal. That happens on your device, and the sound isn't kept.")
                 permission("Location", "To show the weather, if you turn that on. Your approximate location is enough.")
                 #if os(iOS)
-                permission("Apple Health", "To show your steps, workouts, calories burned and the food you log in other apps. Displini only reads them, and they don't leave your device.")
+                permission("Apple Health", "To show your steps, workouts, calories burned and the food you log in other apps, and to fill in your periods if you ask for that. Displini only reads them, and they don't leave your device.")
                 permission("Motion & Fitness", "To count your steps.")
                 permission("Camera", "To scan a barcode, which saves no picture, and to take a photo for a task or journal entry.")
                 #endif
@@ -117,7 +118,11 @@ struct SourcesView: View {
                 source("Open Food Facts", "https://world.openfoodfacts.org/")
             }
             Section("Cycle") {
-                Text("The next period is expected after the average length of your last cycles, or 28 days if there are too few. Ovulation is expected 14 days before that. In reality it differs from person to person and from month to month, so don't use this to prevent or plan a pregnancy.")
+                Text("The next period is expected after the average length of your last cycles, at most six. The days around it come from your shortest and longest one, with at least 2 days on each side, or 4 after a single cycle. Without a cycle of your own yet, it is 21 to 35 days, which the British health service calls typical.")
+                source("NHS: period problems", "https://www.nhs.uk/conditions/periods/period-problems/")
+                Text("How much cycles differ comes from a study of more than 600,000 cycles. It was paid for by Natural Cycles, which makes an app for this.")
+                source("Bull and others, 2019", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6710244")
+                Text("Ovulation is usually 10 to 16 days before the next period. Displini shows 14, which is a rough guess. In reality it differs from person to person and from month to month, so don't use this to prevent or plan a pregnancy.")
                 source("NHS: fertility in the menstrual cycle", "https://www.nhs.uk/conditions/periods/fertility-in-the-menstrual-cycle/")
             }
             Section("Water and steps") {
