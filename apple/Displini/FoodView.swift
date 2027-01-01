@@ -77,7 +77,7 @@ struct FoodView: View {
             }
             Section {
                 ForEach(drinks) { drink in
-                    Button { editing = drink } label: { MealRow(meal: drink) }.buttonStyle(.plain)
+                    MealButton(meal: drink) { editing = drink }
                 }
                 Button("Add", systemImage: "plus") { logsDrink = true }
                     .tint(.primary)
