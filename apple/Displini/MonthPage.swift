@@ -475,10 +475,11 @@ private struct MonthWeek: View, Equatable {
         isBar && !item.emoji.isEmpty && !item.isTask ? "\(item.emoji) \(item.title)" : item.title
     }
 
-    /// Whether a name needs a second line, by about how wide its letters are. One word can't be split.
+    /// Whether a name needs a second line, by about how wide its letters are.
+    /// One word needs a place where its language can split it.
     private func isLong(_ item: AgendaItem) -> Bool {
         let text = label(item, isBar: item.start == nil)
-        return text.contains(" ") && Double(text.count) * 6 * lineHeight / 17 + (item.isTask ? 15 : 8) > width
+        return (item.title.contains(" ") || item.title.withHyphens != item.title) && Double(text.count) * 6 * lineHeight / 17 + (item.isTask ? 15 : 8) > width
     }
 
     /// A soft bar for the whole day or several days, and text in its color for something with a time.
@@ -495,7 +496,7 @@ private struct MonthWeek: View, Equatable {
                     .frame(width: 8, height: 8)
                     .padding(.top, lines > 1 ? 3 : 0)
             }
-            Text(label(item, isBar: isBar))
+            Text(lines > 1 ? label(item, isBar: isBar).withHyphens : label(item, isBar: isBar))
                 .font(.caption2.weight(isBar ? .semibold : .medium))
                 .strikethrough(isDone)
                 .foregroundStyle(isDone ? Color.muted : item.isTask ? .primary : item.color.readable)
@@ -542,6 +543,31 @@ private extension AgendaItem {
     /// The same on each day of an event that takes several. A task that repeats is another one each day.
     func monthKey(on day: DayKey) -> String {
         if case .event(let event) = content { event.eventKey } else { "\(id)|\(day.string)" }
+    }
+}
+
+private extension String {
+    private static let hyphenation: CFLocale? = Locale.preferredLanguages.lazy
+        .map { Locale(identifier: $0) as CFLocale }.first { CFStringIsHyphenationAvailableForLocale($0) }
+
+    /// With soft hyphens in long words. They only show where a line really ends.
+    var withHyphens: String {
+        guard let locale = Self.hyphenation else { return self }
+        return split(separator: " ", omittingEmptySubsequences: false).map { part in
+            guard part.count > 7 else { return String(part) }
+            let word = NSMutableString(string: String(part))
+            var end = word.length
+            while true {
+                let place = CFStringGetHyphenationLocationBeforeIndex(
+                    word, end, CFRange(location: 0, length: word.length), 0, locale, nil
+                )
+                guard place != kCFNotFound, place > 1, place < end else { break }
+                word.insert("\u{AD}", at: place)
+                end = place
+            }
+            return word as String
+        }
+        .joined(separator: " ")
     }
 }
 
