@@ -311,7 +311,7 @@ public struct ReadyAnswers {
             let isYesOrNo = ["have", "did", "am", "is", "heb", "ben"].contains(first) && left > 0
             return (isYesOrNo ? (isDutch ? "Nog niet. " : "Not yet. ") : "") + "\(start) \(end)\n\(average)"
         }
-        if !words.isDisjoint(with: ["steps", "step", "stappen", "stappendoel"]) { return line(week.steps, String.init, ("steps", "stappen")) }
+        if !words.isDisjoint(with: ["steps", "step", "stappen", "stappendoel", "walk", "walked", "walking", "moved"]) { return line(week.steps, String.init, ("steps", "stappen")) }
         if !words.isDisjoint(with: ["calories", "kcal", "calorieen", "eaten", "gegeten"]) {
             return line(week.food, { "\($0) kcal" }, ("of food", "aan eten"))
         }
