@@ -16,6 +16,21 @@ extension View {
     }
 }
 
+/// Whether a card is swiped away from its place. It then carries its own surface along.
+struct SwipedCard: PreferenceKey {
+    static var defaultValue: Bool { false }
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+extension View {
+    /// The surface of a card on the timeline, for as long as the card is in its place.
+    func restingCardBackground(isOn: Bool = true) -> some View {
+        backgroundPreferenceValue(SwipedCard.self) { isSwiped in
+            if isOn, !isSwiped { Color.clear.cardBackground() }
+        }
+    }
+}
+
 #if os(iOS)
 private struct CardSwipe: ViewModifier {
     /// Two buttons, the space between them, and the space to the text and to the card's edge.
@@ -28,6 +43,8 @@ private struct CardSwipe: ViewModifier {
     @State private var offset = 0.0
     /// Where the card was when the finger came down.
     @State private var origin = 0.0
+    /// Stays on until a closing card is back in its place.
+    @State private var isMoved = false
 
     private var isOpen: Bool { drag.openCard == task.id }
 
@@ -39,16 +56,11 @@ private struct CardSwipe: ViewModifier {
                     Color.clear.contentShape(.rect).onTapGesture { drag.openCard = nil }.accessibilityHidden(true)
                 }
             }
+            // The whole card slides over the buttons and the times, like a row in a list.
+            .background { if isMoved { Color.clear.cardBackground() } }
             .offset(x: offset)
-            .background {
-                if offset != 0 {
-                    buttons
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .opacity(min(1, abs(offset) / Self.openWidth))
-                }
-            }
-            // Slides away under the card's edge, not over the times.
-            .clipped()
+            .background { if isMoved { buttons.frame(maxWidth: .infinity, alignment: .trailing) } }
+            .preference(key: SwipedCard.self, value: isMoved)
             .gesture(SidewaysPan(isOpen: isOpen, onStart: { origin = offset }, onMove: move, onEnd: end))
             .onChange(of: isOpen) { if !isOpen { settle(at: 0) } }
             .onDisappear { if isOpen { drag.openCard = nil } }
@@ -87,6 +99,7 @@ private struct CardSwipe: ViewModifier {
     private func move(_ distance: Double) {
         guard !drag.isActive else { return }
         let width = max(0, -(origin + distance))
+        if width > 0 { isMoved = true }
         // Pulls back a little once both buttons are out.
         offset = -(min(width, Self.openWidth) + max(0, width - Self.openWidth) * 0.2)
     }
@@ -107,7 +120,11 @@ private struct CardSwipe: ViewModifier {
         let distance = target - offset
         // A spring counts its speed in distances per second.
         let speed = abs(distance) < 1 ? 0 : min(max(velocity / distance, -10), 20)
-        withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: speed)) { offset = target }
+        withAnimation(.interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: speed)) {
+            offset = target
+        } completion: {
+            if offset == 0 { isMoved = false }
+        }
     }
 }
 
