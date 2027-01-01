@@ -53,11 +53,8 @@ struct AllDayGrid: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
-                    if let weather {
-                        WeatherIcon(report: weather)
-                    } else {
-                        Image(systemName: "sun.max").accessibilityHidden(true)
-                    }
+                    // No other symbol without it, because that reads as the weather.
+                    if let weather { WeatherIcon(report: weather) }
                     Text("All day")
                 }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)

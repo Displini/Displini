@@ -98,6 +98,8 @@ struct SettingsView: View {
             } footer: {
                 if showsWeather, WeatherStore.shared.isRefused {
                     Text("There is no weather, because Displini may not use your location. You can allow it in your device's settings.")
+                } else if showsWeather, WeatherStore.shared.hasFailed {
+                    Text("The weather could not be loaded. Displini keeps trying while it is open.")
                 } else {
                     Text("The weather is an icon next to All day. It comes from the nearest airport, so it needs your approximate location.")
                 }
