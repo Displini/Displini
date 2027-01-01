@@ -632,6 +632,8 @@ final class PlannerUITests: XCTestCase {
         let app = launchEmpty()
         addTask("Write plan", in: app)
         let card = app.buttons["Mark Write plan as done"].firstMatch
+        // Late in the evening a new task is at the bottom, behind the bar.
+        if card.frame.maxY > app.buttons["addButton"].firstMatch.frame.minY { app.swipeUp() }
         let before = card.value as? String
         // Up and to the side, which must not open another tab.
         drag(card, by: CGVector(dx: 60, dy: -150))
@@ -655,6 +657,12 @@ final class PlannerUITests: XCTestCase {
             thenHoldForDuration: 0.5
         )
         XCTAssertTrue(waitForValue(of: card, toDifferFrom: after), "A short drag did nothing")
+        let short = card.value as? String
+
+        // And once more, because a second drag of the same card starts in another way.
+        waitUntilStill(card)
+        drag(card, by: CGVector(dx: 0, dy: -way))
+        XCTAssertTrue(waitForValue(of: card, toDifferFrom: short), "The second drag did nothing")
         let last = card.value as? String
 
         // Holding the card and letting go changes nothing, and swiping it to the left shows its buttons.
