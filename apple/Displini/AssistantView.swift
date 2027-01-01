@@ -303,14 +303,16 @@ struct AssistantView: View {
     /// also be picked one by one. What would be deleted always has its own button.
     private func proposals(of message: ChatMessage) -> some View {
         let open = message.openProposals
-        let isPicking = choosing.contains(message.id) || open.contains(where: \.isDelete)
+        // Once there are buttons beside the suggestions they stay there, also for the last one.
+        let isPicking = message.proposals.count > 1
+            && (choosing.contains(message.id) || message.proposals.contains(where: \.isDelete))
         return VStack(alignment: .leading, spacing: 16) {
             ForEach(message.proposals) { proposal in
                 proposalRow(
-                    proposal, isAccepted: message.accepted.contains(proposal.id), hasButton: open.count > 1 && isPicking
+                    proposal, isAccepted: message.accepted.contains(proposal.id), hasButton: isPicking
                 )
             }
-            if open.count == 1, let proposal = open.first {
+            if !isPicking, open.count == 1, let proposal = open.first {
                 let label = words(proposal)
                 Button { accept(proposal) } label: {
                     Text(label.button)

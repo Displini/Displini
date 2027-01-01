@@ -92,7 +92,12 @@ final class AssistantUITests: XCTestCase {
             tapWhenStill(app.buttons["Add \(title)"].firstMatch)
             XCTAssertTrue(app.buttons["Add \(title)"].waitForNonExistence(timeout: 5))
         }
-        // Late in the evening it plans them tomorrow.
+        // On tomorrow, because late in the evening today has no room for both.
+        tapWhenStill(app.buttons["Calendar"].firstMatch)
+        tapWhenStill(app.buttons["Month"].firstMatch)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        tapWhenStill(app.buttons[tomorrow.formatted(date: .complete, time: .omitted)].firstMatch)
+        tapWhenStill(app.buttons["AI"].firstMatch)
         tapWhenStill(app.buttons["More questions"].firstMatch)
         tapWhenStill(app.buttons["Plan my reminders"].firstMatch)
         let both = app.buttons["Add both"].firstMatch

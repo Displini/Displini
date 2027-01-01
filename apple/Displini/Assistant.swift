@@ -380,7 +380,10 @@ final class Assistant {
         let planned = maker.planSoon(entries, on: day, limit: 5)
         let fits = planned == max(day, planner.now.day)
             ? some : String(localized: "Today has no room left, but tomorrow does. It fits like this.")
-        answer(entries.isEmpty ? none : maker.proposals.isEmpty ? full : fits, maker.proposals)
+        let others = entries.count - maker.proposals.count
+        let rest = maker.proposals.count < 5 && others > 0
+            ? " " + String(localized: "There is no room for everything. Still without a time: \(others).") : ""
+        answer(entries.isEmpty ? none : maker.proposals.isEmpty ? full : fits + rest, maker.proposals)
     }
 
     func tellWhatIsLeft(calendar: CalendarStore, context: ModelContext) {
@@ -388,11 +391,13 @@ final class Assistant {
         let day = AssistantSnapshot(calendar: calendar, context: context).day(DayKey(Date()))
         let now = TimeText.minute(of: Date())
         // A task stays until it is done. An event or a work day is over when its time is.
-        let left = day.entries.filter { entry in
+        // Something from a calendar that takes all day, such as a holiday, is not something to do.
+        let entries = day.entries.filter { $0.source != .event || $0.start != nil }
+        let left = entries.filter { entry in
             !entry.isDone && (entry.taskID != nil || entry.start.map { $0 + entry.duration > now } ?? true)
         }
         guard !left.isEmpty else {
-            return answer(day.entries.isEmpty
+            return answer(entries.isEmpty
                           ? String(localized: "Nothing is planned for today.")
                           : String(localized: "Nothing is left. You're done for today."))
         }
