@@ -30,15 +30,19 @@ public struct FoodItem: Hashable, Sendable {
     public var portionGrams: Int
     /// Such as "slice", or empty.
     public var portionName: String
+    /// Measured in milliliters, where one counts as a gram.
+    public var isDrink: Bool
 
     public init(
-        name: String, otherNames: String = "", per100: Nutrition, portionGrams: Int = 100, portionName: String = ""
+        name: String, otherNames: String = "", per100: Nutrition, portionGrams: Int = 100, portionName: String = "",
+        isDrink: Bool = false
     ) {
         self.name = name
         self.otherNames = otherNames
         self.per100 = per100
         self.portionGrams = portionGrams
         self.portionName = portionName
+        self.isDrink = isDrink
     }
 }
 
@@ -193,7 +197,7 @@ public enum Barcode {
 public enum OpenFoodFacts {
     public static func url(barcode: String) -> URL? {
         URL(string: "https://world.openfoodfacts.org/api/v2/product/\(barcode).json"
-            + "?fields=product_name,brands,nutriments,serving_quantity")
+            + "?fields=product_name,brands,nutriments,serving_quantity,categories_tags")
     }
 
     /// Nil when the product isn't known, or nobody filled in its calories.
@@ -219,9 +223,12 @@ public enum OpenFoodFacts {
                 calories: calories, protein: grams("proteins_100g"), carbs: grams("carbohydrates_100g"),
                 fat: grams("fat_100g")
             ),
-            portionGrams: (1...2000).contains(serving) ? Int(serving.rounded()) : 100
+            portionGrams: (1...2000).contains(serving) ? Int(serving.rounded()) : 100,
+            isDrink: !drinkCategories.isDisjoint(with: product.categories ?? [])
         )
     }
+
+    private static let drinkCategories: Set = ["en:beverages", "en:milks", "en:plant-based-milk-alternatives"]
 
     private struct Answer: Decodable {
         let product: Product?
@@ -232,9 +239,11 @@ public enum OpenFoodFacts {
         let brands: String?
         let nutriments: [String: Number]?
         let serving: Number?
+        let categories: [String]?
 
         enum CodingKeys: String, CodingKey {
             case name = "product_name", brands, nutriments, serving = "serving_quantity"
+            case categories = "categories_tags"
         }
     }
 

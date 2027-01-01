@@ -226,7 +226,7 @@ struct PlannerStoreTests {
         cycle.flowRaw = "light"; cycle.isOvulation = true; cycle.symptoms = ["x"]; cycle.moodRaw = "good"; cycle.notes = "Notes"
 
         let soup = FoodItem(
-            name: "Soup", per100: Nutrition(calories: 50, protein: 4, carbs: 6, fat: 2), portionGrams: 250
+            name: "Soup", per100: Nutrition(calories: 50, protein: 4, carbs: 6, fat: 2), portionGrams: 250, isDrink: true
         )
         let meal = Meal(soup, kind: .lunch, day: day)
         meal.createdAt = date

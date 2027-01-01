@@ -228,6 +228,7 @@ extension SavedFood: StoredModel {
         copy.carbs = carbs
         copy.fat = fat
         copy.portionGrams = portionGrams
+        copy.isDrink = isDrink
         copy.createdAt = createdAt
         return copy
     }

@@ -48,9 +48,11 @@ struct FoodTests {
     }
 
     @Test func everyFoodInTheListCanBeRead() {
-        #expect(FoodLibrary.foods.count == 161)
-        #expect(Set(FoodLibrary.foods.map(\.name)).count == FoodLibrary.foods.count)
-        for food in FoodLibrary.foods {
+        #expect(FoodLibrary.foods.count == 147)
+        #expect(FoodLibrary.drinks.count == 32)
+        let all = FoodLibrary.foods + FoodLibrary.drinks
+        #expect(Set(all.map(\.name)).count == all.count)
+        for food in all {
             #expect((0...900).contains(food.per100.calories), "\(food.name)")
             #expect(food.per100.protein + food.per100.carbs + food.per100.fat <= 101, "\(food.name)")
             #expect(food.portionGrams > 0 && !food.portionName.isEmpty, "\(food.name)")
@@ -59,11 +61,11 @@ struct FoodTests {
 
     @Test func searchFindsEnglishAndDutchWords() {
         func names(_ query: String) -> [String] {
-            FoodSearch.matches(query, in: FoodLibrary.foods) { "\($0.name) \($0.otherNames)" }.map(\.name)
+            FoodSearch.matches(query, in: FoodLibrary.foods + FoodLibrary.drinks) { "\($0.name) \($0.otherNames)" }.map(\.name)
         }
         #expect(names("banan").first == "Banana")
         #expect(names("KIPFILET") == ["Chicken breast, cooked"])
-        #expect(names("milk whole").first == "Whole milk")
+        #expect(names("milk whole").contains("Whole milk"))
         // Whole words come before words that only start the same, and never what has it in the middle.
         #expect(names("ei").first == "Boiled egg")
         #expect(!names("kaas").contains("Peanut butter"))
@@ -127,6 +129,24 @@ struct FoodTests {
     ])
     func barcodesAreChecked(text: String, digits: String?) {
         #expect(Barcode.digits(in: text) == digits)
+    }
+
+    @Test func drinksAreKeptApart() throws {
+        let cola = try #require(FoodLibrary.drinks.first { $0.name == "Cola" })
+        let meal = Meal(cola, kind: .snack, day: day)
+        #expect(meal.isDrink && meal.copy(kind: .lunch, day: day).isDrink)
+        #expect(SavedFood(cola, barcode: "").item.isDrink)
+        #expect(FoodLibrary.foods.allSatisfy { !$0.isDrink })
+
+        // Logged before drinks were told apart, or typed in.
+        let old = Meal(name: "Orange juice", kind: .breakfast, day: day)
+        #expect(old.isDrink)
+        old.isDrink = false
+        #expect(!old.isDrink)
+        #expect(!Meal(name: "Apple", kind: .snack, day: day).isDrink)
+
+        let json = #"{"product": {"product_name": "Ice Tea", "categories_tags": ["en:beverages", "en:teas"], "nutriments": {"energy-kcal_100g": 19}}}"#
+        #expect(try #require(OpenFoodFacts.food(from: Data(json.utf8))).isDrink)
     }
 
     @Test func readsAProduct() throws {

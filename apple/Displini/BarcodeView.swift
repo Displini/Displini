@@ -79,7 +79,7 @@ struct BarcodeView: View {
     private var message: Text {
         switch result {
         case .searching: Text("Searching…")
-        case .unknown: Text("This product isn't known yet. Close this and tap New Food to add it yourself.")
+        case .unknown: Text("This product isn't known yet. Close this and tap New Food or New Drink to add it yourself.")
         case .offline: Text("Open Food Facts can't be reached. Check your connection and try again.")
         case .wrongNumber: Text("This isn't a complete barcode. Check the number.")
         case nil: Text("Displini sends the number of the barcode, and nothing else you entered, to Open Food Facts (openfoodfacts.org). The product information comes from there, under the Open Database License. Check it against the package.")
