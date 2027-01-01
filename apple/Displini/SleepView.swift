@@ -10,24 +10,14 @@ struct SleepView: View {
     @AppStorage(SleepTimes.sleepKey) private var bedtime = SleepTimes.defaultSleep
     @State private var editing: SleepSchedule?
     @State private var activity: ActivityRequest?
-    /// In the welcome screens, which leave out what can wait.
-    var isWelcome = false
 
     var body: some View {
         let schedules = trackers.sleepSchedules
         let coveredDays = Set(schedules.filter(\.isActive).flatMap(\.weekdays))
         CardForm {
-            if isWelcome {
-                Section {} header: {
-                    StepTitle(
-                        Feature.sleep.symbol, "When does your day start and end?",
-                        "Your timeline runs between these times. Start up and wind down are optional."
-                    )
-                }
-            }
             // Most people have one, which needs no list and no extra screen.
             if schedules.count == 1, let schedule = schedules.first {
-                SleepScheduleFields(schedule: schedule, isOnlyOne: true, isWelcome: isWelcome, activity: $activity)
+                SleepScheduleFields(schedule: schedule, isOnlyOne: true, activity: $activity)
             }
             Section {
                 if schedules.count > 1 {
@@ -49,12 +39,10 @@ struct SleepView: View {
                     MinutePicker("Bedtime", minute: $bedtime)
                 }
             }
-            if !isWelcome {
-                Section {
-                    Toggle("Show on the timeline", isOn: $isOn)
-                } footer: {
-                    Text("Displini doesn't wake you. Set an alarm in the Clock app for that.")
-                }
+            Section {
+                Toggle("Show on the timeline", isOn: $isOn)
+            } footer: {
+                Text("Displini doesn't wake you. Set an alarm in the Clock app for that.")
             }
         }
         .onAppear(perform: startWithOneSchedule)
@@ -152,8 +140,6 @@ private struct SleepScheduleFields: View {
     @Environment(\.modelContext) private var context
     @Bindable var schedule: SleepSchedule
     let isOnlyOne: Bool
-    /// In the welcome screens, which leave out what can wait.
-    var isWelcome = false
     @Binding var activity: ActivityRequest?
     @State private var alertsAreOff = false
 
@@ -184,7 +170,7 @@ private struct SleepScheduleFields: View {
         // A new one takes its days when it is saved.
         .onChange(of: schedule.weekdays) { if schedule.modelContext != nil { schedule.takeDays(in: context) } }
         .onChange(of: schedule.isActive) { if schedule.modelContext != nil { schedule.takeDays(in: context) } }
-        if isOnlyOne && !isWelcome { SleepIcons() }
+        if isOnlyOne { SleepIcons() }
         routine(
             .startUp, "Start up", symbol: "sunrise", footer: "Time to get ready, right after you wake up.",
             minutes: $schedule.startUp, color: $schedule.startUpColorHex, steps: $schedule.startUpSteps,
@@ -218,21 +204,19 @@ private struct SleepScheduleFields: View {
                 PalettePicker("Color", selection: color)
                 StepsEditor(steps: steps)
             }
-            if !isWelcome {
-                ForEach(activities.wrappedValue) { item in
-                    Button { activity = ActivityRequest(activity: item, routine: kind, schedule: schedule) } label: {
-                        activityRow(item)
-                    }
-                    .buttonStyle(.plain)
+            ForEach(activities.wrappedValue) { item in
+                Button { activity = ActivityRequest(activity: item, routine: kind, schedule: schedule) } label: {
+                    activityRow(item)
                 }
-                .onMove { activities.wrappedValue.move(fromOffsets: $0, toOffset: $1) }
-                Button("Add Activity", systemImage: "plus") {
-                    let new = RoutineActivity(colorHex: color.wrappedValue)
-                    activity = ActivityRequest(activity: new, routine: kind, schedule: schedule)
-                }
-                .tint(.primary)
-                .accessibilityIdentifier("addActivity-\(kind.rawValue)")
+                .buttonStyle(.plain)
             }
+            .onMove { activities.wrappedValue.move(fromOffsets: $0, toOffset: $1) }
+            Button("Add Activity", systemImage: "plus") {
+                let new = RoutineActivity(colorHex: color.wrappedValue)
+                activity = ActivityRequest(activity: new, routine: kind, schedule: schedule)
+            }
+            .tint(.primary)
+            .accessibilityIdentifier("addActivity-\(kind.rawValue)")
         } footer: {
             Text(footer)
         }

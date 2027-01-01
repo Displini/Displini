@@ -11,5 +11,6 @@ enum TryOut {
     }
 
     /// Raise this to open the welcome screens once more for someone who already finished them.
-    static let welcomeRound = 1
+    /// They then start like they do for a new person, and store nothing.
+    static let welcomeRound = 2
 }
