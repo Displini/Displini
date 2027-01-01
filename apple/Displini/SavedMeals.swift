@@ -20,6 +20,8 @@ struct SavedMealButton: View {
             showsFood = true
         } label: {
             HStack {
+                // Without it, the meal looks as if it was logged already.
+                Image(systemName: "plus.circle.fill").foregroundStyle(Color.brandText).accessibilityHidden(true)
                 VStack(alignment: .leading) {
                     Text(meal.name)
                     Text(meal.parts.map(\.name).formatted(.list(type: .and)))

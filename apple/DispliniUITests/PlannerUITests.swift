@@ -909,7 +909,10 @@ final class PlannerUITests: XCTestCase {
         scroll(to: usual, in: app)
         capture("saved-meal-offered")
         usual.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banana'")).firstMatch.waitForExistence(timeout: 5))
+        // It is logged above the button, which can be out of sight.
+        let banana = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banana'")).firstMatch
+        for _ in 0..<4 where !banana.waitForExistence(timeout: 2) { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(banana.exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple'")).firstMatch.exists)
         XCTAssertFalse(usual.exists, "The meal is offered again after it was logged")
     }
@@ -1587,7 +1590,7 @@ final class PlannerUITests: XCTestCase {
         let next = app.descendants(matching: .any)["nextPeriod"].firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 5), "There is no estimate after the first day")
         XCTAssertFalse(app.buttons["My period started"].exists, "A period can start twice on one day")
-        let today = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cycle-' AND label CONTAINS 'Period'"))
+        let today = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cycle-' AND label CONTAINS 'Period' AND NOT label CONTAINS 'expected'"))
         XCTAssertEqual(today.count, 1, "The month doesn't show the day")
         capture("cycle-started")
 
