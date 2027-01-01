@@ -547,7 +547,8 @@ private extension AgendaItem {
 }
 
 private extension String {
-    private static let hyphenation: CFLocale? = Locale.preferredLanguages.lazy
+    /// Never changes, which the compiler can't know of this type.
+    private nonisolated(unsafe) static let hyphenation: CFLocale? = Locale.preferredLanguages.lazy
         .map { Locale(identifier: $0) as CFLocale }.first { CFStringIsHyphenationAvailableForLocale($0) }
 
     /// With soft hyphens in long words. They only show where a line really ends.
@@ -559,7 +560,7 @@ private extension String {
             var end = word.length
             while true {
                 let place = CFStringGetHyphenationLocationBeforeIndex(
-                    word, end, CFRange(location: 0, length: word.length), 0, locale, nil
+                    word as CFString, end, CFRange(location: 0, length: word.length), 0, locale, nil
                 )
                 guard place != kCFNotFound, place > 1, place < end else { break }
                 word.insert("\u{AD}", at: place)
