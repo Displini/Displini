@@ -22,6 +22,7 @@ struct FoodView: View {
     @State private var logging: Meal.Kind?
     @State private var calculates = false
     @State private var scans = false
+    @State private var photographs = false
     @State private var logsDrink = false
 
     var body: some View {
@@ -110,6 +111,11 @@ struct FoodView: View {
             }
         }
         .toolbar {
+            if FoodScanner.isOffered {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Scan Food With a Photo", systemImage: "camera.viewfinder") { photographs = true }
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Scan a Barcode", systemImage: "barcode.viewfinder") { scans = true }
                     .accessibilityIdentifier("scanFood")
@@ -118,6 +124,9 @@ struct FoodView: View {
         .sheet(item: $editing) { MealEditor(meal: $0) }
         .sheet(isPresented: $scans) {
             FoodLogView(kind: .usual(at: TimeText.minute(of: Date())), day: day, scans: true)
+        }
+        .sheet(isPresented: $photographs) {
+            FoodLogView(kind: .usual(at: TimeText.minute(of: Date())), day: day, photographs: true)
         }
         .sheet(isPresented: $logsDrink) { FoodLogView(kind: .snack, day: day, onlyDrinks: true) }
         .sheet(item: $logging) { FoodLogView(kind: $0, day: day) }

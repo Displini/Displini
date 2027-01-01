@@ -13,16 +13,18 @@ struct FoodLogView: View {
     @State private var editing: Meal?
     @State private var editingFood: SavedFood?
     @State private var scans: Bool
+    @State private var photographs: Bool
     /// Opens once the sheet before it has closed.
     @State private var next: FoodItem?
     private let kind: Meal.Kind
     private let day: DayKey
     private let onlyDrinks: Bool
 
-    /// `scans` starts with the barcode, and `onlyDrinks` leaves everything to eat out.
-    init(kind: Meal.Kind, day: DayKey, scans: Bool = false, onlyDrinks: Bool = false) {
+    /// `scans` starts with the barcode, `photographs` with the food scanner, and `onlyDrinks` leaves everything to eat out.
+    init(kind: Meal.Kind, day: DayKey, scans: Bool = false, photographs: Bool = false, onlyDrinks: Bool = false) {
         self.onlyDrinks = onlyDrinks
         _scans = State(initialValue: scans)
+        _photographs = State(initialValue: photographs)
         self.kind = kind
         self.day = day
         let key = day.string
@@ -57,6 +59,10 @@ struct FoodLogView: View {
                     PromptField(onlyDrinks ? "Search a drink" : "Search a food or drink", text: $query)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("foodSearch")
+                    if FoodScanner.isOffered {
+                        Button("Scan Food With a Photo", systemImage: "camera.viewfinder") { photographs = true }
+                            .accessibilityIdentifier("scanPhoto")
+                    }
                     Button("Scan or Type a Barcode", systemImage: "barcode.viewfinder") { scans = true }
                     Button("Only Calories", systemImage: "number") {
                         let meal = Meal(name: query, kind: kind, day: day)
@@ -86,6 +92,7 @@ struct FoodLogView: View {
         .sheet(item: $editingFood, onDismiss: logNext) { food in
             SavedFoodEditor(food: food) { next = $0 }
         }
+        .sheet(isPresented: $photographs) { FoodScanView(kind: kind, day: day) }
         .sheet(isPresented: $scans, onDismiss: logNext) { BarcodeView { next = $0 } }
         #if os(macOS)
         .frame(width: 460, height: 600)

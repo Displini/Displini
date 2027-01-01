@@ -862,6 +862,22 @@ final class PlannerUITests: XCTestCase {
         capture("drinks-in-the-diary")
     }
 
+    func testScannedFoodIsLoggedOnlyWhenTicked() {
+        let app = launchEmpty(arguments: ["-sampleFoodScan"])
+        openFeature("food", in: app)
+        tapWhenStill(app.buttons["Scan Food With a Photo"].firstMatch)
+        let banana = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banana'")).firstMatch
+        XCTAssertTrue(banana.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Add"].firstMatch.isEnabled, "Something is ticked before the person did")
+        tapWhenStill(banana)
+        XCTAssertTrue(banana.isSelected)
+        capture("food-scan")
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Scan Food"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total, 107 kcal"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-scan-logged")
+    }
+
     #if os(iOS)
     func testSwipeMovesBetweenTabs() {
         let app = launchEmpty()

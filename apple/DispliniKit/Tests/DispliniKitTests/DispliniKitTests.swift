@@ -39,6 +39,26 @@ struct FoodTests {
         #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 175, weightKg: 0) == nil)
     }
 
+    /// The names are what the model answered for real photos.
+    @Test func aNameFromAPhotoFindsTheUsualFood() {
+        let expected = [
+            "egg": "Boiled egg", "milk": "Semi-skimmed milk", "apple": "Apple", "orange": "Orange", "cheese": "Gouda cheese",
+            "sausages": "Hot dog sausage", "toast": "Whole wheat bread", "chocolate sprinkles": "Milk chocolate",
+            "french fries": "French fries", "hamburger": "Hamburger with bun", "steak": "Beef steak, grilled",
+            "beef": "Beef steak, grilled", "beans": "Kidney beans, canned", "salad": "Lettuce", "greens": "Lettuce", "donut": "Glazed doughnut",
+            "carrot": "Carrot, raw", "rice": "White rice, cooked", "pasta": "Pasta, cooked", "tea": "Tea, black",
+            "coffee": "Coffee, black", "beer": "Beer", "butter": "Butter", "broccoli": "Broccoli, cooked",
+            "Roast chicken": "Chicken breast, cooked", "tomatoes": "Tomato", "strawberry": "Strawberries",
+            "glass of milk": "Semi-skimmed milk", "potatoes": "Potatoes, boiled", "mashed potatoes": "Mashed potatoes",
+        ]
+        for (name, food) in expected { #expect(FoodGuess.item(for: name)?.name == food, "\(name)") }
+        for name in ["water", "cup of water", "pens", "notebook", "gravy", ""] {
+            #expect(FoodGuess.item(for: name) == nil, "\(name)")
+        }
+        #expect(FoodGuess.isWater("glass of water") && !FoodGuess.isWater("tonic water"))
+        #expect(FoodGuess.easyToMiss.count == 4)
+    }
+
     @Test func theTimeDecidesTheUsualMeal() {
         #expect(Meal.Kind.usual(at: 8 * 60) == .breakfast)
         #expect(Meal.Kind.usual(at: 12 * 60 + 30) == .lunch)

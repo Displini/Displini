@@ -23,11 +23,6 @@ struct Plate {
     }
 }
 
-/// The names that the search of the food diary finds for a word, best first.
-func found(_ name: String) -> [String] {
-    FoodSearch.matches(name, in: FoodLibrary.foods + FoodLibrary.drinks) { "\($0.name) \($0.otherNames)" }.map(\.name)
-}
-
 /// What Apple's older image classifier sees.
 func labels(of photo: URL) async -> [String] {
     let results = (try? await ClassifyImageRequest().perform(on: photo)) ?? []
@@ -47,7 +42,7 @@ let photos = try FileManager.default.contentsOfDirectory(at: folder, includingPr
 var wanted = 0, seen = 0, extra = 0, listed = 0, named = 0
 for photo in photos {
     let name = photo.deletingPathExtension().lastPathComponent.replacing(#/-\d+$/#, with: "")
-    let expected = name == "nothing" ? [] : name.split(separator: "+").map { $0.replacing("_", with: " ") }
+    let expected = name == "nothing" ? [] : name.split(separator: "+").map { String($0).replacing("_", with: " ") }
     let clock = ContinuousClock(), start = clock.now
     var items: [Plate.Item] = []
     do {
@@ -69,9 +64,9 @@ for photo in photos {
     seen += expected.filter { thing in names.contains { matches($0, thing) } }.count
     extra += names.filter { name in !expected.contains { matches(name, $0) } }.count
     named += names.count
-    listed += names.filter { !found($0).isEmpty }.count
+    listed += names.filter { FoodGuess.item(for: $0) != nil }.count
     print("\n\(photo.lastPathComponent) (\(time.formatted(.number.precision(.fractionLength(1)))) s)")
-    for item in items { print("  model: \(item.name), \(item.grams) g -> \(found(item.name).prefix(3).joined(separator: " / "))") }
+    for item in items { print("  model: \(item.name), \(item.grams) g -> \(FoodGuess.item(for: item.name)?.name ?? "not in the list")") }
     print("  classifier: \(await labels(of: photo).joined(separator: ", "))")
 }
 print("\nSeen \(seen) of \(wanted), \(extra) that weren't there, \(listed) of \(named) names are in the food list")
