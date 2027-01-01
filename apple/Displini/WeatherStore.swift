@@ -14,6 +14,8 @@ final class WeatherStore: NSObject {
     private(set) var report: WeatherReport?
     /// Whether the person said no to sharing the location.
     private(set) var isRefused = false
+    /// Whether the last try gave no weather: no location, no connection, or no airport near enough.
+    private(set) var hasFailed = false
     @ObservationIgnored private let manager = CLLocationManager()
     @ObservationIgnored private var askedAt = Date.distantPast
     @ObservationIgnored private var isWaiting = false
@@ -28,6 +30,9 @@ final class WeatherStore: NSObject {
         manager.desiredAccuracy = kCLLocationAccuracyReduced
         manager.delegate = self
     }
+
+    /// How long to wait before the next `refresh`. Without any weather yet, it tries again soon.
+    var pause: Duration { isOn && !isRefused && report == nil ? .seconds(60) : .seconds(10 * 60) }
 
     /// Asks for permission the first time.
     func turnOn() {
@@ -53,7 +58,10 @@ final class WeatherStore: NSObject {
 
     /// Without a connection, the last report stays for as long as it is current.
     private func load(latitude: Double, longitude: Double) async {
-        defer { isWaiting = false }
+        defer {
+            isWaiting = false
+            hasFailed = report == nil
+        }
         guard let address = WeatherReport.address(latitude: latitude, longitude: longitude),
               let (data, response) = try? await Self.web.data(from: address),
               let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else { return }
@@ -76,7 +84,16 @@ extension WeatherStore: CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
-        MainActor.assumeIsolated { isWaiting = false }
+        MainActor.assumeIsolated {
+            // An iPhone doesn't always find out in time where it is. Where it last was is near enough.
+            if let place = self.manager.location?.coordinate {
+                let (latitude, longitude) = (place.latitude, place.longitude)
+                Task { await load(latitude: latitude, longitude: longitude) }
+            } else {
+                isWaiting = false
+                hasFailed = report == nil
+            }
+        }
     }
 }
 
@@ -85,10 +102,13 @@ struct WeatherIcon: View {
     let report: WeatherReport
 
     var body: some View {
-        Text(report.emoji(at: Date()))
-            .font(.title3)
-            .accessibilityLabel(Text("Weather now: \(Text(name))"))
-            .accessibilityIdentifier("weather")
+        // The sun makes place for the moon at sunset, also when there is no new report.
+        TimelineView(.everyMinute) { clock in
+            Text(report.emoji(at: clock.date)).font(.title3)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Weather now: \(Text(name))"))
+        .accessibilityIdentifier("weather")
     }
 
     private var name: LocalizedStringKey {

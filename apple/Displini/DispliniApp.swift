@@ -54,6 +54,7 @@ struct DispliniApp: App {
             // The other tests start behind the welcome screens.
             let showsWelcome = ProcessInfo.processInfo.arguments.contains("-showsWelcome")
             UserDefaults.standard.set(!showsWelcome, forKey: Setting.hasSeenWelcome)
+            UserDefaults.standard.set(TryOut.welcomeRound, forKey: Setting.welcomeRound)
             // Most tests look for things from the top of the day down, whatever the time is.
             let opensAtNow = ProcessInfo.processInfo.arguments.contains("-opensAtNow")
             UserDefaults.standard.set(opensAtNow, forKey: Setting.scrollsToNow)
@@ -65,6 +66,10 @@ struct DispliniApp: App {
                 container.mainContext.insert(schedule)
                 try container.mainContext.save()
             }
+        }
+        // As after an update to a version that shows the welcome screens once more.
+        if ProcessInfo.processInfo.arguments.contains("-reopensWelcome") {
+            UserDefaults.standard.set(0, forKey: Setting.welcomeRound)
         }
         #endif
         return container
