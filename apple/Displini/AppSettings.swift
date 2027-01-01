@@ -97,6 +97,8 @@ enum Setting {
     static let hidesMedicationInAlerts = "hidesMedicationInAlerts"
 
     static let showsSteps = "showsSteps"
+    /// Whether steps, workouts and food come from Apple Health too. Change it through `HealthStore`.
+    static let usesHealth = "usesHealth"
     /// The weather now, next to "All day" on today.
     static let showsWeather = "showsWeather"
     static let stepGoal = "stepGoal"
@@ -187,6 +189,7 @@ enum Setting {
             weightAim: BodyProfile.Aim.keep.rawValue,
             hidesMedicationInAlerts: false,
             showsSteps: false,
+            usesHealth: false,
             showsWeather: false,
             stepGoal: 10_000,
             journalAsks: false,

@@ -38,35 +38,48 @@ struct CalorieSummary: View {
     }
 }
 
-/// What the steps of a day burned. It needs someone's height and weight.
+/// What someone burned on a day: what Apple Health measured, or else an estimate from the steps, which needs someone's
+/// height and weight.
 struct BurnedRow: View {
     @Query private var stepDays: [StepDay]
     @AppStorage(Setting.heightCm) private var heightCm = 0.0
     @AppStorage(Setting.weightKg) private var weightKg = 0.0
+    private let day: DayKey
     private let onAddBody: () -> Void
 
     init(day: DayKey, onAddBody: @escaping () -> Void) {
         let key = day.string
         _stepDays = Query(filter: #Predicate<StepDay> { $0.dayString == key })
+        self.day = day
         self.onAddBody = onAddBody
     }
 
     var body: some View {
         let steps = stepDays.map(\.total).max() ?? 0
-        if let burned = WalkingEnergy.calories(steps: steps, heightCm: heightCm, weightKg: weightKg) {
-            NavigationLink { FeatureScreen(feature: .steps) } label: {
-                Label {
-                    VStack(alignment: .leading) {
-                        Text("\(burned) calories burned").monospacedDigit()
-                        Text("Estimated from \(steps) steps").font(.caption).foregroundStyle(Color.muted)
-                    }
-                } icon: {
-                    Image(systemName: "flame.fill").foregroundStyle(Color.brandText)
-                }
-            }
+        let estimate = WalkingEnergy.calories(steps: steps, heightCm: heightCm, weightKg: weightKg)
+        let measured = HealthStore.shared.burned[day] ?? 0
+        // Never added up, because the steps are in both. Without a watch, Health may only have one workout of a whole
+        // day, so the higher one counts.
+        if measured > 0, measured >= estimate ?? 0 {
+            row(measured, source: "Measured by Apple Health")
+        } else if let estimate {
+            row(estimate, source: "Estimated from \(steps) steps")
         } else {
             Button("Add your height and weight to see what you burn", systemImage: "flame", action: onAddBody)
                 .tint(.primary)
+        }
+    }
+
+    private func row(_ calories: Int, source: LocalizedStringKey) -> some View {
+        NavigationLink { FeatureScreen(feature: .steps) } label: {
+            Label {
+                VStack(alignment: .leading) {
+                    Text("\(calories) calories burned").monospacedDigit()
+                    Text(source).font(.caption).foregroundStyle(Color.muted)
+                }
+            } icon: {
+                Image(systemName: "flame.fill").foregroundStyle(Color.brandText)
+            }
         }
     }
 }

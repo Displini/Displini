@@ -1500,6 +1500,35 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(app.buttons[button].firstMatch)
     }
 
+    /// With made-up data, because a test can't answer Apple's question.
+    func testAppleHealthFillsFoodAndSteps() throws {
+        #if os(macOS)
+        throw XCTSkip("A Mac has no Health data")
+        #else
+        let app = launchEmpty(arguments: ["-sampleHealth"])
+        openFeature("food", in: app)
+        let health = app.switches["usesHealth"].firstMatch
+        scroll(to: health, in: app)
+        turnOn(health)
+        let meal = app.staticTexts["Oatmeal"].firstMatch
+        for _ in 0..<5 where !(meal.exists && meal.isHittable) { app.swipeDown() }
+        XCTAssertTrue(meal.waitForExistence(timeout: 5), "Food from Health is not in the diary")
+        XCTAssertTrue(app.staticTexts["From Sample Diary, through Apple Health"].firstMatch.exists)
+        let burned = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS '431 calories burned'")).firstMatch
+        for _ in 0..<5 where !burned.exists { app.swipeDown() }
+        XCTAssertTrue(burned.exists, "Calories burned don't come from Health")
+        capture("food-health")
+        closeFeature(in: app)
+
+        openFeature("steps", in: app)
+        let workout = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Running'")).firstMatch
+        scroll(to: workout, in: app)
+        XCTAssertTrue(workout.exists, "The workout is missing")
+        capture("steps-health")
+        #endif
+    }
+
     func testStepsCanBeAddedByHand() {
         let app = launchEmpty()
         openFeature("steps", in: app)

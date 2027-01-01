@@ -54,7 +54,7 @@ struct FoodView: View {
                 let earlier = yesterday.filter { $0.kind == kind && !$0.isDrink }
                 Section {
                     ForEach(eaten) { meal in
-                        Button { editing = meal } label: { MealRow(meal: meal) }.buttonStyle(.plain)
+                        MealButton(meal: meal) { editing = meal }
                     }
                     Button("Add", systemImage: "plus") { logging = kind }
                         .tint(.primary)
@@ -102,6 +102,7 @@ struct FoodView: View {
             } footer: {
                 Text("Tap a meal on To Do to log what you ate.")
             }
+            HealthSection(showsOnToDo: $showsFood)
             Section("Daily goals") {
                 Button("Calculate My Goals", systemImage: "function") { calculates = true }.tint(.primary)
                 AmountField("Calories", value: $calorieGoal, unit: "kcal")
@@ -140,6 +141,20 @@ struct FoodView: View {
     }
 }
 
+/// Opens a meal, unless it comes from Apple Health: then it can only be changed in the app that wrote it there.
+struct MealButton: View {
+    let meal: Meal
+    let onEdit: () -> Void
+
+    var body: some View {
+        if meal.isFromHealth {
+            MealRow(meal: meal)
+        } else {
+            Button(action: onEdit) { MealRow(meal: meal) }.buttonStyle(.plain)
+        }
+    }
+}
+
 struct MealRow: View {
     let meal: Meal
 
@@ -148,6 +163,9 @@ struct MealRow: View {
             VStack(alignment: .leading) {
                 Text(meal.name)
                 Text(detail).font(.caption).foregroundStyle(Color.muted)
+                if meal.isFromHealth {
+                    Text("From \(meal.healthSource), through Apple Health").font(.caption).foregroundStyle(Color.muted)
+                }
             }
             Spacer()
             Text("\(meal.calories) kcal").foregroundStyle(Color.muted)

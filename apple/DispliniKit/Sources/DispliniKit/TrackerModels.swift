@@ -309,6 +309,10 @@ public final class Meal {
     public private(set) var fatPer100: Double = 0
     /// "food", "drink", or empty when nobody said which.
     public private(set) var formRaw: String = ""
+    /// Says which meal in Apple Health this is, or empty for one that the person logged here.
+    public internal(set) var healthID: String = ""
+    /// The name of the app that wrote it there.
+    public internal(set) var healthSource: String = ""
 
     public init(name: String, kind: Kind, day: DayKey) {
         self.name = name
@@ -347,7 +351,10 @@ public final class Meal {
         fat = Int(total.fat.rounded())
     }
 
-    /// The same again at another time.
+    /// Another app keeps this one, so it can only be changed there.
+    public var isFromHealth: Bool { !healthID.isEmpty }
+
+    /// The same again at another time, as something that was logged here.
     public func copy(kind: Kind, day: DayKey) -> Meal {
         let copy = Meal(name: name, kind: kind, day: day)
         (copy.calories, copy.protein, copy.carbs, copy.fat) = (calories, protein, carbs, fat)
@@ -410,7 +417,7 @@ public final class WaterDrink {
 public final class StepDay {
     public var id: UUID = UUID()
     public var dayString: String = ""
-    /// From the iPhone.
+    /// From the iPhone, or from Apple Health.
     public var counted: Int = 0
     /// Typed in by the person.
     public var added: Int = 0

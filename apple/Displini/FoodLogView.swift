@@ -43,12 +43,16 @@ struct FoodLogView: View {
                 if !eaten.isEmpty {
                     Section {
                         ForEach(eaten) { meal in
-                            HStack {
-                                Button { editing = meal } label: { MealRow(meal: meal) }.buttonStyle(.plain)
-                                RemoveButton {
-                                    Haptics.play(.warning)
-                                    context.delete(meal)
-                                    context.saveNow()
+                            if meal.isFromHealth {
+                                MealRow(meal: meal)
+                            } else {
+                                HStack {
+                                    Button { editing = meal } label: { MealRow(meal: meal) }.buttonStyle(.plain)
+                                    RemoveButton {
+                                        Haptics.play(.warning)
+                                        context.delete(meal)
+                                        context.saveNow()
+                                    }
                                 }
                             }
                         }

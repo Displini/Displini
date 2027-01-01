@@ -135,6 +135,7 @@ extension Meal: Exportable {
             "calories": calories, "protein": protein, "carbs": carbs, "fat": fat, "grams": grams,
             "portionGrams": portionGrams, "caloriesPer100": caloriesPer100, "proteinPer100": proteinPer100,
             "carbsPer100": carbsPer100, "fatPer100": fatPer100, "formRaw": formRaw,
+            "healthID": healthID, "healthSource": healthSource,
         ]
     }
 }

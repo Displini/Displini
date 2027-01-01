@@ -252,6 +252,7 @@ struct SettingsView: View {
             try context.deleteEverything()
             Haptics.play(.warning)
             Setting.resetAll()
+            HealthStore.shared.forget()
             calendar.refresh()
             ReminderStore.shared.refresh()
             assistant.clear()

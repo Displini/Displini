@@ -230,6 +230,7 @@ struct PlannerStoreTests {
         )
         let meal = Meal(soup, kind: .lunch, day: day)
         meal.createdAt = date
+        meal.healthID = "app|1|Soup"; meal.healthSource = "App"
 
         let food = SavedFood(soup, barcode: "123")
         food.createdAt = date
