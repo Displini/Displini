@@ -439,14 +439,17 @@ private struct MonthWeek: View, Equatable {
     private func isFirstOfWeek(_ day: DayKey) -> Bool { day == days.first }
 
     private func top(of day: DayKey, clashes: Bool) -> some View {
-        HStack(spacing: 2) {
+        let phase = showsMoon ? MoonPhase.on(day) : nil
+        // Next to another mark, an iPhone has no room for the letter.
+        let letter = width < 70 && (clashes || phase != nil) ? "" : "W"
+        return HStack(spacing: 2) {
             if isFirstOfWeek(day) {
-                Text("W\(calendar.component(.weekOfYear, from: day.date()))").font(.caption2).foregroundStyle(Color.muted)
+                Text("\(letter)\(calendar.component(.weekOfYear, from: day.date()))").font(.caption2).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
             if clashes {
                 Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(.orange)
-            } else if showsMoon, let phase = MoonPhase.on(day) {
+            } else if let phase {
                 Image(systemName: phase.symbol).font(.system(size: 11)).foregroundStyle(Color.muted)
             }
             DayNumber(day: day, today: today, isSelected: day == selected)
