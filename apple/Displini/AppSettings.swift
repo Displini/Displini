@@ -8,6 +8,8 @@ import SwiftUI
 /// which knows the starting values once `registerDefaults` has run.
 enum Setting {
     static let hasSeenWelcome = "hasSeenWelcome"
+    /// The last `TryOut.welcomeRound` someone went through.
+    static let welcomeRound = "welcomeRound"
     static let appearance = "appearance"
     /// The name of an `Accent`, or six hexadecimal digits. Read it through `Theme`.
     static let accent = "accent"
@@ -131,6 +133,7 @@ enum Setting {
     private static var startValues: [String: Any] {
         [
             hasSeenWelcome: false,
+            welcomeRound: 0,
             calendarMode: CalendarMode.month.rawValue,
             newEventCalendar: "",
             acceptedClashes: "",

@@ -5,12 +5,20 @@ import SwiftUI
 /// Shows the welcome screens to someone who opens Displini for the first time.
 struct WelcomeSheet: ViewModifier {
     @AppStorage(Setting.hasSeenWelcome) private var hasSeen = false
+    @AppStorage(Setting.welcomeRound) private var round = 0
     @Environment(\.isCoveredByLogo) private var isCovered
 
     func body(content: Content) -> some View {
-        content.sheet(isPresented: Binding(get: { !hasSeen && !isCovered }, set: { if !$0 { hasSeen = true } })) {
-            WelcomeView { hasSeen = true }
+        content.sheet(isPresented: Binding(get: { isNeeded && !isCovered }, set: { if !$0 { finish() } })) {
+            WelcomeView(onFinish: finish)
         }
+    }
+
+    private var isNeeded: Bool { !hasSeen || (TryOut.isOn && round < TryOut.welcomeRound) }
+
+    private func finish() {
+        hasSeen = true
+        round = TryOut.welcomeRound
     }
 }
 
@@ -21,6 +29,8 @@ private enum WelcomeStep: Hashable {
     case look, connect
     /// Shows what the answers add up to.
     case plan
+    /// A look at signing in, which comes later.
+    case signIn
     /// Shows how a tab works.
     case tab(AppSection)
 
@@ -31,7 +41,7 @@ private enum WelcomeStep: Hashable {
         // The page the app opens on comes first.
         let tabs: [AppSection] = [.toDo, .reminders, .calendar, .assistant]
         return [.hello] + features.map { WelcomeStep.feature($0) } + [.look, .connect, .plan]
-            + tabs.map { WelcomeStep.tab($0) }
+            + (TryOut.isOn ? [.signIn] : []) + tabs.map { WelcomeStep.tab($0) }
     }()
 }
 
@@ -102,6 +112,7 @@ struct WelcomeView: View {
         case .look: LookQuestion()
         case .connect: ConnectQuestion()
         case .plan: WelcomePlan(answers: answers, blocks: blocks, medications: medications)
+        case .signIn: SignInPreview()
         case .tab(let section): ScrollView { TabTour(section: section).padding(24) }
         }
     }
@@ -123,7 +134,7 @@ struct WelcomeView: View {
                 if case .feature(let feature) = step { answers.used.insert(feature) }
                 next(after: index)
             } label: {
-                Text(isLast ? "Start" : "Continue")
+                Text(continueTitle)
                     .fontWeight(.semibold)
                     .frame(maxWidth: .infinity, minHeight: 32)
             }
@@ -133,6 +144,11 @@ struct WelcomeView: View {
         .frame(maxWidth: 420)
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
+    }
+
+    private var continueTitle: LocalizedStringKey {
+        if step == .signIn { return "Continue without an account" }
+        return isLast ? "Start" : "Continue"
     }
 
     /// The names of what the person already has, which stays as it is.
