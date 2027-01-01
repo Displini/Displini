@@ -1,90 +1,56 @@
 import DispliniKit
-import SwiftData
 import SwiftUI
 
-/// What the answers of the welcome screens add up to: an ordinary week, and what comes back every day.
+/// What the answers of the welcome screens add up to: an ordinary day, with everything someone picked on one line.
 struct WelcomePlan: View {
-    @Query(sort: \SleepSchedule.createdAt) private var schedules: [SleepSchedule]
-    @AppStorage(SleepTimes.wakeKey) private var wake = SleepTimes.defaultWake
-    @AppStorage(SleepTimes.sleepKey) private var bedtime = SleepTimes.defaultSleep
     let answers: WelcomeAnswers
     /// What someone already had, which is part of the plan too.
     let blocks: [WeeklyBlock]
     let medications: [Medication]
+    /// Whether the answers are thrown away at the end.
+    let isTrial: Bool
+    @State private var reached = 0
 
     var body: some View {
-        let plan = WeekPlan(blocks: allBlocks.map(\.planned)) { awake($0) }
-        let everyDay = everyDay
-        CardForm {
-            Section {} header: {
-                StepTitle("calendar.day.timeline.left", "This is your plan", "Made from your answers. You can change everything later.")
-            }
-            Section("Your week") {
-                ForEach(plan.days) { row($0) }
-            }
-            if !plan.clashes.isEmpty {
-                Section {
-                    ForEach(plan.clashes) { clash in
-                        Label {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("\(clash.first.name) and \(clash.second.name) overlap")
-                                Text(WeekdayPicker.text(clash.weekdays)).font(.subheadline).foregroundStyle(Color.muted)
-                            }
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(.primary)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                } header: {
-                    Text("At the same time")
-                } footer: {
-                    Text("Go back to change a time, or leave it like this.")
-                }
-            }
-            if !everyDay.isEmpty {
-                Section("Every day") {
-                    ForEach(everyDay) { item in
-                        LabeledContent {
-                            Text(item.detail)
-                        } label: {
-                            Label { Text(item.title) } icon: { FeatureIcon(symbol: item.symbol) }
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-            }
+        let plan = WeekPlan(blocks: allBlocks.map(\.planned)) { _ in
+            TimeSpan(start: answers.wake, end: answers.bedtime)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-    }
-
-    private func row(_ days: WeekPlan.Days) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(WeekdayPicker.text(days.weekdays)).font(.headline)
-            ForEach(days.blocks) { block in
-                // Below each other when the text is too large to stand side by side.
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        Text(block.name)
-                        Spacer(minLength: 12)
-                        times(block)
-                    }
-                    VStack(alignment: .leading) {
-                        Text(block.name)
-                        times(block)
-                    }
+        // The fullest day says the most.
+        let day = plan.days.max { $0.blocks.count < $1.blocks.count }
+        let line = lineItems(on: day)
+        let allDay = allDayItems
+        WelcomePage("This is your day", text: day.map(summary)) {
+            if !allDay.isEmpty { AllDayRow(items: allDay) }
+            DayLine(items: line, reached: reached)
+            ForEach(plan.clashes) { clash in
+                Label {
+                    Text("\(clash.first.name) and \(clash.second.name) overlap on \(WeekdayPicker.text(clash.weekdays)). Go back to change a time, or leave it like this.")
+                        .foregroundStyle(Color.muted)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
                 }
-            }
-            Text("\(TimeText.duration(days.freeMinutes)) for yourself")
                 .font(.subheadline)
-                .foregroundStyle(Color.muted)
+                .accessibilityElement(children: .combine)
+            }
+            if isTrial {
+                Label("You are trying this out. Your answers are not saved, and what you already had stays the same.", systemImage: "info.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.muted)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .task {
+            for count in 1...line.count {
+                withAnimation(.linear(duration: 0.2)) { reached = count }
+                do { try await Task.sleep(for: .seconds(0.2)) } catch { break }
+            }
+            reached = line.count
+        }
     }
 
-    private func times(_ block: WeekPlan.Block) -> some View {
-        Text("\(TimeText.clock(block.start)) – \(TimeText.clock(block.end))").foregroundStyle(Color.muted)
+    private func summary(_ day: WeekPlan.Days) -> Text {
+        let name = DayKey(Date()).week(calendar: .planner).first { $0.weekdayIndex == day.weekdays[0] }?
+            .date().formatted(.dateTime.weekday(.wide)) ?? ""
+        return Text("An ordinary \(name), with \(TimeText.duration(day.freeMinutes)) for yourself. You can change everything later.")
     }
 
     private var allBlocks: [WeeklyBlock] {
@@ -97,54 +63,60 @@ struct WelcomePlan: View {
         return known + new
     }
 
-    private func awake(_ weekday: Int) -> TimeSpan {
-        let schedule = schedules.first { $0.isActive && $0.weekdays.contains(weekday) }
-        return TimeSpan(start: schedule?.wake ?? wake, end: schedule?.bedtime ?? bedtime)
-    }
-
-    private struct DailyItem: Identifiable {
-        let id: String
-        let symbol: String
-        let title: String
-        let detail: String
-    }
-
-    private var everyDay: [DailyItem] {
-        var items: [DailyItem] = []
-        func add(_ feature: Feature, _ id: String, _ title: String, _ detail: String) {
-            items.append(DailyItem(id: id, symbol: feature.symbol, title: title, detail: detail))
+    private func lineItems(on day: WeekPlan.Days?) -> [DayLineItem] {
+        var items: [DayLineItem] = []
+        for block in allBlocks where day?.blocks.contains(where: { $0.id == block.id }) == true {
+            items.append(DayLineItem(
+                id: block.id.uuidString, emoji: block.emoji, title: block.name, start: block.start, end: block.end
+            ))
         }
         var taken = medications.filter { $0.isActive && !$0.isAsNeeded }
         if medications.isEmpty, answers.used.contains(.medication), answers.isComplete(.medication) {
             taken = [answers.medication]
         }
         for medication in taken {
-            add(.medication, medication.id.uuidString, medication.name, medication.times.isEmpty ? String(localized: "Any time") : list(medication.times))
+            for time in medication.times {
+                items.append(DayLineItem(
+                    id: "\(medication.id)@\(time)", emoji: medication.emoji, title: medication.name, start: time
+                ))
+            }
         }
-        if uses(.food, Setting.showsFood) {
-            if answers.showsBreakfast { add(.food, "breakfast", String(localized: "Breakfast"), TimeText.clock(answers.breakfast)) }
-            if answers.showsLunch { add(.food, "lunch", String(localized: "Lunch"), TimeText.clock(answers.lunch)) }
-            if answers.showsDinner { add(.food, "dinner", String(localized: "Dinner"), TimeText.clock(answers.dinner)) }
+        if answers.used.contains(.food) {
+            let meals = [
+                (answers.showsBreakfast, "🥣", String(localized: "Breakfast"), answers.breakfast),
+                (answers.showsLunch, "🥪", String(localized: "Lunch"), answers.lunch),
+                (answers.showsDinner, "🍽️", String(localized: "Dinner"), answers.dinner),
+            ]
+            for (isOn, emoji, title, minute) in meals where isOn {
+                items.append(DayLineItem(id: title, emoji: emoji, title: title, start: minute))
+            }
         }
-        if uses(.water, Setting.showsWater) {
-            let amount = answers.waterUnit.amount(fromMl: answers.waterGoalMl)
-            add(.water, "water", String(localized: "Water"), "\(amount.formatted()) \(answers.waterUnit.rawValue)")
+        if answers.used.contains(.journal), answers.journalReminds {
+            for time in answers.journalTimes {
+                items.append(DayLineItem(
+                    id: "journal@\(time)", emoji: "📔", title: String(localized: "Journal"), start: time
+                ))
+            }
         }
-        if uses(.steps, Setting.showsSteps) {
-            add(.steps, "steps", String(localized: "Steps"), answers.stepGoal.formatted())
+        return [.wake(at: answers.wake)] + items.sorted { $0.start < $1.start } + [.sleep(at: answers.bedtime)]
+    }
+
+    private var allDayItems: [AllDayItem] {
+        var items: [AllDayItem] = []
+        if answers.used.contains(.water) {
+            let isMetric = answers.waterUnit == .ml
+            let amount = answers.waterUnit.amount(fromMl: answers.waterGoalMl).formatted()
+            items.append(AllDayItem(
+                id: "water", emoji: "💧", title: String(localized: "Water"),
+                detail: isMetric ? "\((Double(answers.waterGoalMl) / 1000).formatted()) l" : "\(amount) oz"
+            ))
         }
-        if uses(.journal, Setting.journalReminds), answers.journalReminds {
-            add(.journal, "journal", String(localized: "Journal"), list(answers.journalTimes))
+        if answers.used.contains(.steps) {
+            items.append(AllDayItem(
+                id: "steps", emoji: "👟", title: String(localized: "Steps"), detail: answers.stepGoal.formatted()
+            ))
         }
         return items
-    }
-
-    private func uses(_ feature: Feature, _ setting: String) -> Bool {
-        answers.used.contains(feature) || UserDefaults.standard.bool(forKey: setting)
-    }
-
-    private func list(_ times: [Int]) -> String {
-        times.sorted().map(TimeText.clock).joined(separator: ", ")
     }
 }
 

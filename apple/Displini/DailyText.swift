@@ -4,7 +4,13 @@ import Foundation
 /// Texts that change each day.
 enum DailyText {
     static func prompt(on day: DayKey) -> String { pick(from: prompts, on: day) }
-    static func affirmation(on day: DayKey) -> String { pick(from: affirmations, on: day) }
+    static func affirmation(on day: DayKey) -> String {
+        if let birth = DayKey(UserDefaults.standard.string(forKey: Setting.birthDate) ?? ""),
+           birth.month == day.month, birth.day == day.day {
+            return String(localized: "Happy birthday! 🎂")
+        }
+        return pick(from: affirmations, on: day)
+    }
 
     /// Never the same one twice in a row, or the one that is at the top of the day.
     static func encouragement(after last: String?, on day: DayKey) -> String {

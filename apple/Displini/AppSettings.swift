@@ -81,6 +81,8 @@ enum Setting {
     static let bodySex = "bodySex"
     /// 0 when not filled in, like the height and weight.
     static let birthYear = "birthYear"
+    /// A `DayKey.string`, or empty.
+    static let birthDate = "birthDate"
     static let heightCm = "heightCm"
     static let weightKg = "weightKg"
     static let activityLevel = "activityLevel"
@@ -170,6 +172,7 @@ enum Setting {
             dinnerMinute: MealTimes.dinner,
             bodySex: BodyProfile.Sex.unspecified.rawValue,
             birthYear: 0,
+            birthDate: "",
             heightCm: 0.0,
             weightKg: 0.0,
             activityLevel: BodyProfile.Activity.light.rawValue,

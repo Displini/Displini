@@ -16,7 +16,7 @@ struct PrivacyView: View {
             Section("What Displini stores") {
                 Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks and journal entries. We take out of a photo where it was taken.")
                 Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password is in the keychain of your device.")
-                Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your age, sex, height and weight for the goal calculator and the calories you burn. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
+                Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your sex, date of birth, height and weight for the goal calculator, the calories you burn, suggestions and a wish on your birthday. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
                 Text("If you make backups of your device, for example with iCloud, your Displini data is part of them.")
             }
             Section("What leaves your device") {
@@ -66,7 +66,7 @@ struct PrivacyView: View {
             } header: {
                 Text("Who is responsible")
             } footer: {
-                Text("Last changed on 31 December 2026.")
+                Text("Last changed on 1 January 2027.")
             }
         }
         .formStyle(.grouped)

@@ -5,49 +5,39 @@ struct SignInPreview: View {
     @State private var showsNote = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                StepTitle(
-                    "person.crop.circle", "Sign in",
-                    "An account is optional. Displini works without one, and what you enter stays on this device."
-                )
-                VStack(spacing: 12) {
-                    Button { showsNote = true } label: {
-                        label("Sign in with Apple") { Image(systemName: "apple.logo").font(.title3) }
-                            .foregroundStyle(Color("Page"))
-                            .background(Color.primary, in: .rect(cornerRadius: 12, style: .continuous))
-                    }
-                    Button { showsNote = true } label: {
-                        label("Sign in with Google") { GoogleMark() }
-                            .foregroundStyle(Color.primary)
-                            .cardBackground()
-                    }
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            DrawnLogo(isDrawn: true)
+            Text("Keep your plan with you")
+                .font(.largeTitle.bold())
+                .accessibilityAddTraits(.isHeader)
+            Text("Sign in to use it on your other devices.").foregroundStyle(Color.muted).padding(.top, 8)
+            Spacer(minLength: 24)
+            VStack(spacing: 10) {
+                Button { showsNote = true } label: {
+                    label("Sign in with Apple") { Image(systemName: "apple.logo").font(.title3) }
                 }
-                .buttonStyle(.press)
-                Label("This screen is only a preview. Signing in doesn't work yet.", systemImage: "info.circle")
-                    .font(.footnote)
-                    .foregroundStyle(Color.muted)
+                .buttonStyle(WelcomeButtonStyle(kind: .ink))
+                Button { showsNote = true } label: {
+                    label("Sign in with Google") { GoogleMark() }
+                }
+                .buttonStyle(WelcomeButtonStyle(kind: .soft))
             }
-            .frame(maxWidth: 420, alignment: .leading)
-            .padding(24)
-            .frame(maxWidth: .infinity)
         }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 24)
         .alert("Signing in doesn't work yet", isPresented: $showsNote) {
             Button("OK") {}
         } message: {
-            Text("You can continue without an account.")
+            Text("This screen only shows how it will look. You can continue without an account.")
         }
     }
 
     private func label(_ title: LocalizedStringKey, @ViewBuilder icon: () -> some View) -> some View {
         HStack(spacing: 8) {
             icon().accessibilityHidden(true)
-            Text(title).fontWeight(.semibold)
+            Text(title)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, minHeight: 50)
-        .contentShape(.rect)
     }
 }
 

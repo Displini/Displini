@@ -195,7 +195,7 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .pageLook()
         .navigationTitle("Settings")
-        .sheet(isPresented: $showsWelcome) { WelcomeView { showsWelcome = false } }
+        .welcomeCover(isPresented: $showsWelcome) { WelcomeView(isTrial: TryOut.isOn) { showsWelcome = false } }
         .fileExporter(
             isPresented: Binding(get: { export != nil }, set: { if !$0 { export = nil } }),
             document: export, contentType: .json, defaultFilename: "Displini \(DayKey(Date()).string)"
