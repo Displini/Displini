@@ -252,6 +252,7 @@ struct WelcomeHello: View {
 }
 
 struct AboutQuestion: View {
+    @Environment(\.dynamicTypeSize) private var size
     @Bindable var answers: WelcomeAnswers
 
     var body: some View {
@@ -259,10 +260,10 @@ struct AboutQuestion: View {
             "About you",
             text: Text("For your calorie goal, what Displini suggests and a wish on your birthday. It stays on this device.")
         ) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { sexes }
-                VStack(spacing: 10) { sexes }
-            }
+            // Equally wide, so that the middle one is in the middle of the screen.
+            let row = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            row { sexes }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Date of birth").font(.headline)
                 DatePicker("Date of birth", selection: birth, in: ...Date(), displayedComponents: .date)
@@ -297,10 +298,11 @@ struct AboutQuestion: View {
             answers.sex = isOn ? nil : value
         } label: {
             Text(title)
-                .fontWeight(.semibold)
-                .fixedSize()
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(isOn ? Color.onBrand : Color.primary)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background {
                     if isOn { Capsule().fill(Color.brand) } else { SoftSurface(shape: .capsule) }
