@@ -211,7 +211,9 @@ struct DayView: View {
                             isShared: groups[index].isShared,
                             isFirst: index == 0,
                             isLast: index == rows.count - 1,
-                            showsStart: index == 0 || showsStart(row, after: rows[index - 1]),
+                            // The row with the current time already shows it.
+                            showsStart: !(line.isMoving && index != line.index && row.start == moment.minute)
+                                && (index == 0 || showsStart(row, after: rows[index - 1])),
                             // The next row shows the same time, or an earlier one when the two overlap.
                             // A moment, such as taking medication, has none.
                             showsEnd: (index == rows.count - 1 || rows[index + 1].isGap)
