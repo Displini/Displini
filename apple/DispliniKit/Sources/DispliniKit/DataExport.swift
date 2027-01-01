@@ -149,6 +149,14 @@ extension SavedFood: Exportable {
     }
 }
 
+extension SavedMeal: Exportable {
+    public var exported: [String: (any Encodable)?] {
+        [
+            "id": id, "name": name, "kindRaw": kindRaw, "parts": parts, "createdAt": createdAt,
+        ]
+    }
+}
+
 extension WaterDrink: Exportable {
     public var exported: [String: (any Encodable)?] {
         [

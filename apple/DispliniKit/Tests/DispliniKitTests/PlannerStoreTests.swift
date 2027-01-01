@@ -49,7 +49,8 @@ struct PlannerStoreTests {
     @Test func healthAndMailNeverSync() {
         let synced = Set(DispliniSchema.synced.map { "\($0)" })
         let local = [
-            "Medication", "CycleDay", "Meal", "SavedFood", "WaterDrink", "StepDay", "MailAccount", "EventSuggestion",
+            "Medication", "CycleDay", "Meal", "SavedFood", "SavedMeal", "WaterDrink", "StepDay", "MailAccount",
+            "EventSuggestion",
         ]
         for type in local {
             #expect(!synced.contains(type), "\(type) must stay on the device")
@@ -235,6 +236,9 @@ struct PlannerStoreTests {
         let food = SavedFood(soup, barcode: "123")
         food.createdAt = date
 
+        let usual = SavedMeal(name: "My lunch", kind: .lunch, parts: [SavedMealPart(meal)])
+        usual.createdAt = date
+
         let water = WaterDrink(ml: 250, day: day)
         water.createdAt = date
 
@@ -258,6 +262,7 @@ struct PlannerStoreTests {
             (block, WeeklyBlock(kind: .work, firstDay: other)), (sleep, SleepSchedule()),
             (entry, JournalEntry(day: other, minute: 0)), (medication, Medication(firstDay: other)),
             (cycle, CycleDay(day: other)), (meal, Meal(name: "", kind: .snack, day: other)), (food, SavedFood(name: "")),
+            (usual, SavedMeal(name: "", kind: .snack, parts: [])),
             (water, WaterDrink(ml: 0, day: other)), (steps, StepDay(day: other)),
             (account, MailAccount(address: "", host: "")),
             (suggestion, EventSuggestion(blankEvent, accountID: UUID(), sender: "", subject: "")),
