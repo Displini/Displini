@@ -267,8 +267,9 @@ final class OnDeviceModel {
         let session: LanguageModelSession
         if planner == nil {
             session = LanguageModelSession(instructions: """
-                You are a friendly, helpful assistant with general knowledge. Answer questions directly and give \
-                concrete tips. \(style)
+                You are a friendly, helpful assistant with general knowledge. Answer questions directly. When someone asks \
+                for advice or ideas, give two or three different, concrete tips. Write in \(language), in two to four natural \
+                sentences. No lists.
                 """)
         } else {
             let task = "Answer the question with only what is in their planner. Leave out what is done, unless they ask about it. "
