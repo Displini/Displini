@@ -57,6 +57,14 @@ struct DispliniApp: App {
             // Most tests look for things from the top of the day down, whatever the time is.
             let opensAtNow = ProcessInfo.processInfo.arguments.contains("-opensAtNow")
             UserDefaults.standard.set(opensAtNow, forKey: Setting.scrollsToNow)
+            if opensAtNow {
+                // The timeline runs from waking up to going to sleep, and the tests also run at night.
+                let schedule = SleepSchedule()
+                schedule.wake = 0
+                schedule.bedtime = 24 * 60 - 1
+                container.mainContext.insert(schedule)
+                try container.mainContext.save()
+            }
         }
         #endif
         return container

@@ -14,6 +14,7 @@ struct CalendarsView: View {
     @State private var edited: TaskCalendar?
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
+    @AppStorage(Setting.showsMoonInCalendar) private var showsMoon = true
 
     var body: some View {
         CardForm {
@@ -26,6 +27,10 @@ struct CalendarsView: View {
                     choice("My trackers", detail: "Medication, meals and sleep", symbol: "clock.fill")
                 }
                 .accessibilityLabel("Show my trackers")
+                Toggle(isOn: $showsMoon) {
+                    choice("Moon phases", detail: "New, half and full moon in the month", symbol: "moon.fill")
+                }
+                .accessibilityLabel("Show moon phases")
             } header: {
                 Text("Show on the calendar")
             } footer: {

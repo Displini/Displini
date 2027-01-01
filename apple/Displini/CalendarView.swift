@@ -14,25 +14,16 @@ struct CalendarView: View {
     @State private var showsCalendars = false
     @AppStorage(Setting.showsTasksInCalendar) private var showsTasks = true
     @AppStorage(Setting.showsTrackersInCalendar) private var showsTrackers = true
+    @AppStorage(Setting.showsMoonInCalendar) private var showsMoon = true
     @AppStorage(Setting.acceptedClashes) private var acceptedClashes = ""
-    @AppStorage(Setting.calendarMode) private var chosenMode = CalendarMode.month
-    /// Whether a day was opened from the month.
-    @State private var visitsDay = false
+    @AppStorage(Setting.calendarMode) private var mode = CalendarMode.month
+    @State private var shownMonth = ShownMonth(DayKey(Date()))
     @State private var isSearching = false
     /// How far the list goes.
     @State private var listWeeks = 4
     @State private var openedEvent: CalendarEntry?
     @Binding var editor: EditorRequest?
     let onOpenDay: () -> Void
-
-    private var mode: CalendarMode { visitsDay ? .day : chosenMode }
-
-    private var shownMode: Binding<CalendarMode> {
-        Binding(get: { mode }, set: {
-            visitsDay = false
-            chosenMode = $0
-        })
-    }
 
     private var tasks: [PlannerTask] {
         guard showsTasks else { return [] }
@@ -45,7 +36,7 @@ struct CalendarView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 header
-                ViewSwitch(selection: shownMode, options: [
+                ViewSwitch(selection: $mode, options: [
                     .init(choice: .list, title: "List"), .init(choice: .day, title: "Day"),
                     .init(choice: .threeDays, title: "3 Days"), .init(choice: .week, title: "Week"),
                     .init(choice: .month, title: "Month"),
@@ -150,7 +141,11 @@ struct CalendarView: View {
     /// Opens a calendar to pick a day. VoiceOver turns the page with a swipe up or down.
     private var titleButton: some View {
         DayPickerButton(day: Binding(get: { selection.day }, set: { show($0) }), today: selection.today, showsArrow: false) {
-            PageTitle(title: title, subtitle: subtitle, showsArrow: true)
+            if mode == .month {
+                MonthTitle(shown: shownMonth)
+            } else {
+                PageTitle(title: title, subtitle: subtitle, showsArrow: true)
+            }
         }
         .accessibilityAdjustableAction { direction in
             guard let step else { return }
@@ -184,31 +179,48 @@ struct CalendarView: View {
                     .buttonStyle(.quiet)
                     .padding(.vertical, 8)
             }
-            let tasks = TaskIndex(self.tasks)
-            pages(.month) { monthPage($0, tasks: tasks).clearsBottomBar() }
+            monthPage.clearsBottomBar()
         }
     }
 
-    private func monthPage(_ selected: DayKey, tasks: TaskIndex) -> some View {
-        let days = selected.monthGrid(calendar: weekCalendar)
-        let events = calendar.entries(on: days)
-        return MonthPage(days: days, selected: selected, today: selection.today, onOpen: openDay) { day in
-            let onDay = events[day] ?? []
-            let items = agendaItems(on: day, events: onDay, tasks: tasks)
-            // Trackers come back every day, so their names would fill the month.
-            return DayMarks(
-                items: items.filter { $0.feature == nil }, count: items.count,
-                clashes: !clashes(on: day, events: onDay).isEmpty
+    private var monthPage: some View {
+        let tasks = TaskIndex(self.tasks)
+        return MonthPage(
+            selection: Bindable(selection).day, today: selection.today, shown: shownMonth,
+            source: MonthSource { days in
+                let events = calendar.entries(on: days)
+                return days.map { day in
+                    let onDay = events[day] ?? []
+                    let items = agendaItems(on: day, events: onDay, tasks: tasks)
+                    // Trackers come back every day, so their names would fill the month.
+                    return DayMarks(
+                        items: items.filter { $0.feature == nil }, count: items.count,
+                        clashes: !clashes(on: day, events: onDay).isEmpty
+                    )
+                }
+            },
+            showsMoon: showsMoon
+        ) { day in
+            let events = calendar.entries(on: day)
+            openDay(
+                day, items: agendaItems(on: day, events: events, tasks: tasks), clashes: clashes(on: day, events: events)
             )
         }
     }
 
-    /// Only for now: the next time, the calendar opens with the month again.
-    private func openDay(_ day: DayKey) {
-        Haptics.play(.selection)
-        withAnimation(.move) {
-            selection.day = day
-            visitsDay = true
+    /// What is on a day that was opened in the month.
+    private func openDay(_ day: DayKey, items: [AgendaItem], clashes: [DayClash]) -> some View {
+        let special = specialDay(in: items), rows = items.filter { $0.id != special?.id }
+        return VStack(alignment: .leading, spacing: 0) {
+            heading(of: day, special: special)
+            ClashNotice(clashes: clashes)
+            if items.isEmpty {
+                Text("Nothing planned").foregroundStyle(Color.muted).padding(.vertical, 12)
+            }
+            ForEach(rows, id: \.id) { item in
+                if item.id != rows.first?.id { Divider() }
+                row(item, on: day).padding(.vertical, 4).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -359,33 +371,56 @@ struct CalendarView: View {
     private func agenda(
         on day: DayKey, items: [AgendaItem], clashes: [DayClash]
     ) -> some View {
-        // A birthday or holiday stands next to the day's name. Anything else gets a row.
-        let special = items.first { if case .event(let event) = $0.content { event.isAllDay && event.special != nil } else { false } }
+        let special = specialDay(in: items)
         return Section {
             ClashNotice(clashes: clashes)
             if items.isEmpty {
                 Text("Nothing planned").foregroundStyle(Color.muted)
             }
-            ForEach(items.filter { $0.id != special?.id }) { item in
-                switch item.content {
-                case .event(let event):
-                    Button { openedEvent = event } label: { AgendaEventRow(event: event) }.buttonStyle(.plain)
-                case .task(let task): TaskRow(task: task, day: day, editor: $editor)
-                case .tracker(let item): TrackerRow(item: item, day: day)
-                }
-            }
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            ForEach(items.filter { $0.id != special?.id }) { row($0, on: day) }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         } header: {
-            HStack(spacing: 12) {
-                DayHeading(day: day, today: selection.today).layoutPriority(1)
-                Spacer(minLength: 0)
-                if let special, case .event(let event) = special.content {
-                    Button { openedEvent = event } label: { WholeDayPill(item: special, isDone: false) }
-                        .buttonStyle(.press)
-                        .textCase(nil)
-                }
+            heading(of: day, special: special)
+        }
+    }
+
+    /// A birthday or holiday, which stands next to the day's name. Anything else gets a row.
+    private func specialDay(in items: [AgendaItem]) -> AgendaItem? {
+        items.first { if case .event(let event) = $0.content { event.isAllDay && event.special != nil } else { false } }
+    }
+
+    private func heading(of day: DayKey, special: AgendaItem?) -> some View {
+        HStack(spacing: 12) {
+            DayHeading(day: day, today: selection.today).layoutPriority(1)
+            Spacer(minLength: 0)
+            if let special, case .event(let event) = special.content {
+                Button { openedEvent = event } label: { WholeDayPill(item: special, isDone: false) }
+                    .buttonStyle(.press)
+                    .textCase(nil)
             }
         }
+    }
+
+    @ViewBuilder
+    private func row(_ item: AgendaItem, on day: DayKey) -> some View {
+        switch item.content {
+        case .event(let event):
+            Button { openedEvent = event } label: { AgendaEventRow(event: event) }.buttonStyle(.plain)
+        case .task(let task): TaskRow(task: task, day: day, editor: $editor)
+        case .tracker(let item): TrackerRow(item: item, day: day)
+        }
+    }
+}
+
+/// The month on the page. Apart from the rest, because it changes while the page scrolls.
+private struct MonthTitle: View {
+    let shown: ShownMonth
+
+    var body: some View {
+        let date = shown.first.date()
+        PageTitle(
+            title: date.formatted(.dateTime.month(.wide)), subtitle: date.formatted(.dateTime.year()), showsArrow: true
+        )
     }
 }
 

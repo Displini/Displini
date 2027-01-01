@@ -531,20 +531,28 @@ struct DayTitle: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(day.date().formatted(.dateTime.weekday(.wide)))
+            Text(date)
                 .font(.title.weight(.semibold))
-                // Two names that fade into each other can't be read.
-                .contentTransition(.identity)
-            Text(day.date().formatted(.dateTime.day().month(.wide).year()))
+                .rolls(day.ordinal)
+            Text(day.date().formatted(.dateTime.weekday(.wide)))
                 .font(.footnote)
                 .foregroundStyle(Color.muted)
-                .rolls(day.ordinal)
+                // Two names that fade into each other can't be read.
+                .contentTransition(.identity)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .frame(minHeight: 44)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(day.date().formatted(date: .complete, time: .omitted))
         .accessibilityAddTraits(.isHeader)
+    }
+
+    /// The whole date, with the number of the day in the color of the picked day in the row below.
+    private var date: AttributedString {
+        var text = day.date().formatted(.dateTime.day().month(.wide).year().attributed)
+        for run in text.runs where run.dateField == .day { text[run.range].foregroundColor = Color.brandText }
+        return text
     }
 }

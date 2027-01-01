@@ -50,9 +50,11 @@ struct TaskCard: View {
                 if !task.checklist.isEmpty { checklist }
                 TaskExtras(task: task)
             }
-            if isNow, let minutesLeft, let time = task.timelineItem {
+            // Ticked off, it keeps the room, so what is below doesn't jump up.
+            if let minutesLeft, let time = task.timelineItem {
                 Spacer(minLength: 0)
                 ElapsedLine(minutesLeft: minutesLeft, from: piece?.start ?? time.start, to: piece?.end ?? time.end)
+                    .opacity(isNow ? 1 : 0)
                     .padding(.bottom, 4)
             }
         }

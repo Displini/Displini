@@ -14,7 +14,7 @@ struct TrackerCard: View {
     private var isNow: Bool { minutesLeft != nil && !item.isMoment && !item.isDone(on: day) }
 
     var body: some View {
-        TrackerRow(item: item, day: day, overlapsEarlier: overlapsEarlier, minutesLeft: isNow ? minutesLeft : nil)
+        TrackerRow(item: item, day: day, overlapsEarlier: overlapsEarlier, minutesLeft: item.isMoment ? nil : minutesLeft)
             .padding(.horizontal, isCompact ? 8 : 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -99,9 +99,11 @@ struct TrackerRow: View {
                 WindDownNote(day: day, minute: item.start ?? 0)
                     .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
+            // Ticked off, it keeps the room, so what is below doesn't jump up.
             if let minutesLeft, let time = item.timelineItem {
                 Spacer(minLength: 0)
                 ElapsedLine(minutesLeft: minutesLeft, from: piece?.start ?? time.start, to: piece?.end ?? time.end)
+                    .opacity(isDone ? 0 : 1)
                     .padding(.bottom, 4)
             }
         }
@@ -141,7 +143,7 @@ struct TrackerRow: View {
                 Text(item.detail).font(.footnote).foregroundStyle(.lessImportant)
             }
             if !time.isEmpty {
-                CardTime(time: time, minutesLeft: isCompact ? nil : minutesLeft)
+                CardTime(time: time, minutesLeft: isCompact || isDone ? nil : minutesLeft)
                     .font(.caption)
                     .foregroundStyle(.lessImportant)
             }

@@ -199,6 +199,8 @@ private struct WheelScroll<Days: View>: View {
     @State private var position: ScrollPosition
     @State private var isTurnedByHand = false
     @State private var isMoving = false
+    /// How often it went back to the picked day by itself.
+    @State private var corrections = 0
 
     /// Changes as long as something still moves.
     private struct Rest: Equatable {
@@ -255,13 +257,17 @@ private struct WheelScroll<Days: View>: View {
                 }
             }
             .onChange(of: index) {
+                corrections = 0
                 // A finger on the page or on the wheel leads the way already.
                 if days.swipedTo == nil, !isTurnedByHand { turn(to: Double(index), animated: true) }
             }
             // The row, the title and the page must never stay on different days, whatever got lost on the way.
             .task(id: Rest(index: index, middle: middle, isMoving: isMoving, swipedTo: days.swipedTo)) {
-                guard !isMoving, middle != index else { return }
+                guard middle != index else { return corrections = 0 }
+                // Never again and again: a wheel that can't get there would keep the phone busy.
+                guard !isMoving, corrections < 3 else { return }
                 guard (try? await Task.sleep(for: .seconds(0.4))) != nil else { return }
+                corrections += 1
                 isTurnedByHand = false
                 // Asking for the same place again does nothing, so this first lets go of it.
                 position = ScrollPosition()
