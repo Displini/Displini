@@ -17,6 +17,9 @@ struct PrivacyView: View {
                 Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks and journal entries. We take out of a photo where it was taken.")
                 Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password is in the keychain of your device.")
                 Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your sex, date of birth, height and weight for the goal calculator, the calories you burn, suggestions and a wish on your birthday. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
+                #if os(iOS)
+                Text("If you turn on Apple Health: your steps, and the food that other apps put there. Workouts and calories burned are only shown, not stored. Turning it off removes that food. Your periods are only read when you tap the button for it on the cycle page, and then belong to your own entries.")
+                #endif
                 Text("If you make backups of your device, for example with iCloud, your Displini data is part of them.")
             }
             Section("What leaves your device") {
@@ -31,11 +34,15 @@ struct PrivacyView: View {
                 Text("If you install Displini on your Apple Watch, your plan for seven days goes from your iPhone to your watch, with the names of medication but without your cycle.")
                 #endif
                 Text("If you share app analytics with developers in your device's settings, Apple sends us crash reports and usage numbers that don't say who you are.")
+                Text("The cycle page can make a PDF for your doctor. It goes only to the person or app you share it with.")
                 Text("If you email us, we use your address and message only to help you.")
             }
             Section("The AI assistant") {
                 Text("You talk to a computer, not to a person, and it can be wrong. It runs on your device with Apple Intelligence. It uses your question and what is planned on your days, but never your medication or cycle. It doesn't change your plan until you tap Add.")
                 Text("It also reads the emails of an account you connect, to find events. You decide which ones to add.")
+            }
+            Section("The food scanner") {
+                Text("Apple Intelligence looks at your photo on your device and guesses what is on it. The photo isn't kept and isn't sent anywhere. The guesses can be wrong, and nothing is logged until you tick it and tap Add.")
             }
             Section("What Displini asks for") {
                 Text("Each of these is your choice, and the rest of the app works without it. You can change it in your device's settings.")
@@ -45,8 +52,9 @@ struct PrivacyView: View {
                 permission("Microphone and Speech Recognition", "To write down what you say in your journal. That happens on your device, and the sound isn't kept.")
                 permission("Location", "To show the weather, if you turn that on. Your approximate location is enough.")
                 #if os(iOS)
+                permission("Apple Health", "To show your steps, workouts, calories burned and the food you log in other apps, and to fill in your periods if you ask for that. Displini only reads them, and they don't leave your device.")
                 permission("Motion & Fitness", "To count your steps.")
-                permission("Camera", "To scan a barcode, which saves no picture, and to take a photo for a task or journal entry.")
+                permission("Camera", "To scan a barcode or a plate of food, which saves no picture, and to take a photo for a task or journal entry.")
                 #endif
             }
             #if os(iOS)
@@ -102,7 +110,8 @@ struct SourcesView: View {
                 source("Sports nutrition society, 2017", "https://pubmed.ncbi.nlm.nih.gov/28642676/")
             }
             Section("Calories burned") {
-                Text("This is what your steps use on top of what your body uses at rest. It comes from the walking equation of the American College of Sports Medicine, which is about half a calorie for each kilo and each kilometer on flat ground. A step is counted as 41% of your height, a rule of thumb. Your own number can be a good deal higher or lower.")
+                Text("If you use Apple Health, this is the active energy it has for the day, unless the estimate from your steps is higher. Without Apple Health it is always that estimate.")
+                Text("The estimate is what your steps use on top of what your body uses at rest. It comes from the walking equation of the American College of Sports Medicine, which is about half a calorie for each kilo and each kilometer on flat ground. A step is counted as 41% of your height, a rule of thumb. Your own number can be a good deal higher or lower.")
                 source("The walking equation, in a 2020 study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC7356312/")
             }
             Section("Foods") {
@@ -112,7 +121,11 @@ struct SourcesView: View {
                 source("Open Food Facts", "https://world.openfoodfacts.org/")
             }
             Section("Cycle") {
-                Text("The next period is expected after the average length of your last cycles, or 28 days if there are too few. Ovulation is expected 14 days before that. In reality it differs from person to person and from month to month, so don't use this to prevent or plan a pregnancy.")
+                Text("The next period is expected after the average length of your last cycles, at most six. The days around it come from your shortest and longest one, with at least 2 days on each side, or 4 after a single cycle. Without a cycle of your own yet, it is 21 to 35 days, which the British health service calls typical.")
+                source("NHS: period problems", "https://www.nhs.uk/conditions/periods/period-problems/")
+                Text("How much cycles differ comes from a study of more than 600,000 cycles. It was paid for by Natural Cycles, which makes an app for this.")
+                source("Bull and others, 2019", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6710244")
+                Text("Ovulation is usually 10 to 16 days before the next period. Displini shows 14, which is a rough guess. In reality it differs from person to person and from month to month, so don't use this to prevent or plan a pregnancy.")
                 source("NHS: fertility in the menstrual cycle", "https://www.nhs.uk/conditions/periods/fertility-in-the-menstrual-cycle/")
             }
             Section("Water and steps") {

@@ -201,6 +201,7 @@ extension CycleDay: StoredModel {
         copy.flowRaw = flowRaw
         copy.isOvulation = isOvulation
         copy.symptoms = symptoms
+        copy.symptomLevels = symptomLevels
         copy.moodRaw = moodRaw
         copy.notes = notes
         return copy
@@ -211,6 +212,8 @@ extension Meal: StoredModel {
     public func copyForMove() -> Meal {
         let copy = copy(kind: kind, day: DayKey(Date()))
         copy.id = id
+        copy.healthID = healthID
+        copy.healthSource = healthSource
         copy.kindRaw = kindRaw
         copy.dayString = dayString
         copy.createdAt = createdAt
@@ -228,6 +231,7 @@ extension SavedFood: StoredModel {
         copy.carbs = carbs
         copy.fat = fat
         copy.portionGrams = portionGrams
+        copy.isDrink = isDrink
         copy.createdAt = createdAt
         return copy
     }

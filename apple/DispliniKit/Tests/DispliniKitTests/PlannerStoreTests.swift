@@ -223,13 +223,14 @@ struct PlannerStoreTests {
         medication.createdAt = date; medication.taken = ["2026-12-27@480"]
 
         let cycle = CycleDay(day: day)
-        cycle.flowRaw = "light"; cycle.isOvulation = true; cycle.symptoms = ["x"]; cycle.moodRaw = "good"; cycle.notes = "Notes"
+        cycle.flowRaw = "light"; cycle.isOvulation = true; cycle.symptoms = ["x"]; cycle.symptomLevels = ["x@2"]; cycle.moodRaw = "good"; cycle.notes = "Notes"
 
         let soup = FoodItem(
-            name: "Soup", per100: Nutrition(calories: 50, protein: 4, carbs: 6, fat: 2), portionGrams: 250
+            name: "Soup", per100: Nutrition(calories: 50, protein: 4, carbs: 6, fat: 2), portionGrams: 250, isDrink: true
         )
         let meal = Meal(soup, kind: .lunch, day: day)
         meal.createdAt = date
+        meal.healthID = "app|1|Soup"; meal.healthSource = "App"
 
         let food = SavedFood(soup, barcode: "123")
         food.createdAt = date

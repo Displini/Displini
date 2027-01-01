@@ -154,6 +154,7 @@ struct TrackerData {
     var blocks: [WeeklyBlock] = []
     var sleepSchedules: [SleepSchedule] = []
     var periodDays: [DayKey] = []
+    var cycle = CycleOptions.saved
     var usualWake = SleepTimes.defaultWake
     var usualBedtime = SleepTimes.defaultSleep
     var payday: (frequency: PayFrequency, first: DayKey)?
@@ -194,7 +195,7 @@ struct TrackerData {
     }
 
     fileprivate static func periodDays(in days: [CycleDay]) -> [DayKey] {
-        days.filter { $0.flowRaw != nil }.compactMap { DayKey($0.dayString) }
+        days.filter(\.isPeriod).compactMap { DayKey($0.dayString) }
     }
 
     fileprivate static func mealTimes(breakfast: Int?, lunch: Int?, dinner: Int?) -> [Meal.Kind: Int] {
@@ -330,16 +331,27 @@ struct TrackerData {
             ))
         }
 
+        func addPeriod(_ title: String) {
+            if cycle.isPrivate {
+                items.append(TrackerItem(
+                    id: "notice-cycle", feature: .cycle, title: String(localized: "Note to self"), emoji: "📌",
+                    colorHex: "8E8E93"
+                ))
+            } else {
+                add(title, "🌸", .cycle)
+            }
+        }
+
         if let payday, payday.frequency.isPayday(day, first: payday.first) {
             add(String(localized: "Payday"), "💰", .work)
         }
         if periodDays.contains(day) {
-            add(String(localized: "Period"), "🌸", .cycle)
-        } else if day >= today, !periodDays.isEmpty {
+            addPeriod(String(localized: "Period"))
+        } else if day >= today, !periodDays.isEmpty, cycle.situation.hasEstimates {
             let forecast = CycleForecast(periodDays: periodDays)
-            if forecast.predictsPeriod(on: day) {
-                add(String(localized: "Period expected"), "🌸", .cycle)
-            } else if day == forecast.nextOvulation {
+            if forecast.predictsPeriod(on: day, today: today) {
+                addPeriod(String(localized: "Period expected"))
+            } else if cycle.showsOvulation, !cycle.isPrivate, day == forecast.nextOvulation {
                 add(String(localized: "Ovulation expected"), "🥚", .cycle)
             }
         }
@@ -355,6 +367,9 @@ struct Trackers: DynamicProperty {
     @Query(sort: \WeeklyBlock.createdAt) private var blocks: [WeeklyBlock]
     @Query(sort: \SleepSchedule.createdAt) private var sleepSchedules: [SleepSchedule]
     @Query(sort: \CycleDay.dayString) private var cycleDays: [CycleDay]
+    @AppStorage(Setting.cycleSituation) private var cycleSituation = CycleSituation.natural.rawValue
+    @AppStorage(Setting.cycleShowsOvulation) private var showsOvulation = false
+    @AppStorage(Setting.cycleIsPrivate) private var cycleIsPrivate = false
     @AppStorage(SleepTimes.wakeKey) private var usualWake = SleepTimes.defaultWake
     @AppStorage(SleepTimes.sleepKey) private var usualBedtime = SleepTimes.defaultSleep
     @Query(sort: \Meal.createdAt) private var meals: [Meal]
@@ -376,6 +391,7 @@ struct Trackers: DynamicProperty {
         data.blocks = blocks
         data.sleepSchedules = sleepSchedules
         data.periodDays = TrackerData.periodDays(in: cycleDays)
+        data.cycle = CycleOptions(situation: cycleSituation, showsOvulation: showsOvulation, isPrivate: cycleIsPrivate)
         data.usualWake = usualWake
         data.usualBedtime = usualBedtime
         data.mealTimes = TrackerData.mealTimes(

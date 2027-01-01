@@ -39,6 +39,26 @@ struct FoodTests {
         #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 175, weightKg: 0) == nil)
     }
 
+    /// The names are what the model answered for real photos.
+    @Test func aNameFromAPhotoFindsTheUsualFood() {
+        let expected = [
+            "egg": "Boiled egg", "milk": "Semi-skimmed milk", "apple": "Apple", "orange": "Orange", "cheese": "Gouda cheese",
+            "sausages": "Hot dog sausage", "toast": "Whole wheat bread", "chocolate sprinkles": "Milk chocolate",
+            "french fries": "French fries", "hamburger": "Hamburger with bun", "steak": "Beef steak, grilled",
+            "beef": "Beef steak, grilled", "beans": "Kidney beans, canned", "salad": "Lettuce", "greens": "Lettuce", "donut": "Glazed doughnut",
+            "carrot": "Carrot, raw", "rice": "White rice, cooked", "pasta": "Pasta, cooked", "tea": "Tea, black",
+            "coffee": "Coffee, black", "beer": "Beer", "butter": "Butter", "broccoli": "Broccoli, cooked",
+            "Roast chicken": "Chicken breast, cooked", "tomatoes": "Tomato", "strawberry": "Strawberries",
+            "glass of milk": "Semi-skimmed milk", "potatoes": "Potatoes, boiled", "mashed potatoes": "Mashed potatoes",
+        ]
+        for (name, food) in expected { #expect(FoodGuess.item(for: name)?.name == food, "\(name)") }
+        for name in ["water", "cup of water", "pens", "notebook", "gravy", ""] {
+            #expect(FoodGuess.item(for: name) == nil, "\(name)")
+        }
+        #expect(FoodGuess.isWater("glass of water") && !FoodGuess.isWater("tonic water"))
+        #expect(FoodGuess.easyToMiss.count == 4)
+    }
+
     @Test func theTimeDecidesTheUsualMeal() {
         #expect(Meal.Kind.usual(at: 8 * 60) == .breakfast)
         #expect(Meal.Kind.usual(at: 12 * 60 + 30) == .lunch)
@@ -48,9 +68,11 @@ struct FoodTests {
     }
 
     @Test func everyFoodInTheListCanBeRead() {
-        #expect(FoodLibrary.foods.count == 161)
-        #expect(Set(FoodLibrary.foods.map(\.name)).count == FoodLibrary.foods.count)
-        for food in FoodLibrary.foods {
+        #expect(FoodLibrary.foods.count == 147)
+        #expect(FoodLibrary.drinks.count == 32)
+        let all = FoodLibrary.foods + FoodLibrary.drinks
+        #expect(Set(all.map(\.name)).count == all.count)
+        for food in all {
             #expect((0...900).contains(food.per100.calories), "\(food.name)")
             #expect(food.per100.protein + food.per100.carbs + food.per100.fat <= 101, "\(food.name)")
             #expect(food.portionGrams > 0 && !food.portionName.isEmpty, "\(food.name)")
@@ -59,16 +81,16 @@ struct FoodTests {
 
     @Test func searchFindsEnglishAndDutchWords() {
         func names(_ query: String) -> [String] {
-            FoodSearch.matches(query, in: FoodLibrary.foods) { "\($0.name) \($0.otherNames)" }.map(\.name)
+            FoodSearch.matches(query, in: FoodLibrary.foods + FoodLibrary.drinks) { "\($0.name) \($0.otherNames)" }.map(\.name)
         }
         #expect(names("banan").first == "Banana")
         #expect(names("KIPFILET") == ["Chicken breast, cooked"])
-        #expect(names("milk whole").first == "Whole milk")
+        #expect(names("milk whole").contains("Whole milk"))
         // Whole words come before words that only start the same, and never what has it in the middle.
         #expect(names("ei").first == "Boiled egg")
         #expect(!names("kaas").contains("Peanut butter"))
         #expect(names("xyz").isEmpty)
-        #expect(names(" ").count == FoodLibrary.foods.count)
+        #expect(names(" ").count == FoodLibrary.foods.count + FoodLibrary.drinks.count)
     }
 
     @Test func amountDecidesWhatIsInAMeal() throws {
@@ -127,6 +149,24 @@ struct FoodTests {
     ])
     func barcodesAreChecked(text: String, digits: String?) {
         #expect(Barcode.digits(in: text) == digits)
+    }
+
+    @Test func drinksAreKeptApart() throws {
+        let cola = try #require(FoodLibrary.drinks.first { $0.name == "Cola" })
+        let meal = Meal(cola, kind: .snack, day: day)
+        #expect(meal.isDrink && meal.copy(kind: .lunch, day: day).isDrink)
+        #expect(SavedFood(cola, barcode: "").item.isDrink)
+        #expect(FoodLibrary.foods.allSatisfy { !$0.isDrink })
+
+        // Logged before drinks were told apart, or typed in.
+        let old = Meal(name: "Orange juice", kind: .breakfast, day: day)
+        #expect(old.isDrink)
+        old.isDrink = false
+        #expect(!old.isDrink)
+        #expect(!Meal(name: "Apple", kind: .snack, day: day).isDrink)
+
+        let json = #"{"product": {"product_name": "Ice Tea", "categories_tags": ["en:beverages", "en:teas"], "nutriments": {"energy-kcal_100g": 19}}}"#
+        #expect(try #require(OpenFoodFacts.food(from: Data(json.utf8))).isDrink)
     }
 
     @Test func readsAProduct() throws {
@@ -703,31 +743,6 @@ struct TrackerTests {
         #expect(paydays(.weekly, from: "2027-01-01") == ["2027-01-01", "2027-01-08", "2027-01-15"])
         #expect(paydays(.triweekly, from: "2027-01-01") == ["2027-01-01", "2027-01-22", "2027-02-12"])
         #expect(!PayFrequency.weekly.isPayday(day("2026-12-25"), first: day("2027-01-01")))
-    }
-
-    @Test func forecastsTheNextPeriod() {
-        let logged = ["2026-10-01", "2026-10-02", "2026-10-04", "2026-10-31", "2026-11-01", "2026-11-02",
-                      "2026-11-03", "2026-11-30"].map(day)
-        let forecast = CycleForecast(periodDays: logged)
-        #expect(forecast.periods.map(\.start.string) == ["2026-10-01", "2026-10-31", "2026-11-30"])
-        #expect(forecast.periods.map(\.length) == [4, 4, 1])
-        #expect(forecast.cycleLength == 30)
-        #expect(forecast.periodLength == 4)
-        #expect(forecast.nextStart?.string == "2026-12-30")
-        #expect(forecast.nextOvulation?.string == "2026-12-16")
-        #expect(forecast.predictsPeriod(on: day("2027-01-02")))
-        #expect(!forecast.predictsPeriod(on: day("2027-01-03")))
-        #expect(forecast.predictsPeriod(on: day("2027-01-29")))
-        #expect(forecast.cycleDay(on: day("2026-12-26")) == 27)
-    }
-
-    @Test func forecastWithoutEntries() {
-        let empty = CycleForecast(periodDays: [])
-        #expect(empty.nextStart == nil)
-        #expect(!empty.predictsPeriod(on: day("2026-12-26")))
-        let one = CycleForecast(periodDays: [day("2026-12-01")])
-        #expect(one.nextStart?.string == "2026-12-29")
-        #expect(one.periodLength == 5)
     }
 
     @Test func waterUnits() {

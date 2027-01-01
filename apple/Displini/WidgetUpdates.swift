@@ -100,7 +100,7 @@ enum WidgetUpdates {
             firstWeekday: settings.integer(forKey: Setting.firstWeekday),
             water: water(on: today, in: context),
             food: food(on: today, in: context),
-            cycle: cycle(trackers.periodDays),
+            cycle: trackers.cycle.situation.hasEstimates ? cycle(trackers.periodDays) : nil,
             journalDay: journalDay(in: context),
             colors: WidgetColors(light: shade(.light), dark: shade(.dark))
         )

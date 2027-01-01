@@ -840,6 +840,48 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Barcode"].waitForExistence(timeout: 5))
     }
 
+    func testDrinksAreKeptApartFromFood() {
+        let app = launchEmpty()
+        openFeature("food", in: app)
+        let add = app.buttons["Add a drink"].firstMatch
+        for _ in 0..<8 where !(add.exists && add.isHittable) { app.swipeUp() }
+        tapWhenStill(add)
+        XCTAssertTrue(app.navigationBars["Drinks"].waitForExistence(timeout: 5))
+        let search = app.descendants(matching: .any)["foodSearch"].firstMatch
+        search.tap()
+        search.typeText("appel")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple juice'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple pie'")).firstMatch.exists)
+        let juice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple juice'")).firstMatch
+        scroll(to: juice, in: app)
+        juice.tap()
+        XCTAssertTrue(app.staticTexts["Calories, 92 kcal"].firstMatch.waitForExistence(timeout: 5))
+        capture("drink-amount")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+        let total = app.staticTexts.matching(NSPredicate(format: "label ==[c] '200 ml · 92 kcal'")).firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 5))
+        capture("drinks-in-the-diary")
+    }
+
+    func testScannedFoodIsLoggedOnlyWhenTicked() {
+        let app = launchEmpty(arguments: ["-sampleFoodScan"])
+        openFeature("food", in: app)
+        tapWhenStill(app.buttons["Scan Food With a Photo"].firstMatch)
+        let banana = app.buttons.matching(NSPredicate(format: "label == 'Banana, 107 kcal'")).firstMatch
+        XCTAssertTrue(banana.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Add"].firstMatch.isEnabled, "Something is ticked before the person did")
+        tapWhenStill(banana)
+        XCTAssertTrue(banana.isSelected)
+        waitUntilStill(app.buttons["2 portions"].firstMatch)
+        capture("food-scan")
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Scan Food"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total, 107 kcal"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-scan-logged")
+    }
+
     #if os(iOS)
     func testSwipeMovesBetweenTabs() {
         let app = launchEmpty()
@@ -1456,6 +1498,82 @@ final class PlannerUITests: XCTestCase {
         waitForStep(title, in: app)
         capture("22-welcome-\(title)")
         tapWhenStill(app.buttons[button].firstMatch)
+    }
+
+    /// With made-up data, because a test can't answer Apple's question.
+    func testAppleHealthFillsFoodAndSteps() throws {
+        #if os(macOS)
+        throw XCTSkip("A Mac has no Health data")
+        #else
+        let app = launchEmpty(arguments: ["-sampleHealth"])
+        openFeature("food", in: app)
+        let health = app.switches["usesHealth"].firstMatch
+        scroll(to: health, in: app)
+        turnOn(health)
+        let meal = app.staticTexts["Oatmeal"].firstMatch
+        for _ in 0..<5 where !(meal.exists && meal.isHittable) { app.swipeDown() }
+        XCTAssertTrue(meal.waitForExistence(timeout: 5), "Food from Health is not in the diary")
+        XCTAssertTrue(app.staticTexts["From Sample Diary, through Apple Health"].firstMatch.exists)
+        let burned = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS '431 calories burned'")).firstMatch
+        for _ in 0..<5 where !burned.exists { app.swipeDown() }
+        XCTAssertTrue(burned.exists, "Calories burned don't come from Health")
+        capture("food-health")
+        closeFeature(in: app)
+
+        openFeature("steps", in: app)
+        let workout = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Running'")).firstMatch
+        scroll(to: workout, in: app)
+        XCTAssertTrue(workout.exists, "The workout is missing")
+        capture("steps-health")
+        #endif
+    }
+
+    func testAPeriodTakesTwoTaps() {
+        let app = launchEmpty()
+        openFeature("cycle", in: app)
+        tapWhenStill(app.buttons["My period started"].firstMatch)
+        XCTAssertTrue(app.navigationBars["My period started"].waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        let next = app.descendants(matching: .any)["nextPeriod"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "There is no estimate after the first day")
+        XCTAssertFalse(app.buttons["My period started"].exists, "A period can start twice on one day")
+        let today = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cycle-' AND label CONTAINS 'Period'"))
+        XCTAssertEqual(today.count, 1, "The month doesn't show the day")
+        capture("cycle-started")
+
+        let situation = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'My situation'")).firstMatch
+        scroll(to: situation, in: app)
+        tapWhenStill(situation)
+        tapWhenStill(app.buttons["Pregnant"].firstMatch)
+        for _ in 0..<5 where !app.staticTexts["Estimates are paused while you are pregnant."].exists { app.swipeDown() }
+        XCTAssertTrue(app.staticTexts["Estimates are paused while you are pregnant."].waitForExistence(timeout: 5))
+        XCTAssertFalse(next.exists, "A period is expected during a pregnancy")
+    }
+
+    func testPeriodsComeFromHealthAndGoToTheDoctor() throws {
+        #if os(macOS)
+        throw XCTSkip("A Mac has no Health data")
+        #else
+        let app = launchEmpty(arguments: ["-sampleHealth"])
+        openFeature("cycle", in: app)
+        let fill = app.buttons["cycleFromHealth"].firstMatch
+        scroll(to: fill, in: app)
+        tapWhenStill(fill)
+        XCTAssertTrue(app.staticTexts["12 days added."].waitForExistence(timeout: 5))
+        capture("cycle-settings")
+        let report = app.buttons["Overview for your doctor"].firstMatch
+        for _ in 0..<6 where !(report.exists && report.isHittable) { app.swipeDown() }
+        capture("cycle-month")
+        tapWhenStill(report)
+        XCTAssertTrue(app.descendants(matching: .any)["cycleReport"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Share or Print"].firstMatch.exists, "There is no PDF to share")
+        capture("cycle-report")
+        app.navigationBars.buttons.firstMatch.tap()
+        tapWhenStill(app.buttons["Good to know"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Good to know"].waitForExistence(timeout: 5))
+        capture("cycle-info")
+        #endif
     }
 
     func testStepsCanBeAddedByHand() {

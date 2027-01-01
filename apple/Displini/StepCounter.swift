@@ -7,7 +7,7 @@ import SwiftData
 
 /// Copies the iPhone's own step count into Displini.
 ///
-/// It uses Motion & Fitness instead of the Health app: the iPhone counts by itself and keeps a week, so opening
+/// It uses Motion & Fitness, so it also works without the Health app (`HealthStore`): the iPhone counts by itself and keeps a week, so opening
 /// the app fills in the days between.
 @MainActor
 @Observable
@@ -87,7 +87,7 @@ final class StepCounter {
         }
     }
 
-    private static func store(_ steps: Int, on day: DayKey, in context: ModelContext) {
+    static func store(_ steps: Int, on day: DayKey, in context: ModelContext) {
         // A day without steps needs no record.
         guard steps > 0 || context.stepDay(on: day) != nil else { return }
         let record = context.stepDayToChange(on: day)

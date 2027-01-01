@@ -582,8 +582,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Displini shows the weather at the nearest airport. Your approximate location is enough.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Displini shows your steps, workouts, calories burned and the food you logged in other apps, and fills in earlier periods when you ask for it, so you don't enter them twice.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Displini shows how many steps you took.";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Displini scans the barcode on what you eat, and puts the photos you take on your task or journal entry.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Displini scans the barcode on what you eat, recognizes food in a photo, and puts the photos you take on your task or journal entry.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Displini writes down what you say in your journal. It doesn't keep the sound.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Displini turns what you say in your journal into text.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks, and adds the events you make for these calendars.";
@@ -625,8 +626,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Displini shows the weather at the nearest airport. Your approximate location is enough.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Displini shows your steps, workouts, calories burned and the food you logged in other apps, and fills in earlier periods when you ask for it, so you don't enter them twice.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Displini shows how many steps you took.";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Displini scans the barcode on what you eat, and puts the photos you take on your task or journal entry.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Displini scans the barcode on what you eat, recognizes food in a photo, and puts the photos you take on your task or journal entry.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Displini writes down what you say in your journal. It doesn't keep the sound.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Displini turns what you say in your journal into text.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Displini shows your calendar events next to your tasks, and adds the events you make for these calendars.";

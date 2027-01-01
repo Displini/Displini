@@ -123,7 +123,7 @@ extension CycleDay: Exportable {
     public var exported: [String: (any Encodable)?] {
         [
             "id": id, "dayString": dayString, "flowRaw": flowRaw, "isOvulation": isOvulation, "symptoms": symptoms,
-            "moodRaw": moodRaw, "notes": notes,
+            "symptomLevels": symptomLevels, "moodRaw": moodRaw, "notes": notes,
         ]
     }
 }
@@ -134,7 +134,8 @@ extension Meal: Exportable {
             "id": id, "name": name, "kindRaw": kindRaw, "dayString": dayString, "createdAt": createdAt,
             "calories": calories, "protein": protein, "carbs": carbs, "fat": fat, "grams": grams,
             "portionGrams": portionGrams, "caloriesPer100": caloriesPer100, "proteinPer100": proteinPer100,
-            "carbsPer100": carbsPer100, "fatPer100": fatPer100,
+            "carbsPer100": carbsPer100, "fatPer100": fatPer100, "formRaw": formRaw,
+            "healthID": healthID, "healthSource": healthSource,
         ]
     }
 }
@@ -143,7 +144,7 @@ extension SavedFood: Exportable {
     public var exported: [String: (any Encodable)?] {
         [
             "id": id, "name": name, "barcode": barcode, "calories": calories, "protein": protein, "carbs": carbs,
-            "fat": fat, "portionGrams": portionGrams, "createdAt": createdAt,
+            "fat": fat, "portionGrams": portionGrams, "isDrink": isDrink, "createdAt": createdAt,
         ]
     }
 }

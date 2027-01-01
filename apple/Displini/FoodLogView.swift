@@ -6,31 +6,36 @@ import SwiftUI
 struct FoodLogView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @Query private var eaten: [Meal]
+    @Query private var dayMeals: [Meal]
     @Query private var recent: [Meal]
     @Query(sort: \SavedFood.createdAt, order: .reverse) private var saved: [SavedFood]
     @State private var query = ""
     @State private var editing: Meal?
     @State private var editingFood: SavedFood?
     @State private var scans: Bool
+    @State private var photographs: Bool
     /// Opens once the sheet before it has closed.
     @State private var next: FoodItem?
     private let kind: Meal.Kind
     private let day: DayKey
+    private let onlyDrinks: Bool
 
-    /// `scans` starts with the barcode.
-    init(kind: Meal.Kind, day: DayKey, scans: Bool = false) {
+    /// `scans` starts with the barcode, `photographs` with the food scanner, and `onlyDrinks` leaves everything to eat out.
+    init(kind: Meal.Kind, day: DayKey, scans: Bool = false, photographs: Bool = false, onlyDrinks: Bool = false) {
+        self.onlyDrinks = onlyDrinks
         _scans = State(initialValue: scans)
+        _photographs = State(initialValue: photographs)
         self.kind = kind
         self.day = day
-        let key = day.string, kindRaw = kind.rawValue
-        _eaten = Query(
-            filter: #Predicate<Meal> { $0.dayString == key && $0.kindRaw == kindRaw }, sort: \Meal.createdAt
-        )
+        let key = day.string
+        _dayMeals = Query(filter: #Predicate<Meal> { $0.dayString == key }, sort: \Meal.createdAt)
         var newest = FetchDescriptor<Meal>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         newest.fetchLimit = 300
         _recent = Query(newest)
     }
+
+    /// What is logged here already.
+    private var eaten: [Meal] { dayMeals.filter { onlyDrinks ? $0.isDrink : $0.kind == kind } }
 
     var body: some View {
         NavigationStack {
@@ -38,12 +43,16 @@ struct FoodLogView: View {
                 if !eaten.isEmpty {
                     Section {
                         ForEach(eaten) { meal in
-                            HStack {
-                                Button { editing = meal } label: { MealRow(meal: meal) }.buttonStyle(.plain)
-                                RemoveButton {
-                                    Haptics.play(.warning)
-                                    context.delete(meal)
-                                    context.saveNow()
+                            if meal.isFromHealth {
+                                MealRow(meal: meal)
+                            } else {
+                                HStack {
+                                    Button { editing = meal } label: { MealRow(meal: meal) }.buttonStyle(.plain)
+                                    RemoveButton {
+                                        Haptics.play(.warning)
+                                        context.delete(meal)
+                                        context.saveNow()
+                                    }
                                 }
                             }
                         }
@@ -51,21 +60,31 @@ struct FoodLogView: View {
                     }
                 }
                 Section {
-                    PromptField("Search a food", text: $query)
+                    PromptField(onlyDrinks ? "Search a drink" : "Search a food or drink", text: $query)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("foodSearch")
+                    if FoodScanner.isOffered {
+                        Button("Scan Food With a Photo", systemImage: "camera.viewfinder") { photographs = true }
+                            .accessibilityIdentifier("scanPhoto")
+                    }
                     Button("Scan or Type a Barcode", systemImage: "barcode.viewfinder") { scans = true }
                     Button("Only Calories", systemImage: "number") {
-                        editing = Meal(name: query, kind: kind, day: day)
+                        let meal = Meal(name: query, kind: kind, day: day)
+                        if onlyDrinks { meal.isDrink = true }
+                        editing = meal
                     }
-                    Button("New Food", systemImage: "plus") { editingFood = SavedFood(name: query) }
+                    Button(onlyDrinks ? "New Drink" : "New Food", systemImage: "plus") {
+                        let food = SavedFood(name: query)
+                        food.isDrink = onlyDrinks
+                        editingFood = food
+                    }
                 }
                 .tint(.primary)
                 results
             }
             .formStyle(.grouped)
             .pageLook()
-            .navigationTitle(kind.title)
+            .navigationTitle(onlyDrinks ? "Drinks" : kind.title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -77,6 +96,7 @@ struct FoodLogView: View {
         .sheet(item: $editingFood, onDismiss: logNext) { food in
             SavedFoodEditor(food: food) { next = $0 }
         }
+        .sheet(isPresented: $photographs) { FoodScanView(kind: kind, day: day) }
         .sheet(isPresented: $scans, onDismiss: logNext) { BarcodeView { next = $0 } }
         #if os(macOS)
         .frame(width: 460, height: 600)
@@ -86,10 +106,11 @@ struct FoodLogView: View {
     @ViewBuilder
     private var results: some View {
         let before = Array(FoodSearch.matches(query, in: earlier) { $0.name }.prefix(query.isBlank ? 8 : 5))
-        let own = FoodSearch.matches(query, in: saved) { $0.name }
-        let common = FoodSearch.matches(query, in: FoodLibrary.foods) { "\($0.name) \($0.otherNames)" }
+        let own = FoodSearch.matches(query, in: saved.filter { $0.isDrink || !onlyDrinks }) { $0.name }
+        let foods = onlyDrinks ? [] : library(FoodLibrary.foods)
+        let drinks = library(FoodLibrary.drinks)
         if !before.isEmpty {
-            Section("Eaten before") {
+            Section(onlyDrinks ? "Had before" : "Eaten before") {
                 ForEach(before) { meal in
                     Button { editing = meal.copy(kind: kind, day: day) } label: { MealRow(meal: meal) }
                         .buttonStyle(.plain)
@@ -97,7 +118,7 @@ struct FoodLogView: View {
             }
         }
         if !own.isEmpty {
-            Section("My foods") {
+            Section(onlyDrinks ? "My drinks" : "My foods") {
                 ForEach(own) { food in
                     HStack {
                         row(food.item)
@@ -109,10 +130,13 @@ struct FoodLogView: View {
                 }
             }
         }
-        if !common.isEmpty {
-            Section("Foods") { ForEach(common, id: \.self) { row($0) } }
+        if !foods.isEmpty {
+            Section("Foods") { ForEach(foods, id: \.self) { row($0) } }
         }
-        if before.isEmpty, own.isEmpty, common.isEmpty {
+        if !drinks.isEmpty {
+            Section("Drinks") { ForEach(drinks, id: \.self) { row($0) } }
+        }
+        if before.isEmpty, own.isEmpty, foods.isEmpty, drinks.isEmpty {
             Section {
                 Text("Nothing found. Scan its barcode, or add it with the numbers on the package.")
                     .foregroundStyle(Color.muted)
@@ -123,7 +147,11 @@ struct FoodLogView: View {
     /// Each thing once, with the amount of the last time.
     private var earlier: [Meal] {
         var names: Set<String> = []
-        return recent.filter { names.insert($0.name.lowercased()).inserted }
+        return recent.filter { ($0.isDrink || !onlyDrinks) && names.insert($0.name.lowercased()).inserted }
+    }
+
+    private func library(_ items: [FoodItem]) -> [FoodItem] {
+        FoodSearch.matches(query, in: items) { "\($0.name) \($0.otherNames)" }
     }
 
     private func row(_ food: FoodItem) -> some View {
@@ -131,7 +159,7 @@ struct FoodLogView: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(food.name)
-                    Text(food.portionName.isEmpty ? "\(food.portionGrams) g" : "1 \(food.portionName), \(food.portionGrams) g")
+                    Text(portion(of: food))
                         .font(.caption)
                         .foregroundStyle(Color.muted)
                 }
@@ -144,10 +172,17 @@ struct FoodLogView: View {
         .buttonStyle(.plain)
     }
 
+    private func portion(of food: FoodItem) -> String {
+        let amount = "\(food.portionGrams) \(food.isDrink ? "ml" : "g")"
+        return food.portionName.isEmpty ? amount : "1 \(food.portionName), \(amount)"
+    }
+
     private func logNext() {
         guard let food = next else { return }
         next = nil
-        editing = Meal(food, kind: kind, day: day)
+        let meal = Meal(food, kind: kind, day: day)
+        if onlyDrinks { meal.isDrink = true }
+        editing = meal
     }
 }
 
@@ -165,17 +200,20 @@ private struct SavedFoodEditor: View {
 
     var body: some View {
         RecordEditor(
-            "Food", record: food, canSave: !food.name.isBlank && food.portionGrams > 0,
+            food.isDrink ? "Drink" : "Food", record: food, canSave: !food.name.isBlank && food.portionGrams > 0,
             onSave: { if isNew { onAdd(food.item) } }
         ) {
-            PromptField("Name", text: $food.name).accessibilityIdentifier("foodName")
-            Section("In 100 g or 100 ml") {
+            Section {
+                PromptField("Name", text: $food.name).accessibilityIdentifier("foodName")
+                Toggle("Drink", isOn: $food.isDrink)
+            }
+            Section(food.isDrink ? "In 100 ml" : "In 100 g") {
                 DecimalField("Calories", value: $food.calories, unit: "kcal")
                 DecimalField("Protein", value: $food.protein, unit: "g")
                 DecimalField("Carbs", value: $food.carbs, unit: "g")
                 DecimalField("Fat", value: $food.fat, unit: "g")
             }
-            AmountField("One portion", value: $food.portionGrams, unit: "g")
+            AmountField("One portion", value: $food.portionGrams, unit: food.isDrink ? "ml" : "g")
         }
     }
 }

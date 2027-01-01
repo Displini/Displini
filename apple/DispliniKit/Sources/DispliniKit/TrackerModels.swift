@@ -260,21 +260,51 @@ public final class JournalEntry {
 /// What was logged about the cycle on one day.
 @Model
 public final class CycleDay {
-    public enum Flow: String, CaseIterable, Sendable {
-        case light, medium, heavy
-    }
+    public typealias Flow = CycleFlow
 
     public var id: UUID = UUID()
     public var dayString: String = ""
-    /// Nil when it was not a day of the period.
+    /// Nil without any blood.
     public var flowRaw: String?
     public var isOvulation: Bool = false
     public var symptoms: [String] = []
+    /// How bad a symptom was, such as "cramps@3". A symptom from before this was asked has none. See `level(of:)`.
+    public var symptomLevels: [String] = []
     public var moodRaw: String?
     public var notes: String = ""
 
     public init(day: DayKey) {
         dayString = day.string
+    }
+
+    public var flow: Flow? { flowRaw.flatMap(Flow.init) }
+
+    /// Spotting doesn't make it a day of the period.
+    public var isPeriod: Bool { flowRaw != nil && flow != .spotting }
+
+    /// Nil when the symptom wasn't there, or nobody said how bad it was.
+    public func level(of symptom: String) -> SymptomLevel? {
+        let start = symptom + "@"
+        guard symptoms.contains(symptom), let stored = symptomLevels.first(where: { $0.hasPrefix(start) }) else { return nil }
+        return Int(stored.dropFirst(start.count)).flatMap(SymptomLevel.init)
+    }
+
+    /// Nil takes the symptom away.
+    public func setLevel(_ level: SymptomLevel?, of symptom: String) {
+        symptoms.removeAll { $0 == symptom }
+        symptomLevels.removeAll { $0.hasPrefix(symptom + "@") }
+        guard let level else { return }
+        symptoms.append(symptom)
+        symptomLevels.append("\(symptom)@\(level.rawValue)")
+    }
+
+    public var log: CycleLog? {
+        DayKey(dayString).map { day in
+            CycleLog(
+                day: day, flow: flowRaw.map { Flow(rawValue: $0) ?? .medium },
+                symptoms: Dictionary(symptoms.map { ($0, level(of: $0)) }, uniquingKeysWith: { first, _ in first })
+            )
+        }
     }
 
     public var isEmpty: Bool {
@@ -307,6 +337,12 @@ public final class Meal {
     public private(set) var proteinPer100: Double = 0
     public private(set) var carbsPer100: Double = 0
     public private(set) var fatPer100: Double = 0
+    /// "food", "drink", or empty when nobody said which.
+    public private(set) var formRaw: String = ""
+    /// Says which meal in Apple Health this is, or empty for one that the person logged here.
+    public internal(set) var healthID: String = ""
+    /// The name of the app that wrote it there.
+    public internal(set) var healthSource: String = ""
 
     public init(name: String, kind: Kind, day: DayKey) {
         self.name = name
@@ -322,7 +358,14 @@ public final class Meal {
         proteinPer100 = food.per100.protein
         carbsPer100 = food.per100.carbs
         fatPer100 = food.per100.fat
+        isDrink = food.isDrink
         setGrams(food.portionGrams)
+    }
+
+    /// Meals from before this was kept go by their name.
+    public var isDrink: Bool {
+        get { formRaw.isEmpty ? FoodLibrary.drinkNames.contains(name.lowercased()) : formRaw == "drink" }
+        set { formRaw = newValue ? "drink" : "food" }
     }
 
     public var kind: Kind { Kind(rawValue: kindRaw) ?? .snack }
@@ -338,13 +381,17 @@ public final class Meal {
         fat = Int(total.fat.rounded())
     }
 
-    /// The same again at another time.
+    /// Another app keeps this one, so it can only be changed there.
+    public var isFromHealth: Bool { !healthID.isEmpty }
+
+    /// The same again at another time, as something that was logged here.
     public func copy(kind: Kind, day: DayKey) -> Meal {
         let copy = Meal(name: name, kind: kind, day: day)
         (copy.calories, copy.protein, copy.carbs, copy.fat) = (calories, protein, carbs, fat)
         (copy.grams, copy.portionGrams) = (grams, portionGrams)
         (copy.caloriesPer100, copy.proteinPer100) = (caloriesPer100, proteinPer100)
         (copy.carbsPer100, copy.fatPer100) = (carbsPer100, fatPer100)
+        copy.formRaw = formRaw
         return copy
     }
 }
@@ -361,6 +408,7 @@ public final class SavedFood {
     public var carbs: Double = 0
     public var fat: Double = 0
     public var portionGrams: Int = 100
+    public var isDrink: Bool = false
     public var createdAt: Date = Date()
 
     public init(name: String) { self.name = name }
@@ -370,12 +418,13 @@ public final class SavedFood {
         self.barcode = barcode
         (calories, protein, carbs, fat) = (food.per100.calories, food.per100.protein, food.per100.carbs, food.per100.fat)
         portionGrams = food.portionGrams
+        isDrink = food.isDrink
     }
 
     public var item: FoodItem {
         FoodItem(
             name: name, per100: Nutrition(calories: calories, protein: protein, carbs: carbs, fat: fat),
-            portionGrams: max(1, portionGrams)
+            portionGrams: max(1, portionGrams), isDrink: isDrink
         )
     }
 }
@@ -398,7 +447,7 @@ public final class WaterDrink {
 public final class StepDay {
     public var id: UUID = UUID()
     public var dayString: String = ""
-    /// From the iPhone.
+    /// From the iPhone, or from Apple Health.
     public var counted: Int = 0
     /// Typed in by the person.
     public var added: Int = 0
