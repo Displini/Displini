@@ -37,6 +37,7 @@ private struct CardSwipe: ViewModifier {
     private static let openWidth = 48.0 * 2 + 8 * 3
 
     @Environment(TaskDrag.self) private var drag
+    @Environment(\.isSideBySide) private var isSideBySide
     let task: PlannerTask
     let onEdit: () -> Void
     let onDelete: () -> Void
@@ -60,6 +61,8 @@ private struct CardSwipe: ViewModifier {
             .background { if isMoved { Color.clear.cardBackground() } }
             .offset(x: offset)
             .background { if isMoved { buttons.frame(maxWidth: .infinity, alignment: .trailing) } }
+            // Next to another card it stays in its own place, where it covers nothing and a tap still reaches it.
+            .clipShape(OwnPlace(isOn: isMoved && isSideBySide))
             .preference(key: SwipedCard.self, value: isMoved)
             .gesture(SidewaysPan(isOpen: isOpen, onStart: { origin = offset }, onMove: move, onEnd: end))
             .onChange(of: isOpen) { if !isOpen { settle(at: 0) } }
@@ -125,6 +128,17 @@ private struct CardSwipe: ViewModifier {
         } completion: {
             if offset == 0 { isMoved = false }
         }
+    }
+}
+
+/// The place of a card, or anything around it too. One shape for both, so the card isn't built again when it moves.
+private struct OwnPlace: Shape {
+    let isOn: Bool
+
+    func path(in rect: CGRect) -> Path {
+        isOn
+            ? Path(roundedRect: rect, cornerRadius: CardLayout.corner, style: .continuous)
+            : Path(rect.insetBy(dx: -400, dy: -400))
     }
 }
 
