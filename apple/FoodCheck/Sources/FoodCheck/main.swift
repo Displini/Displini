@@ -46,7 +46,7 @@ let photos = try FileManager.default.contentsOfDirectory(at: folder, includingPr
 
 var wanted = 0, seen = 0, extra = 0, listed = 0, named = 0
 for photo in photos {
-    let name = photo.deletingPathExtension().lastPathComponent.replacing(/-\d+$/, with: "")
+    let name = photo.deletingPathExtension().lastPathComponent.replacing(#/-\d+$/#, with: "")
     let expected = name == "nothing" ? [] : name.split(separator: "+").map { $0.replacing("_", with: " ") }
     let clock = ContinuousClock(), start = clock.now
     var items: [Plate.Item] = []

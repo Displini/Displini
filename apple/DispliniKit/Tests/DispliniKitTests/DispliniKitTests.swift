@@ -70,7 +70,7 @@ struct FoodTests {
         #expect(names("ei").first == "Boiled egg")
         #expect(!names("kaas").contains("Peanut butter"))
         #expect(names("xyz").isEmpty)
-        #expect(names(" ").count == FoodLibrary.foods.count)
+        #expect(names(" ").count == FoodLibrary.foods.count + FoodLibrary.drinks.count)
     }
 
     @Test func amountDecidesWhatIsInAMeal() throws {
