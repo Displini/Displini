@@ -32,6 +32,14 @@ final class PlannerUITests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS 'Weather now: rain'")).firstMatch
         XCTAssertTrue(weather.waitForExistence(timeout: 5))
         capture("weather")
+
+        // Without the weather there is nothing that looks like it.
+        app.terminate()
+        app.launchArguments = ["-showsWeather", "NO", "-showsWater", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Water"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(weather.exists)
+        capture("no-weather")
     }
 
     func testReminderCanBeScheduled() {
