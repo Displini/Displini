@@ -148,6 +148,8 @@ private struct TaskLift: ViewModifier {
         content.onDrag {
             drag.lift(task)
             let provider = NSItemProvider()
+            // A second drag of the same card can come with the provider of the first, without `lift`.
+            provider.suggestedName = task.id.uuidString
             // Empty, and hidden from other apps: `drag` already knows the task.
             provider.registerDataRepresentation(for: .data, visibility: .ownProcess) { $0(Data(), nil); return nil }
             return provider
@@ -192,7 +194,7 @@ private struct TaskDropArea: ViewModifier {
             .animation(.feedback, value: drag.isActive)
             .coordinateSpace(.named(Self.space))
             #if os(iOS)
-            .onDrop(of: [.data], delegate: TaskDropDelegate(drag: drag))
+            .onDrop(of: [.data], delegate: TaskDropDelegate(drag: drag, find: task))
             .gesture(TouchDown { drag.touchDown = $0 })
             .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { drag.dayTop = $0 }
             #endif
@@ -214,6 +216,10 @@ private struct TaskDropArea: ViewModifier {
             .background {
                 Color.clear.frame(width: 1, height: 1).modifier(MoveDialog(question: $question, onAnswer: answer))
             }
+    }
+
+    private func task(_ id: UUID) -> PlannerTask? {
+        try? context.fetch(FetchDescriptor<PlannerTask>(predicate: #Predicate { $0.id == id })).first
     }
 
     private func answer(_ move: TaskDrag.Move, thisDayOnly: Bool) {
@@ -253,8 +259,17 @@ private struct MoveDialog: ViewModifier {
 #if os(iOS)
 private struct TaskDropDelegate: DropDelegate {
     let drag: TaskDrag
+    let find: (UUID) -> PlannerTask?
 
-    func validateDrop(info: DropInfo) -> Bool { drag.task != nil }
+    func validateDrop(info: DropInfo) -> Bool {
+        if drag.task == nil,
+           let id = info.itemProviders(for: [.data]).first?.suggestedName.flatMap(UUID.init(uuidString:)),
+           let task = find(id) {
+            drag.lift(task)
+        }
+        return drag.task != nil
+    }
+
     func dropEntered(info: DropInfo) { drag.enter(at: info.location.y) }
     func dropUpdated(info: DropInfo) -> DropProposal? {
         drag.drag(to: info.location.y)
