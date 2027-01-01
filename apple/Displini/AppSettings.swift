@@ -96,6 +96,17 @@ enum Setting {
     /// Whether alerts leave out the name and dosage of medication.
     static let hidesMedicationInAlerts = "hidesMedicationInAlerts"
 
+    /// A `CycleSituation`. Read these through `CycleOptions`.
+    static let cycleSituation = "cycleSituation"
+    static let cycleShowsOvulation = "cycleShowsOvulation"
+    /// Whether To Do and the calendar leave out that it is about a period.
+    static let cycleIsPrivate = "cycleIsPrivate"
+    static let cycleReminds = "cycleReminds"
+    static let cycleRemindDays = "cycleRemindDays"
+    static let cycleRemindMinute = "cycleRemindMinute"
+    /// `DayKey.ordinal` of the day someone said that a late period hadn't started yet.
+    static let cycleNotYetOn = "cycleNotYetOn"
+
     static let showsSteps = "showsSteps"
     /// Whether steps, workouts and food come from Apple Health too. Change it through `HealthStore`.
     static let usesHealth = "usesHealth"
@@ -188,6 +199,13 @@ enum Setting {
             activityLevel: BodyProfile.Activity.light.rawValue,
             weightAim: BodyProfile.Aim.keep.rawValue,
             hidesMedicationInAlerts: false,
+            cycleSituation: CycleSituation.natural.rawValue,
+            cycleShowsOvulation: false,
+            cycleIsPrivate: false,
+            cycleReminds: false,
+            cycleRemindDays: 2,
+            cycleRemindMinute: 9 * 60,
+            cycleNotYetOn: 0,
             showsSteps: false,
             usesHealth: false,
             showsWeather: false,
@@ -296,6 +314,28 @@ extension Calendar {
         var calendar = Calendar.current
         if (1...7).contains(firstWeekday) { calendar.firstWeekday = firstWeekday }
         return calendar
+    }
+}
+
+/// What someone chose on the cycle page.
+struct CycleOptions {
+    var situation = CycleSituation.natural
+    var showsOvulation = false
+    var isPrivate = false
+
+    init(situation: String, showsOvulation: Bool, isPrivate: Bool) {
+        self.situation = CycleSituation(rawValue: situation) ?? .natural
+        self.showsOvulation = showsOvulation && self.situation.canOvulate
+        self.isPrivate = isPrivate
+    }
+
+    static var saved: CycleOptions {
+        let settings = UserDefaults.standard
+        return CycleOptions(
+            situation: settings.string(forKey: Setting.cycleSituation) ?? "",
+            showsOvulation: settings.bool(forKey: Setting.cycleShowsOvulation),
+            isPrivate: settings.bool(forKey: Setting.cycleIsPrivate)
+        )
     }
 }
 

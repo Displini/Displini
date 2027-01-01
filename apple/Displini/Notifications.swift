@@ -141,7 +141,7 @@ struct AlertMessage {
 
 extension TrackerData {
     func alerts() -> [AlertMessage] {
-        medicationAlerts() + blockAlerts() + bedtimeAlerts()
+        medicationAlerts() + blockAlerts() + bedtimeAlerts() + cycleAlerts()
     }
 
     private func medicationAlerts() -> [AlertMessage] {
@@ -163,6 +163,21 @@ extension TrackerData {
                 )
             }
         }
+    }
+
+    /// Never says what it is about, because anyone can see a lock screen.
+    private func cycleAlerts() -> [AlertMessage] {
+        let settings = UserDefaults.standard
+        guard settings.bool(forKey: Setting.cycleReminds), cycle.situation.hasEstimates,
+              let next = CycleForecast(periodDays: periodDays).nextStart else { return [] }
+        return [AlertMessage(
+            source: AlertSource(
+                id: "cycle", schedule: Schedule(start: next.adding(days: -settings.integer(forKey: Setting.cycleRemindDays))),
+                startMinute: settings.integer(forKey: Setting.cycleRemindMinute), minutesBefore: 0, doneDays: []
+            ),
+            title: String(localized: "Displini reminder"),
+            body: String(localized: "Open Displini to see what it is.")
+        )]
     }
 
     private func blockAlerts() -> [AlertMessage] {

@@ -1529,6 +1529,53 @@ final class PlannerUITests: XCTestCase {
         #endif
     }
 
+    func testAPeriodTakesTwoTaps() {
+        let app = launchEmpty()
+        openFeature("cycle", in: app)
+        tapWhenStill(app.buttons["My period started"].firstMatch)
+        XCTAssertTrue(app.navigationBars["My period started"].waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        let next = app.descendants(matching: .any)["nextPeriod"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "There is no estimate after the first day")
+        XCTAssertFalse(app.buttons["My period started"].exists, "A period can start twice on one day")
+        let today = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cycle-' AND label CONTAINS 'Period'"))
+        XCTAssertEqual(today.count, 1, "The month doesn't show the day")
+        capture("cycle-started")
+
+        let situation = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'My situation'")).firstMatch
+        scroll(to: situation, in: app)
+        tapWhenStill(situation)
+        tapWhenStill(app.buttons["Pregnant"].firstMatch)
+        for _ in 0..<5 where !app.staticTexts["Estimates are paused while you are pregnant."].exists { app.swipeDown() }
+        XCTAssertTrue(app.staticTexts["Estimates are paused while you are pregnant."].waitForExistence(timeout: 5))
+        XCTAssertFalse(next.exists, "A period is expected during a pregnancy")
+    }
+
+    func testPeriodsComeFromHealthAndGoToTheDoctor() throws {
+        #if os(macOS)
+        throw XCTSkip("A Mac has no Health data")
+        #else
+        let app = launchEmpty(arguments: ["-sampleHealth"])
+        openFeature("cycle", in: app)
+        let fill = app.buttons["cycleFromHealth"].firstMatch
+        scroll(to: fill, in: app)
+        tapWhenStill(fill)
+        XCTAssertTrue(app.staticTexts["12 days added."].waitForExistence(timeout: 5))
+        capture("cycle-settings")
+        let report = app.buttons["Overview for your doctor"].firstMatch
+        for _ in 0..<6 where !(report.exists && report.isHittable) { app.swipeDown() }
+        capture("cycle-month")
+        tapWhenStill(report)
+        XCTAssertTrue(app.descendants(matching: .any)["cycleReport"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Share or Print"].firstMatch.exists, "There is no PDF to share")
+        capture("cycle-report")
+        app.navigationBars.buttons.firstMatch.tap()
+        tapWhenStill(app.buttons["Good to know"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Good to know"].waitForExistence(timeout: 5))
+        capture("cycle-info")
+        #endif
+    }
+
     func testStepsCanBeAddedByHand() {
         let app = launchEmpty()
         openFeature("steps", in: app)

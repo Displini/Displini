@@ -31,6 +31,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - Photos are `TaskPhoto`s that name their task by id. Delete a task with `ModelContext.remove` or `deleteWithPhotos`, and insert a detached copy with `insert(_:withPhotosOf:)`. `PhotoFile.shrunk` makes them smaller and takes out where they were taken.
 - Searching a place sends the typed text to Apple Maps. Nothing asks where the person is.
 - Widgets never open the task database. `WidgetUpdates.write` makes a small summary in an app group after each save, and what someone ticks off waits there until the app opens. An alert for that task can therefore still go off.
+- The cycle page only estimates and never diagnoses. It shows no fertile days and gives no help with getting or avoiding a pregnancy, because that can make the app a medical device in the EU. `CycleForecast`, `CyclePattern` and `CycleSummary` are in `Cycle.swift`. What someone logged and the general advice in `CycleInfoView` stay apart on purpose. Everything on this page is part of the free version.
 - Anyone can see a home screen, so the Today widget only counts medication and leaves out the cycle. Both have a widget of their own, which someone adds on purpose. `WidgetUpdates` decides this.
 - Because the app has an app group, SwiftData would by itself open a new and empty database there. `PlannerStore` therefore names the place of the database.
 - Give feedback through `Haptics.play`, which follows the setting.

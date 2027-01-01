@@ -201,6 +201,7 @@ extension CycleDay: StoredModel {
         copy.flowRaw = flowRaw
         copy.isOvulation = isOvulation
         copy.symptoms = symptoms
+        copy.symptomLevels = symptomLevels
         copy.moodRaw = moodRaw
         copy.notes = notes
         return copy
