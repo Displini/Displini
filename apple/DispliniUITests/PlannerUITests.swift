@@ -1426,7 +1426,8 @@ final class PlannerUITests: XCTestCase {
         let next = app.descendants(matching: .any)["nextPeriod"].firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 5), "There is no estimate after the first day")
         XCTAssertFalse(app.buttons["My period started"].exists, "A period can start twice on one day")
-        let today = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cycle-' AND label CONTAINS 'Period'"))
+        // The next days can be expected ones, which end with "Period expected".
+        let today = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cycle-' AND label ENDSWITH ', Period'"))
         XCTAssertEqual(today.count, 1, "The month doesn't show the day")
         capture("cycle-started")
 
@@ -1450,9 +1451,12 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(fill)
         XCTAssertTrue(app.staticTexts["12 days added."].waitForExistence(timeout: 5))
         capture("cycle-settings")
-        let report = app.buttons["Overview for your doctor"].firstMatch
-        for _ in 0..<6 where !(report.exists && report.isHittable) { app.swipeDown() }
+        let next = app.descendants(matching: .any)["nextPeriod"].firstMatch
+        for _ in 0..<6 where !(next.exists && next.isHittable) { app.swipeDown() }
+        XCTAssertTrue(next.exists, "The periods from Health give no estimate")
         capture("cycle-month")
+        let report = app.buttons["Overview for your doctor"].firstMatch
+        scroll(to: report, in: app)
         tapWhenStill(report)
         XCTAssertTrue(app.descendants(matching: .any)["cycleReport"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Share or Print"].firstMatch.exists, "There is no PDF to share")
