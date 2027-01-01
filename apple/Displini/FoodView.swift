@@ -7,6 +7,7 @@ struct FoodView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
     @Query(sort: \Meal.createdAt) private var meals: [Meal]
+    @Query(sort: \SavedMeal.createdAt, order: .reverse) private var savedMeals: [SavedMeal]
     @AppStorage(Setting.showsFood) private var showsFood = false
     @AppStorage(Setting.calorieGoal) private var calorieGoal = 2000
     @AppStorage(Setting.proteinGoal) private var proteinGoal = 150
@@ -59,6 +60,12 @@ struct FoodView: View {
                     Button("Add", systemImage: "plus") { logging = kind }
                         .tint(.primary)
                         .accessibilityLabel(Text("Add \(Text(kind.title))"))
+                    if eaten.isEmpty {
+                        // The rest is behind Add.
+                        ForEach(savedMeals.filter { $0.kindRaw == kind.rawValue }.prefix(2)) {
+                            SavedMealButton(meal: $0, kind: kind, day: day)
+                        }
+                    }
                     if eaten.isEmpty, !earlier.isEmpty {
                         Button("Same as the day before", systemImage: "doc.on.doc") {
                             Haptics.play(.success)

@@ -39,6 +39,27 @@ struct FoodTests {
         #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 175, weightKg: 0) == nil)
     }
 
+    @Test func aSavedMealLogsTheSameAgain() {
+        let bread = Meal(FoodLibrary.foods.first { $0.name == "White bread" }!, kind: .breakfast, day: day)
+        bread.setGrams(60)
+        let typed = Meal(name: "Something sweet", kind: .breakfast, day: day)
+        typed.calories = 120
+        let milk = Meal(FoodLibrary.drinks.first { $0.name == "Whole milk" }!, kind: .breakfast, day: day)
+        let usual = SavedMeal(name: "Usual", kind: .breakfast, parts: [bread, typed, milk].map { SavedMealPart($0) })
+        #expect(usual.calories == bread.calories + 120 + milk.calories)
+
+        let later = DayKey(year: 2026, month: 12, day: 30)
+        let again = usual.meals(kind: .lunch, day: later)
+        #expect(again.map(\.calories) == [bread.calories, 120, milk.calories])
+        #expect(again.allSatisfy { $0.kind == .lunch && $0.dayString == later.string })
+        #expect(again.map(\.isDrink) == [false, false, true])
+        #expect(again[0].portionGrams == 30 && again[1].portionGrams == 0)
+
+        var part = usual.parts[0]
+        part.setGrams(30)
+        #expect(part.calories == 80 && part.grams == 30 && part.id == usual.parts[0].id)
+    }
+
     /// The names are what the model answered for real photos.
     @Test func aNameFromAPhotoFindsTheUsualFood() {
         let expected = [

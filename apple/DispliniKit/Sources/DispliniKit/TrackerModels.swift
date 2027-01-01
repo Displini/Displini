@@ -429,6 +429,75 @@ public final class SavedFood {
     }
 }
 
+/// One thing in a saved meal. A field that is added later must be optional, or older meals can't be read.
+public struct SavedMealPart: Codable, Hashable, Identifiable, Sendable {
+    public var id = UUID()
+    public var name: String
+    public var isDrink: Bool
+    public var grams: Int
+    /// 0 when only the calories were typed.
+    public var portionGrams: Int
+    public var calories: Int
+    public var protein: Int
+    public var carbs: Int
+    public var fat: Int
+    public var caloriesPer100: Double
+    public var proteinPer100: Double
+    public var carbsPer100: Double
+    public var fatPer100: Double
+
+    public init(_ meal: Meal) {
+        (name, isDrink, grams, portionGrams) = (meal.name, meal.isDrink, meal.grams, meal.portionGrams)
+        (calories, protein, carbs, fat) = (meal.calories, meal.protein, meal.carbs, meal.fat)
+        (caloriesPer100, proteinPer100) = (meal.caloriesPer100, meal.proteinPer100)
+        (carbsPer100, fatPer100) = (meal.carbsPer100, meal.fatPer100)
+    }
+
+    public var isWeighed: Bool { portionGrams > 0 }
+
+    /// Changes the amount, and with it the calories.
+    public mutating func setGrams(_ grams: Int) {
+        let meal = Meal(self, kind: .snack, day: DayKey(Date()))
+        meal.setGrams(grams)
+        let id = id
+        self = SavedMealPart(meal)
+        self.id = id
+    }
+}
+
+extension Meal {
+    /// A part of a saved meal, as something that was eaten.
+    public convenience init(_ part: SavedMealPart, kind: Kind, day: DayKey) {
+        self.init(name: part.name, kind: kind, day: day)
+        isDrink = part.isDrink
+        (grams, portionGrams) = (part.grams, part.portionGrams)
+        (calories, protein, carbs, fat) = (part.calories, part.protein, part.carbs, part.fat)
+        (caloriesPer100, proteinPer100) = (part.caloriesPer100, part.proteinPer100)
+        (carbsPer100, fatPer100) = (part.carbsPer100, part.fatPer100)
+    }
+}
+
+/// Things that someone often has together, such as their usual breakfast.
+@Model
+public final class SavedMeal {
+    public var id: UUID = UUID()
+    public var name: String = ""
+    /// The meal it was saved from, where it is offered again.
+    public var kindRaw: String = Meal.Kind.snack.rawValue
+    public var parts: [SavedMealPart] = []
+    public var createdAt: Date = Date()
+
+    public init(name: String, kind: Meal.Kind, parts: [SavedMealPart]) {
+        self.name = name
+        kindRaw = kind.rawValue
+        self.parts = parts
+    }
+
+    public var calories: Int { parts.reduce(0) { $0 + $1.calories } }
+
+    public func meals(kind: Meal.Kind, day: DayKey) -> [Meal] { parts.map { Meal($0, kind: kind, day: day) } }
+}
+
 @Model
 public final class WaterDrink {
     public var id: UUID = UUID()

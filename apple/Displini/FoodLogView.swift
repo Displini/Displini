@@ -9,8 +9,10 @@ struct FoodLogView: View {
     @Query private var dayMeals: [Meal]
     @Query private var recent: [Meal]
     @Query(sort: \SavedFood.createdAt, order: .reverse) private var saved: [SavedFood]
+    @Query(sort: \SavedMeal.createdAt, order: .reverse) private var savedMeals: [SavedMeal]
     @State private var query = ""
     @State private var editing: Meal?
+    @State private var editingMeal: SavedMeal?
     @State private var editingFood: SavedFood?
     @State private var scans: Bool
     @State private var photographs: Bool
@@ -57,6 +59,12 @@ struct FoodLogView: View {
                             }
                         }
                         LabeledContent("Total", value: "\(eaten.reduce(0) { $0 + $1.calories }) kcal").font(.headline)
+                        if eaten.count > 1, !onlyDrinks {
+                            Button("Save as a Meal", systemImage: "square.and.arrow.down") {
+                                editingMeal = SavedMeal(name: "", kind: kind, parts: eaten.map { SavedMealPart($0) })
+                            }
+                            .tint(.primary)
+                        }
                     }
                 }
                 Section {
@@ -93,6 +101,7 @@ struct FoodLogView: View {
             }
         }
         .sheet(item: $editing) { MealEditor(meal: $0) }
+        .sheet(item: $editingMeal) { SavedMealEditor(meal: $0) }
         .sheet(item: $editingFood, onDismiss: logNext) { food in
             SavedFoodEditor(food: food) { next = $0 }
         }
@@ -109,6 +118,20 @@ struct FoodLogView: View {
         let own = FoodSearch.matches(query, in: saved.filter { $0.isDrink || !onlyDrinks }) { $0.name }
         let foods = onlyDrinks ? [] : library(FoodLibrary.foods)
         let drinks = library(FoodLibrary.drinks)
+        let together = onlyDrinks ? [] : FoodSearch.matches(query, in: savedMeals) { $0.name }
+        if !together.isEmpty {
+            Section("My meals") {
+                ForEach(together) { meal in
+                    HStack {
+                        SavedMealButton(meal: meal, kind: kind, day: day)
+                        Button("Edit \(meal.name)", systemImage: "pencil") { editingMeal = meal }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(RoomyButtonStyle())
+                            .foregroundStyle(Color.muted)
+                    }
+                }
+            }
+        }
         if !before.isEmpty {
             Section(onlyDrinks ? "Had before" : "Eaten before") {
                 ForEach(before) { meal in
@@ -136,7 +159,7 @@ struct FoodLogView: View {
         if !drinks.isEmpty {
             Section("Drinks") { ForEach(drinks, id: \.self) { row($0) } }
         }
-        if before.isEmpty, own.isEmpty, foods.isEmpty, drinks.isEmpty {
+        if together.isEmpty, before.isEmpty, own.isEmpty, foods.isEmpty, drinks.isEmpty {
             Section {
                 Text("Nothing found. Scan its barcode, or add it with the numbers on the package.")
                     .foregroundStyle(Color.muted)
