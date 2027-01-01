@@ -534,7 +534,7 @@ struct DayTitle: View {
             Text(date)
                 .font(.title.weight(.semibold))
                 .rolls(day.ordinal)
-            Text("\(day.date().formatted(.dateTime.weekday(.wide))) · \(day.date().formatted(.dateTime.year()))")
+            Text(day.date().formatted(.dateTime.weekday(.wide)))
                 .font(.footnote)
                 .foregroundStyle(Color.muted)
                 // Two names that fade into each other can't be read.
@@ -549,9 +549,9 @@ struct DayTitle: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// The day and month, with the number in the color of the picked day in the row below.
+    /// The whole date, with the number of the day in the color of the picked day in the row below.
     private var date: AttributedString {
-        var text = day.date().formatted(.dateTime.day().month(.wide).attributed)
+        var text = day.date().formatted(.dateTime.day().month(.wide).year().attributed)
         for run in text.runs where run.dateField == .day { text[run.range].foregroundColor = Color.brandText }
         return text
     }
