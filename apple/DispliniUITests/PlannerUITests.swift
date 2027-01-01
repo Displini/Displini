@@ -866,11 +866,12 @@ final class PlannerUITests: XCTestCase {
         let app = launchEmpty(arguments: ["-sampleFoodScan"])
         openFeature("food", in: app)
         tapWhenStill(app.buttons["Scan Food With a Photo"].firstMatch)
-        let banana = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banana'")).firstMatch
+        let banana = app.buttons.matching(NSPredicate(format: "label == 'Banana, 107 kcal'")).firstMatch
         XCTAssertTrue(banana.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Add"].firstMatch.isEnabled, "Something is ticked before the person did")
         tapWhenStill(banana)
         XCTAssertTrue(banana.isSelected)
+        waitUntilStill(app.buttons["2 portions"].firstMatch)
         capture("food-scan")
         app.buttons["Add"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Scan Food"].waitForNonExistence(timeout: 5))

@@ -157,7 +157,9 @@ struct MealRow: View {
 
     private var detail: String {
         let contents = String(localized: "\(meal.protein) g protein · \(meal.carbs) g carbs · \(meal.fat) g fat")
-        return meal.grams > 0 ? "\(meal.grams) \(meal.unit) · \(contents)" : contents
+        let text = meal.grams > 0 ? "\(meal.grams) \(meal.unit) · \(contents)" : contents
+        // A long line breaks between two amounts, and not within "0 g fat".
+        return text.split(separator: " · ").map { $0.replacing(" ", with: "\u{a0}") }.joined(separator: " · ")
     }
 }
 
@@ -207,7 +209,7 @@ struct MealEditor: View {
                 Section {
                     AmountField("Amount", value: Binding(get: { meal.grams }, set: { meal.setGrams($0) }), unit: meal.unit)
                         .accessibilityIdentifier("mealAmount")
-                    portions
+                    PortionButtons(portion: meal.portionGrams) { meal.setGrams($0) }
                 } footer: {
                     Text("One portion is \(meal.portionGrams) \(meal.unit).")
                 }
@@ -229,12 +231,24 @@ struct MealEditor: View {
         .onDisappear { if meal.modelContext != nil { showsFood = true } }
     }
 
-    private var portions: some View {
+    private func total(_ title: LocalizedStringKey, _ value: Int, unit: String) -> some View {
+        LabeledContent(title) {
+            Text("\(value) \(unit)").monospacedDigit().contentTransition(.numericText(value: Double(value)))
+        }
+    }
+}
+
+/// Sets an amount to half a portion, or to one, two or three.
+struct PortionButtons: View {
+    let portion: Int
+    let onPick: (Int) -> Void
+
+    var body: some View {
         HStack(spacing: 4) {
             ForEach([0.5, 1, 2, 3], id: \.self) { count in
                 Button {
                     Haptics.play(.selection)
-                    withAnimation(.feedback) { meal.setGrams(Int((Double(meal.portionGrams) * count).rounded())) }
+                    withAnimation(.feedback) { onPick(Int((Double(portion) * count).rounded())) }
                 } label: {
                     Text(verbatim: count < 1 ? "½×" : "\(Int(count))×").frame(maxWidth: .infinity)
                 }
@@ -244,12 +258,6 @@ struct MealEditor: View {
         .buttonStyle(.quiet)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-    }
-
-    private func total(_ title: LocalizedStringKey, _ value: Int, unit: String) -> some View {
-        LabeledContent(title) {
-            Text("\(value) \(unit)").monospacedDigit().contentTransition(.numericText(value: Double(value)))
-        }
     }
 }
 

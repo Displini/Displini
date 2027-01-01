@@ -49,6 +49,8 @@ struct FoodScanView: View {
     #if os(iOS)
     @State private var showsCamera = false
     #endif
+    /// Keeps the names and amounts below each other, next to the ticks.
+    @ScaledMetric private var tickWidth = 24.0
     let kind: Meal.Kind
     let day: DayKey
 
@@ -89,7 +91,9 @@ struct FoodScanView: View {
     }
 
     private var photoSection: some View {
-        Section {
+        // Made here, because the picker builds its label outside the main actor.
+        let choose = FieldLabel("Choose Photo", symbol: "photo.on.rectangle")
+        return Section {
             if let photo { PhotoThumbnail(photo: photo, side: 120).accessibilityLabel("Your photo") }
             if phase == .looking {
                 HStack(spacing: 12) {
@@ -100,9 +104,7 @@ struct FoodScanView: View {
                 #if os(iOS)
                 if UIImagePickerController.isSourceTypeAvailable(.camera) { cameraButton }
                 #endif
-                PhotosPicker(selection: $picked, matching: .images) {
-                    FieldLabel("Choose Photo", symbol: "photo.on.rectangle")
-                }
+                PhotosPicker(selection: $picked, matching: .images) { choose }
                 .tint(.primary)
             }
         } footer: {
@@ -141,7 +143,7 @@ struct FoodScanView: View {
     @ViewBuilder
     private func rowView(_ row: Binding<Row>) -> some View {
         let value = row.wrappedValue
-        HStack {
+        HStack(spacing: 12) {
             if let food = value.food {
                 Button {
                     Haptics.play(.selection)
@@ -151,6 +153,7 @@ struct FoodScanView: View {
                         Image(systemName: value.isOn ? "checkmark.circle.fill" : "circle")
                             .font(.title3)
                             .foregroundStyle(value.isOn ? Color.brandText : Color.muted)
+                            .frame(width: tickWidth)
                             .accessibilityHidden(true)
                         names(food.name, seen: value.seen)
                         Spacer()
@@ -161,6 +164,7 @@ struct FoodScanView: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(value.isOn ? .isSelected : [])
             } else {
+                Color.clear.frame(width: tickWidth, height: 1).accessibilityHidden(true)
                 VStack(alignment: .leading) {
                     Text(value.seen)
                     Text("Not in the list").font(.caption).foregroundStyle(Color.muted)
@@ -168,7 +172,7 @@ struct FoodScanView: View {
                 Spacer()
             }
             if !value.seen.isEmpty {
-                Button("Choose another food for \(value.seen)", systemImage: "pencil") {
+                Button("Choose another food for \(value.food?.name ?? value.seen)", systemImage: "pencil") {
                     change = Change(row: value.id, query: value.food == nil ? "" : value.seen)
                 }
                 .labelStyle(.iconOnly)
@@ -177,17 +181,23 @@ struct FoodScanView: View {
             }
         }
         if value.isOn, let food = value.food {
-            AmountField("Amount", value: row.grams, unit: food.isDrink ? "ml" : "g")
+            AmountField("Amount", value: row.grams, unit: food.isDrink ? "ml" : "g").padding(.leading, tickWidth + 12)
+            PortionButtons(portion: food.portionGrams) { row.wrappedValue.grams = $0 }.padding(.leading, tickWidth + 12)
         }
     }
 
     private func names(_ name: String, seen: String) -> some View {
         VStack(alignment: .leading) {
             Text(name)
-            if !seen.isEmpty, !name.localizedCaseInsensitiveContains(seen) {
+            if !seen.isEmpty, !isSame(name, seen) {
                 Text("Seen as \(seen)").font(.caption).foregroundStyle(Color.muted)
             }
         }
+    }
+
+    /// "Banana" and "Bananas" are the same to a reader.
+    private func isSame(_ name: String, _ seen: String) -> Bool {
+        name.localizedCaseInsensitiveContains(seen) || seen.lowercased() == name.lowercased() + "s"
     }
 
     private func start(_ load: @escaping @MainActor () async -> Data?) {
