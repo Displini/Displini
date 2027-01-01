@@ -1483,7 +1483,6 @@ final class PlannerUITests: XCTestCase {
         app.launchArguments = ["-reopensWelcome"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 20))
-        // Work would be there if a try-out were stored.
         tapWhenStill(app.buttons["Get started"].firstMatch)
         answer("About you", with: "Skip", in: app)
         answer("When does your day start and end", with: "Continue", in: app)
@@ -1492,15 +1491,13 @@ final class PlannerUITests: XCTestCase {
         answer("When do you work", with: "Continue", in: app)
         answer("What else do you want to plan", with: "Only tasks for now", in: app)
         waitForStep("This is your day", in: app)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'not saved'")).firstMatch.exists)
         answer("This is your day", with: "Continue", in: app)
         answer("Keep your plan with you", with: "Continue without an account", in: app)
         XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Mark Morning run as not done"].waitForExistence(timeout: 5))
         openFeature("work", in: app)
-        XCTAssertTrue(app.buttons["Add Work Hours"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work' AND label CONTAINS '–'"))
-            .firstMatch.exists, "Trying the setup out stored work hours")
+        let hours = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work' AND label CONTAINS '–'"))
+        XCTAssertTrue(hours.firstMatch.waitForExistence(timeout: 5), "Trying the setup out didn't add work")
         closeFeature(in: app)
 
         app.terminate()
@@ -1508,6 +1505,26 @@ final class PlannerUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Mark Morning run as not done"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["Welcome to Displini"].exists, "The welcome screens came back a second time")
+
+        // What is there already is not added again.
+        app.terminate()
+        app.launchArguments = ["-reopensWelcome"]
+        app.launch()
+        tapWhenStill(app.buttons["Get started"].firstMatch)
+        answer("About you", with: "Skip", in: app)
+        answer("When does your day start and end", with: "Continue", in: app)
+        tapWhenStill(app.buttons["Work"].firstMatch)
+        answer("Do you want to add work or school", with: "Continue", in: app)
+        answer("When do you work", with: "Continue", in: app)
+        answer("What else do you want to plan", with: "Only tasks for now", in: app)
+        waitForStep("This is your day", in: app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You already have these'"))
+            .firstMatch.exists)
+        tapWhenStill(app.buttons["Skip all"].firstMatch)
+        openFeature("work", in: app)
+        XCTAssertTrue(hours.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(hours.count, 1, "The work hours were added twice")
+        closeFeature(in: app)
     }
 
     func testTheSetupAndTheTourOpenFromSettings() {

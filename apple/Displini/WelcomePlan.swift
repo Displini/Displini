@@ -7,8 +7,8 @@ struct WelcomePlan: View {
     /// What someone already had, which is part of the plan too.
     let blocks: [WeeklyBlock]
     let medications: [Medication]
-    /// Whether the answers are thrown away at the end.
-    let isTrial: Bool
+    /// What someone has already, so that the answers about it are not stored.
+    let kept: [Feature]
     @State private var reached = 0
 
     var body: some View {
@@ -33,9 +33,14 @@ struct WelcomePlan: View {
             }
             if !allDay.isEmpty { AllDayRow(items: allDay) }
             DayLine(items: line, reached: reached)
-            if isTrial {
-                Label("You are trying this out. Your answers are not saved, and what you already had stays the same.", systemImage: "info.circle")
-                    .font(.subheadline)
+            if let first = kept.first {
+                let names = kept.dropFirst().reduce(Text(first.title)) { Text("\($0), \(Text($1.title))") }
+                Label {
+                    Text("You already have these, so they stay as they are: \(names)")
+                } icon: {
+                    Image(systemName: "info.circle")
+                }
+                .font(.subheadline)
                     .foregroundStyle(Color.muted)
             }
         }

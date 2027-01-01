@@ -75,7 +75,7 @@ struct WelcomeView: View {
     @State private var step = WelcomeStep.hello
     @State private var answers: WelcomeAnswers
     @State private var isFinished = false
-    /// Starts like it does for a new person, and stores nothing.
+    /// Starts like it does for a new person, and stores only what someone doesn't have yet.
     private let isTrial: Bool
     /// Light or dark like the page that opened it. Its own would stay dark after the first screen.
     private let pageScheme: ColorScheme
@@ -177,7 +177,7 @@ struct WelcomeView: View {
         case .schedule: ScheduleQuestion(answers: answers)
         case .more: MoreQuestion(answers: answers)
         case .feature(let feature): FeatureQuestion(feature: feature, answers: answers, existing: existing(feature))
-        case .plan: WelcomePlan(answers: answers, blocks: blocks, medications: medications, isTrial: isTrial)
+        case .plan: WelcomePlan(answers: answers, blocks: blocks, medications: medications, kept: keptAnswers)
         case .signIn: SignInPreview()
         }
     }
@@ -240,6 +240,34 @@ struct WelcomeView: View {
         return blocks.filter { $0.kind == kind }.map(\.name)
     }
 
+    /// What someone has stays as it is, also when a trial doesn't show it.
+    private func isKept(_ feature: Feature) -> Bool {
+        let settings = UserDefaults.standard
+        switch feature {
+        case .work, .school, .sport:
+            let kind = answers.block(for: feature)?.kind
+            return storedBlocks.contains { $0.kind == kind }
+        case .medication: return !storedMedications.isEmpty
+        // Otherwise the answers start with what someone has, so there is nothing to lose.
+        case _ where !isTrial: return false
+        case .food: return settings.bool(forKey: Setting.showsFood)
+        case .water: return settings.bool(forKey: Setting.showsWater)
+        case .steps: return settings.bool(forKey: Setting.showsSteps)
+        case .journal: return settings.bool(forKey: Setting.journalReminds)
+        case .cycle: return ((try? context.fetchCount(FetchDescriptor<CycleDay>())) ?? 0) > 0
+        case .sleep:
+            return !sleepSchedules.isEmpty
+                || settings.integer(forKey: SleepTimes.wakeKey) != SleepTimes.defaultWake
+                || settings.integer(forKey: SleepTimes.sleepKey) != SleepTimes.defaultSleep
+        }
+    }
+
+    /// The answers of a trial that are not stored.
+    private var keptAnswers: [Feature] {
+        guard isTrial else { return [] }
+        return Feature.allCases.filter { ($0 == .sleep || answers.used.contains($0)) && isKept($0) }
+    }
+
     private func next(after current: WelcomeStep) {
         guard current == step, let index = steps.firstIndex(of: current) else { return }
         Haptics.play(.tap)
@@ -266,12 +294,7 @@ struct WelcomeView: View {
     private func finish() {
         guard !isFinished else { return }
         isFinished = true
-        if !isTrial {
-            answers.save(
-                in: context, today: selection.today,
-                keeping: Set(Feature.allCases.filter { !existing($0).isEmpty })
-            )
-        }
+        answers.save(in: context, today: selection.today, keeping: Set(Feature.allCases.filter(isKept)))
         onFinish()
     }
 }

@@ -152,7 +152,7 @@ final class WelcomeAnswers {
             settings.set(day.string, forKey: Setting.birthDate)
             settings.set(day.year, forKey: Setting.birthYear)
         }
-        if hasSetTimes { saveTimes(in: context) }
+        if hasSetTimes, !existing.contains(.sleep) { saveTimes(in: context) }
         for feature in Feature.allCases where used.contains(feature) && !existing.contains(feature) {
             switch feature {
             case .work, .school, .sport:
