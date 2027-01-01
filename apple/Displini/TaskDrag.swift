@@ -193,7 +193,7 @@ private struct TaskDropArea: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay { if drag.isActive { DragHours(drag: drag, blocks: blocks).transition(.opacity) } }
+            .overlay { if drag.isActive { DragHours(drag: drag, day: day, blocks: blocks).transition(.opacity) } }
             .animation(.feedback, value: drag.isActive)
             .coordinateSpace(.named(Self.space))
             #if os(iOS)
@@ -303,6 +303,7 @@ private final class TouchDownRecognizer: UIGestureRecognizer {
 /// The day to scale, with the dragged task at the time it would get.
 private struct DragHours: View {
     let drag: TaskDrag
+    let day: DayKey
     let blocks: [DayBlock]
 
     private let timeWidth = 54.0
@@ -323,6 +324,7 @@ private struct DragHours: View {
                 ForEach(blocks.filter { $0.id != drag.task?.id.uuidString }) { other in
                     block(other.title, color: other.color, opacity: 0.3, from: other.start, to: other.end)
                 }
+                now
                 if let task = drag.task {
                     let end = min(drag.start + task.durationMinutes, Timeline.minutesPerDay)
                     block(
@@ -358,6 +360,20 @@ private struct DragHours: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// The current time and a line across the day, below the task that is dragged.
+    private var now: some View {
+        TimelineView(.everyMinute) { clock in
+            if day == DayKey(clock.date) {
+                let minute = TimeText.minute(of: clock.date)
+                HStack(spacing: 8) {
+                    time(minute).fontWeight(.semibold).frame(height: 20).background(Color("Page"))
+                    Capsule().fill(Color.brand).frame(height: 3)
+                }
+                .offset(y: y(minute) - 10)
+            }
+        }
     }
 
     private func y(_ minute: Int) -> Double { Double(minute) * scale - drag.offset }

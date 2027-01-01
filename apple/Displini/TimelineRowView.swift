@@ -94,12 +94,6 @@ struct TimelineRowView<Content: View>: View {
                 let endX = timeWidth + 8 + barWidth / 2 - endDotSize / 2
                 if isFirst { endDot(isReached: fill > 0).offset(x: endX) }
                 if isLast { endDot(isReached: fill >= 1).offset(x: endX, y: height - endDotSize) }
-                if currentMinute != nil {
-                    nowDot.opacity(opening.progress).offset(
-                        x: timeWidth + 8 + barWidth / 2 - nowDotSize / 2,
-                        y: min(max(height * progress - nowDotSize / 2, 0), height - nowDotSize)
-                    )
-                }
                 times(height: height, progress: progress, cards: cards).frame(width: timeWidth, alignment: .trailing)
             }
         }
@@ -135,7 +129,6 @@ struct TimelineRowView<Content: View>: View {
         return starts
     }
 
-    private let nowDotSize = 16.0
     private let endDotSize = 13.0
     private let endEmojiSize = 26.0
 
@@ -148,21 +141,16 @@ struct TimelineRowView<Content: View>: View {
             .accessibilityHidden(true)
     }
 
-    /// Marks the current time on the bar.
-    private var nowDot: some View {
-        Circle()
-            .fill(Color.brand)
-            .strokeBorder(Color("Page"), lineWidth: 3)
-            .frame(width: nowDotSize, height: nowDotSize)
-            .accessibilityHidden(true)
-    }
-
     private func bar(height: Double, fill: Double) -> some View {
         ZStack(alignment: .top) {
             Color("Track")
             // Stays below the fill, which slides over it when the task is done after all.
             if isMissable { GrowingLine(height: height, opening: opening) { Stripes().fill(Color.brand) } }
-            GrowingLine(height: height * fill, opening: opening) { Color.brand }
+            GrowingLine(height: height * fill, opening: opening) {
+                // At the current time the line has a round end.
+                let end = currentMinute == nil ? 0 : barWidth / 2
+                UnevenRoundedRectangle(bottomLeadingRadius: end, bottomTrailingRadius: end).fill(Color.brand)
+            }
                 // What is going on is full up to now already, so it fills again when it is ticked off.
                 .keyframeAnimator(initialValue: 1.0, trigger: sweeps) { line, part in
                     line.scaleEffect(y: part, anchor: .top)
