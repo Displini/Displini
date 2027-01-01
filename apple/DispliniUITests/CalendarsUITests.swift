@@ -52,7 +52,8 @@ final class CalendarsUITests: XCTestCase {
 
         // Off hides it here, but not on To Do.
         toggleFamily(in: app)
-        XCTAssertTrue(app.staticTexts["Nothing planned"].firstMatch.waitForExistence(timeout: 5))
+        // Not "Nothing planned": the simulator's own calendar has holidays, once another test has connected it.
+        XCTAssertTrue(dinner.waitForNonExistence(timeout: 5))
         capture("43-hidden")
         tapWhenStill(app.buttons["To Do"].firstMatch)
         XCTAssertTrue(dinner.waitForExistence(timeout: 5))

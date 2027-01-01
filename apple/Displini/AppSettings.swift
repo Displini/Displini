@@ -88,6 +88,8 @@ enum Setting {
     static let hidesMedicationInAlerts = "hidesMedicationInAlerts"
 
     static let showsSteps = "showsSteps"
+    /// The weather now, next to "All day" on today.
+    static let showsWeather = "showsWeather"
     static let stepGoal = "stepGoal"
 
     /// The language someone talks in for the journal. Empty for the one of the device.
@@ -171,6 +173,7 @@ enum Setting {
             weightAim: BodyProfile.Aim.keep.rawValue,
             hidesMedicationInAlerts: false,
             showsSteps: false,
+            showsWeather: false,
             stepGoal: 10_000,
             journalAsks: false,
             speechLanguage: "",
@@ -217,6 +220,7 @@ enum Setting {
         reset([
             appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
             scrollsToNow, encourages, remindersShowMissed, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
+            showsWeather,
             showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, showsMoonInCalendar,
             SleepTimes.isOnKey,
             quoteRemovedOn, affirmationRemovedOn, showsIdeas, ideasRemovedOn,

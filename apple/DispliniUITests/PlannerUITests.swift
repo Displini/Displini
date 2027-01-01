@@ -26,6 +26,14 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Write plan as done"].exists)
     }
 
+    func testWeatherIsNextToAllDay() {
+        let app = launchEmpty(arguments: ["-sampleWeather", "-showsWeather", "YES"])
+        let weather = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Weather now: rain'")).firstMatch
+        XCTAssertTrue(weather.waitForExistence(timeout: 5))
+        capture("weather")
+    }
+
     func testReminderCanBeScheduled() {
         let app = launchEmpty()
         openTab("Reminders", in: app)
@@ -850,8 +858,11 @@ final class PlannerUITests: XCTestCase {
 
     /// On an iPad, the month takes the left part of the screen. A swipe there turns the month instead.
     private func swipeDay(to end: Double, from start: Double, in app: XCUIApplication) {
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5))
-        let to = app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5))
+        // Over the row for waking up, because on a card a swipe shows its buttons, and cards are at any other height.
+        let wakeUp = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wake up'")).firstMatch
+        let height = wakeUp.exists ? wakeUp.frame.midY / app.frame.height : 0.5
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: height))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: height))
         from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
     }
 
@@ -1523,6 +1534,13 @@ final class PlannerUITests: XCTestCase {
         // A row that is cut off by the bottom edge counts as hittable, but a tap on its middle misses it.
         let edge = app.frame.maxY - 40
         for _ in 0..<7 where !(element.exists && element.isHittable && element.frame.midY < edge) { app.swipeUp() }
+        // One swipe can go too far. Behind the bar at the top it counts as hittable too, and the bar gets the tap.
+        for _ in 0..<3 where element.exists && app.navigationBars.allElementsBoundByIndex.contains(where: {
+            $0.frame.intersects(element.frame)
+        }) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 100)))
+        }
     }
 
     private func addTask(_ title: String, in app: XCUIApplication, fillIn: () -> Void = {}) {
