@@ -67,14 +67,23 @@ struct WelcomePlan: View {
     private func lineItems(on day: WeekPlan.Days?) -> [DayLineItem] {
         var items: [DayLineItem] = []
         for block in allBlocks where day?.blocks.contains(where: { $0.id == block.id }) == true {
-            items.append(DayLineItem(
-                id: block.id.uuidString, emoji: block.emoji, title: block.name, start: block.start, end: block.end
-            ))
+            // In parts around the breaks, as on To Do.
+            let parts = block.parts
+            for part in parts {
+                items.append(DayLineItem(
+                    id: "\(block.id)@\(part.start)", emoji: block.emoji, title: block.name, start: part.start,
+                    end: part.end
+                ))
+            }
+            for pause in zip(parts, parts.dropFirst()).map({ TimeSpan(start: $0.end, end: $1.start) }) {
+                items.append(DayLineItem(
+                    id: "break-\(block.id)@\(pause.start)", emoji: "☕️", title: String(localized: "Break"),
+                    start: pause.start, end: pause.end
+                ))
+            }
         }
         var taken = medications.filter { $0.isActive && !$0.isAsNeeded }
-        if medications.isEmpty, answers.used.contains(.medication), answers.isComplete(.medication) {
-            taken = [answers.medication]
-        }
+        if medications.isEmpty, answers.used.contains(.medication) { taken = answers.namedMedications }
         for medication in taken {
             for time in medication.times {
                 items.append(DayLineItem(

@@ -1403,6 +1403,10 @@ final class PlannerUITests: XCTestCase {
         waitForStep("Do you want to add work or school", in: app)
         tapWhenStill(app.buttons["Both"].firstMatch)
         answer("Do you want to add work or school", with: "Continue", in: app)
+        waitForStep("When do you work", in: app)
+        let pause = app.switches["I have a break"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        turnOn(pause)
         answer("When do you work", with: "Continue", in: app)
         answer("When do you have school", with: "Skip", in: app)
         waitForStep("What else do you want to plan", in: app)
@@ -1423,11 +1427,24 @@ final class PlannerUITests: XCTestCase {
         answer("How much do you want to drink", with: "Continue", in: app)
         waitForStep("What medication do you take", in: app)
         XCTAssertFalse(app.buttons["Continue"].firstMatch.isEnabled, "Medication without a name can be added")
-        answer("What medication do you take", with: "Skip", in: app)
+        let another = app.buttons["Add Another Medication"].firstMatch
+        XCTAssertFalse(another.isEnabled)
+        for name in ["Vitamin D", "Creatine"] {
+            if name == "Creatine" { scroll(to: another, in: app); tapWhenStill(another) }
+            let field = app.textFields["welcomeName"].firstMatch
+            tapWhenStill(field)
+            field.typeText(name + "\n")
+        }
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Vitamin D'")).firstMatch.exists)
+        answer("What medication do you take", with: "Continue", in: app)
         waitForStep("This is your day", in: app)
         let work = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'Work' AND label CONTAINS '–'")).firstMatch
         XCTAssertTrue(work.waitForExistence(timeout: 5), "Work is not in the plan")
+        for name in ["Break", "Vitamin D", "Creatine"] {
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name))
+                .firstMatch.exists, "\(name) is not in the plan")
+        }
         answer("This is your day", with: "Continue", in: app)
         waitForStep("Keep your plan with you", in: app)
         tapWhenStill(app.buttons["Sign in with Google"].firstMatch)
