@@ -298,7 +298,8 @@ private struct MonthWeeks<Details: View>: View {
     }
 
     private func reveal() {
-        let y = layout.revealing(from: place.y, viewport: size.height)
+        // On another day than today, the button that goes back covers the bottom of the page.
+        let y = layout.revealing(from: place.y, viewport: size.height - (openDay == today ? 0 : 64))
         if abs(y - place.y) > 1 { position.scrollTo(y: y) }
     }
 
