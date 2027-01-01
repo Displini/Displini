@@ -86,7 +86,15 @@ struct MonthPage<Details: View>: View {
 /// The weeks below each other. Only those on the page exist, at the place that `WeekScroll` gives them.
 private struct MonthWeeks<Details: View>: View {
     /// Where the page is. It changes with each frame, and nothing is drawn from it.
-    private final class Place { var y = 0.0 }
+    private final class Place {
+        var y = 0.0
+        /// The height of the weeks that `y` was measured with.
+        var weekHeight = 0.0
+        /// Where the page was sent. Until it is there, it still reports where it was.
+        var awaited: Double?
+        /// Only then the page may pick another day. It is also ready while another tab is on screen.
+        var wasMovedByHand = false
+    }
 
     @Binding var selection: DayKey
     let today: DayKey
@@ -182,26 +190,44 @@ private struct MonthWeeks<Details: View>: View {
             moved(to: y)
         }
         .onScrollPhaseChange { _, phase in
+            if phase == .interacting { place.wasMovedByHand = true }
             withAnimation(.feedback) {
                 isMoving = phase == .interacting || phase == .decelerating
                 if !isMoving { passedMonth = false }
             }
         }
-        .onChange(of: size) { position.scrollTo(y: self.layout.top(of: first)) }
+        // The same place would be weeks away with another height. This also happens while the app opens.
+        .onChange(of: size) { settle() }
         .onChange(of: selection) {
             defer { ownPick = nil }
             if selection != ownPick { go(to: selection) }
         }
         .onAppear {
-            place.y = layout.top(of: first)
+            settle()
             shown.first = layout.month(at: place.y)
+        }
+        .task(id: size) {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { place.awaited = nil }
         }
         .task(id: shown.first) { await pickShownMonth() }
     }
 
+    /// Puts the first week back at the top, for the height that the weeks have now.
+    private func settle() {
+        let y = layout.top(of: first)
+        place.weekHeight = height
+        place.awaited = y
+        place.y = y
+        position.scrollTo(y: y)
+    }
+
     private func moved(to y: Double) {
-        // Before the page has its place, it reports the very top.
-        guard y > 0 || first < 10 else { return }
+        guard place.weekHeight == height else { return }
+        if let awaited = place.awaited {
+            guard isMoving || abs(y - awaited) < 2 else { return }
+            place.awaited = nil
+        }
         place.y = y
         let layout = layout, week = layout.week(at: y), month = layout.month(at: y)
         if week != first { first = week }
@@ -215,6 +241,9 @@ private struct MonthWeeks<Details: View>: View {
     private func pickShownMonth() async {
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
+        #if os(iOS)
+        guard place.wasMovedByHand || first == 0 else { return }
+        #endif
         // A tap on the clock of an iPhone goes to the very top, which is 20 years back.
         if first == 0, selection != today {
             go(to: today)
