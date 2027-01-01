@@ -324,11 +324,6 @@ let laterChecks = [
     Check(question: "Give me another one", history: ["Person: Give me a tip to sleep better", "You: Avoid screens in the last hour before bed."], proposes: none),
     Check(question: "Can you say that shorter?", history: ["Person: What is photosynthesis?", "You: It is how plants turn sunlight, water and carbon dioxide into sugar and oxygen."],
           says: ["plant", "light", "sun"], proposes: none),
-]
-
-/// Not used to improve the assistant yet, so this list says how it does with words it was not made for.
-/// Move it up after using it, and write a new one.
-let freshChecks = [
     Check(question: "There's way too much going on today", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
     Check(question: "Ik loop vandaag helemaal vast in mijn planning", proposes: { one($0) { isMove($0) && $0.title == "Groceries" } }),
     Check(question: "Which of my tasks isn't urgent?", says: ["Groceries"]),
@@ -346,6 +341,59 @@ let freshChecks = [
           says: ["licht", "blauw"], proposes: none),
     Check(question: "And in Dutch?", history: ["Person: How do you say good morning in French?", "You: Bonjour."], says: ["goedemorgen"], proposes: none),
     Check(question: "Any other ideas?", history: ["Person: What can I cook with eggs?", "You: You can make an omelette."], proposes: none),
+]
+
+/// Not used to improve the assistant yet, so these lists say how it does with words it was not made for.
+/// Move them up after using them, and write new ones. In English, because that is what the app's users write.
+let freshChecks = freshPlanning + freshTalk
+
+/// About the planner.
+let freshPlanning = [
+    Check(question: "I won't have the energy for groceries tonight, can we do that tomorrow?", proposes: { one($0) { isMove($0) && $0.title == "Groceries" && $0.day == today.adding(days: 1) } }),
+    Check(question: "Squeeze in a quick walk after lunch", proposes: { one($0) { isAdd($0) && $0.day == today && ($0.start ?? 0) >= 720 } }),
+    Check(question: "Coffee with Mark Wednesday half past ten", proposes: { one($0) { isAdd($0) && $0.day == today.adding(days: 2) && $0.start == 630 } }),
+    Check(question: "I need two hours for studying this afternoon", proposes: { one($0) { isAdd($0) && $0.day == today && $0.duration == 120 && ($0.start ?? 0) >= 720 } }),
+    Check(question: "Water the plants every Sunday", proposes: { one($0) { isAdd($0) && repeats($0) == .weekly && $0.day == today.adding(days: 6) } }),
+    Check(question: "The invoice has been paid", proposes: { one($0) { isFinish($0) && $0.title == "Pay invoice" } }),
+    Check(question: "Turns out I can't go to the gym tomorrow", proposes: { one($0) { (isDelete($0) || isMove($0)) && $0.title == "Gym" } }),
+    Check(question: "Remember that I have to return the library books", proposes: { one($0) { isAdd($0) } }),
+    Check(question: "What's on for Thursday?", says: ["Piano"], proposes: none),
+    Check(question: "Am I doing anything Friday night?", says: ["Anna"], proposes: none),
+    Check(question: "When could I fit in a one hour nap today?", says: ["11:30", "12:00", "13:00", "free"], proposes: none),
+    Check(question: "Which day this week would be best for a long hike?", says: ["Saturday", "Sunday", "Wednesday"], proposes: none),
+    Check(question: "Have I walked enough today?", says: ["4200", "4,200", "10000", "10,000"], proposes: none),
+    Check(question: "I feel behind on everything, where do I begin?", says: ["proposal", "bank", "invoice"]),
+    Check(question: "Can you sort out my day for me?", proposes: { made in made.contains { $0.title == "Call the bank" } }),
+    Check(question: "Pack for the trip and charge the camera tomorrow evening", proposes: { made in made.count == 2 && made.allSatisfy { isAdd($0) && $0.day == today.adding(days: 1) && ($0.start ?? 0) >= 1020 } }),
+    Check(question: "Book a haircut sometime next week", proposes: { one($0) { isAdd($0) && $0.day.map { $0 >= today.adding(days: 7) && $0 <= today.adding(days: 13) } ?? false } }),
+    Check(question: "Make it a bit later", memory: talk("Gym"), proposes: { one($0) { isMove($0) && $0.title == "Gym" && ($0.start ?? 0) > 1080 } }),
+    Check(question: "Never mind, take it off", memory: talk("Piano lesson"), proposes: { one($0) { isDelete($0) && $0.title == "Piano lesson" } }),
+    Check(question: "Is that in the morning or the afternoon?", memory: talk("Piano lesson"), says: ["16:00", "afternoon"], proposes: none),
+]
+
+/// About anything else.
+let freshTalk = [
+    Check(question: "How can I stop procrastinating?", proposes: none),
+    Check(question: "What's a healthy snack for the afternoon?", proposes: none),
+    Check(question: "How long should I rest between workouts?", says: ["hour", "day"], proposes: none),
+    Check(question: "Who painted the Mona Lisa?", says: ["Leonardo", "Vinci"], proposes: none),
+    Check(question: "How many minutes are there in a day?", says: ["1440", "1,440"], proposes: none),
+    Check(question: "What's 15 percent of 80?", says: ["12"], proposes: none),
+    Check(question: "Write a short text to my boss that I'm ill today", says: ["today", "sick", "ill", "unwell"], proposes: none),
+    Check(question: "Give me three ideas for a cheap date", proposes: none),
+    Check(question: "How do I get a red wine stain out of a shirt?", says: ["salt", "water", "soda", "vinegar", "detergent"], proposes: none),
+    Check(question: "What time is it in New York when it's 3pm in Amsterdam?", says: ["9"], proposes: none),
+    Check(question: "How long do I boil eggs to keep the yolk soft?", says: ["5", "6", "7", "six", "five"], proposes: none),
+    Check(question: "I'm nervous about my presentation tomorrow, any advice?", proposes: none),
+    Check(question: "What's the difference between a virus and a bacteria?", says: ["cell", "host", "antibiotic"], proposes: none),
+    Check(question: "Suggest a simple morning routine", proposes: none),
+    Check(question: "How do I make a monthly budget?", says: ["income", "expense", "spend"], proposes: none),
+    Check(question: "What should I cook tonight with chicken and rice?", says: ["chicken"], proposes: none),
+    Check(question: "Which planet is closest to the sun?", says: ["Mercury"], proposes: none),
+    Check(question: "I can't sleep, what helps?", proposes: none),
+    Check(question: "Can you make that even cheaper?", history: ["Person: Give me an idea for a date", "You: Have a picnic in the park with sandwiches and a bottle of wine."], proposes: none),
+    Check(question: "Who was he?", history: ["Person: What is the theory of relativity?", "You: It is Albert Einstein's theory about space, time and gravity."],
+          says: ["Einstein", "physicist"], proposes: none),
 ]
 
 let model = OnDeviceModel()
@@ -396,7 +444,9 @@ for check in asked {
                         : spoken.days).map { day($0) }, showsFreeTime: isFreeTime,
                     length: spoken.duration, part: spoken.part
                 )
-            case .planDay: maker.plan(state.missed + state.reminders, on: today, limit: 6)
+            case .planDay:
+                maker.planDay(today)
+                message = ready(check.question).plan(for: day(today), proposals: maker.proposals)
             case .changes(let requests):
                 maker.add(requests, question: check.question, defaultDuration: 30, pending: check.pending)
             }
