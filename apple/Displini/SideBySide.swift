@@ -169,7 +169,7 @@ struct SideBySide<Card: View>: View {
                         .environment(\.isInScrollingRow, scrolls(in: width))
                         .environment(\.isCompactCard, isCompact)
                         .frame(maxHeight: .infinity, alignment: .top)
-                        .cardBackground()
+                        .restingCardBackground()
                         .containerRelativeFrame(.horizontal) { width, _ in
                             columnWidth(in: width)
                         }

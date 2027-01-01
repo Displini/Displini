@@ -78,10 +78,8 @@ struct TimelineRowView<Content: View>: View {
         HStack(alignment: row.isGap ? .center : .top, spacing: 8) {
             Color.clear.frame(width: timeWidth + barWidth + 8, height: 1)
             FillsRow(minHeight: row.isGap || isShared ? 0 : minHeight - 8) { content }
-                .background {
-                    // Everything planned has the same card. Things that share a row have one each.
-                    if !row.isGap, !isShared { Color.clear.cardBackground() }
-                }
+                // Everything planned has the same card. Things that share a row have one each.
+                .restingCardBackground(isOn: !row.isGap && !isShared)
                 .padding(.vertical, row.isGap ? 0 : 4)
                 .padding(.leading, row.isGap ? 12 : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
