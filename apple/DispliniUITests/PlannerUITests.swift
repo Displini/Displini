@@ -646,16 +646,24 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(waitForValue(of: card, toDifferFrom: after), "A short drag did nothing")
         let last = card.value as? String
 
-        // Holding the card and letting go changes nothing, and swiping it either way shows its buttons.
+        // Holding the card and letting go changes nothing, and swiping it to the left shows its buttons.
         card.press(forDuration: 1.2)
         XCTAssertEqual(card.value as? String, last)
         XCTAssertFalse(app.buttons["Edit Write plan"].exists)
-        card.swipeRight()
+        card.swipeLeft()
         XCTAssertTrue(app.buttons["Edit Write plan"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["To Do"].firstMatch.isSelected, "The swipe opened another tab")
         capture("18-swiped")
-        card.swipeLeft()
+        card.swipeRight()
         XCTAssertTrue(app.buttons["Edit Write plan"].waitForNonExistence(timeout: 5))
+        // To the right it goes to the day before, like everywhere else on the page.
+        XCTAssertFalse(app.buttons["backToToday"].exists, "Closing the card turned the page")
+        card.swipeRight()
+        let back = app.buttons["backToToday"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Edit Write plan"].exists)
+        tapWhenStill(back)
+        waitUntilStill(card)
         card.swipeLeft()
         tapWhenStill(app.buttons["Delete Write plan"].firstMatch)
         XCTAssertTrue(card.waitForNonExistence(timeout: 5))
