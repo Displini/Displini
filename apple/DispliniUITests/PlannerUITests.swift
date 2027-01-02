@@ -1431,10 +1431,13 @@ final class PlannerUITests: XCTestCase {
         waitForStep("What medication do you take", in: app)
         XCTAssertFalse(app.buttons["Continue"].firstMatch.isEnabled, "Medication without a name can be added")
         let another = app.buttons["Add Another Medication"].firstMatch
+        // After 8:00 there is a row more above it.
+        scroll(to: another, in: app)
         XCTAssertFalse(another.isEnabled)
         for name in ["Vitamin D", "Creatine"] {
             if name == "Creatine" { scroll(to: another, in: app); tapWhenStill(another) }
             let field = app.textFields["welcomeName"].firstMatch
+            for _ in 0..<3 where !(field.exists && field.isHittable) { app.swipeDown() }
             tapWhenStill(field)
             field.typeText(name + "\n")
         }

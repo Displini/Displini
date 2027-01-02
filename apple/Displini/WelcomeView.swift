@@ -75,15 +75,17 @@ struct WelcomeView: View {
     @State private var step = WelcomeStep.hello
     @State private var answers: WelcomeAnswers
     @State private var isFinished = false
+    /// Keeps the page from naming what was just stored while it slides away.
+    @State private var keptAtEnd: [Feature]?
     /// Starts like it does for a new person, and stores only what someone doesn't have yet.
     private let isTrial: Bool
-    /// Light or dark like the page that opened it. Its own would stay dark after the first screen.
-    private let pageScheme: ColorScheme
+    /// Light or dark like the page that opened it, from before the first screen made that page dark as well.
+    @State private var pageScheme: ColorScheme
     private let onFinish: () -> Void
 
     init(isTrial: Bool, pageScheme: ColorScheme, onFinish: @escaping () -> Void) {
         self.isTrial = isTrial
-        self.pageScheme = pageScheme
+        _pageScheme = State(initialValue: pageScheme)
         self.onFinish = onFinish
         _answers = State(initialValue: WelcomeAnswers(isTrial: isTrial))
     }
@@ -242,7 +244,6 @@ struct WelcomeView: View {
 
     /// What someone has stays as it is, also when a trial doesn't show it.
     private func isKept(_ feature: Feature) -> Bool {
-        let settings = UserDefaults.standard
         switch feature {
         case .work, .school, .sport:
             let kind = answers.block(for: feature)?.kind
@@ -250,20 +251,39 @@ struct WelcomeView: View {
         case .medication: return !storedMedications.isEmpty
         // Otherwise the answers start with what someone has, so there is nothing to lose.
         case _ where !isTrial: return false
-        case .food: return settings.bool(forKey: Setting.showsFood)
-        case .water: return settings.bool(forKey: Setting.showsWater)
-        case .steps: return settings.bool(forKey: Setting.showsSteps)
-        case .journal: return settings.bool(forKey: Setting.journalReminds)
+        // Also when it is turned off: a goal can be set already.
+        case .food:
+            return isChanged(
+                Setting.showsFood, Setting.showsBreakfast, Setting.showsLunch, Setting.showsDinner,
+                Setting.breakfastMinute, Setting.lunchMinute, Setting.dinnerMinute
+            )
+        case .water:
+            return isChanged(
+                Setting.showsWater, Setting.waterGoalMl, Setting.waterUnit, Setting.waterReminders, Setting.waterInterval
+            )
+        case .steps: return isChanged(Setting.showsSteps, Setting.stepGoal)
+        case .journal: return isChanged(Setting.journalReminds, Setting.journalTimes)
         case .cycle: return ((try? context.fetchCount(FetchDescriptor<CycleDay>())) ?? 0) > 0
         case .sleep:
+            let settings = UserDefaults.standard
             return !sleepSchedules.isEmpty
                 || settings.integer(forKey: SleepTimes.wakeKey) != SleepTimes.defaultWake
                 || settings.integer(forKey: SleepTimes.sleepKey) != SleepTimes.defaultSleep
         }
     }
 
+    /// Whether someone has other values than a new person starts with.
+    private func isChanged(_ keys: String...) -> Bool {
+        let settings = UserDefaults.standard
+        let starts = settings.volatileDomain(forName: UserDefaults.registrationDomain)
+        return keys.contains { key in
+            (settings.object(forKey: key) as? NSObject) != (starts[key] as? NSObject)
+        }
+    }
+
     /// The answers of a trial that are not stored.
     private var keptAnswers: [Feature] {
+        if let keptAtEnd { return keptAtEnd }
         guard isTrial else { return [] }
         return Feature.allCases.filter { ($0 == .sleep || answers.used.contains($0)) && isKept($0) }
     }
@@ -293,7 +313,13 @@ struct WelcomeView: View {
     /// Also for someone who skips the rest: what they already answered counts.
     private func finish() {
         guard !isFinished else { return }
+        keptAtEnd = keptAnswers
         isFinished = true
+        if isTrial {
+            let settings = UserDefaults.standard
+            if isChanged(Setting.bodySex) { answers.sex = nil }
+            if isChanged(Setting.birthYear, Setting.birthDate) { answers.birth = nil }
+        }
         answers.save(in: context, today: selection.today, keeping: Set(Feature.allCases.filter(isKept)))
         onFinish()
     }

@@ -153,6 +153,12 @@ final class WelcomeAnswers {
             settings.set(day.year, forKey: Setting.birthYear)
         }
         if hasSetTimes, !existing.contains(.sleep) { saveTimes(in: context) }
+        // Someone who picks it wants to see it. The goals and times they have stay.
+        for (feature, key) in [
+            (Feature.food, Setting.showsFood), (.water, Setting.showsWater), (.steps, Setting.showsSteps),
+        ] where used.contains(feature) {
+            settings.set(true, forKey: key)
+        }
         for feature in Feature.allCases where used.contains(feature) && !existing.contains(feature) {
             switch feature {
             case .work, .school, .sport:
@@ -165,7 +171,6 @@ final class WelcomeAnswers {
                     context.insert(medication)
                 }
             case .food:
-                settings.set(true, forKey: Setting.showsFood)
                 settings.set(showsBreakfast, forKey: Setting.showsBreakfast)
                 settings.set(showsLunch, forKey: Setting.showsLunch)
                 settings.set(showsDinner, forKey: Setting.showsDinner)
@@ -173,13 +178,11 @@ final class WelcomeAnswers {
                 settings.set(lunch, forKey: Setting.lunchMinute)
                 settings.set(dinner, forKey: Setting.dinnerMinute)
             case .water:
-                settings.set(true, forKey: Setting.showsWater)
                 settings.set(waterGoalMl, forKey: Setting.waterGoalMl)
                 settings.set(waterUnit.rawValue, forKey: Setting.waterUnit)
                 settings.set(waterReminders.rawValue, forKey: Setting.waterReminders)
                 settings.set(waterInterval, forKey: Setting.waterInterval)
             case .steps:
-                settings.set(true, forKey: Setting.showsSteps)
                 settings.set(stepGoal, forKey: Setting.stepGoal)
             case .cycle:
                 if knowsLastPeriod { logPeriod(in: context, today: today) }
@@ -627,7 +630,8 @@ private struct MedicationQuestion: View {
             }
         }
         if let open {
-            MedicationFields(medication: open, answers: answers, today: today).id(open.id)
+            MedicationFields(medication: open, answers: answers, today: today, isAdded: open.id == openID)
+                .id(open.id)
             Section {
                 Button("Add Another Medication", systemImage: "plus") {
                     let new = WelcomeAnswers.newMedication(on: today)
@@ -674,10 +678,16 @@ private struct MedicationFields: View {
     @Bindable var medication: Medication
     @Bindable var answers: WelcomeAnswers
     let today: DayKey
+    /// One that was just added starts with its name, which can be above the screen.
+    let isAdded: Bool
+    @FocusState private var isNaming: Bool
 
     var body: some View {
         Section {
-            PromptField("Name, such as Vitamin D", text: $medication.name).accessibilityIdentifier("welcomeName")
+            PromptField("Name, such as Vitamin D", text: $medication.name)
+                .focused($isNaming)
+                .onAppear { if isAdded, medication.name.isEmpty { isNaming = true } }
+                .accessibilityIdentifier("welcomeName")
             PromptField("Dosage, such as 1000 IU", text: $medication.dosage)
         } footer: {
             if answers.namedMedications.isEmpty { Text("Fill in a name, or skip this.") }
