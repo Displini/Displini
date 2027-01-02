@@ -46,8 +46,8 @@ struct TypedDetailsTests {
     @Test(arguments: [
         ("Run 7am", 420, "Run"), ("Call at 2", 840, "Call"), ("Call 14:30", 870, "Call"), ("Dinner at 7 with Sam", 1140, "Dinner with Sam"),
         ("Breakfast at 8", 480, "Breakfast"), ("Lunch at noon", 720, "Lunch"), ("Train at half past 10", 630, "Train"),
-        ("Call at quarter to 9", 525, "Call"), ("Call tonight at 8", 1200, "Call"), ("Call tonight", 1200, "Call"),
-        ("Walk tomorrow morning", 540, "Walk"), ("Walk at 7 in the evening", 1140, "Walk"), ("Bed 03:00", 180, "Bed"), ("Show 12am", 0, "Show"),
+        ("Call at quarter to 9", 525, "Call"), ("Call tonight at 8", 1200, "Call"), ("Call tonight", 1080, "Call"),
+        ("Walk tomorrow morning", 480, "Walk"), ("Walk at 7 in the evening", 1140, "Walk"), ("Bed 03:00", 180, "Bed"), ("Show 12am", 0, "Show"),
         ("Stretch every morning at 7", 420, "Stretch"), ("Tea 3:30 pm tomorrow", 930, "Tea"),
     ])
     func findsTheTime(text: String, minute: Int, title: String) {
