@@ -90,6 +90,8 @@ public struct SpokenReply {
             case .biweekly: "every two weeks"
             case .monthly: "every month"
             case .yearly: "every year"
+            // Never heard in a sentence, see `SpokenTime.repeats`.
+            case .afterDone: "again after it is done"
             }
             return "Added \(task.title) \(when)\(time), starting \(name(first))."
         }
