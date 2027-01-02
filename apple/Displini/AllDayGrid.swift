@@ -14,7 +14,7 @@ enum Announcement: Identifiable {
     /// From a tracker, such as a payday.
     case notice(TrackerItem)
 
-    static func all(events: [CalendarEntry], items: [TrackerItem]) -> [Announcement] {
+    @MainActor static func all(events: [CalendarEntry], items: [TrackerItem]) -> [Announcement] {
         events.filter { $0.isAllDay && !$0.isCheckable }.map(Announcement.event)
             + items.filter { $0.start == nil && !$0.isCheckable }.map(Announcement.notice)
     }
@@ -307,7 +307,10 @@ private struct AnytimeTask: View {
             .accessibilityAction(named: "Delete", delete)
             if hasDetails {
                 Button(action: toggle) {
-                    CheckMark(isDone: isDone).frame(width: 44, height: CardLayout.badge).contentShape(.rect)
+                    CheckMark(isDone: isDone)
+                        .frame(width: 34, height: CardLayout.badge, alignment: .trailing)
+                        .padding(.trailing, 10)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.press)
                 .padding(.vertical, 4)

@@ -126,8 +126,11 @@ final class PlannerUITests: XCTestCase {
         capture("kinds")
         dayOff.tap()
         XCTAssertTrue(app.buttons["Mark Day off as not done"].firstMatch.waitForExistence(timeout: 5))
+        // Makes the day long enough to scroll past everything without a time.
+        for title in ["Walk", "Read", "Cook", "Clean"] { addTask(title, in: app) }
         app.swipeUp()
         app.swipeUp()
+        XCTAssertFalse(app.buttons["Mark Buy a present as done"].firstMatch.isHittable, "The day is not scrolled far enough")
         capture("kinds-scrolled")
     }
 
