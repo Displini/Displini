@@ -216,6 +216,7 @@ struct TaskEditor: View {
         }
         .task { alertsAreOff = await Notifications.areRefused() }
         .onChange(of: draft.title) { readTitle() }
+        .onTypedWordsReady(typed, in: draft.title, isTyping: titleFocused) { takeWordsOut() }
         .onChange(of: pickedTime, initial: true) { overlaps = findOverlaps() }
         .onChange(of: firstDay, initial: true) { wake = TrackerData(context: context).sleepPlan(on: firstDay).wake }
         .onChange(of: draft.date) { old, new in
@@ -247,12 +248,7 @@ struct TaskEditor: View {
                 if !isForDevice { flagButton }
             }
             if !typed.isEmpty {
-                FlowRow {
-                    ForEach(TypedDetails.Kind.allCases.filter(typed.names), id: \.self) { kind in
-                        TypedChip(label: typedLabel(kind), symbol: typedSymbol(kind)) { keepInTitle(kind) }
-                            .accessibilityIdentifier("typed-\(kind)")
-                    }
-                }
+                TypedChips(typed: typed) { typedLabel($0) } onRemove: { keepInTitle($0) }
                 // Below the title, which starts after the icon.
                 .padding(.leading, isForDevice || size.isAccessibilitySize ? 0 : 56)
             }
@@ -263,39 +259,23 @@ struct TaskEditor: View {
     /// While someone types, the day and time they fill in that way have to stay in sight above the keyboard.
     private var hidesSaved: Bool { titleFocused && !draft.title.isEmpty }
 
-    private func typedSymbol(_ kind: TypedDetails.Kind) -> String {
-        switch kind {
-        case .day: "calendar"
-        case .time: "clock"
-        case .length: "hourglass"
-        case .repeats: "repeat"
-        }
-    }
-
     /// Shows what the form has, because a field can still be changed by hand.
-    private func typedLabel(_ kind: TypedDetails.Kind) -> Text {
+    private func typedLabel(_ kind: TypedDetails.Kind) -> String {
         switch kind {
-        case .day: return Text(draft.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
-        case .time: return draft.isAllDay ? Text("All day") : Text(TimeText.clock(TimeText.minute(of: draft.start)))
-        case .length: return Text(TimeText.duration(draft.duration))
-        case .repeats:
-            let repeats = draft.repeats
-            guard repeats.picksWeekdays, repeats.count == 1, let first = repeats.weekdays.first else {
-                return Text(RepeatPicker.text(repeats))
-            }
-            guard repeats.weekdays.count == 1 else { return Text(WeekdayPicker.text(repeats.weekdays)) }
-            let today = DayKey(Date())
-            let day = today.adding(days: (first - today.weekdayIndex + 7) % 7).date()
-            return Text("Every \(day.formatted(.dateTime.weekday(.wide)))")
+        case .day: TypedChips.text(DayKey(draft.date))
+        case .time: draft.isAllDay ? String(localized: "All day") : TimeText.clock(TimeText.minute(of: draft.start))
+        case .length: TimeText.duration(draft.duration)
+        case .repeats: TypedChips.text(draft.repeats)
         }
     }
 
-    private func readTitle() {
+    /// Reads the title again. What was taken out of it still counts, unless `older` leaves it out.
+    private func readTitle(after older: TypedDetails? = nil) {
         guard existing == nil else { return }
         let now = Date()
         let new = TypedDetails(
             draft.title, today: DayKey(now), minute: TimeText.minute(of: now), ignoring: titleWords,
-            needsDay: !(beforeTyping[.day] ?? draft).hasDay
+            needsDay: !(beforeTyping[.day] ?? draft).hasDay, after: older ?? typed
         )
         let old = typed
         guard new != old else { return }
@@ -332,7 +312,20 @@ struct TaskEditor: View {
 
     private func keepInTitle(_ kind: TypedDetails.Kind) {
         titleWords.formUnion(typed.phrases(of: kind))
-        readTitle()
+        var left = typed
+        draft.title = left.putBack(kind, in: draft.title)
+        readTitle(after: left)
+    }
+
+    /// Leaves only the title in its field. The day and time are in the buttons below it and in their own fields.
+    private func takeWordsOut() {
+        var left = typed
+        guard existing == nil, let title = left.takeOut(of: draft.title) else { return }
+        withAnimation(.move) {
+            typed = left
+            // With a space, so that someone can go on typing.
+            draft.title = titleFocused ? title + " " : title
+        }
     }
 
     private var titleField: some View {
@@ -645,7 +638,7 @@ struct TaskEditor: View {
             // A saved title stays as it is. What was typed before it goes first, or it would take its length along.
             titleWords = TypedDetails.allPhrases(in: saved.title, today: DayKey(Date()))
             draft.title = saved.title
-            readTitle()
+            readTitle(after: TypedDetails())
             draft.emoji = saved.emoji
             draft.colorHex = saved.colorHex
             draft.notes = saved.notes

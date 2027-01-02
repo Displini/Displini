@@ -19,6 +19,8 @@ struct TrackerCard: View {
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .flowBackground(isOn: isNow)
+            .contentShape(.rect)
+            .swipesToOpen(item)
     }
 }
 
@@ -35,11 +37,25 @@ struct TrackerRow: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.isCompactCard) private var isCompact
     @Environment(\.isSideBySide) private var isSideBySide
+    @Environment(\.isInScrollingRow) private var isInScrollingRow
     @Environment(\.cardPiece) private var piece
 
     private static let compactButton = 32.0
 
     private var isDone: Bool { item.isDone(on: day) }
+
+    /// Elsewhere it is behind a swipe to the left, like on a task.
+    private var showsPencil: Bool {
+        #if os(macOS)
+        true
+        #else
+        isInScrollingRow
+        #endif
+    }
+
+    private var writesHere: Bool { item.hasNote && piece?.isFirst != false }
+
+    private var logsHere: Bool { item.meal != nil && !isDone }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -57,7 +73,10 @@ struct TrackerRow: View {
                         opensFeature = true
                     }
                 } label: {
-                    CardLine(isDone: item.isCheckable ? isDone : nil, buttonWidth: Self.compactButton) {
+                    CardLine(
+                        isDone: item.isCheckable ? isDone : nil,
+                        buttonWidth: logsHere || writesHere || showsPencil ? Self.compactButton : 0
+                    ) {
                         if !size.isAccessibilitySize {
                             EmojiBadge(emoji: item.emoji, isDone: isDone)
                         }
@@ -72,24 +91,29 @@ struct TrackerRow: View {
                     if let kind = item.meal { FoodLogView(kind: kind, day: day).leavesCard() }
                 }
                 .accessibilityValue([time, item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
+                .accessibilityAction(named: "Edit") { opensFeature = true }
 
-                if let kind = item.meal, !isDone {
+                if logsHere, let kind = item.meal {
                     LogButton(isSmall: isCompact) { logsMeal = true }
                         .accessibilityLabel(Text("Log \(kind.name)"))
                         // The whole card of a meal does the same.
                         .accessibilityHidden(item.opensLog)
                         .frame(height: CardLayout.badge)
-                } else {
+                } else if writesHere {
+                    WindDownButton(day: day, minute: item.start ?? 0, isSmall: isCompact)
+                        .frame(height: CardLayout.badge)
+                }
+                if showsPencil, !logsHere, !(writesHere && isCompact) {
                     Button { opensFeature = true } label: {
-                        Image(systemName: "chevron.right")
-                            .font(.footnote)
+                        Image(systemName: "pencil")
                             .foregroundStyle(.lessImportant)
                             .frame(width: isCompact ? Self.compactButton : 36, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .frame(height: CardLayout.badge)
-                    .accessibilityLabel(Text("Open \(Text(item.feature.title))"))
+                    .accessibilityLabel("Edit \(item.title)")
+                    .help("Edit")
                 }
             }
             if piece?.isFirst != false, let owner = item.checklistOwner, !item.checklist.isEmpty {
@@ -111,8 +135,8 @@ struct TrackerRow: View {
                 )
                 .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
-            if piece?.isFirst != false, item.hasNote {
-                WindDownNote(day: day, minute: item.start ?? 0)
+            if writesHere {
+                WindDownNote(day: day)
                     .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
             // Ticked off, it keeps the room, so what is below doesn't jump up.
@@ -123,7 +147,7 @@ struct TrackerRow: View {
                     .padding(.bottom, 4)
             }
         }
-        .untickedByMark(isDone: isTakenDose, title: item.title, action: toggle)
+        .tickedByIcon(isOn: isTakenDose, isDone: true, title: item.title, action: toggle)
         .confirmationDialog(
             "Mark \(item.title) as not taken?", isPresented: $asksToTakeBack, titleVisibility: .visible
         ) {
@@ -153,6 +177,7 @@ struct TrackerRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.title)
                 .font(.headline)
+                .strikethrough(isDone)
                 .foregroundStyle(isDone ? AnyShapeStyle(.lessImportant) : AnyShapeStyle(.primary))
                 .fixedSize(horizontal: false, vertical: true)
             if !item.detail.isEmpty {
@@ -180,8 +205,10 @@ struct TrackerRow: View {
     }
 }
 
-/// Opens the food log from a card.
+/// A small button at the right of a card. At first it opens the food log.
 struct LogButton: View {
+    var title: LocalizedStringKey = "Log"
+    var symbol = "plus"
     /// Only the plus, where there is no room for the word.
     var isSmall = false
     let action: () -> Void
@@ -192,8 +219,8 @@ struct LogButton: View {
             action()
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "plus").imageScale(.small)
-                if !isSmall { Text("Log") }
+                Image(systemName: symbol).imageScale(.small)
+                if !isSmall { Text(title) }
             }
             .font(.subheadline.weight(.semibold))
             .dynamicTypeSize(...DynamicTypeSize.xLarge)

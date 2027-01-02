@@ -106,6 +106,26 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
     }
 
+    func testReminderWithATypedTimeIsPlanned() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Call mom tomorrow at 15:00")
+        XCTAssertTrue(app.buttons["typed-day"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(hasTitle("Call mom", field), "The words stay in the title: \(field.value ?? "")")
+        XCTAssertTrue(app.buttons["typed-time"].firstMatch.exists)
+        capture("typed-reminder")
+        field.typeText("\n")
+        XCTAssertTrue(app.staticTexts["addedNote"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["typed-day"].firstMatch.exists)
+        capture("typed-reminder-added")
+        tapWhenStill(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Scheduled'")).firstMatch)
+        XCTAssertTrue(app.buttons["Mark Call mom as done"].firstMatch.waitForExistence(timeout: 5))
+        capture("typed-reminder-scheduled")
+    }
+
     func testTypedDayAndTimeFillInTheTask() {
         let app = launchEmpty()
         app.buttons["addButton"].firstMatch.tap()
@@ -116,17 +136,20 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["typed-repeats"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["typed-time"].firstMatch.exists)
         XCTAssertTrue(app.buttons["typed-length"].firstMatch.exists)
+        XCTAssertTrue(hasTitle("Gym", field), "The words stay in the title: \(field.value ?? "")")
         capture("typed-repeat")
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 27))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30))
         XCTAssertTrue(app.buttons["typed-repeats"].firstMatch.waitForNonExistence(timeout: 5))
         field.typeText("Dentist tomorrow 3pm")
         let day = app.buttons["typed-day"].firstMatch
         XCTAssertTrue(day.waitForExistence(timeout: 5))
+        XCTAssertTrue(hasTitle("Dentist", field), "The words stay in the title: \(field.value ?? "")")
         capture("typed-date")
         // The word goes back to the title, and the task back to today.
         tapWhenStill(day)
         XCTAssertTrue(day.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["typed-time"].firstMatch.exists)
+        XCTAssertTrue(hasTitle("Dentist tomorrow", field))
         capture("typed-date-kept")
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Mark Dentist tomorrow as done"].firstMatch.waitForExistence(timeout: 10))
@@ -1064,6 +1087,15 @@ final class PlannerUITests: XCTestCase {
         dose.tap()
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
         capture("15-day-done")
+
+        // Like a task, it opens after a swipe to the left.
+        XCTAssertFalse(app.buttons["Edit Vitamin D"].exists)
+        app.buttons["Vitamin D, done"].firstMatch.swipeLeft()
+        let edit = app.buttons["Edit Vitamin D"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        capture("15-tracker-swiped")
+        tapWhenStill(edit)
+        XCTAssertTrue(app.navigationBars["Medication"].waitForExistence(timeout: 5))
     }
 
     func testAHabitIsMadeCountedAndKeepsAStreak() {
@@ -1108,6 +1140,18 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["habit-Read"].firstMatch.waitForExistence(timeout: 5))
         capture("habit-5-list")
         closeFeature(in: app)
+
+        openTab("Reminders", in: app)
+        tapWhenStill(app.buttons["searchButton"].firstMatch)
+        let search = app.textFields["searchField"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("stretch")
+        let found = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stretch more'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 5), "Search did not find the habit")
+        capture("habit-6-search")
+        tapWhenStill(found)
+        XCTAssertTrue(app.navigationBars["Stretch more"].waitForExistence(timeout: 5))
 
         app.terminate()
         app.launchArguments = []
@@ -2250,6 +2294,14 @@ final class PlannerUITests: XCTestCase {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 100)))
         }
+    }
+
+    /// Waits for the words with the day and time to leave the title.
+    private func hasTitle(_ title: String, _ field: XCUIElement) -> Bool {
+        let isShort = NSPredicate { element, _ in
+            ((element as? XCUIElement)?.value as? String)?.trimmingCharacters(in: .whitespaces) == title
+        }
+        return XCTWaiter().wait(for: [expectation(for: isShort, evaluatedWith: field)], timeout: 10) == .completed
     }
 
     private func addTask(_ title: String, in app: XCUIApplication, fillIn: () -> Void = {}) {

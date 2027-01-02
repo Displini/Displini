@@ -55,8 +55,78 @@ private struct MarkRenderer: TextRenderer {
     }
 }
 
-/// One thing that was found in the title. A tap puts its words back.
-struct TypedChip: View {
+extension View {
+    /// Runs when the found words can leave the text: a moment after typing stops, or when the keyboard closes. While
+    /// someone still types they stay, because the text would jump.
+    func onTypedWordsReady(
+        _ typed: TypedDetails, in text: String, isTyping: Bool, perform action: @escaping @MainActor () -> Void
+    ) -> some View {
+        onChange(of: isTyping) { if !isTyping { action() } }
+            .task(id: text) {
+                guard !typed.ranges.isEmpty, !TypedDetails.isUnfinished(text) else { return }
+                try? await Task.sleep(for: .seconds(1.2))
+                guard !Task.isCancelled else { return }
+                action()
+            }
+    }
+}
+
+/// Everything that was found in the title, each as a button that puts its words back.
+struct TypedChips: View {
+    let typed: TypedDetails
+    let label: (TypedDetails.Kind) -> String
+    let onRemove: (TypedDetails.Kind) -> Void
+
+    var body: some View {
+        FlowRow {
+            ForEach(TypedDetails.Kind.allCases.filter(typed.names), id: \.self) { kind in
+                TypedChip(label: Text(label(kind)), symbol: symbol(kind)) { onRemove(kind) }
+                    .accessibilityIdentifier("typed-\(kind)")
+            }
+        }
+    }
+
+    private func symbol(_ kind: TypedDetails.Kind) -> String {
+        switch kind {
+        case .day: "calendar"
+        case .time: "clock"
+        case .length: "hourglass"
+        case .repeats: "repeat"
+        }
+    }
+
+    static func text(_ day: DayKey) -> String {
+        day.date().formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    /// Such as "Every Monday" or "Every 2 weeks".
+    static func text(_ repeats: RepeatChoice) -> String {
+        guard repeats.picksWeekdays, repeats.count == 1, let first = repeats.weekdays.first else {
+            return RepeatPicker.text(repeats)
+        }
+        guard repeats.weekdays.count == 1 else { return WeekdayPicker.text(repeats.weekdays) }
+        let today = DayKey(Date())
+        let day = today.adding(days: (first - today.weekdayIndex + 7) % 7).date()
+        return String(localized: "Every \(day.formatted(.dateTime.weekday(.wide)))")
+    }
+}
+
+extension TypedDetails {
+    var repeatChoice: RepeatChoice { RepeatChoice(rule: repeats?.rule, weekdays: repeats?.weekdays ?? []) }
+
+    /// What was typed, for a form without fields for it.
+    @MainActor
+    func label(_ kind: Kind) -> String {
+        switch kind {
+        case .day: day.map { TypedChips.text($0) } ?? ""
+        case .time: time.map { TimeText.clock($0) } ?? ""
+        case .length: length.map { TimeText.duration($0) } ?? ""
+        case .repeats: TypedChips.text(repeatChoice)
+        }
+    }
+}
+
+private struct TypedChip: View {
     let label: Text
     let symbol: String
     let action: () -> Void

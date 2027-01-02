@@ -211,6 +211,7 @@ struct EventText: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(event.title)
                 .font(.headline)
+                .strikethrough(isDone)
                 .foregroundStyle(isDone ? AnyShapeStyle(.lessImportant) : AnyShapeStyle(.primary))
             if !event.isAllDay {
                 Text("\(TimeText.clock(event.start)) – \(TimeText.clock(event.end))")

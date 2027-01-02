@@ -8,12 +8,20 @@ extension View {
         _ task: PlannerTask, isOn: Bool, onEdit: @escaping () -> Void, onDelete: @escaping () -> Void
     ) -> some View {
         #if os(iOS)
-        if isOn { modifier(CardSwipe(task: task, onEdit: onEdit, onDelete: onDelete)) } else { self }
+        if isOn {
+            modifier(CardSwipe(id: task.id, title: task.title, onEdit: onEdit, onDelete: onDelete))
+        } else {
+            self
+        }
         #else
         // A Mac has the pencil and the menu instead.
         self
         #endif
     }
+
+    /// Shows Edit when the card of a tracker, such as medication, is swiped to the left. It opens the tracker, which is
+    /// also where things are deleted.
+    func swipesToOpen(_ item: TrackerItem) -> some View { modifier(TrackerSwipe(item: item)) }
 }
 
 /// Whether a card is swiped away from its place. It then carries its own surface along.
@@ -31,23 +39,46 @@ extension View {
     }
 }
 
+private struct TrackerSwipe: ViewModifier {
+    @Environment(\.isInScrollingRow) private var isInScrollingRow
+    let item: TrackerItem
+    @State private var opensFeature = false
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        // When not all cards fit, a swipe goes to the next one. The card has a pencil then.
+        if isInScrollingRow {
+            content
+        } else {
+            content
+                .modifier(CardSwipe(id: item.id, title: item.title, onEdit: { opensFeature = true }, onDelete: nil))
+                .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature).leavesCard() }
+        }
+        #else
+        content
+        #endif
+    }
+}
+
 #if os(iOS)
 private struct CardSwipe: ViewModifier {
-    /// Two buttons, the space between them, and the space to the text and to the card's edge.
-    private static let openWidth = 48.0 * 2 + 8 * 3
+    /// The buttons, the space between them, and the space to the text and to the card's edge.
+    private var openWidth: Double { onDelete == nil ? 48 + 8 * 2 : 48 * 2 + 8 * 3 }
 
     @Environment(TaskDrag.self) private var drag
     @Environment(\.isSideBySide) private var isSideBySide
-    let task: PlannerTask
+    let id: AnyHashable
+    let title: String
     let onEdit: () -> Void
-    let onDelete: () -> Void
+    /// Nil when it can't be deleted from here.
+    let onDelete: (() -> Void)?
     @State private var offset = 0.0
     /// Where the card was when the finger came down.
     @State private var origin = 0.0
     /// Stays on until a closing card is back in its place.
     @State private var isMoved = false
 
-    private var isOpen: Bool { drag.openCard == task.id }
+    private var isOpen: Bool { drag.openCard == id }
 
     func body(content: Content) -> some View {
         content
@@ -71,8 +102,10 @@ private struct CardSwipe: ViewModifier {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            button("Edit \(task.title)", symbol: "pencil", color: .onBrand, fill: .brand, action: onEdit)
-            button("Delete \(task.title)", symbol: "trash", color: .red, action: onDelete)
+            button("Edit \(title)", symbol: "pencil", color: .onBrand, fill: .brand, action: onEdit)
+            if let onDelete {
+                button("Delete \(title)", symbol: "trash", color: .red, action: onDelete)
+            }
         }
         .frame(maxHeight: 48)
         .padding(.horizontal, 8)
@@ -101,19 +134,19 @@ private struct CardSwipe: ViewModifier {
         guard !drag.isActive else { return }
         let width = max(0, -(origin + distance))
         if width > 0 { isMoved = true }
-        // Pulls back a little once both buttons are out.
-        offset = -(min(width, Self.openWidth) + max(0, width - Self.openWidth) * 0.2)
+        // Pulls back a little once the buttons are out.
+        offset = -(min(width, openWidth) + max(0, width - openWidth) * 0.2)
     }
 
     private func end(_ velocity: Double) {
-        let opens = offset + velocity * 0.15 < -Self.openWidth / 2
+        let opens = offset + velocity * 0.15 < -openWidth / 2
         if opens, !isOpen {
             Haptics.play(.selection)
-            drag.openCard = task.id
+            drag.openCard = id
         } else if !opens, isOpen {
             drag.openCard = nil
         }
-        settle(at: opens ? -Self.openWidth : 0, velocity: velocity)
+        settle(at: opens ? -openWidth : 0, velocity: velocity)
     }
 
     /// Goes on at the speed of the finger.

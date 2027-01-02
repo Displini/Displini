@@ -158,6 +158,20 @@ struct CheckButton: View {
     }
 }
 
+/// The check mark on the icon of what is done.
+struct IconCheck: View {
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(Color.onBrand)
+            .frame(width: 22, height: 22)
+            .background(Color.brand, in: .circle)
+            .offset(x: 4, y: 4)
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
+            .accessibilityHidden(true)
+    }
+}
+
 /// Where the first line of a title on the timeline is, so its time can stand level with it.
 enum CardLayout {
     static let corner = 18.0

@@ -144,13 +144,13 @@ private struct OpenCount: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                CheckMark(isDone: open == 0).imageScale(.small)
+                if open == 0 { CheckMark(isDone: true).imageScale(.small) }
                 Text(open == 0 ? "All done" : "\(open) to do")
                     .font(.footnote.weight(.semibold))
                     .rolls(open)
             }
             .dynamicTypeSize(.large)
-            .padding(.leading, 8)
+            .padding(.leading, open == 0 ? 8 : 12)
             .padding(.trailing, 12)
             .frame(height: 32)
             .background { SoftSurface(shape: .rect(cornerRadius: 12, style: .continuous)) }
@@ -251,7 +251,12 @@ private struct AnytimeCard: View {
                 }
                 switch row {
                 case .tracker(let item):
-                    TrackerRow(item: item, day: day).padding(.horizontal, 12)
+                    TrackerRow(item: item, day: day)
+                        .padding(.horizontal, 12)
+                        .contentShape(.rect)
+                        .swipesToOpen(item)
+                        // A row that is swiped stays inside the card that it shares.
+                        .environment(\.isSideBySide, true)
                 case .task(let task):
                     AnytimeTask(task: task, day: day, editor: $editor)
                 case .event(let event):
@@ -286,15 +291,15 @@ private struct AnytimeTask: View {
 
     private var isDone: Bool { task.isCompleted(on: day) }
 
-    /// Whether there is more to it than its name. Then a tap opens it, and only the circle ticks it off.
+    /// Whether there is more to it than its name. Then a tap opens it, and only its icon ticks it off.
     private var hasDetails: Bool { !task.checklist.isEmpty || !photos.isEmpty || task.place != nil }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
+        VStack(spacing: 0) {
             Button(action: open) {
-                CardLine(isDone: hasDetails ? nil : isDone) {
-                    // Without it, a title in large text has room for its words.
-                    if !size.isAccessibilitySize {
+                CardLine(isDone: isDone) {
+                    // Without it, a title in large text has room for its words. It stays where it is a button.
+                    if hasDetails || !size.isAccessibilitySize {
                         EmojiBadge(
                             emoji: task.emoji, isDone: isDone, isFlagged: task.isImportant
                         )
@@ -310,20 +315,8 @@ private struct AnytimeTask: View {
             .accessibilityValue(spokenDetail)
             .accessibilityAction(named: "Edit", edit)
             .accessibilityAction(named: "Delete", delete)
-            if hasDetails {
-                Button(action: toggle) {
-                    CheckMark(isDone: isDone)
-                        .frame(width: 34, height: CardLayout.badge, alignment: .trailing)
-                        .padding(.trailing, 10)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.press)
-                .padding(.vertical, 4)
-                // In line with the circles of the other rows.
-                .padding(.trailing, -10)
-                .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
-            }
         }
+        .tickedByIcon(isOn: hasDetails, isDone: isDone, title: task.title, action: toggle)
         .padding(.horizontal, 12)
         .contentShape(.rect)
         .contextMenu {
@@ -347,6 +340,7 @@ private struct AnytimeTask: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(task.title)
                 .font(.headline)
+                .strikethrough(isDone)
                 .foregroundStyle(isDone ? Color.muted : .primary)
                 .fixedSize(horizontal: false, vertical: true)
             if hasDetails || task.isImportant && size.isAccessibilitySize {
