@@ -1587,8 +1587,18 @@ final class PlannerUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Mark Morning run as not done"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["Welcome to Displini"].exists, "The welcome screens came back a second time")
+    }
 
-        // What is there already is not added again.
+    func testTheWelcomeScreensDoNotAddWorkTwice() {
+        let app = launchEmpty()
+        openFeature("work", in: app)
+        app.buttons["Add Work Hours"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["blockName"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Save"].firstMatch.tap()
+        let hours = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work' AND label CONTAINS '–'"))
+        XCTAssertTrue(hours.firstMatch.waitForExistence(timeout: 5))
+        closeFeature(in: app)
+
         app.terminate()
         app.launchArguments = ["-reopensWelcome"]
         app.launch()
