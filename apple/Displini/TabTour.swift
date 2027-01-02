@@ -199,8 +199,8 @@ private struct ToDoExample: View {
     ) -> some View {
         HStack(spacing: 12) {
             EmojiBadge(emoji: emoji, color: Color(hex: color), isDone: isDone)
+                .overlay(alignment: .bottomTrailing) { if isDone { IconCheck() } }
             ExampleTitle(title: title, detail: "\(TimeText.clock(start)) – \(TimeText.clock(end))", isDone: isDone)
-            CheckMark(isDone: isDone)
         }
         .environment(\.hasQuietIcons, true)
     }

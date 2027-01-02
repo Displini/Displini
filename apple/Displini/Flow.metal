@@ -48,3 +48,44 @@ static float smoothRandom(float2 p) {
     half3 grained = mixed + half(grain) * 2 * min(mixed, 1 - mixed);
     return half4(saturate(grained) * color.a, color.a);
 }
+
+/// Like the shapes of `flow`, but with fewer folds, from 0 to 1. For patterns that need some space.
+static float calmShape(float2 point, float2 size, float time) {
+    float2 p = (point - size / 2) * 0.00714;
+    p = float2(0.8192 * p.x - 0.5736 * p.y, 0.5736 * p.x + 0.8192 * p.y);
+    float t = 0.0625 * time;
+    for (int i = 1; i < 4; i++) {
+        float n = float(i);
+        p.x += 0.6 / n * cos(t + n * 1.5 * p.y);
+        p.y += 0.6 / n * cos(t + n * p.x);
+    }
+    return 0.5 + 0.5 * sin(p.x * 0.92) * cos(p.y * 0.92);
+}
+
+/// Thin lines around the shapes, like the heights on a map.
+[[ stitchable ]] half4 contourLines(
+    float2 position, half4 color, float4 bounds, half4 back, half4 front, float time
+) {
+    float2 point = position - bounds.xy;
+    const float count = 13;
+    float height = calmShape(point, bounds.zw, time) * count;
+    // How much it rises within a point, so that a line is as thin on a steep part as on a flat one.
+    float2 rise = float2(
+        calmShape(point + float2(0.5, 0), bounds.zw, time), calmShape(point + float2(0, 0.5), bounds.zw, time)
+    ) * count - height;
+    float away = abs(fract(height) - 0.5) / max(length(rise) * 2, 0.02);
+    half3 mixed = mix(back.rgb, front.rgb, half(1 - smoothstep(0.35, 1.1, away)));
+    return half4(mixed * color.a, color.a);
+}
+
+/// Dots on a grid that are larger where the shapes are higher, like in print.
+[[ stitchable ]] half4 printedDots(
+    float2 position, half4 color, float4 bounds, half4 back, half4 front, float time
+) {
+    float2 point = position - bounds.xy;
+    const float space = 7;
+    float2 middle = (floor(point / space) + 0.5) * space;
+    float radius = mix(0.4, 3.1, calmShape(middle, bounds.zw, time));
+    float amount = 1 - smoothstep(radius - 0.4, radius + 0.4, distance(point, middle));
+    return half4(mix(back.rgb, front.rgb, half(amount)) * color.a, color.a);
+}

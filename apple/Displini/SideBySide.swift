@@ -20,35 +20,39 @@ extension EnvironmentValues {
     @Entry var isInScrollingRow = false
     /// Whether a card is so narrow that its texts go below its icon.
     @Entry var isCompactCard = false
+    /// Whether the check mark is a circle behind the texts, as in lists outside To Do, instead of on the icon.
+    @Entry var hasCheckCircle = false
 }
 
-/// Where the check mark stands on a card.
+/// Where the icon with the check mark stands on a card.
 struct MarkBounds: PreferenceKey {
     static var defaultValue: Anchor<CGRect>? { nil }
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
 extension View {
-    /// For medication that was taken. A tap on its check mark takes that back right away, while a tap elsewhere on the
-    /// card asks first, because a light touch while scrolling would do it unnoticed.
-    func untickedByMark(isDone: Bool, title: String, action: @escaping () -> Void) -> some View {
+    /// Makes the icon of a card a button of its own that ticks it off or takes that back, for when a tap elsewhere on
+    /// the card does something else: a task with more to see opens, and medication that was taken asks first, because a
+    /// light touch while scrolling would take it back unnoticed.
+    func tickedByIcon(isOn: Bool, isDone: Bool, title: String, action: @escaping () -> Void) -> some View {
         overlayPreferenceValue(MarkBounds.self) { anchor in
             GeometryReader { space in
-                if isDone, let anchor {
+                if isOn, let anchor {
                     let bounds = space[anchor]
-                    Button(action: action) { Color.clear.frame(width: 40, height: 44).contentShape(.rect) }
+                    Button(action: action) { Color.clear.frame(width: 44, height: 44).contentShape(.rect) }
                         .buttonStyle(.plain)
                         .position(x: bounds.midX, y: bounds.midY)
-                        .accessibilityLabel("Mark \(title) as not done")
+                        .accessibilityLabel(isDone ? "Mark \(title) as not done" : "Mark \(title) as done")
                 }
             }
         }
     }
 }
 
-/// The icon, the texts and the check mark of a card.
+/// The icon and the texts of a card. What is done has a check mark on its icon.
 struct CardLine<Badge: View, Details: View>: View {
     @Environment(\.isCompactCard) private var isCompact
+    @Environment(\.hasCheckCircle) private var hasCheckCircle
     /// Nil when there is nothing to tick off.
     let isDone: Bool?
     /// The room for the button next to it, which lies on top of a narrow card.
@@ -60,26 +64,34 @@ struct CardLine<Badge: View, Details: View>: View {
         if isCompact {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 0) {
-                    badge
+                    icon
                     Spacer(minLength: 0)
-                    mark
+                    circle
                 }
                 .padding(.trailing, buttonWidth)
                 details.frame(maxWidth: .infinity, alignment: .leading)
             }
         } else {
             HStack(alignment: .top, spacing: 12) {
-                badge
+                icon
                 details
                 Spacer(minLength: 0)
-                mark
+                circle
             }
         }
     }
 
+    private var icon: some View {
+        badge
+            .overlay(alignment: .bottomTrailing) {
+                if isDone == true, !hasCheckCircle { IconCheck() }
+            }
+            .anchorPreference(key: MarkBounds.self, value: .bounds) { hasCheckCircle ? nil : $0 }
+    }
+
     @ViewBuilder
-    private var mark: some View {
-        if let isDone {
+    private var circle: some View {
+        if let isDone, hasCheckCircle {
             CheckMark(isDone: isDone).frame(minHeight: CardLayout.badge)
                 .anchorPreference(key: MarkBounds.self, value: .bounds) { $0 }
         }

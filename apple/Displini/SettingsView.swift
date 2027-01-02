@@ -58,6 +58,13 @@ struct SettingsView: View {
                 Text("The accent color is used for the timeline, the + button and the rings. The last circle opens all colors.")
             }
             Section {
+                CurrentTaskLookPicker()
+            } header: {
+                Text("Current task")
+            } footer: {
+                Text("How the card of what is going on now looks on To Do.")
+            }
+            Section {
                 AppIconPicker()
             } header: {
                 Text("App icon")

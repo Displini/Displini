@@ -870,6 +870,10 @@ struct RGBTests {
             // The less important text on it.
             #expect(shade.contrast(with: shade.mixed(with: color.text, amount: 0.8)) >= 4.5)
         }
+        for isNight in [false, true] {
+            let fill = color.fillShades(isNight: isNight)
+            for shade in [fill.passed, fill.left] { #expect(shade.contrast(with: isNight ? .white : .black) >= 7) }
+        }
     }
 
     @Test func picksReadableText() {
