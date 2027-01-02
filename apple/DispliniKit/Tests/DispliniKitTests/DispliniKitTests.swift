@@ -39,6 +39,18 @@ struct FoodTests {
         #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 175, weightKg: 0) == nil)
     }
 
+    @Test func aMealGoesInTheBreakNextToIt() {
+        let (coffee, lunch, tea) = (TimeSpan(start: 630, end: 645), TimeSpan(start: 720, end: 750), TimeSpan(start: 900, end: 915))
+        #expect(MealBreak.index(for: 750, in: [coffee, lunch, tea]) == 1)
+        #expect(MealBreak.index(for: 735, in: [coffee, lunch, tea]) == 1)
+        #expect(MealBreak.index(for: 700, in: [coffee, lunch, tea]) == 1)
+        #expect(MealBreak.index(for: 480, in: [coffee, lunch, tea]) == nil)
+        #expect(MealBreak.index(for: 1080, in: [coffee, lunch, tea]) == nil)
+        #expect(MealBreak.index(for: 750, in: []) == nil)
+        // Just as close, so the longer one.
+        #expect(MealBreak.index(for: 750, in: [TimeSpan(start: 740, end: 750), lunch]) == 1)
+    }
+
     @Test func aSavedMealLogsTheSameAgain() {
         let bread = Meal(FoodLibrary.foods.first { $0.name == "White bread" }!, kind: .breakfast, day: day)
         bread.setGrams(60)
