@@ -39,6 +39,59 @@ struct FoodTests {
         #expect(WalkingEnergy.calories(steps: 10_000, heightCm: 175, weightKg: 0) == nil)
     }
 
+    @Test func aMealGoesInTheBreakNextToIt() {
+        let (coffee, lunch, tea) = (TimeSpan(start: 630, end: 645), TimeSpan(start: 720, end: 750), TimeSpan(start: 900, end: 915))
+        #expect(MealBreak.index(for: 750, in: [coffee, lunch, tea]) == 1)
+        #expect(MealBreak.index(for: 735, in: [coffee, lunch, tea]) == 1)
+        #expect(MealBreak.index(for: 700, in: [coffee, lunch, tea]) == 1)
+        #expect(MealBreak.index(for: 480, in: [coffee, lunch, tea]) == nil)
+        #expect(MealBreak.index(for: 1080, in: [coffee, lunch, tea]) == nil)
+        #expect(MealBreak.index(for: 750, in: []) == nil)
+        // Just as close, so the longer one.
+        #expect(MealBreak.index(for: 750, in: [TimeSpan(start: 740, end: 750), lunch]) == 1)
+    }
+
+    @Test func aSavedMealLogsTheSameAgain() {
+        let bread = Meal(FoodLibrary.foods.first { $0.name == "White bread" }!, kind: .breakfast, day: day)
+        bread.setGrams(60)
+        let typed = Meal(name: "Something sweet", kind: .breakfast, day: day)
+        typed.calories = 120
+        let milk = Meal(FoodLibrary.drinks.first { $0.name == "Whole milk" }!, kind: .breakfast, day: day)
+        let usual = SavedMeal(name: "Usual", kind: .breakfast, parts: [bread, typed, milk].map { SavedMealPart($0) })
+        #expect(usual.calories == bread.calories + 120 + milk.calories)
+
+        let later = DayKey(year: 2026, month: 12, day: 30)
+        let again = usual.meals(kind: .lunch, day: later)
+        #expect(again.map(\.calories) == [bread.calories, 120, milk.calories])
+        #expect(again.allSatisfy { $0.kind == .lunch && $0.dayString == later.string })
+        #expect(again.map(\.isDrink) == [false, false, true])
+        #expect(again[0].portionGrams == 30 && again[1].portionGrams == 0)
+
+        var part = usual.parts[0]
+        part.setGrams(30)
+        #expect(part.calories == 80 && part.grams == 30 && part.id == usual.parts[0].id)
+    }
+
+    /// The names are what the model answered for real photos.
+    @Test func aNameFromAPhotoFindsTheUsualFood() {
+        let expected = [
+            "egg": "Boiled egg", "milk": "Semi-skimmed milk", "apple": "Apple", "orange": "Orange", "cheese": "Gouda cheese",
+            "sausages": "Hot dog sausage", "toast": "Whole wheat bread", "chocolate sprinkles": "Milk chocolate",
+            "french fries": "French fries", "hamburger": "Hamburger with bun", "steak": "Beef steak, grilled",
+            "beef": "Beef steak, grilled", "beans": "Kidney beans, canned", "salad": "Lettuce", "greens": "Lettuce", "donut": "Glazed doughnut",
+            "carrot": "Carrot, raw", "rice": "White rice, cooked", "pasta": "Pasta, cooked", "tea": "Tea, black",
+            "coffee": "Coffee, black", "beer": "Beer", "butter": "Butter", "broccoli": "Broccoli, cooked",
+            "Roast chicken": "Chicken breast, cooked", "tomatoes": "Tomato", "strawberry": "Strawberries",
+            "glass of milk": "Semi-skimmed milk", "potatoes": "Potatoes, boiled", "mashed potatoes": "Mashed potatoes",
+        ]
+        for (name, food) in expected { #expect(FoodGuess.item(for: name)?.name == food, "\(name)") }
+        for name in ["water", "cup of water", "pens", "notebook", "gravy", ""] {
+            #expect(FoodGuess.item(for: name) == nil, "\(name)")
+        }
+        #expect(FoodGuess.isWater("glass of water") && !FoodGuess.isWater("tonic water"))
+        #expect(FoodGuess.easyToMiss.count == 4)
+    }
+
     @Test func theTimeDecidesTheUsualMeal() {
         #expect(Meal.Kind.usual(at: 8 * 60) == .breakfast)
         #expect(Meal.Kind.usual(at: 12 * 60 + 30) == .lunch)
@@ -48,9 +101,11 @@ struct FoodTests {
     }
 
     @Test func everyFoodInTheListCanBeRead() {
-        #expect(FoodLibrary.foods.count == 161)
-        #expect(Set(FoodLibrary.foods.map(\.name)).count == FoodLibrary.foods.count)
-        for food in FoodLibrary.foods {
+        #expect(FoodLibrary.foods.count == 147)
+        #expect(FoodLibrary.drinks.count == 32)
+        let all = FoodLibrary.foods + FoodLibrary.drinks
+        #expect(Set(all.map(\.name)).count == all.count)
+        for food in all {
             #expect((0...900).contains(food.per100.calories), "\(food.name)")
             #expect(food.per100.protein + food.per100.carbs + food.per100.fat <= 101, "\(food.name)")
             #expect(food.portionGrams > 0 && !food.portionName.isEmpty, "\(food.name)")
@@ -59,16 +114,16 @@ struct FoodTests {
 
     @Test func searchFindsEnglishAndDutchWords() {
         func names(_ query: String) -> [String] {
-            FoodSearch.matches(query, in: FoodLibrary.foods) { "\($0.name) \($0.otherNames)" }.map(\.name)
+            FoodSearch.matches(query, in: FoodLibrary.foods + FoodLibrary.drinks) { "\($0.name) \($0.otherNames)" }.map(\.name)
         }
         #expect(names("banan").first == "Banana")
         #expect(names("KIPFILET") == ["Chicken breast, cooked"])
-        #expect(names("milk whole").first == "Whole milk")
+        #expect(names("milk whole").contains("Whole milk"))
         // Whole words come before words that only start the same, and never what has it in the middle.
         #expect(names("ei").first == "Boiled egg")
         #expect(!names("kaas").contains("Peanut butter"))
         #expect(names("xyz").isEmpty)
-        #expect(names(" ").count == FoodLibrary.foods.count)
+        #expect(names(" ").count == FoodLibrary.foods.count + FoodLibrary.drinks.count)
     }
 
     @Test func amountDecidesWhatIsInAMeal() throws {
@@ -127,6 +182,24 @@ struct FoodTests {
     ])
     func barcodesAreChecked(text: String, digits: String?) {
         #expect(Barcode.digits(in: text) == digits)
+    }
+
+    @Test func drinksAreKeptApart() throws {
+        let cola = try #require(FoodLibrary.drinks.first { $0.name == "Cola" })
+        let meal = Meal(cola, kind: .snack, day: day)
+        #expect(meal.isDrink && meal.copy(kind: .lunch, day: day).isDrink)
+        #expect(SavedFood(cola, barcode: "").item.isDrink)
+        #expect(FoodLibrary.foods.allSatisfy { !$0.isDrink })
+
+        // Logged before drinks were told apart, or typed in.
+        let old = Meal(name: "Orange juice", kind: .breakfast, day: day)
+        #expect(old.isDrink)
+        old.isDrink = false
+        #expect(!old.isDrink)
+        #expect(!Meal(name: "Apple", kind: .snack, day: day).isDrink)
+
+        let json = #"{"product": {"product_name": "Ice Tea", "categories_tags": ["en:beverages", "en:teas"], "nutriments": {"energy-kcal_100g": 19}}}"#
+        #expect(try #require(OpenFoodFacts.food(from: Data(json.utf8))).isDrink)
     }
 
     @Test func readsAProduct() throws {
@@ -283,6 +356,28 @@ struct TimelineTests {
         #expect(copy.notes == "Slowly" && copy.isImportant && copy.colorHex == "FF7A1D" && copy.emoji == "🧘")
         #expect(copy.isCompleted(on: second))
         #expect(copy.checklist.map { copy.isChecked($0, on: second) } == [true, false])
+    }
+
+    @Test func lastChecklistItemCompletesTheTask() {
+        let first = DayKey("2026-12-26")!, second = DayKey("2026-12-27")!
+        let task = PlannerTask(title: "Groceries", day: first)
+        task.checklist = [ChecklistItem(text: "Bread"), ChecklistItem(text: "Eggs")]
+        #expect(!task.tick(task.checklist[0], true, on: first) && !task.isCompleted(on: first))
+        #expect(task.tick(task.checklist[1], true, on: first) && task.isCompleted(on: first))
+        #expect(task.tick(task.checklist[1], false, on: first) && !task.isCompleted(on: first))
+        // Completed by hand, it stays that way while items are left.
+        task.setCompleted(true, on: first)
+        task.tick(task.checklist[0], false, on: first)
+        #expect(task.isCompleted(on: first))
+        // Taking the checklist away changes nothing.
+        task.checklist = []
+        #expect(!task.followChecklist(wasDone: true, on: first) && task.isCompleted(on: first))
+
+        let daily = PlannerTask(title: "Stretch", day: first)
+        daily.repeatRule = .daily
+        daily.checklist = [ChecklistItem(text: "Mat")]
+        daily.tick(daily.checklist[0], true, on: second)
+        #expect(daily.isCompleted(on: second) && !daily.isCompleted(on: first))
     }
 
     @Test func stopsAtMidnight() {

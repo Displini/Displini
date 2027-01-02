@@ -15,7 +15,10 @@ final class PlannerUITests: XCTestCase {
         addTask("Write plan", in: app)
         capture("2-timeline")
 
-        app.buttons["Mark Morning run as done"].firstMatch.tap()
+        // Late in the evening new tasks are at the bottom, behind the bar.
+        let run = app.buttons["Mark Morning run as done"].firstMatch
+        scroll(to: run, in: app)
+        tapWhenStill(run)
         XCTAssertTrue(app.buttons["Mark Morning run as not done"].waitForExistence(timeout: 5))
         capture("3-done")
 
@@ -95,6 +98,41 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Call mom as not done"].firstMatch.waitForExistence(timeout: 5))
         // The name below the icon opens it.
         app.buttons["Edit Call mom"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 5))
+    }
+
+    func testAllDayTaskWithAChecklistOpensAWindow() {
+        let app = launchEmpty()
+        app.buttons["addButton"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Groceries\n")
+        let allDay = app.switches["All day"].firstMatch
+        scroll(to: allDay, in: app)
+        turnOn(allDay)
+        let addItem = app.buttons["Add Item"].firstMatch
+        scroll(to: addItem, in: app)
+        tapWhenStill(addItem)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        // Return goes on to the next item. The test types faster than that field is there, which no one does by hand.
+        app.typeText("Bread\n")
+        let next = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true AND value != 'Bread'")).firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        app.typeText("Eggs")
+        app.buttons["Save"].firstMatch.tap()
+
+        let tile = app.buttons["Open Groceries"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        capture("all-day-checklist")
+        tile.tap()
+        tapWhenStill(app.buttons["Bread"].firstMatch)
+        XCTAssertEqual(app.buttons["completeTask"].firstMatch.label, "Mark as Done")
+        capture("all-day-window")
+        // The last item completes the task too.
+        app.buttons["Eggs"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark as Not Done"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Edit"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 5))
     }
 
@@ -595,8 +633,11 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(app.buttons["Delete Everything"].firstMatch)
         closeFeature(in: app)
         // The app starts over, so the welcome screens come back.
-        let skip = app.buttons["Skip all"].firstMatch
-        if skip.waitForExistence(timeout: 5) { tapWhenStill(skip) }
+        let start = app.buttons["Get started"].firstMatch
+        if start.waitForExistence(timeout: 5) {
+            tapWhenStill(start)
+            tapWhenStill(app.buttons["Skip all"].firstMatch)
+        }
         openTab("AI", in: app)
         XCTAssertTrue(app.buttons["Plan my reminders"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(reply.exists, "The conversation is still there")
@@ -629,6 +670,8 @@ final class PlannerUITests: XCTestCase {
         let app = launchEmpty()
         addTask("Write plan", in: app)
         let card = app.buttons["Mark Write plan as done"].firstMatch
+        // Late in the evening a new task is at the bottom, behind the bar.
+        if card.frame.maxY > app.buttons["addButton"].firstMatch.frame.minY { app.swipeUp() }
         let before = card.value as? String
         // Up and to the side, which must not open another tab.
         drag(card, by: CGVector(dx: 60, dy: -150))
@@ -652,6 +695,12 @@ final class PlannerUITests: XCTestCase {
             thenHoldForDuration: 0.5
         )
         XCTAssertTrue(waitForValue(of: card, toDifferFrom: after), "A short drag did nothing")
+        let short = card.value as? String
+
+        // And once more, because a second drag of the same card starts in another way.
+        waitUntilStill(card)
+        drag(card, by: CGVector(dx: 0, dy: -way))
+        XCTAssertTrue(waitForValue(of: card, toDifferFrom: short), "The second drag did nothing")
         let last = card.value as? String
 
         // Holding the card and letting go changes nothing, and swiping it to the left shows its buttons.
@@ -827,7 +876,7 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Lunch, logged"].firstMatch.waitForExistence(timeout: 5))
         capture("food-lunch-done")
 
-        // The round icon at the top opens the day's food.
+        // The line at the top opens the day's food.
         tapWhenStill(app.buttons["Food"].firstMatch)
         let summary = app.descendants(matching: .any)["calorieSummary"].firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: 5))
@@ -835,6 +884,133 @@ final class PlannerUITests: XCTestCase {
         capture("food-summary")
         app.buttons["scanFood"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Barcode"].waitForExistence(timeout: 5))
+    }
+
+    func testDrinksAreKeptApartFromFood() {
+        let app = launchEmpty()
+        openFeature("food", in: app)
+        let add = app.buttons["Add a drink"].firstMatch
+        for _ in 0..<8 where !(add.exists && add.isHittable) { app.swipeUp() }
+        tapWhenStill(add)
+        XCTAssertTrue(app.navigationBars["Drinks"].waitForExistence(timeout: 5))
+        let search = app.descendants(matching: .any)["foodSearch"].firstMatch
+        search.tap()
+        search.typeText("appel")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple juice'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple pie'")).firstMatch.exists)
+        let juice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple juice'")).firstMatch
+        scroll(to: juice, in: app)
+        juice.tap()
+        XCTAssertTrue(app.staticTexts["Calories, 92 kcal"].firstMatch.waitForExistence(timeout: 5))
+        capture("drink-amount")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+        let total = app.staticTexts.matching(NSPredicate(format: "label ==[c] '200 ml · 92 kcal'")).firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 5))
+        capture("drinks-in-the-diary")
+    }
+
+    func testABreakAndLunchAreOneThing() {
+        let app = launchEmpty()
+        openFeature("food", in: app)
+        let lunch = app.switches["shows-lunch"].firstMatch
+        for _ in 0..<8 where !(lunch.exists && lunch.isHittable) { app.swipeUp() }
+        turnOn(lunch)
+        closeFeature(in: app)
+        openFeature("work", in: app)
+        app.buttons["Add Work Hours"].firstMatch.tap()
+        let addBreak = app.buttons["Add Break"].firstMatch
+        for _ in 0..<8 where !(addBreak.exists && addBreak.isHittable) { app.swipeUp() }
+        tapWhenStill(addBreak)
+        app.buttons["Save"].firstMatch.tap()
+        closeFeature(in: app)
+        // Work is on weekdays only.
+        select(nextWeekday(), in: app)
+        openTab("To Do", in: app)
+
+        let pause = app.buttons["Mark Lunch break as done"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 5), "Lunch is not in the break")
+        scroll(to: pause, in: app)
+        XCTAssertFalse(app.buttons["Mark Break as done"].exists)
+        let log = app.buttons.matching(NSPredicate(format: "label == 'Log Lunch'"))
+        XCTAssertEqual(log.count, 1, "Lunch is there twice")
+        capture("food-lunch-break")
+        tapWhenStill(log.firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any)["foodSearch"].firstMatch.waitForExistence(timeout: 5))
+        let banana = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banana'")).firstMatch
+        scroll(to: banana, in: app)
+        banana.tap()
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Lunch break, logged"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-lunch-break-logged")
+        for _ in 0..<4 { app.swipeDown() }
+        XCTAssertTrue(app.buttons["Log food"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-line")
+    }
+
+    func testASavedMealIsLoggedWithOneTap() {
+        let app = launchEmpty()
+        openFeature("food", in: app)
+        tapWhenStill(app.buttons["Add Breakfast"].firstMatch)
+        for food in ["Banana", "Apple"] {
+            let search = app.descendants(matching: .any)["foodSearch"].firstMatch
+            for _ in 0..<6 where !(search.exists && search.isHittable) { app.swipeDown() }
+            tapWhenStill(search)
+            if food == "Apple" { search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6)) }
+            search.typeText(food)
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH 'kcal' AND NOT label CONTAINS 'protein'", food)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            scroll(to: row, in: app)
+            row.tap()
+            tapWhenStill(app.buttons["Save"].firstMatch)
+            XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        }
+        let save = app.buttons["Save as a Meal"].firstMatch
+        for _ in 0..<6 where !(save.exists && save.isHittable) { app.swipeDown() }
+        tapWhenStill(save)
+        let name = app.descendants(matching: .any)["savedMealName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Usual fruit")
+        capture("saved-meal")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5), "It can be saved again")
+        app.buttons["Done"].firstMatch.tap()
+        let next = app.buttons["Next day"].firstMatch
+        for _ in 0..<6 where !(next.exists && next.isHittable) { app.swipeDown() }
+        tapWhenStill(next)
+        let usual = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Usual fruit'")).firstMatch
+        XCTAssertTrue(usual.waitForExistence(timeout: 5))
+        scroll(to: usual, in: app)
+        capture("saved-meal-offered")
+        usual.tap()
+        // It is logged above the button, which can be out of sight.
+        let banana = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banana'")).firstMatch
+        for _ in 0..<4 where !banana.waitForExistence(timeout: 2) { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(banana.exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple'")).firstMatch.exists)
+        XCTAssertFalse(usual.exists, "The meal is offered again after it was logged")
+    }
+
+    func testScannedFoodIsLoggedOnlyWhenTicked() {
+        let app = launchEmpty(arguments: ["-sampleFoodScan"])
+        openFeature("food", in: app)
+        tapWhenStill(app.buttons["Scan Food With a Photo"].firstMatch)
+        let banana = app.buttons.matching(NSPredicate(format: "label == 'Banana, 107 kcal'")).firstMatch
+        XCTAssertTrue(banana.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Add"].firstMatch.isEnabled, "Something is ticked before the person did")
+        tapWhenStill(banana)
+        XCTAssertTrue(banana.isSelected)
+        waitUntilStill(app.buttons["2 portions"].firstMatch)
+        capture("food-scan")
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Scan Food"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total, 107 kcal"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-scan-logged")
     }
 
     #if os(iOS)
@@ -1247,7 +1423,7 @@ final class PlannerUITests: XCTestCase {
     #if os(iOS)
     func testCalendarAndRemindersAtNight() {
         let app = launchEmpty(arguments: ["-appearance", "dark"])
-        for title in ["Dentist", "Groceries"] { addTask(title, in: app) }
+        for title in ["Dentist", "Groceries", "Water all the plants"] { addTask(title, in: app) }
         openTab("Calendar", in: app)
         for (index, mode) in ["Month", "Week", "3 Days", "Day", "List"].enumerated() {
             tapWhenStill(app.buttons[mode].firstMatch)
@@ -1264,7 +1440,7 @@ final class PlannerUITests: XCTestCase {
         capture("81-calendar-settings-at-night")
         tapWhenStill(app.buttons["Done"].firstMatch)
         openTab("Reminders", in: app)
-        tapWhenStill(app.buttons["Scheduled (1)"].firstMatch)
+        tapWhenStill(app.buttons["Scheduled (2)"].firstMatch)
         capture("82-reminders-at-night")
     }
     #endif
@@ -1282,47 +1458,82 @@ final class PlannerUITests: XCTestCase {
             tapWhenStill(app.navigationBars[page].buttons["Done"].firstMatch)
             XCTAssertTrue(app.navigationBars[page].waitForNonExistence(timeout: 5))
         }
-        tapWhenStill(app.buttons["Continue"].firstMatch)
-        answer("When does your day start", with: "Continue", in: app)
-        waitForStep("Do you work on fixed days", in: app)
+        answer("Welcome to Displini", with: "Get started", in: app)
+        waitForStep("About you", in: app)
+        tapWhenStill(app.buttons["Woman"].firstMatch)
+        answer("About you", with: "Continue", in: app)
+        answer("When does your day start and end", with: "Continue", in: app)
+        waitForStep("Do you want to add work or school", in: app)
+        XCTAssertFalse(app.buttons["Continue"].exists, "Going on without an answer is the button that says no")
         app.buttons["Back"].firstMatch.tap()
-        waitForStep("When does your day start", in: app)
-        tapWhenStill(app.buttons["Continue"].firstMatch)
-        answer("Do you work on fixed days", with: "Continue", in: app)
-        answer("Do you go to school", with: "Skip", in: app)
+        waitForStep("When does your day start and end", in: app)
+        // One row up from 7:00. It started at the top of its list once, and went to 3:15.
+        let wheel = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Start'")).firstMatch
+        XCTAssertTrue((wheel.value as? String ?? "").contains("7:00"))
+        let middle = wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(
+            forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -65)), withVelocity: .slow,
+            thenHoldForDuration: 0.3
+        )
+        let turned = NSPredicate(format: "value CONTAINS '7:15' OR value CONTAINS '7:30'")
+        expectation(for: turned, evaluatedWith: wheel)
+        waitForExpectations(timeout: 5)
+        answer("When does your day start and end", with: "Continue", in: app)
+        waitForStep("Do you want to add work or school", in: app)
+        tapWhenStill(app.buttons["Both"].firstMatch)
+        answer("Do you want to add work or school", with: "Continue", in: app)
+        waitForStep("When do you work", in: app)
+        let pause = app.switches["I have a break"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        turnOn(pause)
+        answer("When do you work", with: "Continue", in: app)
+        answer("When do you have school", with: "Skip", in: app)
+        waitForStep("What else do you want to plan", in: app)
+        XCTAssertTrue(app.buttons["Only tasks for now"].exists)
+        for name in ["Workout", "Food", "Water", "Medication"] { tapWhenStill(app.buttons[name].firstMatch) }
+        answer("What else do you want to plan", with: "Continue", in: app)
         // An answer that is taken back leaves nothing behind.
-        waitForStep("Do you work out", in: app)
+        waitForStep("When do you work out", in: app)
         XCTAssertFalse(app.buttons["Continue"].firstMatch.isEnabled, "A workout without a day can be added")
         tapWhenStill(app.buttons["Tuesday"].firstMatch)
-        answer("Do you work out", with: "Continue", in: app)
-        waitForStep("Do you want to track what you eat", in: app)
+        answer("When do you work out", with: "Continue", in: app)
+        waitForStep("When do you eat", in: app)
         app.buttons["Back"].firstMatch.tap()
-        answer("Do you work out", with: "Skip", in: app)
-        answer("Do you want to track what you eat", with: "Continue", in: app)
-        answer("Do you want to track how much you drink", with: "Continue", in: app)
-        answer("Do you want to see your steps", with: "Skip", in: app)
-        waitForStep("Do you take medication", in: app)
+        answer("When do you work out", with: "Skip", in: app)
+        answer("When do you eat", with: "Continue", in: app)
+        waitForStep("How much do you want to drink", in: app)
+        tapWhenStill(app.buttons["More"].firstMatch)
+        answer("How much do you want to drink", with: "Continue", in: app)
+        waitForStep("What medication do you take", in: app)
         XCTAssertFalse(app.buttons["Continue"].firstMatch.isEnabled, "Medication without a name can be added")
-        answer("Do you take medication", with: "Skip", in: app)
-        answer("Do you want to track your cycle", with: "Skip", in: app)
-        answer("Do you want to keep a journal", with: "Skip", in: app)
-        answer("Make it yours", with: "Continue", in: app)
-        answer("Alerts and your other apps", with: "Continue", in: app)
-        waitForStep("This is your plan", in: app)
-        let week = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS 'Work' AND label CONTAINS 'for yourself'")).firstMatch
-        XCTAssertTrue(week.waitForExistence(timeout: 5), "The work days are not in the plan")
-        answer("This is your plan", with: "Continue", in: app)
-        waitForStep("Sign in", in: app)
+        let another = app.buttons["Add Another Medication"].firstMatch
+        // After 8:00 there is a row more above it.
+        scroll(to: another, in: app)
+        XCTAssertFalse(another.isEnabled)
+        for name in ["Vitamin D", "Creatine"] {
+            if name == "Creatine" { scroll(to: another, in: app); tapWhenStill(another) }
+            let field = app.textFields["welcomeName"].firstMatch
+            for _ in 0..<3 where !(field.exists && field.isHittable) { app.swipeDown() }
+            tapWhenStill(field)
+            field.typeText(name + "\n")
+        }
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Vitamin D'")).firstMatch.exists)
+        answer("What medication do you take", with: "Continue", in: app)
+        waitForStep("This is your day", in: app)
+        let work = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Work' AND label CONTAINS '–'")).firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 5), "Work is not in the plan")
+        for name in ["Break", "Vitamin D", "Creatine"] {
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name))
+                .firstMatch.exists, "\(name) is not in the plan")
+        }
+        answer("This is your day", with: "Continue", in: app)
+        waitForStep("Keep your plan with you", in: app)
         tapWhenStill(app.buttons["Sign in with Google"].firstMatch)
         let note = app.alerts["Signing in doesn't work yet"]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         tapWhenStill(note.buttons["OK"])
-        answer("Sign in", with: "Continue without an account", in: app)
-        answer("Your whole day on one line", with: "Continue", in: app)
-        answer("For everything you don't want to forget", with: "Continue", in: app)
-        answer("Look further ahead than today", with: "Continue", in: app)
-        answer("Helps you find a time", with: "Start", in: app)
+        answer("Keep your plan with you", with: "Continue without an account", in: app)
         XCTAssertTrue(app.buttons["Water"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Steps"].firstMatch.exists, "A skipped feature is on the day")
         let lunch = app.buttons["Log Lunch"].firstMatch
@@ -1354,15 +1565,58 @@ final class PlannerUITests: XCTestCase {
         app.launchArguments = ["-reopensWelcome"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 20))
-        tapWhenStill(app.buttons["Skip all"].firstMatch)
+        tapWhenStill(app.buttons["Get started"].firstMatch)
+        answer("About you", with: "Skip", in: app)
+        answer("When does your day start and end", with: "Continue", in: app)
+        tapWhenStill(app.buttons["Work"].firstMatch)
+        answer("Do you want to add work or school", with: "Continue", in: app)
+        answer("When do you work", with: "Continue", in: app)
+        answer("What else do you want to plan", with: "Only tasks for now", in: app)
+        waitForStep("This is your day", in: app)
+        answer("This is your day", with: "Continue", in: app)
+        answer("Keep your plan with you", with: "Continue without an account", in: app)
         XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Mark Morning run as not done"].waitForExistence(timeout: 5))
+        openFeature("work", in: app)
+        let hours = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work' AND label CONTAINS '–'"))
+        XCTAssertTrue(hours.firstMatch.waitForExistence(timeout: 5), "Trying the setup out didn't add work")
+        closeFeature(in: app)
 
         app.terminate()
         app.launchArguments = []
         app.launch()
         XCTAssertTrue(app.buttons["Mark Morning run as not done"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["Welcome to Displini"].exists, "The welcome screens came back a second time")
+    }
+
+    func testTheWelcomeScreensDoNotAddWorkTwice() {
+        let app = launchEmpty()
+        openFeature("work", in: app)
+        app.buttons["Add Work Hours"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["blockName"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Save"].firstMatch.tap()
+        let hours = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work' AND label CONTAINS '–'"))
+        XCTAssertTrue(hours.firstMatch.waitForExistence(timeout: 5))
+        closeFeature(in: app)
+
+        app.terminate()
+        app.launchArguments = ["-reopensWelcome"]
+        app.launch()
+        tapWhenStill(app.buttons["Get started"].firstMatch)
+        answer("About you", with: "Skip", in: app)
+        answer("When does your day start and end", with: "Continue", in: app)
+        tapWhenStill(app.buttons["Work"].firstMatch)
+        answer("Do you want to add work or school", with: "Continue", in: app)
+        answer("When do you work", with: "Continue", in: app)
+        answer("What else do you want to plan", with: "Only tasks for now", in: app)
+        waitForStep("This is your day", in: app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You already have these'"))
+            .firstMatch.exists)
+        tapWhenStill(app.buttons["Skip all"].firstMatch)
+        openFeature("work", in: app)
+        XCTAssertTrue(hours.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(hours.count, 1, "The work hours were added twice")
+        closeFeature(in: app)
     }
 
     func testTheSetupAndTheTourOpenFromSettings() {
@@ -1378,6 +1632,7 @@ final class PlannerUITests: XCTestCase {
         scroll(to: setup, in: app)
         tapWhenStill(setup)
         XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["Get started"].firstMatch)
         tapWhenStill(app.buttons["Skip all"].firstMatch)
         XCTAssertTrue(app.staticTexts["Welcome to Displini"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars["Settings"].exists)

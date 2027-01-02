@@ -248,7 +248,8 @@ private struct Pressed: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
+    /// How a button gives way under a finger.
     func pressed(_ isPressed: Bool, scale: Double = 0.97, opacity: Double = 0.7) -> some View {
         modifier(Pressed(isPressed: isPressed, scale: scale, opacity: opacity))
     }

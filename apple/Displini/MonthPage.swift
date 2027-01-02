@@ -298,7 +298,8 @@ private struct MonthWeeks<Details: View>: View {
     }
 
     private func reveal() {
-        let y = layout.revealing(from: place.y, viewport: size.height)
+        // On another day than today, the button that goes back covers the bottom of the page.
+        let y = layout.revealing(from: place.y, viewport: size.height - (openDay == today ? 0 : 64))
         if abs(y - place.y) > 1 { position.scrollTo(y: y) }
     }
 
@@ -374,7 +375,10 @@ private struct MonthWeek: View, Equatable {
         let marks = source.marks(days)
         let room = max(1, Int((height - numberHeight - 4) / lineHeight))
         let keys = zip(days, marks).map { day, marks in marks.items.map { $0.monthKey(on: day) } }
-        let lanes = WeekLanes(keys, room: room)
+        let long = zip(days, marks).flatMap { day, marks in
+            marks.items.filter(isLong).map { $0.monthKey(on: day) }
+        }
+        let lanes = WeekLanes(keys, room: room, long: Set(long))
         return HStack(spacing: 0) {
             ForEach(Array(zip(days, marks)), id: \.0) { button($0, marks: $1) }
         }
@@ -382,8 +386,10 @@ private struct MonthWeek: View, Equatable {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(lanes.bars.enumerated()), id: \.offset) { _, bar in
                     if let index = keys[bar.day].firstIndex(of: bar.key) {
-                        name(marks[bar.day].items[index], on: days[bar.day], days: bar.length)
-                            .frame(width: width * Double(bar.length), height: lineHeight, alignment: .leading)
+                        name(marks[bar.day].items[index], on: days[bar.day], days: bar.length, lines: bar.lines)
+                            .frame(
+                                width: width * Double(bar.length), height: lineHeight * Double(bar.lines), alignment: .leading
+                            )
                             .offset(x: width * Double(bar.day), y: numberHeight + 2 + lineHeight * Double(bar.lane))
                     }
                 }
@@ -440,11 +446,15 @@ private struct MonthWeek: View, Equatable {
 
     private func top(of day: DayKey, clashes: Bool) -> some View {
         let phase = showsMoon ? MoonPhase.on(day) : nil
-        // Next to another mark, an iPhone has no room for the letter.
-        let letter = width < 70 && (clashes || phase != nil) ? "" : "W"
-        return HStack(spacing: 2) {
-            if isFirstOfWeek(day) {
-                Text("\(letter)\(calendar.component(.weekOfYear, from: day.date()))").font(.caption2).foregroundStyle(Color.muted)
+        let hasMark = clashes || phase != nil
+        // An iPhone has room for two of the three: the week, a mark and the day, which is wide with its month.
+        let isNarrow = width < 70, isWide = day.day == 1
+        return HStack(spacing: 0) {
+            if isFirstOfWeek(day), !(isNarrow && hasMark && isWide) {
+                let letter = isNarrow && (hasMark || isWide) ? "" : "W"
+                Text("\(letter)\(calendar.component(.weekOfYear, from: day.date()))")
+                    .font(.caption2)
+                    .foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
             if clashes {
@@ -461,35 +471,53 @@ private struct MonthWeek: View, Equatable {
         .frame(height: numberHeight)
     }
 
+    private func label(_ item: AgendaItem, isBar: Bool) -> String {
+        isBar && !item.emoji.isEmpty && !item.isTask ? "\(item.emoji) \(item.title)" : item.title
+    }
+
+    /// Whether a name needs a second line, by about how wide its letters are.
+    /// One word needs a place where its language can split it.
+    private func isLong(_ item: AgendaItem) -> Bool {
+        let text = label(item, isBar: item.start == nil)
+        return (item.title.contains(" ") || item.title.withHyphens != item.title) && Double(text.count) * 6 * lineHeight / 17 + (item.isTask ? 15 : 8) > width
+    }
+
     /// A soft bar for the whole day or several days, and text in its color for something with a time.
     /// A task has a small circle in front, which is filled once it is done.
-    private func name(_ item: AgendaItem, on day: DayKey, days: Int) -> some View {
+    private func name(_ item: AgendaItem, on day: DayKey, days: Int, lines: Int) -> some View {
         let isDone = item.isDone(on: day)
         let isBar = item.start == nil || days > 1
-        return HStack(spacing: 3) {
+        let height = lineHeight * Double(lines) - 2
+        return HStack(alignment: lines > 1 ? .top : .center, spacing: 3) {
             if item.isTask {
                 Circle()
                     .strokeBorder(item.color.readable, lineWidth: 1.5)
                     .background(isDone ? item.color.readable : .clear, in: .circle)
                     .frame(width: 8, height: 8)
+                    .padding(.top, lines > 1 ? 3 : 0)
             }
-            Text(isBar && !item.emoji.isEmpty && !item.isTask ? "\(item.emoji) \(item.title)" : item.title)
+            Text(lines > 1 ? label(item, isBar: isBar).withHyphens : label(item, isBar: isBar))
                 .font(.caption2.weight(isBar ? .semibold : .medium))
                 .strikethrough(isDone)
                 .foregroundStyle(isDone ? Color.muted : item.isTask ? .primary : item.color.readable)
-                .lineLimit(1)
+                .lineLimit(lines)
                 // Fades out at the edge, because three dots would take the room of two letters.
-                .fixedSize()
+                .fixedSize(horizontal: lines == 1, vertical: lines == 1)
         }
         .padding(.leading, isBar ? 5 : 4)
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: lineHeight - 2, maxHeight: lineHeight - 2, alignment: .leading)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
         .mask {
             HStack(spacing: 0) {
                 Rectangle()
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 8)
+                if lines == 1 {
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 8)
+                }
             }
         }
-        .background { if isBar { Capsule().fill(SoftTint(color: item.color, isFaint: isDone)) } }
+        .background { if isBar {
+                RoundedRectangle(cornerRadius: min(height / 2, 8), style: .continuous)
+                    .fill(SoftTint(color: item.color, isFaint: isDone))
+            } }
         .padding(.horizontal, isBar ? 2 : 0)
     }
 }
@@ -515,6 +543,32 @@ private extension AgendaItem {
     /// The same on each day of an event that takes several. A task that repeats is another one each day.
     func monthKey(on day: DayKey) -> String {
         if case .event(let event) = content { event.eventKey } else { "\(id)|\(day.string)" }
+    }
+}
+
+private extension String {
+    /// Never changes, which the compiler can't know of this type.
+    private nonisolated(unsafe) static let hyphenation: CFLocale? = Locale.preferredLanguages.lazy
+        .map { Locale(identifier: $0) as CFLocale }.first { CFStringIsHyphenationAvailableForLocale($0) }
+
+    /// With soft hyphens in long words. They only show where a line really ends.
+    var withHyphens: String {
+        guard let locale = Self.hyphenation else { return self }
+        return split(separator: " ", omittingEmptySubsequences: false).map { part in
+            guard part.count > 7 else { return String(part) }
+            let word = NSMutableString(string: String(part))
+            var end = word.length
+            while true {
+                let place = CFStringGetHyphenationLocationBeforeIndex(
+                    word as CFString, end, CFRange(location: 0, length: word.length), 0, locale, nil
+                )
+                guard place != kCFNotFound, place > 1, place < end else { break }
+                word.insert("\u{AD}", at: place)
+                end = place
+            }
+            return word as String
+        }
+        .joined(separator: " ")
     }
 }
 

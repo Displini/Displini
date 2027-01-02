@@ -39,6 +39,7 @@ struct SettingsView: View {
     @State private var export: ExportedData?
     @State private var exportFailed = false
     @State private var showsWelcome = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         CardForm {
@@ -101,7 +102,7 @@ struct SettingsView: View {
                 } else if showsWeather, WeatherStore.shared.hasFailed {
                     Text("The weather could not be loaded. Displini keeps trying while it is open.")
                 } else {
-                    Text("The weather is an icon next to All day. It comes from the nearest airport, so it needs your approximate location.")
+                    Text("The weather is an icon at the top of today. It comes from the nearest airport, so it needs your approximate location.")
                 }
             }
             Section("Calendar page") {
@@ -195,7 +196,9 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .pageLook()
         .navigationTitle("Settings")
-        .sheet(isPresented: $showsWelcome) { WelcomeView { showsWelcome = false } }
+        .welcomeCover(isPresented: $showsWelcome) {
+            WelcomeView(isTrial: TryOut.isOn, pageScheme: colorScheme) { showsWelcome = false }
+        }
         .fileExporter(
             isPresented: Binding(get: { export != nil }, set: { if !$0 { export = nil } }),
             document: export, contentType: .json, defaultFilename: "Displini \(DayKey(Date()).string)"

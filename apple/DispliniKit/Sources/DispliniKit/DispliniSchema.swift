@@ -17,7 +17,7 @@ public enum DispliniSchema {
     /// counts its own steps, and mail accounts work only where their password is.
     public static var local: [any StoredModel.Type] {
         [
-            Medication.self, CycleDay.self, Meal.self, SavedFood.self, WaterDrink.self, StepDay.self,
+            Medication.self, CycleDay.self, Meal.self, SavedFood.self, SavedMeal.self, WaterDrink.self, StepDay.self,
             MailAccount.self, EventSuggestion.self,
         ]
     }
@@ -231,6 +231,17 @@ extension SavedFood: StoredModel {
         copy.carbs = carbs
         copy.fat = fat
         copy.portionGrams = portionGrams
+        copy.isDrink = isDrink
+        copy.createdAt = createdAt
+        return copy
+    }
+}
+
+extension SavedMeal: StoredModel {
+    public func copyForMove() -> SavedMeal {
+        let copy = SavedMeal(name: name, kind: .snack, parts: parts)
+        copy.id = id
+        copy.kindRaw = kindRaw
         copy.createdAt = createdAt
         return copy
     }

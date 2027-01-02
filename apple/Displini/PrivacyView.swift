@@ -16,7 +16,7 @@ struct PrivacyView: View {
             Section("What Displini stores") {
                 Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks and journal entries. We take out of a photo where it was taken.")
                 Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password is in the keychain of your device.")
-                Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your age, sex, height and weight for the goal calculator and the calories you burn. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
+                Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your sex, date of birth, height and weight for the goal calculator, the calories you burn, suggestions and a wish on your birthday. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
                 #if os(iOS)
                 Text("If you turn on Apple Health: your steps, and the food that other apps put there. Workouts and calories burned are only shown, not stored. Turning it off removes that food. Your periods are only read when you tap the button for it on the cycle page, and then belong to your own entries.")
                 #endif
@@ -41,6 +41,9 @@ struct PrivacyView: View {
                 Text("You talk to a computer, not to a person, and it can be wrong. It runs on your device with Apple Intelligence. It uses your question and what is planned on your days, but never your medication or cycle. It doesn't change your plan until you tap Add.")
                 Text("It also reads the emails of an account you connect, to find events. You decide which ones to add.")
             }
+            Section("The food scanner") {
+                Text("Apple Intelligence looks at your photo on your device and guesses what is on it. The photo isn't kept and isn't sent anywhere. The guesses can be wrong, and nothing is logged until you tick it and tap Add.")
+            }
             Section("What Displini asks for") {
                 Text("Each of these is your choice, and the rest of the app works without it. You can change it in your device's settings.")
                 permission("Notifications", "To remind you.")
@@ -51,7 +54,7 @@ struct PrivacyView: View {
                 #if os(iOS)
                 permission("Apple Health", "To show your steps, workouts, calories burned and the food you log in other apps, and to fill in your periods if you ask for that. Displini only reads them, and they don't leave your device.")
                 permission("Motion & Fitness", "To count your steps.")
-                permission("Camera", "To scan a barcode, which saves no picture, and to take a photo for a task or journal entry.")
+                permission("Camera", "To scan a barcode or a plate of food, which saves no picture, and to take a photo for a task or journal entry.")
                 #endif
             }
             #if os(iOS)

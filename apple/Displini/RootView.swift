@@ -123,6 +123,7 @@ struct RootView: View {
             .onChange(of: section) {
                 hideKeyboard()
                 Haptics.play(.selection)
+                if section == .assistant { assistant.startDay() }
                 if section == .assistant || section == .toDo { assistant.refresh(calendar: calendar, context: context) }
             }
             .onChange(of: assistant.requestsToShow) { animatedSection.wrappedValue = .assistant }

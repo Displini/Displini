@@ -162,15 +162,8 @@ struct TaskCard: View {
     }
 
     private var checklist: some View {
-        ChecklistView(
-            items: task.checklist,
-            isChecked: { task.isChecked($0, on: day) },
-            setChecked: { item, checked in
-                task.setChecked(checked, item, on: day)
-                context.saveNow()
-            }
-        )
-        .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
+        TaskChecklist(task: task, day: day)
+            .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
     }
 
     private var hasSymbols: Bool {

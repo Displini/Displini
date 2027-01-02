@@ -36,6 +36,11 @@ enum Setting {
     /// The line on To Do with what the assistant offers.
     static let showsIdeas = "showsIdeas"
     static let ideasRemovedOn = "ideasRemovedOn"
+    /// "Not now" on the AI tab. See `DayIdea.settingAside`.
+    static let ideasSetAside = "ideasSetAside"
+    /// `DayKey.ordinal` of the last day on which the assistant was asked something, or 0.
+    static let assistantAskedOn = "assistantAskedOn"
+    static let offersMail = "offersMail"
     static let calendarMode = "calendarMode"
     /// Clashes that the person wants to keep, one per line. See `DayClash.acceptedKey`.
     static let acceptedClashes = "acceptedClashes"
@@ -81,6 +86,8 @@ enum Setting {
     static let bodySex = "bodySex"
     /// 0 when not filled in, like the height and weight.
     static let birthYear = "birthYear"
+    /// A `DayKey.string`, or empty.
+    static let birthDate = "birthDate"
     static let heightCm = "heightCm"
     static let weightKg = "weightKg"
     static let activityLevel = "activityLevel"
@@ -103,7 +110,7 @@ enum Setting {
     static let showsSteps = "showsSteps"
     /// Whether steps, workouts and food come from Apple Health too. Change it through `HealthStore`.
     static let usesHealth = "usesHealth"
-    /// The weather now, next to "All day" on today.
+    /// The weather now, above the all-day things on today.
     static let showsWeather = "showsWeather"
     static let stepGoal = "stepGoal"
 
@@ -155,6 +162,9 @@ enum Setting {
             affirmationRemovedOn: 0,
             showsIdeas: true,
             ideasRemovedOn: 0,
+            ideasSetAside: "",
+            assistantAskedOn: 0,
+            offersMail: true,
             shortensDailyText: false,
             showsTasksInCalendar: true,
             showsTrackersInCalendar: true,
@@ -183,6 +193,7 @@ enum Setting {
             dinnerMinute: MealTimes.dinner,
             bodySex: BodyProfile.Sex.unspecified.rawValue,
             birthYear: 0,
+            birthDate: "",
             heightCm: 0.0,
             weightKg: 0.0,
             activityLevel: BodyProfile.Activity.light.rawValue,
@@ -247,7 +258,7 @@ enum Setting {
             showsWeather,
             showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, showsMoonInCalendar,
             SleepTimes.isOnKey,
-            quoteRemovedOn, affirmationRemovedOn, showsIdeas, ideasRemovedOn,
+            quoteRemovedOn, affirmationRemovedOn, showsIdeas, ideasRemovedOn, ideasSetAside, offersMail,
         ])
     }
 

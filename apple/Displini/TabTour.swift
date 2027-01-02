@@ -342,3 +342,33 @@ private struct ExampleTitle: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// A symbol with a name and a line about it.
+struct InfoPoint: View {
+    private let symbol: String
+    private let title: LocalizedStringKey
+    private let text: LocalizedStringKey
+
+    init(_ symbol: String, _ title: LocalizedStringKey, _ text: LocalizedStringKey) {
+        self.symbol = symbol
+        self.title = title
+        self.text = text
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: symbol)
+                .font(.title2)
+                // The room it has does not grow with the text.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .foregroundStyle(Color.brandText)
+                .frame(width: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                Text(text).font(.subheadline).foregroundStyle(Color.muted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
