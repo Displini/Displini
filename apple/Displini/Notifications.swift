@@ -172,7 +172,8 @@ enum Notifications {
                     ),
                     title: "\(habit.emoji) \(habit.name)",
                     body: habit.hasAmount
-                        ? String(localized: "Today's goal: \(habit.amount(habit.goal))") : String(localized: "Time for your habit")
+                        ? String(localized: "Today's goal: \(habit.amount(habit.goal))") : String(localized: "Time for your habit"),
+                    buttons: .doneAndSnooze, itemID: habit.id.uuidString
                 )
             }
         }
