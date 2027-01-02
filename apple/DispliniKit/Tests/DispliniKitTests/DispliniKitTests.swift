@@ -380,6 +380,55 @@ struct TimelineTests {
         #expect(daily.isCompleted(on: second) && !daily.isCompleted(on: first))
     }
 
+    @Test func repeatsAfterItIsDone() {
+        // Long ago, so that the day it waits on is today.
+        let today = DayKey(Date()), start = DayKey("2026-01-01")!
+        let task = PlannerTask(title: "Water the plants", day: start)
+        task.checklist = [ChecklistItem(text: "Fern"), ChecklistItem(text: "Cactus")]
+        task.setChecked(true, task.checklist[0], on: start)
+        task.repeatRule = .afterDone
+        task.repeatInterval = 3
+        #expect(task.occurs(on: today) && !task.occurs(on: start) && !task.occurs(on: today.adding(days: 1)))
+        // What was ticked off comes along to the next day.
+        #expect(task.checklist.map { task.isChecked($0, on: today) } == [true, false])
+        #expect(task.tick(task.checklist[1], true, on: today) && task.isCompleted(on: today))
+
+        let next = today.adding(days: 3)
+        #expect(task.occurs(on: today) && task.occurs(on: next) && !task.occurs(on: today.adding(days: 1)))
+        #expect(task.checklist.allSatisfy { task.isChecked($0, on: today) && !task.isChecked($0, on: next) })
+
+        // Moving one day takes it out. The next one counts from there.
+        let copy = task.detachedCopy(on: next, start: 600)
+        #expect(copy.occurs(on: next) && copy.repeatRule == nil && !task.occurs(on: next))
+        #expect(task.occurs(on: next.adding(days: 3)))
+
+        // Picking another day for the next time.
+        task.day = today.adding(days: 1)
+        #expect(task.schedule?.openDay == next.adding(days: 3))
+        task.day = today.adding(days: 10)
+        #expect(task.schedule?.openDay == today.adding(days: 10))
+
+        // Without repeating, the open day is what is left.
+        task.repeatRule = nil
+        #expect(task.day == today.adding(days: 10) && task.completedAt == nil && task.completedDays.isEmpty)
+        #expect(!task.checklist.contains { task.isChecked($0, on: nil) })
+    }
+
+    @Test func keepsProgressWhenTheRepeatChanges() {
+        let today = DayKey(Date()), before = today.adding(days: -1)
+        let task = PlannerTask(title: "Stretch", day: before)
+        task.checklist = [ChecklistItem(text: "Mat")]
+        task.repeatRule = .daily
+        task.tick(task.checklist[0], true, on: before)
+        task.repeatRule = .afterDone
+        task.repeatInterval = 1
+        #expect(task.isCompleted(on: before) && task.isChecked(task.checklist[0], on: before))
+        #expect(task.occurs(on: today) && !task.isCompleted(on: today) && !task.isChecked(task.checklist[0], on: today))
+        task.repeatRule = .daily
+        #expect(task.isCompleted(on: before) && task.isChecked(task.checklist[0], on: before))
+        #expect(!task.isChecked(task.checklist[0], on: today))
+    }
+
     @Test func stopsAtMidnight() {
         #expect(item(1410, 120).end == 1440)
     }
@@ -615,6 +664,89 @@ struct ScheduleTests {
         #expect(self.days(.biweekly, from: "2026-12-26", count: 3) == ["2026-12-26", "2027-01-09", "2027-01-23"])
     }
 
+    @Test func repeatsEverySoManyDays() {
+        let start = DayKey("2026-12-26")!
+        let schedule = Schedule(start: start, rule: .daily, end: DayKey("2027-01-15"), interval: 10)
+        let found = (-20..<60).map { start.adding(days: $0) }.filter(schedule.occurs).map(\.string)
+        #expect(found == ["2026-12-26", "2027-01-05", "2027-01-15"])
+    }
+
+    @Test func repeatsEverySoManyWeeksMonthsAndYears() {
+        func next(_ rule: RepeatRule, _ interval: Int, from start: String, weekdays: Set<Int>? = nil) -> [String] {
+            let schedule = Schedule(start: DayKey(start)!, rule: rule, weekdays: weekdays, interval: interval)
+            var days: [String] = [], day = DayKey(start)!
+            while days.count < 3, let found = schedule.next(from: day) {
+                days.append(found.string)
+                day = found.adding(days: 1)
+            }
+            return days
+        }
+        #expect(next(.weekly, 3, from: "2026-12-26") == ["2026-12-26", "2027-01-16", "2027-02-06"])
+        // Thursday and Monday, where the weeks count from Monday.
+        #expect(next(.weekly, 3, from: "2026-12-31", weekdays: [0, 3]) == ["2026-12-31", "2027-01-18", "2027-01-21"])
+        #expect(next(.monthly, 3, from: "2026-11-30") == ["2026-11-30", "2027-02-28", "2027-05-30"])
+        #expect(next(.yearly, 5, from: "2028-02-29") == ["2028-02-29", "2033-02-28", "2038-02-28"])
+        // Every day between two times agrees.
+        let schedule = Schedule(start: DayKey("2026-11-30")!, rule: .monthly, interval: 3)
+        let days = (0..<400).map { schedule.start.adding(days: $0) }.filter(schedule.occurs).map(\.string)
+        #expect(days == ["2026-11-30", "2027-02-28", "2027-05-30", "2027-08-30", "2027-11-30"])
+    }
+
+    @Test func nextSkipsRemovedDaysAndStopsAtTheEnd() {
+        let schedule = Schedule(start: DayKey("2027-01-05")!, rule: .yearly, end: DayKey("2037-01-04"),
+                                skipped: ["2032-01-05"], interval: 5)
+        #expect(schedule.next(from: DayKey("2020-01-01")!)?.string == "2027-01-05")
+        #expect(schedule.next(from: DayKey("2027-01-06")!) == nil)
+        let done = Schedule(start: DayKey("2027-01-31")!, rule: .afterDone, interval: 1, afterDoneUnit: .month,
+                            done: ["2027-01-31"], today: DayKey("2027-02-01")!)
+        #expect(done.next(from: DayKey("2027-02-01")!)?.string == "2027-02-28")
+    }
+
+    @Test func choosesAnyPeriod() {
+        let task = PlannerTask(title: "Dentist", day: DayKey("2027-01-04")!)
+        // What older versions stored stays the same when nothing changes, with the days taken out of it.
+        for rule in RepeatRule.allCases {
+            task.repeatRule = rule
+            task.skippedDays = ["2027-01-05"]
+            let choice = task.repeats
+            task.repeats = choice
+            #expect(task.repeatRule == rule && task.repeats == choice && task.skippedDays == ["2027-01-05"])
+        }
+        task.repeatRule = .biweekly
+        var choice = task.repeats
+        #expect(choice.unit == .week && choice.count == 2)
+        choice.count = 3
+        task.repeats = choice
+        #expect(task.repeatRule == .weekly && task.repeatInterval == 3 && task.repeats == choice)
+        choice.unit = .day
+        choice.count = 300
+        choice.unit = .year
+        #expect(choice.count == 99)
+        #expect(RepeatChoice(rule: .weekdays).firstDay(from: DayKey("2027-01-02")!).string == "2027-01-04")
+        task.repeatRule = nil
+        #expect(task.repeats.kind == .never)
+    }
+
+    @Test func waitsUntilItIsDone() {
+        let start = DayKey("2027-01-01")!
+        func days(done: Set<String> = [], skipped: Set<String> = [], end: String = "", today: String) -> [String] {
+            let schedule = Schedule(
+                start: start, rule: .afterDone, end: DayKey(end), skipped: skipped, interval: 3, done: done,
+                today: DayKey(today)!
+            )
+            return (-5..<40).map { start.adding(days: $0) }.filter(schedule.occurs).map(\.string)
+        }
+        #expect(days(today: "2026-12-30") == ["2027-01-01"])
+        #expect(days(today: "2027-01-04") == ["2027-01-04"])
+        #expect(days(done: ["2027-01-04"], today: "2027-01-04") == ["2027-01-04", "2027-01-07"])
+        #expect(days(done: ["2027-01-04"], today: "2027-01-09") == ["2027-01-04", "2027-01-09"])
+        #expect(days(skipped: ["2027-01-04"], today: "2027-01-04") == ["2027-01-07"])
+        // After the last day nothing is left to do, and what was done stays.
+        #expect(days(done: ["2027-01-04"], end: "2027-01-06", today: "2027-01-05") == ["2027-01-04"])
+        #expect(days(end: "2027-01-06", today: "2027-01-06") == ["2027-01-06"])
+        #expect(days(end: "2027-01-06", today: "2027-01-07") == [])
+    }
+
     @Test func shortMonthsUseTheirLastDay() {
         #expect(days(.monthly, from: "2027-01-31", count: 4) == ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"])
         #expect(days(.yearly, from: "2028-02-29", count: 2) == ["2028-02-29", "2029-02-28"])
@@ -654,6 +786,69 @@ struct ReminderTests {
                                minutesBefore: 0, doneDays: [])
         let alerts = Reminder.nextAlerts(for: [daily, once, past], after: WallTime(day: day, minute: 550), limit: 4)
         #expect(alerts.map(\.id) == ["daily@2027-01-01", "once@2027-01-03", "daily@2027-01-03", "daily@2027-01-04"])
+    }
+
+    @Test func aSnoozedAlertComesBackOnce() {
+        let now = WallTime(day: day, minute: 1435)
+        let until = now.adding(minutes: 10)
+        #expect(until == WallTime(day: DayKey("2027-01-02")!, minute: 5))
+        let snooze = Snooze(sourceID: "late", day: day.string, startMinute: 1434, until: until)
+        func alerts(start: Int = 1434, done: Set<String> = [], after: WallTime? = nil) -> [PlannedAlert] {
+            let late = AlertSource(id: "late", schedule: Schedule(start: day, rule: .daily), startMinute: start,
+                                   minutesBefore: 0, doneDays: done)
+            return Reminder.nextAlerts(for: [late], after: after ?? now, snoozed: [snooze], limit: 2)
+        }
+        let later = WallTime(day: DayKey("2027-01-02")!, minute: 1434)
+        #expect(alerts().map(\.time) == [until, later])
+        #expect(alerts().map(\.id) == ["late@2027-01-01", "late@2027-01-02"])
+        // Also planned again after midnight, when its day is yesterday.
+        #expect(alerts(after: WallTime(day: DayKey("2027-01-02")!, minute: 1)).first?.time == until)
+        #expect(alerts(after: until).first?.time == later)
+        // Done, or moved to another time, in the meantime.
+        #expect(alerts(done: [day.string]).first?.time == later)
+        #expect(alerts(start: 600).first?.time == WallTime(day: DayKey("2027-01-02")!, minute: 600))
+    }
+
+    @Test func keepsOnlySnoozesThatStillCount() {
+        let now = WallTime(day: day, minute: 600)
+        func snooze(_ id: String, _ minute: Int) -> Snooze {
+            Snooze(sourceID: id, day: day.string, startMinute: 500, until: WallTime(day: day, minute: minute))
+        }
+        let all = Snooze.adding(
+            snooze("a", 660), to: [snooze("a", 610), snooze("b", 620), snooze("gone", 590)], now: now
+        )
+        #expect(all == [snooze("b", 620), snooze("a", 660)])
+    }
+
+    @Test func gathersTheAllDayTasksOfEachDay() {
+        let once = PlannerTask(title: "Call the bank", day: day)
+        let done = PlannerTask(title: "Done", day: day)
+        done.setCompleted(true, on: day)
+        let timed = PlannerTask(title: "Dentist", day: day)
+        timed.startMinute = 600
+        let weekly = PlannerTask(title: "Water the plants", day: day)
+        weekly.repeatRule = .weekly
+        weekly.isImportant = true
+        weekly.setCompleted(true, on: day.adding(days: 7))
+        let undated = PlannerTask(title: "Someday")
+
+        let days = Reminder.allDayTasks([once, done, timed, weekly, undated], from: day, limit: 2)
+        #expect(days.map(\.day) == [day, day.adding(days: 14)])
+        #expect(days.map { $0.tasks.map(\.title) } == [["Water the plants", "Call the bank"], ["Water the plants"]])
+    }
+}
+
+extension ReminderTests {
+    @Test func remindsEveryDayUntilItIsDone() {
+        func alerts(done: Set<String>) -> [String] {
+            let schedule = Schedule(start: DayKey("2027-01-01")!, rule: .afterDone, interval: 3, done: done,
+                                    today: DayKey("2027-01-02")!)
+            let source = AlertSource(id: "plants", schedule: schedule, startMinute: 600, minutesBefore: 0, doneDays: done)
+            let now = WallTime(day: DayKey("2027-01-02")!, minute: 660)
+            return Reminder.nextAlerts(for: [source], after: now, limit: 2).map(\.id)
+        }
+        #expect(alerts(done: []) == ["plants@2027-01-03", "plants@2027-01-04"])
+        #expect(alerts(done: ["2027-01-02"]) == ["plants@2027-01-05", "plants@2027-01-06"])
     }
 }
 

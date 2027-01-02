@@ -7,7 +7,7 @@ public enum DispliniSchema {
     public static var synced: [any StoredModel.Type] {
         [
             PlannerTask.self, TaskPhoto.self, SavedTask.self, TaskCalendar.self,
-            WeeklyBlock.self, SleepSchedule.self, JournalEntry.self,
+            WeeklyBlock.self, SleepSchedule.self, JournalEntry.self, Habit.self,
         ]
     }
 
@@ -54,6 +54,8 @@ extension PlannerTask: StoredModel {
         copy.repeatRaw = repeatRaw
         copy.repeatEndString = repeatEndString
         copy.repeatWeekdays = repeatWeekdays
+        copy.repeatInterval = repeatInterval
+        copy.afterDoneUnitRaw = afterDoneUnitRaw
         copy.completedDays = completedDays
         copy.skippedDays = skippedDays
         copy.checklist = checklist
@@ -170,6 +172,27 @@ extension JournalEntry: StoredModel {
         copy.placeAddress = placeAddress
         copy.placeLatitude = placeLatitude
         copy.placeLongitude = placeLongitude
+        return copy
+    }
+}
+
+extension Habit: StoredModel {
+    public func copyForMove() -> Habit {
+        let copy = Habit(name: name, start: start)
+        copy.id = id
+        copy.emoji = emoji
+        copy.colorHex = colorHex
+        copy.notes = notes
+        copy.goal = goal
+        copy.unit = unit
+        copy.step = step
+        copy.startString = startString
+        copy.plans = plans
+        copy.pauses = pauses
+        copy.entries = entries
+        copy.alertMinute = alertMinute
+        copy.showsStreak = showsStreak
+        copy.createdAt = createdAt
         return copy
     }
 }

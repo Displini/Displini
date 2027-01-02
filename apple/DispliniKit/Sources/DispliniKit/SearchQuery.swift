@@ -45,8 +45,7 @@ extension PlannerTask {
     /// The day to show a task on: its own, or for a repeating one the next time. One that has ended shows its last time.
     public func searchDay(today: DayKey) -> DayKey? {
         guard repeatRule != nil, let schedule else { return day }
-        let next = (0...366).lazy.map { today.adding(days: $0) }.first(where: schedule.occurs)
-        if let next { return next }
+        if let next = schedule.next(from: today) { return next }
         let last = min(schedule.end ?? today, today)
         return (0...366).lazy.map { last.adding(days: -$0) }.first(where: schedule.occurs) ?? day
     }

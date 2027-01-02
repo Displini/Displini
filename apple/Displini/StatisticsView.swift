@@ -12,6 +12,7 @@ struct StatisticsView: View {
     @Query private var drinks: [WaterDrink]
     @Query private var entries: [JournalEntry]
     @Query private var stepDays: [StepDay]
+    @Query(sort: \Habit.createdAt) private var habits: [Habit]
     @AppStorage(Setting.waterUnit) private var unit = WaterUnit.ml
     @State private var monthsBack = 0
 
@@ -31,6 +32,16 @@ struct StatisticsView: View {
                 .buttonStyle(RoomyButtonStyle())
             }
             taskSection(month: month)
+            if !habits.isEmpty {
+                Section("Habits") {
+                    ForEach(habits) { habit in
+                        let days = habit.daysDone(inMonthOf: month)
+                        LabeledContent("\(habit.emoji) \(habit.name)") {
+                            Text(days == 1 ? "1 day" : "\(days) days").rolls(days)
+                        }
+                    }
+                }
+            }
             foodSection(meals.filter { $0.dayString.hasPrefix(prefix) })
             waterSection(drinks.filter { $0.dayString.hasPrefix(prefix) })
             stepsSection(stepDays.filter { $0.dayString.hasPrefix(prefix) && $0.total > 0 })

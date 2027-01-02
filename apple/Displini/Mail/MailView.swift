@@ -290,6 +290,8 @@ private struct SuggestionRow: View {
         case .biweekly: parts.append(String(localized: "every 2 weeks"))
         case .monthly: parts.append(String(localized: "every month"))
         case .yearly: parts.append(String(localized: "every year"))
+        // Nothing proposes this yet.
+        case .afterDone: break
         case nil: break
         }
         return parts.joined(separator: ", ")

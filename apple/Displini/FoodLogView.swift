@@ -59,7 +59,7 @@ struct FoodLogView: View {
                                     Button { editing = meal } label: { MealRow(meal: meal) }.buttonStyle(.plain)
                                     RemoveButton {
                                         Haptics.play(.warning)
-                                        context.delete(meal)
+                                        context.deleteWithUndo(meal)
                                         context.saveNow()
                                     }
                                 }
@@ -107,6 +107,7 @@ struct FoodLogView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .offersUndo()
         .sheet(item: $editing) { MealEditor(meal: $0) }
         .sheet(item: $editingMeal) { SavedMealEditor(meal: $0) }
         .sheet(item: $editingFood, onDismiss: logNext) { food in

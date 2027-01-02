@@ -49,6 +49,9 @@ final class DaySelection {
     /// Whether the timeline moves. Building another page then would make it stutter.
     @ObservationIgnored var isScrolling = false
 
+    /// The emojis of what a day announces, such as a birthday, for the days that are scrolled past them.
+    var announced: [DayKey: [String]] = [:]
+
     /// Waits until the timeline is still, also a moment after it stopped.
     func waitUntilStill() async throws {
         repeat {
@@ -115,10 +118,13 @@ struct RootView: View {
             .environment(\.bottomBarHeight, isTyping ? keyboardHeight : barHeight)
             .background(Color("Page"))
             .overlay(alignment: .bottom) {
-                // Makes room for the keyboard.
-                if !isTyping {
-                    BottomBar(section: animatedSection, onAdd: add, onReselect: reselect)
-                        .onGeometryChange(for: Double.self) { $0.size.height } action: { barHeight = $0 }
+                VStack(spacing: 0) {
+                    UndoBar()
+                    // Makes room for the keyboard.
+                    if !isTyping {
+                        BottomBar(section: animatedSection, onAdd: add, onReselect: reselect)
+                            .onGeometryChange(for: Double.self) { $0.size.height } action: { barHeight = $0 }
+                    }
                 }
             }
             .onChange(of: section) {
@@ -185,6 +191,7 @@ struct RootView: View {
                 }
                 guard scenePhase == .active else { return }
                 WidgetUpdates.carryOutChanges(in: context)
+                SharedItems.add(to: context)
                 selection.refreshToday()
                 selection.returnToApp()
                 calendar.refresh()

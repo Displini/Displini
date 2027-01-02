@@ -9,6 +9,8 @@ struct PhotoDraft: Identifiable, Equatable {
     private let picked: Data
 
     init(_ photo: TaskPhoto) { (id, stored, picked) = (photo.id, photo, Data()) }
+    /// The same photo for a copy of its task. The stored one stays with the task itself.
+    init(copyOf photo: PhotoDraft) { (id, stored, picked) = (UUID(), photo.stored, photo.picked) }
     init(data: Data) { (id, stored, picked) = (UUID(), nil, data) }
 
     /// Read only when it is needed, because a stored photo is a file of its own.

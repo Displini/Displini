@@ -34,6 +34,7 @@ struct SearchSheet: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
         }
+        .offersUndo()
         #if os(macOS)
         .frame(width: 480, height: 600)
         #endif
@@ -122,6 +123,7 @@ struct SearchView: View {
         // What was open can be changed or deleted.
         .onChange(of: opened?.id) { _, id in if id == nil { search(query) } }
         .onChange(of: openedEvent?.id) { _, id in if id == nil { search(query) } }
+        .onChange(of: Deletions.shared.entries.count) { search(query) }
         .sheet(item: $opened) { sheet(for: $0) }
         .eventSheet($openedEvent)
     }

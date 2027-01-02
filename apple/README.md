@@ -13,6 +13,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - `Displini/`: the app's screens.
 - `DispliniWatch/`: the Apple Watch app, which is installed along with the iPhone app. `DispliniWatchUITests/` tests it with a sample day.
 - `DispliniWidgets/`: the widgets for the home and lock screen of iPhone and iPad.
+- `DispliniShare/`: the Share button in other apps, on iPhone and iPad.
 - `AssistantCheck/`: tries the assistant's language model on a Mac, without the app.
 - `DispliniUITests/`: adds and completes tasks in a simulator.
 
@@ -21,21 +22,27 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - A task belongs to a calendar day and a wall-clock time, never to an instant (`DayKey`). This keeps tasks in place across time zones.
 - Every stored property needs a default value and none may be unique, because iCloud sync requires it.
 - Alerts: iOS holds 64 waiting alerts for each app, so `Notifications.reschedule` replaces them all after every change and when the app opens. 40 places are for tasks, medication and other appointments, and 20 for frequent ones such as water.
+- Done and Snooze on an alert are carried out by `NotificationDelegate`, also when they start the app in the background. A snooze is a `Snooze` in the settings of this device, and `Reminder.nextAlerts` puts it back in the plan for as long as its task is there and not done. All-day tasks share one alert a day, at the wake-up time of that day.
 - A tracker puts things on a day through `TrackerItem`. The timeline, calendar, day progress and assistant all read those, so a new tracker only has to add its items in `TrackerData.items(on:)`.
 - The assistant never sees medication, cycle entries or journal texts. `AssistantSnapshot` decides what it reads.
 - The assistant only proposes. `ProposalMaker` checks what the language model asked for against the planner: it corrects days and times the person typed, keeps invented times out of busy hours, and finds the task that is meant. Put such rules there and not in the prompt, because a small model follows them only sometimes.
+- `TypedDetails` reads a day, time, length and repeat in the title of a new task, in English and by rules, at each letter. It leaves a title alone when in doubt, unlike `SpokenTime`, which reads whole requests for the assistant. `TypedMarks` draws the marks behind the field with the same font, so change both together.
 - `swift run` in `AssistantCheck/` asks the real model a list of questions, on a Mac with Apple Intelligence. Run it after a change to the prompt.
 - `-noLanguageModel` is a launch argument that acts like a device without Apple Intelligence, for the UI tests.
 - On iPhone and iPad the four tabs are pages, so all of them stay alive next to each other. Anything that must happen on one tab only can't rely on `onAppear`. They sit in a horizontal `ScrollView`, because a paged `TabView` crashed when an iPad rotated.
 - `Color("AccentText")` is the brand blue for text. The accent color itself is too light to read on a light page.
-- Photos are `TaskPhoto`s that name their task by id. Delete a task with `ModelContext.remove` or `deleteWithPhotos`, and insert a detached copy with `insert(_:withPhotosOf:)`. `PhotoFile.shrunk` makes them smaller and takes out where they were taken.
+- Photos are `TaskPhoto`s that name their task by id. Delete a task with `ModelContext.remove`, and insert a detached copy with `insert(_:withPhotosOf:)`. `PhotoFile.shrunk` makes them smaller and takes out where they were taken.
+- Delete anything a person made with `ModelContext.remove` or `deleteWithUndo`, which take its photos along and offer Undo. The copy for that is made with `copyForMove()`, and `Deletions` keeps it in memory for 8 seconds (30 with VoiceOver or Switch Control), never in the database. A sheet in which something can be deleted needs `.offersUndo()`. `-undoSeconds 600` is a launch argument for the UI tests.
 - Searching a place sends the typed text to Apple Maps. Nothing asks where the person is.
 - `AppSearch` searches everything that someone wrote down. A new model with text needs a part there. Results hold copies and an id, because what they are about can be deleted while they are on screen. Cycle entries are left out on purpose.
 - Widgets never open the task database. `WidgetUpdates.write` makes a small summary in an app group after each save, and what someone ticks off waits there until the app opens. An alert for that task can therefore still go off.
+- Siri, Shortcuts and Spotlight use the intents in `Siri.swift`, which run in the app without a screen. They need no paid account. A sentence can't hold free words, so Siri asks what to add, and `SpokenTask` reads the answer. Siri can't ask back after that, so what isn't clear stays in the title. Every sentence has to name the app. The reminders schema of iOS 27 would allow free sentences, but Siri AI isn't on iPhone in the EU yet.
+- The Share button can't open the task database either. It leaves a `SharedItem` in a shared part of the keychain (`SharedInbox`), and `SharedItems.add` makes it a task when the app opens. An app group would need registering, and a build without the widgets has none. Keep the app's own keychain group first in both entitlements files: new mail passwords go to the first one.
 - The cycle page only estimates and never diagnoses. It shows no fertile days and gives no help with getting or avoiding a pregnancy, because that can make the app a medical device in the EU. `CycleForecast`, `CyclePattern` and `CycleSummary` are in `Cycle.swift`. What someone logged and the general advice in `CycleInfoView` stay apart on purpose. Everything on this page is part of the free version.
 - Anyone can see a home screen, so the Today widget only counts medication and leaves out the cycle. Both have a widget of their own, which someone adds on purpose. `WidgetUpdates` decides this.
 - Because the app has an app group, SwiftData would by itself open a new and empty database there. `PlannerStore` therefore names the place of the database.
 - Give feedback through `Haptics.play`, which follows the setting.
+- A `Habit` is not a `TrackerItem`: it has no time and doesn't count for the day's ring. `HabitLog` works out its days and streak from the entries (`day@count/goal`), so a streak is never stored. A change of plan or goal counts from that day on, and earlier days keep the plan and goal they had. Streaks are kind on purpose: rest days, breaks and today never end one, and there are no points and nothing to lose besides the number itself.
 - Email is read over IMAP, straight from the device to the mail server, with an app password from the keychain. The inbox is opened read-only. Nothing from an email reaches a day until the person taps Add, and a date found by the language model counts only if the email itself contains it (`DateMentions`). Without the model, `AppointmentFinder` finds appointments by rules.
 - `-sampleMail` is a launch argument that replaces every mail server with a sample one. Sign in as `sample@example.com` with the password `sample`. It exists only in debug builds.
 - `-sampleHealth` does the same for Apple Health, and skips Apple's question. A build for a real iPhone without the widgets has to be signed with `DispliniWithoutWidgets.entitlements`: with no entitlements at all, Apple Health can't be turned on.
@@ -71,10 +78,11 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 5. **Trackers**: work, school, cycle, medication, water, food, sport, sleep and journal, with statistics and settings. Built.
 6. **Events from email**: suggests appointments, reservations, tickets and online meetings (Teams, Zoom, Google Meet, Webex) from Gmail, iCloud, Yahoo, Ziggo, KPN and other IMAP inboxes. Built. Outlook signs in on Microsoft's own page and is read with Microsoft Graph (`Mail.Read` only). Its button shows once the app's registration number is in `MicrosoftAccount.clientID`.
 7. **Widgets**: Today, Reminders, Calendar and AI for the tabs, and Water, Food, Medication, Cycle and Journal for the trackers. Steps has none, because the app only reads them while it is open. Built.
-8. **Sync**: the same tasks on every device through iCloud. Written and off, because it needs a paid Apple Developer account. See below.
-9. **Apple Watch**: tasks of today and tomorrow, and ticking them off. It gets them from the iPhone, without iCloud. Built, not tried on a real watch yet.
-10. **TestFlight and the App Store.** Needs the same paid account.
-11. **Web**.
+8. **Siri and the Share button**: adds tasks and tells what is planned, and saves links and text from other apps. Built.
+9. **Sync**: the same tasks on every device through iCloud. Written and off, because it needs a paid Apple Developer account. See below.
+10. **Apple Watch**: tasks of today and tomorrow, and ticking them off. It gets them from the iPhone, without iCloud. Built, not tried on a real watch yet.
+11. **TestFlight and the App Store.** Needs the same paid account.
+12. **Web**.
 
 ## Sync
 

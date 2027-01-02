@@ -17,6 +17,10 @@ enum Setting {
     /// Minutes before the start, or -1 for no alert.
     static let newTaskAlert = "newTaskAlert"
     static let newTaskColor = "newTaskColor"
+    /// Whether one alert at the start of the day tells about its all-day tasks.
+    static let remindsAllDay = "remindsAllDay"
+    /// Alerts that were put off: a list of `Snooze`. Read them through `Notifications`.
+    static let snoozes = "snoozes"
     /// `Calendar.firstWeekday`, or 0 to follow the device.
     static let firstWeekday = "firstWeekday"
     static let confetti = "confetti"
@@ -151,6 +155,8 @@ enum Setting {
             newTaskMinutes: PlannerTask.defaultDuration,
             newTaskAlert: -1,
             newTaskColor: Color.taskPalette[0],
+            remindsAllDay: true,
+            snoozes: Data(),
             firstWeekday: 0,
             confetti: true,
             haptics: true,
@@ -256,7 +262,7 @@ enum Setting {
     @MainActor
     static func resetLook() {
         reset([
-            appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, firstWeekday, confetti, haptics,
+            appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, remindsAllDay, firstWeekday, confetti, haptics,
             scrollsToNow, encourages, remindersShowMissed, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
             showsWeather,
             showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, showsMoonInCalendar,

@@ -18,6 +18,8 @@ struct TaskEditor: View {
     /// What the form opened with.
     @State private var original: Draft
     @State private var alertsAreOff = false
+    /// When the picked day starts.
+    @State private var wake = SleepTimes.defaultWake
     /// What is already planned at the time that is picked.
     @State private var overlaps: [String] = []
     @Environment(CalendarStore.self) private var calendar: CalendarStore?
@@ -27,10 +29,18 @@ struct TaskEditor: View {
     @State private var keepsForLater = false
     @State private var confirmsDelete = false
     @State private var confirmsDiscard = false
+    /// Whether Save asks which days of a repeating task to change.
+    @State private var confirmsDays = false
     /// Whether picked photos are still being read.
     @State private var loadsPhotos = false
     @State private var hasOpened = false
     @State private var saveError: String?
+    /// The day, time, length and repeat that the title of a new task names.
+    @State private var typed = TypedDetails()
+    /// Words that look like one of those, but belong to the title.
+    @State private var titleWords: Set<String> = []
+    /// The form from before the title filled in something, for when those words go again.
+    @State private var beforeTyping: [TypedDetails.Kind: Draft] = [:]
 
     /// What is being edited. The task itself changes only on Save.
     private struct Draft: Equatable {
@@ -51,9 +61,9 @@ struct TaskEditor: View {
         /// The last day of an event of whole days.
         var endDate = Date()
         var extraAlerts: [Int] = []
-        var repeatRule: RepeatRule?
-        /// Empty for the weekday of the date.
-        var repeatWeekdays: [Int] = []
+        var repeats = RepeatChoice()
+        /// The last day it repeats.
+        var repeatEnd: Date?
         var checklist: [ChecklistItem] = []
         var checked: Set<UUID> = []
         var place: TaskPlace?
@@ -92,15 +102,16 @@ struct TaskEditor: View {
             draft.notes = task.notes
             draft.isImportant = task.isImportant
             draft.hasDay = task.day != nil || request.isScheduling
-            draft.date = (task.day ?? DayKey(Date())).date()
+            // One that repeats after it is done shows its next day, which is the one that can be moved.
+            draft.date = (task.schedule?.openDay ?? task.day ?? DayKey(Date())).date()
             draft.isAllDay = task.day != nil && task.startMinute == nil
             if let start = task.startMinute { draft.start = TimeText.date(at: start) }
             draft.duration = task.durationMinutes
             draft.alert = task.alertMinutesBefore
             draft.calendarID = task.calendarID
             draft.extraAlerts = task.extraAlerts
-            draft.repeatRule = task.repeatRule
-            draft.repeatWeekdays = task.repeatWeekdays
+            draft.repeats = task.repeats
+            draft.repeatEnd = DayKey(task.repeatEndString)?.date()
             draft.place = task.place
             draft.checklist = task.checklist
             draft.checked = Set(task.checklist.filter { task.isChecked($0, on: openedDay) }.map(\.id))
@@ -128,7 +139,7 @@ struct TaskEditor: View {
                     if trimmedTitle.isEmpty { Text("Fill in a title to save this.") }
                 }
                 if isEvent { EventCalendarPicker(selection: eventCalendar) }
-                if existing == nil, !isForDevice { savedSection }
+                if existing == nil, !isForDevice, !hidesSaved { savedSection }
                 scheduleSection
                 if !isEvent { CalendarPicker(selection: $draft.calendarID, colorHex: $draft.colorHex) }
                 if !isForDevice { checklistSection }
@@ -138,6 +149,7 @@ struct TaskEditor: View {
                     TextField("Notes", text: $draft.notes, prompt: Text("Add notes").foregroundStyle(Color.muted), axis: .vertical)
                         .lineLimit(1...8)
                         .labelsHidden()
+                    NotesLink(notes: draft.notes)
                 }
                 if !isForDevice {
                     Section {
@@ -154,6 +166,7 @@ struct TaskEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .animation(.move, value: hidesSaved)
             .pageLook()
             .navigationTitle(title)
             #if os(iOS)
@@ -170,10 +183,18 @@ struct TaskEditor: View {
                         }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(trimmedTitle.isEmpty || loadsPhotos)
+                    Button("Save") { if canChangeOneDay { confirmsDays = true } else { save() } }
+                        .disabled(trimmedTitle.isEmpty || loadsPhotos)
+                        .confirmationDialog(
+                            "Change this repeating task?", isPresented: $confirmsDays, titleVisibility: .visible
+                        ) {
+                            Button("This Day Only") { save(thisDayOnly: true) }
+                            Button("All Days") { save() }
+                        }
                 }
             }
         }
+        .offersUndo()
         // A swipe down would throw away what was filled in. Cancel asks first.
         .interactiveDismissDisabled(draft != original)
         .onAppear {
@@ -194,7 +215,9 @@ struct TaskEditor: View {
             Text(saveError ?? "")
         }
         .task { alertsAreOff = await Notifications.areRefused() }
+        .onChange(of: draft.title) { readTitle() }
         .onChange(of: pickedTime, initial: true) { overlaps = findOverlaps() }
+        .onChange(of: firstDay, initial: true) { wake = TrackerData(context: context).sleepPlan(on: firstDay).wake }
         .onChange(of: draft.date) { old, new in
             // An event of more days keeps its length when it moves.
             draft.endDate = draft.endDate.addingTimeInterval(new.timeIntervalSince(old))
@@ -215,40 +238,101 @@ struct TaskEditor: View {
     }
 
     private var titleRow: some View {
-        HStack(spacing: 12) {
-            if !isForDevice { lookButton }
-            titleField
-            if !isForDevice { flagButton }
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                if !isForDevice {
+                    LookButton(emoji: draft.emoji, colorHex: draft.colorHex, isOpen: $picksLook) { titleFocused = false }
+                }
+                titleField
+                if !isForDevice { flagButton }
+            }
+            if !typed.isEmpty {
+                FlowRow {
+                    ForEach(TypedDetails.Kind.allCases.filter(typed.names), id: \.self) { kind in
+                        TypedChip(label: typedLabel(kind), symbol: typedSymbol(kind)) { keepInTitle(kind) }
+                            .accessibilityIdentifier("typed-\(kind)")
+                    }
+                }
+                // Below the title, which starts after the icon.
+                .padding(.leading, isForDevice || size.isAccessibilitySize ? 0 : 56)
+            }
         }
         .padding(.vertical, 4)
     }
 
-    private var lookButton: some View {
-        Button {
-            Haptics.play(.selection)
-            // The icons need the room that the keyboard takes.
-            if !picksLook { titleFocused = false }
-            withAnimation(.feedback) { picksLook.toggle() }
-        } label: {
-            EmojiBadge(emoji: draft.emoji, color: Color(hex: draft.colorHex))
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: picksLook ? "chevron.up" : "chevron.down")
-                        .font(.caption2.weight(.semibold))
-                        .imageScale(.small)
-                        .dynamicTypeSize(.large)
-                        .foregroundStyle(.primary)
-                        .frame(width: 20, height: 20)
-                        .background(Color("Card"), in: .circle)
-                        .overlay { Circle().strokeBorder(Color("Track")) }
-                        .offset(x: 4, y: 4)
-                }
-                .contentShape(.circle)
+    /// While someone types, the day and time they fill in that way have to stay in sight above the keyboard.
+    private var hidesSaved: Bool { titleFocused && !draft.title.isEmpty }
+
+    private func typedSymbol(_ kind: TypedDetails.Kind) -> String {
+        switch kind {
+        case .day: "calendar"
+        case .time: "clock"
+        case .length: "hourglass"
+        case .repeats: "repeat"
         }
-        .buttonStyle(.press)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityLabel("Icon and color")
-        .accessibilityValue(draft.emoji)
-        .accessibilityIdentifier("iconAndColor")
+    }
+
+    /// Shows what the form has, because a field can still be changed by hand.
+    private func typedLabel(_ kind: TypedDetails.Kind) -> Text {
+        switch kind {
+        case .day: return Text(draft.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
+        case .time: return draft.isAllDay ? Text("All day") : Text(TimeText.clock(TimeText.minute(of: draft.start)))
+        case .length: return Text(TimeText.duration(draft.duration))
+        case .repeats:
+            let repeats = draft.repeats
+            guard repeats.picksWeekdays, repeats.count == 1, let first = repeats.weekdays.first else {
+                return Text(RepeatPicker.text(repeats))
+            }
+            guard repeats.weekdays.count == 1 else { return Text(WeekdayPicker.text(repeats.weekdays)) }
+            let today = DayKey(Date())
+            let day = today.adding(days: (first - today.weekdayIndex + 7) % 7).date()
+            return Text("Every \(day.formatted(.dateTime.weekday(.wide)))")
+        }
+    }
+
+    private func readTitle() {
+        guard existing == nil else { return }
+        let now = Date()
+        let new = TypedDetails(
+            draft.title, today: DayKey(now), minute: TimeText.minute(of: now), ignoring: titleWords,
+            needsDay: !(beforeTyping[.day] ?? draft).hasDay
+        )
+        let old = typed
+        guard new != old else { return }
+        withAnimation(.move) {
+            typed = new
+            if new.day != old.day {
+                fill(.day, with: new.day) { $0.hasDay = true; $0.date = $1.date() } restore: { $0.hasDay = $1.hasDay; $0.date = $1.date }
+            }
+            if new.time != old.time {
+                fill(.time, with: new.time) { $0.isAllDay = false; $0.start = TimeText.date(at: $1) }
+                    restore: { $0.isAllDay = $1.isAllDay; $0.start = $1.start }
+            }
+            if new.length != old.length {
+                fill(.length, with: new.length) { $0.duration = $1 } restore: { $0.duration = $1.duration }
+            }
+            if new.repeats != old.repeats {
+                fill(.repeats, with: new.repeats) { $0.repeats = RepeatChoice(rule: $1.rule, weekdays: $1.weekdays) }
+                    restore: { $0.repeats = $1.repeats }
+            }
+        }
+    }
+
+    /// Puts what was typed in its fields, or gives those fields back what they had before.
+    private func fill<Value>(
+        _ kind: TypedDetails.Kind, with value: Value?, set: (inout Draft, Value) -> Void, restore: (inout Draft, Draft) -> Void
+    ) {
+        if let value {
+            if beforeTyping[kind] == nil { beforeTyping[kind] = draft }
+            set(&draft, value)
+        } else if let before = beforeTyping.removeValue(forKey: kind) {
+            restore(&draft, before)
+        }
+    }
+
+    private func keepInTitle(_ kind: TypedDetails.Kind) {
+        titleWords.formUnion(typed.phrases(of: kind))
+        readTitle()
     }
 
     private var titleField: some View {
@@ -268,6 +352,9 @@ struct TaskEditor: View {
             }
             .accessibilityLabel("Title")
             .accessibilityIdentifier("taskTitle")
+            .background(alignment: .topLeading) {
+                if !typed.isEmpty { TypedMarks(text: draft.title, ranges: typed.ranges).font(.title3.weight(.semibold)) }
+            }
             .background(alignment: .leading) {
                 // The field's own hint is cut off on a small screen. This one gets smaller, or shorter in large text.
                 if draft.title.isEmpty {
@@ -310,6 +397,8 @@ struct TaskEditor: View {
                     draft.deviceCalendarID = id
                     draft.calendarID = nil
                     draft.hasDay = true
+                    // A calendar doesn't know when something is done.
+                    if draft.repeats.kind == .afterDone { draft.repeats.kind = .regular }
                 case .displini(let id):
                     draft.deviceCalendarID = nil
                     draft.calendarID = id
@@ -348,7 +437,7 @@ struct TaskEditor: View {
                                 .contextMenu {
                                     Button("Remove from Saved Tasks", systemImage: "trash", role: .destructive) {
                                         Haptics.play(.warning)
-                                        withAnimation(.feedback) { context.delete(saved) }
+                                        withAnimation(.feedback) { context.deleteWithUndo(saved, title: saved.title) }
                                         context.saveNow()
                                     }
                                 }
@@ -373,7 +462,7 @@ struct TaskEditor: View {
             }
             if draft.hasDay {
                 DatePicker(selection: $draft.date, displayedComponents: .date) {
-                    FieldLabel(draft.repeatRule == nil ? "Date" : "Starts", symbol: "calendar.day.timeline.left")
+                    FieldLabel(draft.repeats.kind == .never ? "Date" : original.repeats.kind == .afterDone ? "Next" : "Starts", symbol: "calendar.day.timeline.left")
                 }
                 Toggle(isOn: $draft.isAllDay.animation(.move)) { FieldLabel("All day", symbol: "sun.max") }
                 if isForDevice, draft.isAllDay {
@@ -408,30 +497,44 @@ struct TaskEditor: View {
                     AlertPicker(selection: $draft.alert, symbol: "bell")
                     if draft.alert != nil { extraAlerts }
                 }
-                Picker(selection: $draft.repeatRule) {
-                    Text("Never").tag(RepeatRule?.none)
-                    ForEach(RepeatRule.allCases, id: \.self) { rule in
-                        Text(repeatLabel(rule)).tag(RepeatRule?.some(rule))
+                RepeatPicker(selection: $draft.repeats, firstDay: DayKey(draft.date), allowsAfterDone: !isForDevice)
+                if draft.repeats.kind != .never {
+                    Toggle(isOn: hasRepeatEnd.animation(.move)) { FieldLabel("End date", symbol: "flag.checkered") }
+                    if draft.repeatEnd != nil {
+                        DatePicker(selection: repeatEnd, in: firstDay.date()..., displayedComponents: .date) {
+                            FieldLabel("Last day", symbol: "calendar.badge.checkmark")
+                        }
                     }
-                } label: {
-                    FieldLabel("Repeat", symbol: "repeat")
-                }
-                if draft.repeatRule?.picksWeekdays ?? false {
-                    WeekdayPicker(selection: Binding(
-                        get: { draft.repeatWeekdays.isEmpty ? [DayKey(draft.date).weekdayIndex] : draft.repeatWeekdays },
-                        set: { draft.repeatWeekdays = $0 }
-                    ))
                 }
             }
         } footer: {
             if !draft.hasDay {
                 Text("This stays in Reminders until you schedule it.")
+            } else if let allDayNote {
+                Text(allDayNote)
             } else if alertsAreOff && !isForDevice && !draft.isAllDay && draft.alert != nil {
                 Text("Notifications are off for Displini, so this alert won't appear. You can turn them on in Settings.")
-            } else if existing?.repeatRule != nil {
+            } else if draft.repeats.kind == .afterDone {
+                Text("It waits on today until you've done it. The next one is counted from that day.")
+            } else if existing?.repeatRule != nil, draft != original, !canChangeOneDay {
                 Text("Changes apply to every day this task repeats.")
             }
         }
+    }
+
+    /// When the alert for an all-day task comes.
+    private var allDayNote: LocalizedStringKey? {
+        guard draft.isAllDay, !isForDevice, UserDefaults.standard.bool(forKey: Setting.remindsAllDay) else { return nil }
+        // Today's alert has already been when the day started a while ago.
+        if existing?.repeatRule == nil, draft.repeats.kind == .never,
+           WallTime(day: DayKey(draft.date), minute: wake) <= WallTime(day: DayKey(Date()), minute: TimeText.minute(of: Date())) {
+            return nil
+        }
+        guard !alertsAreOff else {
+            return "Notifications are off for Displini, so it can't remind you of this. You can turn them on in Settings."
+        }
+        let time = TimeText.clock(wake)
+        return "You get a notification when your day starts, at \(time)."
     }
 
     @ViewBuilder
@@ -499,17 +602,39 @@ struct TaskEditor: View {
         Self.durations.contains(draft.duration) ? Self.durations : (Self.durations + [draft.duration]).sorted()
     }
 
-    private var trimmedTitle: String { draft.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// Without the words that filled in a day, time, length or repeat.
+    private var trimmedTitle: String {
+        (typed.isEmpty ? draft.title : typed.title).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
-    private func repeatLabel(_ rule: RepeatRule) -> LocalizedStringKey {
-        switch rule {
-        case .daily: "Every day"
-        case .weekdays: "Every weekday"
-        case .weekly: "Every week"
-        case .biweekly: "Every 2 weeks"
-        case .monthly: "Every month"
-        case .yearly: "Every year"
-        }
+    private var hasRepeatEnd: Binding<Bool> {
+        Binding(
+            get: { draft.repeatEnd != nil },
+            set: { draft.repeatEnd = $0 ? max(firstDay.adding(months: 1), firstDay.adding(draft.repeats.count * 4, draft.repeats.unit)).date() : nil }
+        )
+    }
+
+    /// Never before the first day, or the task would not show at all.
+    private var repeatEnd: Binding<Date> {
+        Binding(get: { max(draft.repeatEnd ?? draft.date, firstDay.date()) }, set: { draft.repeatEnd = $0 })
+    }
+
+    private var lastRepeatDay: DayKey? {
+        draft.repeats.kind == .never || draft.repeatEnd == nil ? nil : DayKey(repeatEnd.wrappedValue)
+    }
+
+    /// Whether another date was picked. The date picker can give the same day with another time.
+    private var movesDay: Bool { DayKey(draft.date) != DayKey(original.date) }
+
+    /// Whether one day can change alone. A change of the days themselves is always for the whole task.
+    private var canChangeOneDay: Bool {
+        guard let existing, existing.repeatRule != nil, let occurrence, existing.occurs(on: occurrence),
+              draft.hasDay else { return false }
+        // Ticks on the checklist are for one day anyway.
+        var unticked = draft
+        unticked.checked = original.checked
+        return unticked != original && !movesDay && draft.repeats == original.repeats
+            && draft.repeatEnd == original.repeatEnd
     }
 
     /// Fills the form, but keeps the day and time that were already picked.
@@ -517,7 +642,10 @@ struct TaskEditor: View {
         Haptics.play(.selection)
         titleFocused = false
         withAnimation(.move) {
+            // A saved title stays as it is. What was typed before it goes first, or it would take its length along.
+            titleWords = TypedDetails.allPhrases(in: saved.title, today: DayKey(Date()))
             draft.title = saved.title
+            readTitle()
             draft.emoji = saved.emoji
             draft.colorHex = saved.colorHex
             draft.notes = saved.notes
@@ -557,18 +685,10 @@ struct TaskEditor: View {
         Binding(get: { max(draft.endDate, draft.date) }, set: { draft.endDate = $0 })
     }
 
-    /// The first of the picked weekdays from the date on, or the date itself without a choice.
-    private var firstDay: DayKey {
-        var day = DayKey(draft.date)
-        guard draft.repeatRule?.picksWeekdays ?? false, !draft.repeatWeekdays.isEmpty else { return day }
-        while !draft.repeatWeekdays.contains(day.weekdayIndex) { day = day.adding(days: 1) }
-        return day
-    }
+    private var firstDay: DayKey { draft.repeats.firstDay(from: DayKey(draft.date)) }
 
     private func saveEvent(in calendarID: String) {
-        var first = firstDay
-        // An event on weekdays that starts in a weekend would also show on that first day.
-        while draft.repeatRule == .weekdays, first.weekdayIndex > 4 { first = first.adding(days: 1) }
+        let first = firstDay
         let clock = Calendar.current
         let midnight = clock.startOfDay(for: first.date())
         let minute = TimeText.minute(of: draft.start)
@@ -582,7 +702,7 @@ struct TaskEditor: View {
                     title: trimmedTitle, notes: draft.notes, place: draft.place, start: start, end: end,
                     isAllDay: draft.isAllDay,
                     alerts: draft.isAllDay ? [] : (draft.alert.map { [$0] + draft.extraAlerts } ?? []),
-                    repeatRule: draft.repeatRule, weekdays: draft.repeatWeekdays
+                    repeats: draft.repeats, repeatEnd: lastRepeatDay
                 ),
                 to: calendarID
             )
@@ -594,9 +714,11 @@ struct TaskEditor: View {
         }
     }
 
-    private func save() {
+    /// `thisDayOnly` takes the day it was opened from out of a repeating task, and changes only that one.
+    private func save(thisDayOnly: Bool = false) {
         if let id = draft.deviceCalendarID { return saveEvent(in: id) }
-        let task = existing ?? PlannerTask(title: trimmedTitle)
+        let single = thisDayOnly ? occurrence.flatMap { existing?.detachedCopy(on: $0, start: 0) } : nil
+        let task = single ?? existing ?? PlannerTask(title: trimmedTitle)
         task.title = trimmedTitle
         task.emoji = draft.emoji
         task.colorHex = draft.colorHex
@@ -611,15 +733,13 @@ struct TaskEditor: View {
 
         // The rule changes while the old day is still set when repeating stops, and after
         // the new day is set when it starts, so progress moves to the right day.
-        let rule = draft.hasDay ? draft.repeatRule : nil
-        if rule == nil { task.repeatRule = nil }
-        let weekdays = rule?.picksWeekdays ?? false ? draft.repeatWeekdays.sorted() : []
-        var day = DayKey(draft.date)
-        // Starts on the first of the picked days, or the task would not show on its own first day.
-        while !weekdays.isEmpty, !weekdays.contains(day.weekdayIndex) { day = day.adding(days: 1) }
-        task.day = draft.hasDay ? day : nil
-        task.repeatRule = rule
-        task.repeatWeekdays = weekdays
+        let repeats = draft.hasDay && single == nil ? draft.repeats : RepeatChoice()
+        if repeats.kind == .never { task.repeatRule = nil }
+        // The next day of a task that repeats after it is done is worked out, unless someone picks another one.
+        let keepsDay = repeats.kind == .afterDone && existing?.repeatRule == .afterDone && !movesDay
+        if single == nil, !keepsDay { task.day = draft.hasDay ? firstDay : nil }
+        task.repeats = repeats
+        task.repeatEndString = repeats.kind == .never ? "" : lastRepeatDay?.string ?? ""
 
         let checkedOn = occurrence ?? task.day
         let wasDone = task.isChecklistDone(on: checkedOn)
@@ -632,15 +752,19 @@ struct TaskEditor: View {
         task.followChecklist(wasDone: wasDone, on: checkedOn)
 
         if keepsForLater { keepForLater(items) }
-        if existing == nil { context.insert(task) }
+        if existing == nil || single != nil { context.insert(task) }
         // Otherwise the new event would not show on the page it was made on.
         if isEvent {
             UserDefaults.standard.set(true, forKey: Setting.showsTasksInCalendar)
             eventCalendar.wrappedValue.remember()
         }
-        context.savePhotos(draft.photos, of: task.id)
+        context.savePhotos(single == nil ? draft.photos : draft.photos.map(PhotoDraft.init(copyOf:)), of: task.id)
         Haptics.play(.success)
         context.saveNow()
+        if task.startMinute == nil, task.day != nil, UserDefaults.standard.bool(forKey: Setting.remindsAllDay) {
+            // Asks only the first time. Without an answer the alert can't be planned.
+            Task { if await Notifications.requestPermission() { Notifications.reschedule(from: context) } }
+        }
         dismiss()
     }
 }

@@ -144,6 +144,7 @@ private struct ClashSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .offersUndo()
         .sheet(item: $editor) { TaskEditor(request: $0) }
         .eventSheet($openedEvent)
         #if os(macOS)
