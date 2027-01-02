@@ -15,7 +15,10 @@ final class PlannerUITests: XCTestCase {
         addTask("Write plan", in: app)
         capture("2-timeline")
 
-        app.buttons["Mark Morning run as done"].firstMatch.tap()
+        // Late in the evening new tasks are at the bottom, behind the bar.
+        let run = app.buttons["Mark Morning run as done"].firstMatch
+        scroll(to: run, in: app)
+        tapWhenStill(run)
         XCTAssertTrue(app.buttons["Mark Morning run as not done"].waitForExistence(timeout: 5))
         capture("3-done")
 
