@@ -446,8 +446,21 @@ struct CalendarView: View {
         case .event(let event):
             Button { openedEvent = event } label: { AgendaEventRow(event: event) }.buttonStyle(.plain)
         case .task(let task): TaskRow(task: task, day: day, editor: $editor)
-        case .tracker(let item): TrackerRow(item: item, day: day)
+        case .tracker(let item): TrackerListRow(item: item, day: day)
         }
+    }
+}
+
+/// Something from a tracker in the list. A swipe there turns the page, so Edit is in a menu, as for a task.
+private struct TrackerListRow: View {
+    let item: TrackerItem
+    let day: DayKey
+    @State private var opensFeature = false
+
+    var body: some View {
+        TrackerRow(item: item, day: day)
+            .contextMenu { Button("Edit", systemImage: "pencil") { opensFeature = true } }
+            .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
     }
 }
 
