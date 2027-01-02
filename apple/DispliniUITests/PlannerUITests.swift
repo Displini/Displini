@@ -115,8 +115,11 @@ final class PlannerUITests: XCTestCase {
         scroll(to: addItem, in: app)
         tapWhenStill(addItem)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        // Return goes on to the next item.
-        app.typeText("Bread\nEggs")
+        // Return goes on to the next item. The test types faster than that field is there, which no one does by hand.
+        app.typeText("Bread\n")
+        let next = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true AND value != 'Bread'")).firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        app.typeText("Eggs")
         app.buttons["Save"].firstMatch.tap()
 
         let tile = app.buttons["Open Groceries"].firstMatch
