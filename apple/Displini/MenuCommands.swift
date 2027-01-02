@@ -7,6 +7,7 @@ struct MenuActions {
     /// Follows the page, like the + button.
     let addTitle: LocalizedStringKey
     let show: (AppSection) -> Void
+    let search: () -> Void
     /// Nil opens today, and a number moves that many days.
     let moveDay: (Int?) -> Void
     let openSettings: () -> Void
@@ -28,6 +29,9 @@ struct MenuCommands: Commands {
         }
         CommandGroup(replacing: .appSettings) {
             button("Settings…") { $0.openSettings() }.keyboardShortcut(",")
+        }
+        CommandGroup(after: .textEditing) {
+            button("Search Everything") { $0.search() }.keyboardShortcut("f")
         }
         CommandGroup(before: .toolbar) {
             button("Reminders") { $0.show(.reminders) }.keyboardShortcut("1")

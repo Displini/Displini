@@ -18,7 +18,6 @@ struct CalendarView: View {
     @AppStorage(Setting.acceptedClashes) private var acceptedClashes = ""
     @AppStorage(Setting.calendarMode) private var mode = CalendarMode.month
     @State private var shownMonth = ShownMonth(DayKey(Date()))
-    @State private var isSearching = false
     /// How far the list goes.
     @State private var listWeeks = 4
     @State private var openedEvent: CalendarEntry?
@@ -73,9 +72,6 @@ struct CalendarView: View {
         .onChange(of: selection.day) { listWeeks = 4 }
         .sheet(isPresented: $showsCalendars) { CalendarsSheet() }
         .eventSheet($openedEvent)
-        .sheet(isPresented: $isSearching) {
-            CalendarSearch(tasks: tasks, today: selection.today, onOpen: show)
-        }
     }
 
     /// On iPhone and iPad a swipe goes to the next view. On a Mac the picked one fades in.
@@ -148,12 +144,7 @@ struct CalendarView: View {
 
     @ViewBuilder
     private var actions: some View {
-        Button("Search", systemImage: "magnifyingglass") {
-            Haptics.play(.tap)
-            isSearching = true
-        }
-        .tint(.primary)
-        .accessibilityIdentifier("searchCalendar")
+        SearchButton()
         Button("Calendar settings", systemImage: "slider.horizontal.3") {
             Haptics.play(.tap)
             showsCalendars = true

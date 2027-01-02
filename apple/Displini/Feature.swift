@@ -72,6 +72,13 @@ struct FeaturesView: View {
     var body: some View {
         NavigationStack {
             CardList {
+                Section {
+                    NavigationLink { SearchView(onClose: { dismiss() }).closesOnMac(dismiss) } label: {
+                        Label { Text("Search") } icon: { FeatureIcon(symbol: "magnifyingglass") }
+                    }
+                    .accessibilityIdentifier("searchLink")
+                }
+                .tint(.primary)
                 ForEach(Feature.groups, id: \.features) { group in
                     Section(group.title) {
                         ForEach(group.features) { feature in
