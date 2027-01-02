@@ -36,6 +36,13 @@ struct FoodLogView: View {
         _recent = Query(newest)
     }
 
+    /// Whether exactly this was saved as a meal before.
+    private var isSaved: Bool {
+        func contents(_ parts: [SavedMealPart]) -> [String] { parts.map { "\($0.name) \($0.grams) \($0.calories)" }.sorted() }
+        let now = contents(eaten.map { SavedMealPart($0) })
+        return savedMeals.contains { contents($0.parts) == now }
+    }
+
     /// What is logged here already.
     private var eaten: [Meal] { dayMeals.filter { onlyDrinks ? $0.isDrink : $0.kind == kind } }
 
@@ -59,7 +66,7 @@ struct FoodLogView: View {
                             }
                         }
                         LabeledContent("Total", value: "\(eaten.reduce(0) { $0 + $1.calories }) kcal").font(.headline)
-                        if eaten.count > 1, !onlyDrinks {
+                        if eaten.count > 1, !onlyDrinks, !isSaved {
                             Button("Save as a Meal", systemImage: "square.and.arrow.down") {
                                 editingMeal = SavedMeal(name: "", kind: kind, parts: eaten.map { SavedMealPart($0) })
                             }

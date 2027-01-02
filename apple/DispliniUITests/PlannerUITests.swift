@@ -943,6 +943,7 @@ final class PlannerUITests: XCTestCase {
         capture("saved-meal")
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5), "It can be saved again")
         app.buttons["Done"].firstMatch.tap()
         let next = app.buttons["Next day"].firstMatch
         for _ in 0..<6 where !(next.exists && next.isHittable) { app.swipeDown() }
