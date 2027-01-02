@@ -102,6 +102,14 @@ jobs:
             grep -E "Button|StaticText|TextField|Switch|Sheet|Alert|NavigationBar" "screenshots/$file" | cut -c1-160 | sed -n 1,250p
             echo "::endgroup::"
           done
+          # Where the app crashed. The first line of the file only says what it is about.
+          for file in $(jq -r '.[].attachments[] | select(.suggestedHumanReadableName | contains("Crash Log")) | .exportedFileName' screenshots/manifest.json); do
+            echo "::group::Crash, $file"
+            tail -n +2 "screenshots/$file" | jq -r '.procName, (.exception | tojson), (.asi | tojson), (.usedImages as $images
+              | .threads[.faultingThread].frames[:50][]
+              | "\($images[.imageIndex].name) \(.symbol // .imageOffset) \(.sourceFile // "") \(.sourceLine // "")")' || true
+            echo "::endgroup::"
+          done
           # What the app was doing when a test took too long.
           for file in $(jq -r '.[].attachments[] | select(.suggestedHumanReadableName | contains("Spindump")) | .exportedFileName' screenshots/manifest.json); do
             echo "::group::Busy with, $file"

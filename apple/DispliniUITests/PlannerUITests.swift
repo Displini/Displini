@@ -1484,7 +1484,10 @@ final class PlannerUITests: XCTestCase {
         let fill = app.buttons["cycleFromHealth"].firstMatch
         scroll(to: fill, in: app)
         tapWhenStill(fill)
-        XCTAssertTrue(app.staticTexts["12 days added."].waitForExistence(timeout: 5))
+        // In the smaller sheet of an iPad, the line under the button can still be below the edge.
+        let added = app.staticTexts["12 days added."].firstMatch
+        scroll(to: added, in: app)
+        XCTAssertTrue(added.waitForExistence(timeout: 5))
         capture("cycle-settings")
         let next = app.descendants(matching: .any)["nextPeriod"].firstMatch
         for _ in 0..<6 where !(next.exists && next.isHittable) { app.swipeDown() }
