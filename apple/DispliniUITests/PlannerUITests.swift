@@ -106,6 +106,33 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
     }
 
+    func testTypedDayAndTimeFillInTheTask() {
+        let app = launchEmpty()
+        app.buttons["addButton"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Gym every Monday 7pm 45 min")
+        XCTAssertTrue(app.buttons["typed-repeats"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["typed-time"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["typed-length"].firstMatch.exists)
+        capture("typed-repeat")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 27))
+        XCTAssertTrue(app.buttons["typed-repeats"].firstMatch.waitForNonExistence(timeout: 5))
+        field.typeText("Dentist tomorrow 3pm")
+        let day = app.buttons["typed-day"].firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        capture("typed-date")
+        // The word goes back to the title, and the task back to today.
+        tapWhenStill(day)
+        XCTAssertTrue(day.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["typed-time"].firstMatch.exists)
+        capture("typed-date-kept")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark Dentist tomorrow as done"].firstMatch.waitForExistence(timeout: 10))
+        capture("typed-date-saved")
+    }
+
     func testAllDayTaskIsTickedOffByItsIcon() {
         let app = launchEmpty()
         app.buttons["addButton"].firstMatch.tap()

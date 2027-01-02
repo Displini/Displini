@@ -25,6 +25,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - A tracker puts things on a day through `TrackerItem`. The timeline, calendar, day progress and assistant all read those, so a new tracker only has to add its items in `TrackerData.items(on:)`.
 - The assistant never sees medication, cycle entries or journal texts. `AssistantSnapshot` decides what it reads.
 - The assistant only proposes. `ProposalMaker` checks what the language model asked for against the planner: it corrects days and times the person typed, keeps invented times out of busy hours, and finds the task that is meant. Put such rules there and not in the prompt, because a small model follows them only sometimes.
+- `TypedDetails` reads a day, time, length and repeat in the title of a new task, in English and by rules, at each letter. It leaves a title alone when in doubt, unlike `SpokenTime`, which reads whole requests for the assistant. `TypedMarks` draws the marks behind the field with the same font, so change both together.
 - `swift run` in `AssistantCheck/` asks the real model a list of questions, on a Mac with Apple Intelligence. Run it after a change to the prompt.
 - `-noLanguageModel` is a launch argument that acts like a device without Apple Intelligence, for the UI tests.
 - On iPhone and iPad the four tabs are pages, so all of them stay alive next to each other. Anything that must happen on one tab only can't rely on `onAppear`. They sit in a horizontal `ScrollView`, because a paged `TabView` crashed when an iPad rotated.
