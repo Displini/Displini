@@ -58,9 +58,9 @@ struct NewEvent {
     var isAllDay: Bool
     /// Minutes before the start.
     var alerts: [Int]
-    var repeatRule: RepeatRule?
-    /// See `DayKey.weekdayIndex`. Empty for the weekday of the start.
-    var weekdays: [Int]
+    var repeats: RepeatChoice
+    /// The last day of an event that repeats.
+    var repeatEnd: DayKey?
 }
 
 /// Reads events from every calendar account on the device, and adds the ones that the person makes for them.
@@ -206,7 +206,7 @@ final class CalendarStore {
             event.structuredLocation = location
         }
         for minutes in new.alerts { event.addAlarm(EKAlarm(relativeOffset: Double(-minutes * 60))) }
-        if let rule = new.repeatRule { event.addRecurrenceRule(EKRecurrenceRule(rule, weekdays: new.weekdays)) }
+        if new.repeats.kind != .never { event.addRecurrenceRule(EKRecurrenceRule(new.repeats, until: new.repeatEnd)) }
         try store.save(event, span: .futureEvents, commit: true)
         // Otherwise the new event would not show.
         if hidden.remove(calendarID) != nil {
@@ -278,21 +278,28 @@ final class CalendarStore {
     }
 }
 
+private extension Calendar {
+    /// Just before the next day, so that an event late on the last day still counts.
+    func endOfDay(_ day: DayKey) -> Date { startOfDay(for: day.adding(days: 1).date()).addingTimeInterval(-1) }
+}
+
 private extension EKRecurrenceRule {
-    convenience init(_ rule: RepeatRule, weekdays: [Int]) {
-        let frequency: EKRecurrenceFrequency = switch rule {
-        case .daily: .daily
-        case .weekdays, .weekly, .biweekly: .weekly
-        case .monthly: .monthly
-        case .yearly: .yearly
+    /// A calendar can't repeat after something is done, so the editor doesn't offer that for an event.
+    convenience init(_ repeats: RepeatChoice, until end: DayKey?) {
+        let frequency: EKRecurrenceFrequency = switch repeats.unit {
+        case .day: .daily
+        case .week: .weekly
+        case .month: .monthly
+        case .year: .yearly
         }
-        let picked = rule == .weekdays ? Array(0..<5) : rule.picksWeekdays ? weekdays : []
+        let picked = repeats.picksWeekdays ? repeats.weekdays : []
         // Apple counts from Sunday, which is 1.
         let days = picked.compactMap { EKWeekday(rawValue: ($0 + 1) % 7 + 1) }.map { EKRecurrenceDayOfWeek($0) }
         self.init(
-            recurrenceWith: frequency, interval: rule == .biweekly ? 2 : 1, daysOfTheWeek: days.isEmpty ? nil : days,
+            recurrenceWith: frequency, interval: repeats.count,
+            daysOfTheWeek: days.isEmpty ? nil : days,
             daysOfTheMonth: nil, monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil,
-            end: nil
+            end: end.map { EKRecurrenceEnd(end: Calendar.current.endOfDay($0)) }
         )
     }
 }

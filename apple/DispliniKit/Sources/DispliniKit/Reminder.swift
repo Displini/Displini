@@ -82,7 +82,7 @@ public enum Reminder {
             let days = source.schedule.rule == nil ? [source.schedule.start] : yearAhead
             var found = 0
             for day in days where found < limit {
-                guard source.schedule.occurs(on: day), !source.doneDays.contains(day.string) else { continue }
+                guard source.schedule.isDue(on: day), !source.doneDays.contains(day.string) else { continue }
                 let time = fireTime(day: day, startMinute: source.startMinute, minutesBefore: source.minutesBefore)
                 guard time > now else { continue }
                 alerts.append(PlannedAlert(sourceID: source.id, day: day, time: time))

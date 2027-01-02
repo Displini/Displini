@@ -100,7 +100,7 @@ struct CalendarSearch: View {
     /// The next time, or the first one when a repeating task has ended.
     private func day(of task: PlannerTask) -> DayKey? {
         guard task.repeatRule != nil else { return task.day }
-        return (0...366).lazy.map { today.adding(days: $0) }.first(where: task.occurs) ?? task.day
+        return task.schedule?.next(from: today) ?? task.day
     }
 
     private func loadEvents() -> [Found] {
