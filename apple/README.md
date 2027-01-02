@@ -110,7 +110,7 @@ The screens are in the `frontend-todo` branch.
 | Statistics, features menu, dark mode, week start, confetti | Rebuilt |
 | Quote and affirmation of the day | Rebuilt and on by default, only on today. Quotes without a sure source are left out |
 | Start up and wind down | Rebuilt, with activities that have their own length, color and note, and a note in the wind down that goes to the journal |
-| Weather | New. An emoji next to All day on today, off until turned on in Settings. Reads the report of the nearest airport from aviationweather.gov (public domain, no key). WeatherKit would be better, but needs the paid account |
+| Weather | New. An emoji at the top of today, off until turned on in Settings. Reads the report of the nearest airport from aviationweather.gov (public domain, no key). WeatherKit would be better, but needs the paid account |
 | Steps | New. Reads the iPhone's own count (Motion & Fitness, which needs no paid account), and steps can be added by hand. With Apple Health on (`HealthStore`, which only reads and works on a free account), steps from an Apple Watch and workouts come along |
 | Accent colors, app icons, defaults for new tasks | New, in Settings. Use `Color.brand`, not `accentColor`. An icon needs an `AppIcon-…` and an `Icon-…` in the asset catalog, a case in `AppIcon`, and its name in the build setting for alternate icons |
 | Calendar week and list views, welcome screens | Rebuilt. The day view is the To Do tab. The welcome screens ask for sex and date of birth, which can be skipped, and not for height or weight |

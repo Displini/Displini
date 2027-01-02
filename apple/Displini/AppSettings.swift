@@ -110,7 +110,7 @@ enum Setting {
     static let showsSteps = "showsSteps"
     /// Whether steps, workouts and food come from Apple Health too. Change it through `HealthStore`.
     static let usesHealth = "usesHealth"
-    /// The weather now, next to "All day" on today.
+    /// The weather now, above the all-day things on today.
     static let showsWeather = "showsWeather"
     static let stepGoal = "stepGoal"
 

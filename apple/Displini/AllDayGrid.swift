@@ -57,19 +57,17 @@ struct AllDayGrid: View {
             .accessibilityHidden(true)
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 4) {
-                    // No other symbol without it, because that reads as the weather.
-                    if let weather { WeatherIcon(report: weather) }
-                    Text("All day")
+                if let weather {
+                    WeatherIcon(report: weather).font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
                 }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
                 if !hasNoTiles {
                     LazyVGrid(
                         columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 68), spacing: 8, alignment: .top)],
                         alignment: .leading, spacing: 12
                     ) { tiles }
+                    // The icons speak for themselves on screen, but VoiceOver still says what they are.
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("All day")
                 }
                 if showsFood { FoodLine(day: day).padding(.top, 4) }
             }
