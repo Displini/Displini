@@ -89,6 +89,7 @@ struct HabitSheet: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
         }
+        .offersUndo()
         #if os(macOS)
         .frame(width: 480, height: 560)
         #endif
@@ -156,7 +157,7 @@ struct HabitPage: View {
         .sheet(item: $request) { HabitEditor(request: $0) }
         .onDisappear {
             guard isDeleted else { return }
-            context.delete(habit)
+            context.deleteWithUndo(habit, title: habit.name)
             context.saveNow()
         }
     }
