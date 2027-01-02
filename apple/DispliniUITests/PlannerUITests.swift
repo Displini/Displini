@@ -847,7 +847,8 @@ final class PlannerUITests: XCTestCase {
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Goal Calculator"].waitForNonExistence(timeout: 5))
         let lunch = app.switches["shows-lunch"].firstMatch
-        for _ in 0..<5 where !(lunch.exists && lunch.isHittable) { app.swipeDown() }
+        for _ in 0..<8 where !(lunch.exists && lunch.isHittable) { app.swipeDown(velocity: .slow) }
+        waitUntilStill(lunch)
         turnOn(lunch)
         capture("food-meal-times")
         closeFeature(in: app)
@@ -984,7 +985,8 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(save.waitForNonExistence(timeout: 5), "It can be saved again")
         app.buttons["Done"].firstMatch.tap()
         let next = app.buttons["Next day"].firstMatch
-        for _ in 0..<6 where !(next.exists && next.isHittable) { app.swipeDown() }
+        // It waits first: right after the window closes, the place of the button can't be told yet.
+        for _ in 0..<6 where !(next.waitForExistence(timeout: 2) && next.isHittable) { app.swipeDown() }
         tapWhenStill(next)
         let usual = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Usual fruit'")).firstMatch
         XCTAssertTrue(usual.waitForExistence(timeout: 5))

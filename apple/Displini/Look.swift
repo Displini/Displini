@@ -68,9 +68,15 @@ struct CardForm<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        Form { Group { content }.cardRows() }
+        ScrollViewReader { scroll in
+            Form {
+                Group { content }
+                    .cardRows()
+                    .environment(\.showsRow) { scroll.scrollTo($0, anchor: .center) }
+            }
             // The number pad has no key that closes it.
             .scrollDismissesKeyboard(.immediately)
+        }
     }
 }
 

@@ -299,14 +299,17 @@ struct TimesEditor: View {
     }
 }
 
-/// Edits what is on a checklist, not what is ticked.
+/// Edits what is on a checklist, and with `checked` also what is ticked.
 struct StepsEditor: View {
+    @Environment(\.showsRow) private var showsRow
     @Binding var steps: [ChecklistItem]
+    var checked: Binding<Set<UUID>>?
     @FocusState private var focused: UUID?
 
     var body: some View {
         ForEach($steps) { $step in
             HStack {
+                if let checked { checkButton(step, checked) }
                 PromptField("Item", text: $step.text)
                     .focused($focused, equals: step.id)
                     .onSubmit(add)
@@ -316,16 +319,46 @@ struct StepsEditor: View {
         Button("Add Item", systemImage: "plus", action: add).tint(.primary)
     }
 
+    private func checkButton(_ step: ChecklistItem, _ checked: Binding<Set<UUID>>) -> some View {
+        let isChecked = checked.wrappedValue.contains(step.id)
+        return Button {
+            Haptics.play(.selection)
+            if isChecked { checked.wrappedValue.remove(step.id) } else { checked.wrappedValue.insert(step.id) }
+        } label: {
+            Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(isChecked ? .primary : Color.muted)
+        }
+        .buttonStyle(RoomyButtonStyle())
+        .accessibilityLabel(isChecked ? "Uncheck \(step.text)" : "Check \(step.text)")
+    }
+
     private func add() {
         // Return on an empty item ends the list instead of adding more empty ones.
         if let last = steps.last, last.text.isEmpty {
-            focused = last.id
+            write(in: last)
             return
         }
         let step = ChecklistItem()
         steps.append(step)
-        focused = step.id
+        write(in: step)
     }
+
+    private func write(in step: ChecklistItem) {
+        focused = step.id
+        Task {
+            // Behind the keyboard a row doesn't exist yet, so it can't take the focus and the keyboard would close.
+            try? await Task.sleep(for: .milliseconds(100))
+            guard focused != step.id, steps.contains(where: { $0.id == step.id }) else { return }
+            showsRow(step.id)
+            try? await Task.sleep(for: .milliseconds(50))
+            focused = step.id
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Scrolls a form to one of its rows.
+    @Entry var showsRow: @MainActor (UUID) -> Void = { _ in }
 }
 
 struct RemoveButton: View {

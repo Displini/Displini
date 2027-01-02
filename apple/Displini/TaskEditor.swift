@@ -7,7 +7,6 @@ struct TaskEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
     @FocusState private var titleFocused: Bool
-    @FocusState private var focusedItem: UUID?
 
     @Query(sort: \SavedTask.createdAt, order: .reverse) private var savedTasks: [SavedTask]
     private let existing: PlannerTask?
@@ -488,32 +487,7 @@ struct TaskEditor: View {
     }
 
     private var checklistSection: some View {
-        Section("Checklist") {
-            ForEach($draft.checklist) { $item in
-                let isChecked = draft.checked.contains(item.id)
-                HStack {
-                    Button {
-                        Haptics.play(.selection)
-                        if isChecked { draft.checked.remove(item.id) } else { draft.checked.insert(item.id) }
-                    } label: {
-                        Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(isChecked ? .primary : Color.muted)
-                    }
-                    .buttonStyle(RoomyButtonStyle())
-                    .accessibilityLabel(isChecked ? "Uncheck \(item.text)" : "Check \(item.text)")
-                    PromptField("Item", text: $item.text)
-                        .focused($focusedItem, equals: item.id)
-                        .onSubmit(addItem)
-                    Button("Remove item", systemImage: "minus.circle") {
-                        draft.checklist.removeAll { $0.id == item.id }
-                    }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(RoomyButtonStyle())
-                    .foregroundStyle(Color.muted)
-                }
-            }
-            Button("Add Item", systemImage: "plus", action: addItem).tint(.primary)
-        }
+        Section("Checklist") { StepsEditor(steps: $draft.checklist, checked: $draft.checked) }
     }
 
     private var endTime: String {
@@ -536,17 +510,6 @@ struct TaskEditor: View {
         case .monthly: "Every month"
         case .yearly: "Every year"
         }
-    }
-
-    private func addItem() {
-        // Return on an empty item ends the list instead of adding more empty ones.
-        if let last = draft.checklist.last, last.text.isEmpty {
-            focusedItem = last.id
-            return
-        }
-        let item = ChecklistItem()
-        draft.checklist.append(item)
-        focusedItem = item.id
     }
 
     /// Fills the form, but keeps the day and time that were already picked.
