@@ -2,7 +2,7 @@
 import DispliniKit
 import SwiftUI
 
-/// The pages of the calendar next to each other, so a swipe goes to the next or previous day, week or month.
+/// Days or weeks next to each other, so a swipe goes to the next or previous one.
 struct CalendarPager<Page: View>: View {
     @Environment(\.calendar) private var calendar
     @Binding var selection: DayKey
