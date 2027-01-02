@@ -13,6 +13,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - `Displini/`: the app's screens.
 - `DispliniWatch/`: the Apple Watch app, which is installed along with the iPhone app. `DispliniWatchUITests/` tests it with a sample day.
 - `DispliniWidgets/`: the widgets for the home and lock screen of iPhone and iPad.
+- `DispliniShare/`: the Share button in other apps, on iPhone and iPad.
 - `AssistantCheck/`: tries the assistant's language model on a Mac, without the app.
 - `DispliniUITests/`: adds and completes tasks in a simulator.
 
@@ -31,6 +32,8 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - Photos are `TaskPhoto`s that name their task by id. Delete a task with `ModelContext.remove` or `deleteWithPhotos`, and insert a detached copy with `insert(_:withPhotosOf:)`. `PhotoFile.shrunk` makes them smaller and takes out where they were taken.
 - Searching a place sends the typed text to Apple Maps. Nothing asks where the person is.
 - Widgets never open the task database. `WidgetUpdates.write` makes a small summary in an app group after each save, and what someone ticks off waits there until the app opens. An alert for that task can therefore still go off.
+- Siri, Shortcuts and Spotlight use the intents in `Siri.swift`, which run in the app without a screen. They need no paid account. A sentence can't hold free words, so Siri asks what to add, and `SpokenTask` reads the answer. Siri can't ask back after that, so what isn't clear stays in the title. Every sentence has to name the app. The reminders schema of iOS 27 would allow free sentences, but Siri AI isn't on iPhone in the EU yet.
+- The Share button can't open the task database either. It leaves a `SharedItem` in a shared part of the keychain (`SharedInbox`), and `SharedItems.add` makes it a task when the app opens. An app group would need registering, and a build without the widgets has none. Keep the app's own keychain group first in both entitlements files: new mail passwords go to the first one.
 - The cycle page only estimates and never diagnoses. It shows no fertile days and gives no help with getting or avoiding a pregnancy, because that can make the app a medical device in the EU. `CycleForecast`, `CyclePattern` and `CycleSummary` are in `Cycle.swift`. What someone logged and the general advice in `CycleInfoView` stay apart on purpose. Everything on this page is part of the free version.
 - Anyone can see a home screen, so the Today widget only counts medication and leaves out the cycle. Both have a widget of their own, which someone adds on purpose. `WidgetUpdates` decides this.
 - Because the app has an app group, SwiftData would by itself open a new and empty database there. `PlannerStore` therefore names the place of the database.
@@ -70,10 +73,11 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 5. **Trackers**: work, school, cycle, medication, water, food, sport, sleep and journal, with statistics and settings. Built.
 6. **Events from email**: suggests appointments, reservations, tickets and online meetings (Teams, Zoom, Google Meet, Webex) from Gmail, iCloud, Yahoo, Ziggo, KPN and other IMAP inboxes. Built. Outlook signs in on Microsoft's own page and is read with Microsoft Graph (`Mail.Read` only). Its button shows once the app's registration number is in `MicrosoftAccount.clientID`.
 7. **Widgets**: Today, Reminders, Calendar and AI for the tabs, and Water, Food, Medication, Cycle and Journal for the trackers. Steps has none, because the app only reads them while it is open. Built.
-8. **Sync**: the same tasks on every device through iCloud. Written and off, because it needs a paid Apple Developer account. See below.
-9. **Apple Watch**: tasks of today and tomorrow, and ticking them off. It gets them from the iPhone, without iCloud. Built, not tried on a real watch yet.
-10. **TestFlight and the App Store.** Needs the same paid account.
-11. **Web**.
+8. **Siri and the Share button**: adds tasks and tells what is planned, and saves links and text from other apps. Built.
+9. **Sync**: the same tasks on every device through iCloud. Written and off, because it needs a paid Apple Developer account. See below.
+10. **Apple Watch**: tasks of today and tomorrow, and ticking them off. It gets them from the iPhone, without iCloud. Built, not tried on a real watch yet.
+11. **TestFlight and the App Store.** Needs the same paid account.
+12. **Web**.
 
 ## Sync
 
