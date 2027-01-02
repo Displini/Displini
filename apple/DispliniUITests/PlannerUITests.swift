@@ -1742,10 +1742,10 @@ final class PlannerUITests: XCTestCase {
         let fill = app.buttons["cycleFromHealth"].firstMatch
         scroll(to: fill, in: app)
         tapWhenStill(fill)
-        // The days that are added make the page longer, which can push this out of sight.
-        let added = app.staticTexts["12 days added."].firstMatch
-        for _ in 0..<3 where !added.waitForExistence(timeout: 5) { app.swipeUp() }
-        XCTAssertTrue(added.exists)
+        let added = app.alerts["12 days added"].firstMatch
+        XCTAssertTrue(added.waitForExistence(timeout: 5))
+        added.buttons["OK"].firstMatch.tap()
+        XCTAssertTrue(added.waitForNonExistence(timeout: 5))
         capture("cycle-settings")
         let next = app.descendants(matching: .any)["nextPeriod"].firstMatch
         for _ in 0..<6 where !(next.exists && next.isHittable) { app.swipeDown() }

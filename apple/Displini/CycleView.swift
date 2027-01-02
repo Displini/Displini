@@ -41,6 +41,8 @@ struct CycleView: View {
     @State private var editing: CycleDay?
     @State private var moment: CycleMoment?
     @State private var alertsAreOff = false
+    /// What filling in from Apple Health did.
+    @State private var healthOutcome: CycleHealthSection.Outcome?
 
     var body: some View {
         let today = selection.today
@@ -64,13 +66,22 @@ struct CycleView: View {
                 NavigationLink("Good to know") { CycleInfoView() }
             }
             settings
-            CycleHealthSection(entries: days)
+            CycleHealthSection(entries: days, outcome: $healthOutcome)
             entries
         }
         .sheet(item: $editing) {
             CycleDayEditor(entry: $0, days: days, showsOvulation: showsOvulation && situation.canOvulate)
         }
         .sheet(item: $moment) { CycleMomentSheet(moment: $0, today: today, entries: days) }
+        // Here and not in its section, which moves out of sight when the page gets longer.
+        .alert(
+            healthOutcome?.title ?? "", isPresented: Binding(get: { healthOutcome != nil }, set: { if !$0 { healthOutcome = nil } }),
+            presenting: healthOutcome
+        ) { _ in
+            Button("OK") {}
+        } message: {
+            if let text = $0.message { Text(text) }
+        }
         .onChange(of: reminds) { _, new in
             guard new else { return }
             Task { alertsAreOff = await !Notifications.requestPermission() }
@@ -330,11 +341,29 @@ struct CycleView: View {
 
 /// Fills in the periods that are in Apple Health. Only when asked, and what it adds can be changed like any other entry.
 private struct CycleHealthSection: View {
-    private enum Outcome { case added(Int), nothing, failed }
+    enum Outcome {
+        case added(Int), nothing, failed
+
+        var title: String {
+            switch self {
+            case .added(let count): String(localized: "\(count) days added")
+            case .nothing: String(localized: "Nothing new was found")
+            case .failed: String(localized: "Apple Health could not be opened")
+            }
+        }
+
+        var message: String? {
+            switch self {
+            case .added: nil
+            case .nothing: String(localized: "If you expected something, tap your picture in the Health app to check what Displini may read.")
+            case .failed: String(localized: "Please try again.")
+            }
+        }
+    }
 
     @Environment(\.modelContext) private var context
     let entries: [CycleDay]
-    @State private var outcome: Outcome?
+    @Binding var outcome: Outcome?
     @State private var isReading = false
 
     var body: some View {
@@ -345,12 +374,7 @@ private struct CycleHealthSection: View {
                     .disabled(isReading)
                     .accessibilityIdentifier("cycleFromHealth")
             } footer: {
-                switch outcome {
-                case .added(let count): Text("\(count) days added.")
-                case .nothing: Text("Nothing new was found. If you expected something, tap your picture in the Health app to check what Displini may read.")
-                case .failed: Text("Apple Health could not be opened. Please try again.")
-                case nil: Text("Adds the periods of the last two years that you logged in the Health app or another app. Days you already logged here stay as they are.")
-                }
+                Text("Adds the periods of the last two years that you logged in the Health app or another app. Days you already logged here stay as they are.")
             }
         }
     }
