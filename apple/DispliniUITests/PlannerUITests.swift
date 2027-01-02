@@ -1692,7 +1692,8 @@ final class PlannerUITests: XCTestCase {
         scroll(to: health, in: app)
         turnOn(health)
         let meal = app.staticTexts["Oatmeal"].firstMatch
-        for _ in 0..<5 where !(meal.exists && meal.isHittable) { app.swipeDown() }
+        // Slowly, because on iPad a quick swipe goes past the meals to the top, where they are out of sight again.
+        for _ in 0..<8 where !(meal.exists && meal.isHittable) { app.swipeDown(velocity: .slow) }
         XCTAssertTrue(meal.waitForExistence(timeout: 5), "Food from Health is not in the diary")
         XCTAssertTrue(app.staticTexts["From Sample Diary, through Apple Health"].firstMatch.exists)
         let burned = app.descendants(matching: .any)
