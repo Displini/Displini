@@ -139,6 +139,7 @@ struct SettingsView: View {
             }
             Section {
                 NavigationLink("How Displini works") { TourView() }
+                NavigationLink("Siri and Share") { SiriHelpView() }
                 Button("Go through the setup again") { showsWelcome = true }.tint(.primary)
             } header: {
                 Text("Help")
@@ -259,6 +260,7 @@ struct SettingsView: View {
             Notifications.removeDelivered()
             Notifications.reschedule(from: context)
             WidgetUpdates.clear()
+            SharedItems.clear()
         } catch {
             context.rollback()
             deleteFailed = true

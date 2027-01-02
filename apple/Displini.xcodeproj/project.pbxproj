@@ -147,6 +147,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				D15C00000000000000000003 /* DispliniWidgets.appex in Embed Foundation Extensions */,
+				D15D00000000000000000003 /* DispliniShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -200,6 +201,135 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		D15D00000000000000000001 /* DispliniKit in Frameworks */ = {isa = PBXBuildFile; productRef = D15D00000000000000000002 /* DispliniKit */; };
+		D15D00000000000000000002 /* DispliniKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DispliniKit;
+		};
+		D15D00000000000000000003 /* DispliniShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D15D00000000000000000006 /* DispliniShare.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D15D00000000000000000004 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D15B00000000000000000100;
+			proxyType = 1;
+			remoteGlobalIDString = D15D00000000000000000020;
+			remoteInfo = DispliniShare;
+		};
+		D15D00000000000000000005 = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = D15D00000000000000000020 /* DispliniShare */;
+			targetProxy = D15D00000000000000000004;
+		};
+		D15D00000000000000000006 /* DispliniShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DispliniShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D15D00000000000000000007 = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = D15D00000000000000000020 /* DispliniShare */;
+		};
+		D15D00000000000000000008 /* DispliniShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D15D00000000000000000007,
+			);
+			path = DispliniShare;
+			sourceTree = "<group>";
+		};
+		D15D00000000000000000020 /* DispliniShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D15D00000000000000000060;
+			buildPhases = (
+				D15D00000000000000000030,
+				D15D00000000000000000031,
+				D15D00000000000000000032,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D15D00000000000000000008 /* DispliniShare */,
+			);
+			name = DispliniShare;
+			packageProductDependencies = (
+				D15D00000000000000000002 /* DispliniKit */,
+			);
+			productName = DispliniShare;
+			productReference = D15D00000000000000000006 /* DispliniShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		D15D00000000000000000030 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15D00000000000000000031 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D15D00000000000000000001 /* DispliniKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15D00000000000000000032 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D15D00000000000000000050 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = DispliniShare/DispliniShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = DispliniShare/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Displini;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.displini.app.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D15D00000000000000000051 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = DispliniShare/DispliniShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = DispliniShare/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Displini;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.displini.app.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D15D00000000000000000060 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D15D00000000000000000050 /* Debug */,
+				D15D00000000000000000051 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		D15B00000000000000000001 /* DispliniKit in Frameworks */ = {isa = PBXBuildFile; productRef = D15B00000000000000000002 /* DispliniKit */; };
 		D15B00000000000000000002 /* DispliniKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -223,8 +353,18 @@
 		};
 		D15B00000000000000000006 /* Displini.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Displini.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D15B00000000000000000007 /* DispliniUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DispliniUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D15B00000000000000000012 = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = D15B00000000000000000020 /* Displini */;
+		};
 		D15B00000000000000000008 /* Displini */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D15B00000000000000000012,
+			);
 			path = Displini;
 			sourceTree = "<group>";
 		};
@@ -241,6 +381,7 @@
 				D15A00000000000000000008 /* DispliniWatch */,
 				D15A00000000000000000009 /* DispliniWatchUITests */,
 				D15C00000000000000000008 /* DispliniWidgets */,
+				D15D00000000000000000008 /* DispliniShare */,
 				D15B00000000000000000011 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -253,6 +394,7 @@
 				D15A00000000000000000006 /* DispliniWatch.app */,
 				D15A00000000000000000007 /* DispliniWatchUITests.xctest */,
 				D15C00000000000000000006 /* DispliniWidgets.appex */,
+				D15D00000000000000000006 /* DispliniShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -272,6 +414,7 @@
 			dependencies = (
 				D15A00000000000000000005,
 				D15C00000000000000000005,
+				D15D00000000000000000005,
 			);
 			fileSystemSynchronizedGroups = (
 				D15B00000000000000000008 /* Displini */,
@@ -386,6 +529,7 @@
 				D15A00000000000000000020 /* DispliniWatch */,
 				D15A00000000000000000021 /* DispliniWatchUITests */,
 				D15C00000000000000000020 /* DispliniWidgets */,
+				D15D00000000000000000020 /* DispliniShare */,
 			);
 		};
 		D15A00000000000000000030 = {
@@ -580,6 +724,7 @@
 				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Displini/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Displini shows the weather at the nearest airport. Your approximate location is enough.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Displini shows your steps, workouts, calories burned and the food you logged in other apps, and fills in earlier periods when you ask for it, so you don't enter them twice.";
@@ -624,6 +769,7 @@
 				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Displini/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Displini;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Displini shows the weather at the nearest airport. Your approximate location is enough.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Displini shows your steps, workouts, calories burned and the food you logged in other apps, and fills in earlier periods when you ask for it, so you don't enter them twice.";

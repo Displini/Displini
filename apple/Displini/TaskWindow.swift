@@ -33,6 +33,7 @@ struct TaskWindow: View {
                     }
                     if !task.notes.isEmpty {
                         Text(task.notes).font(.subheadline).foregroundStyle(Color.muted)
+                        NotesLink(notes: task.notes).font(.subheadline)
                     }
                     if let place = task.place { placeCard(place) }
                     if !stored.isEmpty { photos }

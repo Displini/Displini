@@ -1,3 +1,4 @@
+import AppIntents
 import DispliniKit
 import SwiftData
 import SwiftUI
@@ -14,12 +15,18 @@ struct DispliniApp: App {
     init() {
         Setting.registerDefaults()
         do {
-            container = try Self.makeContainer()
+            let container = try Self.makeContainer()
+            self.container = container
+            // For Siri, which can start the app in the background.
+            AppDependencyManager.shared.add(dependency: container)
         } catch {
             fatalError("Could not open the task database: \(error)")
         }
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-resetData") { WidgetUpdates.clear() }
+        if ProcessInfo.processInfo.arguments.contains("-resetData") {
+            WidgetUpdates.clear()
+            SharedItems.clear()
+        }
         #endif
         notifications.register()
         #if os(iOS)
