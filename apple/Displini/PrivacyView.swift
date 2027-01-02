@@ -44,6 +44,13 @@ struct PrivacyView: View {
             Section("The food scanner") {
                 Text("Apple Intelligence looks at your photo on your device and guesses what is on it. The photo isn't kept and isn't sent anywhere. The guesses can be wrong, and nothing is logged until you tick it and tap Add.")
             }
+            Section("Siri and the Share button") {
+                Text("When you ask Siri to add a task or to tell what is planned, Apple handles what you say, as with everything you ask Siri. Displini answers on your device. It leaves out your medication and cycle, and only tells your plans when your device is unlocked.")
+                Link("Privacy at Siri", destination: URL(string: "https://www.apple.com/legal/privacy/data/en/ask-siri-dictation/")!)
+                #if os(iOS)
+                Text("What you save with the Share button waits in the keychain of your device until you open Displini. It isn't sent anywhere.")
+                #endif
+            }
             Section("What Displini asks for") {
                 Text("Each of these is your choice, and the rest of the app works without it. You can change it in your device's settings.")
                 permission("Notifications", "To remind you.")

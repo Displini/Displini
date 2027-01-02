@@ -149,6 +149,7 @@ struct TaskEditor: View {
                     TextField("Notes", text: $draft.notes, prompt: Text("Add notes").foregroundStyle(Color.muted), axis: .vertical)
                         .lineLimit(1...8)
                         .labelsHidden()
+                    NotesLink(notes: draft.notes)
                 }
                 if !isForDevice {
                     Section {

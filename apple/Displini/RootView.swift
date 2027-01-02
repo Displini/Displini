@@ -191,6 +191,7 @@ struct RootView: View {
                 }
                 guard scenePhase == .active else { return }
                 WidgetUpdates.carryOutChanges(in: context)
+                SharedItems.add(to: context)
                 selection.refreshToday()
                 selection.returnToApp()
                 calendar.refresh()
