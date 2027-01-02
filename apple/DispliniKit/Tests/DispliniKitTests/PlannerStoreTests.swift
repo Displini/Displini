@@ -180,7 +180,7 @@ struct PlannerStoreTests {
         let task = PlannerTask(title: "Dinner", day: day)
         task.emoji = "🍚"; task.colorHex = "111111"; task.notes = "Notes"; task.isImportant = true
         task.startMinute = 1080; task.durationMinutes = 45; task.alertMinutesBefore = 10; task.calendarID = UUID()
-        task.extraAlerts = [60]; task.repeatWeekdays = [2]
+        task.extraAlerts = [60]; task.repeatWeekdays = [2]; task.repeatInterval = 10; task.afterDoneUnitRaw = "week"
         task.createdAt = date; task.completedAt = date; task.repeatRaw = "daily"; task.repeatEndString = "2027-01-01"
         task.completedDays = ["2026-12-27"]; task.skippedDays = ["2026-12-28"]
         task.checklist = [item]; task.checkedItems = [item.id.uuidString]
@@ -217,6 +217,11 @@ struct PlannerStoreTests {
         let entry = JournalEntry(day: day, minute: 600)
         entry.title = "Title"; entry.text = "Text"; entry.moodRaw = "good"; entry.tags = ["home"]
         entry.place = TaskPlace(name: "Park", address: "Street 1", latitude: 51.4, longitude: 5.5)
+
+        let habit = Habit(name: "Read", start: day)
+        habit.emoji = "📖"; habit.colorHex = "111111"; habit.notes = "Notes"; habit.goal = 20; habit.unit = "pages"
+        habit.step = 5; habit.plans = [HabitPlan(kind: .perWeek)]; habit.pauses = ["2026-12-28/"]
+        habit.entries = ["2026-12-27@5/20"]; habit.alertMinute = 600; habit.showsStreak = false; habit.createdAt = date
 
         let medication = Medication(firstDay: day)
         medication.name = "Ibuprofen"; medication.dosage = "200 mg"; medication.emoji = "🩹"; medication.colorHex = "111111"
@@ -261,7 +266,7 @@ struct PlannerStoreTests {
             (task, PlannerTask(title: "")), (photo, TaskPhoto(taskID: UUID(), position: 0, data: Data())), (saved, SavedTask(title: "")), (calendar, TaskCalendar(colorHex: "")),
             (block, WeeklyBlock(kind: .work, firstDay: other)), (sleep, SleepSchedule()),
             (entry, JournalEntry(day: other, minute: 0)), (medication, Medication(firstDay: other)),
-            (cycle, CycleDay(day: other)), (meal, Meal(name: "", kind: .snack, day: other)), (food, SavedFood(name: "")),
+            (habit, Habit(name: "", start: other)), (cycle, CycleDay(day: other)), (meal, Meal(name: "", kind: .snack, day: other)), (food, SavedFood(name: "")),
             (usual, SavedMeal(name: "", kind: .snack, parts: [])),
             (water, WaterDrink(ml: 0, day: other)), (steps, StepDay(day: other)),
             (account, MailAccount(address: "", host: "")),

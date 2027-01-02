@@ -81,13 +81,14 @@ struct RemindersView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 #if os(iOS)
-                PageHeader(sideWidth: 64) {
+                PageHeader(sideWidth: 108) {
                     PageTitle(
                         title: String(localized: "Reminders"),
                         subtitle: selection.today.date().formatted(.dateTime.day().month(.wide).year())
                     )
                     .accessibilityIdentifier("remindersTitle")
                 } actions: {
+                    SearchButton()
                     orderMenu
                 }
                 #endif
@@ -140,7 +141,10 @@ struct RemindersView: View {
             #else
             .featuresMenu()
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { orderMenu }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    SearchButton()
+                    orderMenu
+                }
             }
             #endif
         }

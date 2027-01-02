@@ -95,8 +95,8 @@ struct WeekGrid: View {
                         ForEach(days, id: \.self) { column($0) }
                     }
                     .background(alignment: .top) { lines }
-                    // Room for the button that goes back to today.
-                    .padding(.bottom, days.contains(today) ? 8 : 64)
+                    // Room for the arrows and the button that goes back to today.
+                    .padding(.bottom, 64)
                 }
                 // Keeps the first hour just below the edge, which would cut its label in half.
                 .contentMargins(.top, 10, for: .scrollContent)

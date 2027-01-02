@@ -6,7 +6,7 @@ import SwiftData
 /// A photo on a task. It never changes once it is stored: it is only added or deleted.
 ///
 /// It names its task by id instead of through a relationship, so reading tasks never touches photos.
-/// Delete a task with `ModelContext.deleteWithPhotos`, or its photos stay behind.
+/// Delete a task or entry with `ModelContext.deleteKeepingCopy`, or its photos stay behind.
 @Model
 public final class TaskPhoto {
     /// How many photos one task can have.
@@ -38,15 +38,6 @@ public final class TaskPhoto {
 
 public extension ModelContext {
     func photos(of taskID: UUID) -> [TaskPhoto] { (try? fetch(TaskPhoto.of(taskID))) ?? [] }
-
-    func deletePhotos(of id: UUID) {
-        for photo in photos(of: id) { delete(photo) }
-    }
-
-    func deleteWithPhotos(_ task: PlannerTask) {
-        deletePhotos(of: task.id)
-        delete(task)
-    }
 
     /// Adds a task made with `PlannerTask.detachedCopy`, with its own copies of the photos.
     func insert(_ copy: PlannerTask, withPhotosOf original: PlannerTask) {

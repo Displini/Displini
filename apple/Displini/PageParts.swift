@@ -173,6 +173,8 @@ struct DayHeading: View {
 struct BackToToday: View {
     let isAway: Bool
     let isPast: Bool
+    /// Off between two arrows.
+    var showsArrow = true
     let action: () -> Void
 
     var body: some View {
@@ -180,9 +182,9 @@ struct BackToToday: View {
             if isAway {
                 Button(action: action) {
                     HStack(spacing: 8) {
-                        if !isPast { Image(systemName: "chevron.left").font(.footnote) }
+                        if showsArrow, !isPast { Image(systemName: "chevron.left").font(.footnote) }
                         Text("Today").font(.subheadline.weight(.semibold))
-                        if isPast { Image(systemName: "chevron.right").font(.footnote) }
+                        if showsArrow, isPast { Image(systemName: "chevron.right").font(.footnote) }
                     }
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)

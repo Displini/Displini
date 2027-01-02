@@ -122,7 +122,7 @@ private struct BlockList: View {
     }
 }
 
-private struct BlockEditor: View {
+struct BlockEditor: View {
     @Bindable var block: WeeklyBlock
     @State private var alertsAreOff = false
 

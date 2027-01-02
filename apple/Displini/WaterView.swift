@@ -61,7 +61,7 @@ struct WaterView: View {
                             }
                             RemoveButton {
                                 Haptics.play(.warning)
-                                context.delete(drink)
+                                context.deleteWithUndo(drink)
                                 context.saveNow()
                             }
                         }

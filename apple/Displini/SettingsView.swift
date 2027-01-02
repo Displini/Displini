@@ -32,6 +32,7 @@ struct SettingsView: View {
     @AppStorage(Setting.newTaskMinutes) private var newTaskMinutes = PlannerTask.defaultDuration
     @AppStorage(Setting.newTaskAlert) private var newTaskAlert = -1
     @AppStorage(Setting.newTaskColor) private var newTaskColor = Color.taskPalette[0]
+    @AppStorage(Setting.remindsAllDay) private var remindsAllDay = true
     @State private var alertsAreOff = false
     @State private var confirmsReset = false
     @State private var confirmsDelete = false
@@ -77,6 +78,19 @@ struct SettingsView: View {
                     Task { alertsAreOff = !(await Notifications.requestPermission()) }
                 }
                 PalettePicker("Color", selection: $newTaskColor)
+            }
+            Section {
+                Toggle("Remind me when my day starts", isOn: $remindsAllDay)
+                    .onChange(of: remindsAllDay) { _, isOn in
+                        Task {
+                            if isOn { alertsAreOff = !(await Notifications.requestPermission()) }
+                            Notifications.reschedule(from: context)
+                        }
+                    }
+            } header: {
+                Text("All-day tasks")
+            } footer: {
+                Text("One notification with the all-day tasks of that day, at the time you wake up.")
             }
             Section {
                 Toggle("Open today at the current time", isOn: $scrollsToNow)
@@ -139,6 +153,7 @@ struct SettingsView: View {
             }
             Section {
                 NavigationLink("How Displini works") { TourView() }
+                NavigationLink("Siri and Share") { SiriHelpView() }
                 Button("Go through the setup again") { showsWelcome = true }.tint(.primary)
             } header: {
                 Text("Help")
@@ -184,7 +199,7 @@ struct SettingsView: View {
                 } else if exportFailed {
                     Text("Your data could not be exported. Please try again.")
                 } else if CloudSync.isOn {
-                    Text("Tasks, saved tasks, calendars, work, school, sport, sleep and journal sync through your own iCloud. Medication, cycle, food, water, steps and email stay on this device. Deleting also signs out of your email.")
+                    Text("Tasks, saved tasks, habits, calendars, work, school, sport, sleep and journal sync through your own iCloud. Medication, cycle, food, water, steps and email stay on this device. Deleting also signs out of your email.")
                 } else {
                     Text("The export is one file with everything you entered, also about your health. It isn't locked with a password, so keep it somewhere safe. Deleting everything also signs you out of your email.")
                 }
@@ -245,11 +260,13 @@ struct SettingsView: View {
     private func resetSettings() {
         Haptics.play(.success)
         Setting.resetLook()
+        Notifications.reschedule(from: context)
     }
 
     private func deleteAll() {
         do {
             try context.deleteEverything()
+            Deletions.shared.clear()
             Haptics.play(.warning)
             Setting.resetAll()
             HealthStore.shared.forget()
@@ -259,6 +276,7 @@ struct SettingsView: View {
             Notifications.removeDelivered()
             Notifications.reschedule(from: context)
             WidgetUpdates.clear()
+            SharedItems.clear()
         } catch {
             context.rollback()
             deleteFailed = true

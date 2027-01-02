@@ -16,7 +16,7 @@ struct PrivacyView: View {
             Section("What Displini stores") {
                 Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks and journal entries. We take out of a photo where it was taken.")
                 Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password is in the keychain of your device.")
-                Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your sex, date of birth, height and weight for the goal calculator, the calories you burn, suggestions and a wish on your birthday. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
+                Text("Only if you use those features: habits, medication, cycle, food, water, steps, sleep, journal and mood, and your sex, date of birth, height and weight for the goal calculator, the calories you burn, suggestions and a wish on your birthday. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
                 #if os(iOS)
                 Text("If you turn on Apple Health: your steps, and the food that other apps put there. Workouts and calories burned are only shown, not stored. Turning it off removes that food. Your periods are only read when you tap the button for it on the cycle page, and then belong to your own entries.")
                 #endif
@@ -44,6 +44,13 @@ struct PrivacyView: View {
             Section("The food scanner") {
                 Text("Apple Intelligence looks at your photo on your device and guesses what is on it. The photo isn't kept and isn't sent anywhere. The guesses can be wrong, and nothing is logged until you tick it and tap Add.")
             }
+            Section("Siri and the Share button") {
+                Text("When you ask Siri to add a task or to tell what is planned, Apple handles what you say, as with everything you ask Siri. Displini answers on your device. It leaves out your medication and cycle, and only tells your plans when your device is unlocked.")
+                Link("Privacy at Siri", destination: URL(string: "https://www.apple.com/legal/privacy/data/en/ask-siri-dictation/")!)
+                #if os(iOS)
+                Text("What you save with the Share button waits in the keychain of your device until you open Displini. It isn't sent anywhere.")
+                #endif
+            }
             Section("What Displini asks for") {
                 Text("Each of these is your choice, and the rest of the app works without it. You can change it in your device's settings.")
                 permission("Notifications", "To remind you.")
@@ -63,7 +70,7 @@ struct PrivacyView: View {
             }
             #endif
             Section("Your choices and rights") {
-                Text("See and correct everything in the app. Take a copy with Export My Data in Settings. Delete it with Delete All Data. We keep nothing, so what you delete is gone, except from your own backups and exported files.")
+                Text("See and correct everything in the app. Take a copy with Export My Data in Settings. Delete it with Delete All Data. You can undo deleting one thing for a few seconds, except after Delete All Data. We keep nothing, so after that it is gone, except from your own backups and exported files.")
                 Text("Deleting the app also deletes its data on that device.")
                 Text("If you think we handle your data wrongly, you can complain to the data protection authority of your country. In the Netherlands that is the Autoriteit Persoonsgegevens.")
                 Link("Data protection authorities", destination: URL(string: "https://www.edpb.europa.eu/contact/file-a-complaint_en")!)
@@ -74,7 +81,7 @@ struct PrivacyView: View {
             } header: {
                 Text("Who is responsible")
             } footer: {
-                Text("Last changed on 1 January 2027.")
+                Text("Last changed on 2 January 2027.")
             }
         }
         .formStyle(.grouped)

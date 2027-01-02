@@ -212,6 +212,15 @@ final class ReminderStore {
         setLinks(updated)
     }
 
+    func link(of taskID: UUID) -> ReminderLink? { links[taskID] }
+
+    /// For a deleted task that is put back. Call it before saving.
+    func restore(_ link: ReminderLink, of taskID: UUID) {
+        var updated = links
+        updated[taskID] = link
+        setLinks(updated)
+    }
+
     private func setLinks(_ new: [UUID: ReminderLink]) {
         guard new != links else { return }
         links = new

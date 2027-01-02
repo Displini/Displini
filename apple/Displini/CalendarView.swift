@@ -18,7 +18,6 @@ struct CalendarView: View {
     @AppStorage(Setting.acceptedClashes) private var acceptedClashes = ""
     @AppStorage(Setting.calendarMode) private var mode = CalendarMode.month
     @State private var shownMonth = ShownMonth(DayKey(Date()))
-    @State private var isSearching = false
     /// How far the list goes.
     @State private var listWeeks = 4
     @State private var openedEvent: CalendarEntry?
@@ -46,20 +45,17 @@ struct CalendarView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 4)
 
-                ZStack {
-                    switch mode {
-                    case .month: month.transition(.opacity)
-                    case .week: week.transition(.opacity)
-                    case .threeDays: threeDays.transition(.opacity)
-                    case .day: dayHours.transition(.opacity)
-                    case .list: list.transition(.opacity)
+                views
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottom) {
+                        HStack(spacing: 12) {
+                            arrow(forward: false)
+                            BackToToday(isAway: isAway, isPast: selection.day < selection.today, showsArrow: !hasArrows) {
+                                show(selection.today)
+                            }
+                            arrow(forward: true)
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(.move, value: mode)
-                .overlay(alignment: .bottom) {
-                    BackToToday(isAway: isAway, isPast: selection.day < selection.today) { show(selection.today) }
-                }
             }
             .pageLook()
             .environment(\.hasQuietIcons, true)
@@ -76,8 +72,55 @@ struct CalendarView: View {
         .onChange(of: selection.day) { listWeeks = 4 }
         .sheet(isPresented: $showsCalendars) { CalendarsSheet() }
         .eventSheet($openedEvent)
-        .sheet(isPresented: $isSearching) {
-            CalendarSearch(tasks: tasks, today: selection.today, onOpen: show)
+    }
+
+    /// On iPhone and iPad a swipe goes to the next view. On a Mac the picked one fades in.
+    @ViewBuilder
+    private var views: some View {
+        #if os(iOS)
+        CalendarViews(mode: $mode) { view(for: $0) }
+        #else
+        ZStack { view(for: mode).id(mode).transition(.opacity) }
+            .animation(.move, value: mode)
+        #endif
+    }
+
+    @ViewBuilder
+    private func view(for mode: CalendarMode) -> some View {
+        switch mode {
+        case .month: month
+        case .week: week
+        case .threeDays: threeDays
+        case .day: dayHours
+        case .list: list
+        }
+    }
+
+    /// Whether the arrows to the next and previous page lie at the bottom. A Mac has them beside the title, and the
+    /// month and the list scroll on.
+    private var hasArrows: Bool {
+        #if os(iOS)
+        mode == .day || mode == .threeDays || mode == .week
+        #else
+        false
+        #endif
+    }
+
+    @ViewBuilder
+    private func arrow(forward: Bool) -> some View {
+        if hasArrows, let step {
+            Button(forward ? "Next" : "Previous", systemImage: forward ? "chevron.right" : "chevron.left") {
+                show(step.moving(selection.day, by: forward ? 1 : -1))
+            }
+            .labelStyle(.iconOnly)
+            .font(.subheadline.weight(.semibold))
+            .frame(width: 44, height: 44)
+            .background { SoftSurface(shape: .circle) }
+            .contentShape(.circle)
+            .buttonStyle(.press)
+            .padding(.bottom, 12)
+            .clearsBottomBar()
+            .transition(.opacity)
         }
     }
 
@@ -88,7 +131,7 @@ struct CalendarView: View {
         return step.pages(from: selection.today, to: selection.day, calendar: weekCalendar) != 0
     }
 
-    /// How far a swipe goes. The list has no pages.
+    /// How far the arrows go. The list has no pages.
     private var step: CalendarStep? {
         switch mode {
         case .month: .month
@@ -101,12 +144,7 @@ struct CalendarView: View {
 
     @ViewBuilder
     private var actions: some View {
-        Button("Search", systemImage: "magnifyingglass") {
-            Haptics.play(.tap)
-            isSearching = true
-        }
-        .tint(.primary)
-        .accessibilityIdentifier("searchCalendar")
+        SearchButton()
         Button("Calendar settings", systemImage: "slider.horizontal.3") {
             Haptics.play(.tap)
             showsCalendars = true
@@ -154,18 +192,13 @@ struct CalendarView: View {
         .accessibilityIdentifier("calendarTitle")
     }
 
-    /// The page on screen, with the ones before and after it next to it. On a Mac a new page fades in.
-    @ViewBuilder
-    private func pages<Page: View>(_ step: CalendarStep, @ViewBuilder page: @escaping (DayKey) -> Page) -> some View {
-        #if os(iOS)
-        CalendarPager(selection: Bindable(selection).day, step: step, page: page)
-        #else
+    /// The page on screen. A new one fades in, because a swipe goes to the next view.
+    private func pages<Page: View>(_ step: CalendarStep, @ViewBuilder page: (DayKey) -> Page) -> some View {
         ZStack {
             page(selection.day)
                 .id(step.pages(from: selection.today, to: selection.day, calendar: weekCalendar) ?? selection.day.ordinal)
                 .transition(.opacity)
         }
-        #endif
     }
 
     private func show(_ day: DayKey) {
@@ -257,24 +290,30 @@ struct CalendarView: View {
     private var dayHours: some View {
         let tasks = TaskIndex(self.tasks)
         return VStack(spacing: 0) {
+            #if os(iOS)
             // Gives the row its height, because pages take all there is.
             DaysOfWeek(day: selection.day, today: selection.today, colors: { _ in [] }, onPick: { _ in })
                 .hidden()
                 .accessibilityHidden(true)
                 .overlay {
-                    pages(.week) { day in
-                        let events = calendar.entries(on: day.week(calendar: weekCalendar))
-                        DaysOfWeek(day: day, today: selection.today, colors: { day in
-                            agendaItems(on: day, events: events[day] ?? [], tasks: tasks)
-                                .filter { $0.feature == nil }.map(\.color)
-                        }, onPick: { day in
-                            Haptics.play(.selection)
-                            show(day)
-                        })
-                    }
+                    // A swipe over it goes to the next week.
+                    CalendarPager(selection: Bindable(selection).day, step: .week) { daysOfWeek(around: $0, tasks: tasks) }
                 }
+            #else
+            pages(.week) { daysOfWeek(around: $0, tasks: tasks) }
+            #endif
             pages(.day) { columns([$0], selected: $0, tasks: tasks) }
         }
+    }
+
+    private func daysOfWeek(around day: DayKey, tasks: TaskIndex) -> some View {
+        let events = calendar.entries(on: day.week(calendar: weekCalendar))
+        return DaysOfWeek(day: day, today: selection.today, colors: { day in
+            agendaItems(on: day, events: events[day] ?? [], tasks: tasks).filter { $0.feature == nil }.map(\.color)
+        }, onPick: { day in
+            Haptics.play(.selection)
+            show(day)
+        })
     }
 
     /// The coming weeks, without the empty days.
@@ -531,4 +570,7 @@ struct WholeDayPill: View {
 
 enum CalendarMode: String {
     case month, week, threeDays, day, list
+
+    /// From left to right.
+    static let inOrder: [CalendarMode] = [.list, .day, .threeDays, .week, .month]
 }

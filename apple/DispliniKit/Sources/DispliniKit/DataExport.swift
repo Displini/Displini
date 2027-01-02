@@ -59,10 +59,10 @@ extension PlannerTask: Exportable {
             "isImportant": isImportant, "dayString": dayString, "startMinute": startMinute,
             "durationMinutes": durationMinutes, "alertMinutesBefore": alertMinutesBefore, "calendarID": calendarID,
             "extraAlerts": extraAlerts, "createdAt": createdAt, "completedAt": completedAt, "repeatRaw": repeatRaw,
-            "repeatWeekdays": repeatWeekdays, "repeatEndString": repeatEndString, "completedDays": completedDays,
-            "skippedDays": skippedDays, "checklist": checklist, "checkedItems": checkedItems,
-            "placeName": placeName, "placeAddress": placeAddress, "placeLatitude": placeLatitude,
-            "placeLongitude": placeLongitude,
+            "repeatWeekdays": repeatWeekdays, "repeatInterval": repeatInterval, "repeatEndString": repeatEndString,
+            "afterDoneUnitRaw": afterDoneUnitRaw, "completedDays": completedDays, "skippedDays": skippedDays, "checklist": checklist,
+            "checkedItems": checkedItems, "placeName": placeName, "placeAddress": placeAddress,
+            "placeLatitude": placeLatitude, "placeLongitude": placeLongitude,
         ]
     }
 }
@@ -115,6 +115,16 @@ extension JournalEntry: Exportable {
             "id": id, "title": title, "text": text, "dayString": dayString, "minute": minute, "moodRaw": moodRaw,
             "tags": tags, "placeName": placeName, "placeAddress": placeAddress, "placeLatitude": placeLatitude,
             "placeLongitude": placeLongitude,
+        ]
+    }
+}
+
+extension Habit: Exportable {
+    public var exported: [String: (any Encodable)?] {
+        [
+            "id": id, "name": name, "emoji": emoji, "colorHex": colorHex, "notes": notes, "goal": goal, "unit": unit,
+            "step": step, "startString": startString, "plans": plans, "pauses": pauses, "entries": entries,
+            "alertMinute": alertMinute, "showsStreak": showsStreak, "createdAt": createdAt,
         ]
     }
 }
