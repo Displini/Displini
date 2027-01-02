@@ -360,20 +360,65 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Wind down as done"].firstMatch.exists)
     }
 
-    func testCalendarSearchOpensTheDay() {
+    func testSearchFindsTasksRemindersAndPages() {
         let app = launchEmpty()
         addTask("Dentist", in: app)
-        openTab("Calendar", in: app)
-        tapWhenStill(app.buttons["searchCalendar"].firstMatch)
-        let field = app.textFields["calendarSearch"].firstMatch
+        openTab("Reminders", in: app)
+        let new = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        new.tap()
+        new.typeText("Ask dentist about food\n")
+        XCTAssertTrue(app.buttons["Mark Ask dentist about food as done"].waitForExistence(timeout: 5))
+        capture("reminders-with-search")
+
+        tapWhenStill(app.buttons["searchButton"].firstMatch)
+        let field = app.textFields["searchField"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+        capture("search-empty")
         field.tap()
         field.typeText("dent")
-        let result = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dentist' AND label CONTAINS 'Today'")).firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 5))
-        capture("51-calendar-search")
-        tapWhenStill(result)
+        let task = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dentist' AND label CONTAINS 'Today'")).firstMatch
+        let reminder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ask dentist'")).firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        XCTAssertTrue(reminder.exists, "The reminder without a day was not found")
+        capture("51-search")
+
+        // What is found opens on top, and a change shows in the results.
+        tapWhenStill(reminder)
+        let title = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText(" please")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ask' AND label CONTAINS 'please'")).firstMatch
+                .waitForExistence(timeout: 5)
+        )
+
+        tapWhenStill(app.buttons["Show the day of Dentist"].firstMatch)
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Dentist as done"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testSearchFromTheMenuOpensAPage() {
+        let app = launchEmpty()
+        tapWhenStill(app.buttons["featuresButton"].firstMatch)
+        let link = app.descendants(matching: .any)["searchLink"].firstMatch
+        tapWhenStill(link)
+        let field = app.textFields["searchField"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("calor")
+        let food = app.buttons["Food"].firstMatch
+        XCTAssertTrue(food.waitForExistence(timeout: 5))
+        capture("search-pages")
+        tapWhenStill(food)
+        XCTAssertTrue(app.navigationBars["Food"].waitForExistence(timeout: 5))
+        tapWhenStill(app.buttons["Done"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Food"].waitForNonExistence(timeout: 5))
+        tapWhenStill(app.buttons["Clear"].firstMatch)
+        field.typeText("zzz")
+        XCTAssertTrue(app.staticTexts["Nothing found."].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testOverlapIsShownBeforeSaving() {

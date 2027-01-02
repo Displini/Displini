@@ -12,6 +12,7 @@ struct CalendarEntry: Identifiable {
     let eventID: String?
     let startDate: Date
     let title: String
+    let location: String
     let calendarID: String
     let calendarName: String
     let color: Color
@@ -259,6 +260,7 @@ final class CalendarStore {
                     eventID: event.eventIdentifier,
                     startDate: start,
                     title: event.title ?? String(localized: "Untitled event"),
+                    location: event.location ?? "",
                     calendarID: event.calendar?.calendarIdentifier ?? "",
                     calendarName: event.calendar?.title ?? "",
                     color: event.calendar?.cgColor.map { Color(cgColor: $0) } ?? .gray,

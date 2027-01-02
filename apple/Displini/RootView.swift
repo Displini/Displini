@@ -89,6 +89,7 @@ struct RootView: View {
     @State private var section = AppSection.toDo
     @State private var editor: EditorRequest?
     @State private var openedFeature: Feature?
+    @State private var isSearching = false
     @State private var isTyping = false
     @State private var barHeight = 0.0
     @State private var keyboardHeight = 0.0
@@ -142,10 +143,13 @@ struct RootView: View {
             .sheet(item: $openedFeature) {
                 FeatureSheet(feature: $0).presentationDetents($0 == .water ? [.medium, .large] : [.large])
             }
+            .sheet(isPresented: $isSearching) { SearchSheet() }
         #if os(macOS)
             .sheet(isPresented: $showsSettings) { SettingsSheet() }
         #endif
             .modifier(WelcomeSheet())
+            .environment(\.openSearch) { isSearching = true }
+            .environment(\.showTab, show)
             .environment(selection)
             .environment(calendar)
             .checksMail()
@@ -157,6 +161,7 @@ struct RootView: View {
                 add: add,
                 addTitle: section.newTitle,
                 show: { animatedSection.wrappedValue = $0 },
+                search: { isSearching = true },
                 moveDay: { days in
                     withAnimation(.move) {
                         selection.day = days.map { selection.day.adding(days: $0) } ?? selection.today
@@ -307,7 +312,7 @@ struct RootView: View {
     /// Comes from a tap on a widget.
     private func open(_ url: URL) {
         // What someone is typing stays open.
-        guard let link = WidgetLink(url), editor == nil, openedFeature == nil else { return }
+        guard let link = WidgetLink(url), editor == nil, openedFeature == nil, !isSearching else { return }
         section = switch link {
         case .reminders, .addReminder: .reminders
         case .calendar: .calendar
@@ -325,6 +330,11 @@ struct RootView: View {
         case .cycle: openedFeature = .cycle
         case .journal: openedFeature = .journal
         }
+    }
+
+    private func show(_ tab: AppSection, day: DayKey?) {
+        animatedSection.wrappedValue = tab
+        if let day { withAnimation(.move) { selection.day = day } }
     }
 
     private func add() {

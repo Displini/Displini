@@ -90,28 +90,15 @@ struct MedicationView: View {
             EmojiBadge(emoji: medication.emoji, color: Color(hex: medication.colorHex), isDone: !medication.isActive)
             VStack(alignment: .leading) {
                 Text(medication.name)
-                Text(summary(medication)).font(.caption).foregroundStyle(Color.muted)
+                Text(medication.summary).font(.caption).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
     }
-
-    private func summary(_ medication: Medication) -> String {
-        let when = if !medication.isActive {
-            String(localized: "Paused")
-        } else if medication.isAsNeeded {
-            String(localized: "When needed")
-        } else if medication.times.isEmpty {
-            String(localized: "Any time of the day")
-        } else {
-            medication.times.sorted().map(TimeText.clock).joined(separator: ", ")
-        }
-        return [medication.dosage, when].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
 }
 
-private struct MedicationEditor: View {
+struct MedicationEditor: View {
     private enum Frequency: Hashable {
         case times(Int), anyTime, asNeeded
     }
@@ -197,5 +184,22 @@ private struct MedicationEditor: View {
         case 3: [480, 840, 1200]
         default: [480, 720, 960, 1200]
         }
+    }
+}
+
+extension Medication {
+    /// How much and when.
+    @MainActor
+    var summary: String {
+        let when = if !isActive {
+            String(localized: "Paused")
+        } else if isAsNeeded {
+            String(localized: "When needed")
+        } else if times.isEmpty {
+            String(localized: "Any time of the day")
+        } else {
+            times.sorted().map(TimeText.clock).joined(separator: ", ")
+        }
+        return [dosage, when].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
