@@ -228,8 +228,8 @@ public struct TypedDetails: Equatable, Sendable {
 
     private struct Part { let name: String, word: Word }
 
-    /// When something starts if only the part of the day was named.
-    private static let parts = ["morning": 9 * 60, "afternoon": 14 * 60, "evening": 19 * 60, "night": 20 * 60]
+    /// When something starts if only the part of the day was named, the same as in `SpokenTime`.
+    private static let parts = ["morning": 8 * 60, "afternoon": 13 * 60, "evening": 18 * 60, "night": 18 * 60]
 
     private static let longWeekday = "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|saturday|sunday)"
     private static let weekday = "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)"
