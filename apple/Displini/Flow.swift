@@ -6,7 +6,7 @@ extension EnvironmentValues {
     @Entry var isOnFlow = false
     /// Whether the tab that something is on is the one on screen.
     @Entry var isPageShown = true
-    /// Light or dark as on the page, when something stands on the flowing colour.
+    /// Light or dark as on the page, when something stands on the flowing colour or on the black welcome screen.
     @Entry var pageColorScheme: ColorScheme?
 }
 

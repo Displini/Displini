@@ -79,13 +79,13 @@ struct WelcomeView: View {
     @State private var keptAtEnd: [Feature]?
     /// Starts like it does for a new person, and stores only what someone doesn't have yet.
     private let isTrial: Bool
-    /// Light or dark like the page that opened it, from before the first screen made that page dark as well.
-    @State private var pageScheme: ColorScheme
+    /// Light or dark like the page that opened it.
+    private let pageScheme: ColorScheme
     private let onFinish: () -> Void
 
     init(isTrial: Bool, pageScheme: ColorScheme, onFinish: @escaping () -> Void) {
         self.isTrial = isTrial
-        _pageScheme = State(initialValue: pageScheme)
+        self.pageScheme = pageScheme
         self.onFinish = onFinish
         _answers = State(initialValue: WelcomeAnswers(isTrial: isTrial))
     }
@@ -122,9 +122,10 @@ struct WelcomeView: View {
         .pageLook()
         // Black like the logo, and then the look someone's device has.
         .environment(\.colorScheme, step == .hello ? .dark : pageScheme)
+        .environment(\.pageColorScheme, pageScheme)
         #if os(iOS)
-        // Also for the clock and the battery.
-        .preferredColorScheme(step == .hello ? .dark : pageScheme)
+        // The clock would be black on black. A preferred color scheme also reaches Settings, which then stays dark.
+        .statusBarHidden(step == .hello)
         #else
         .frame(width: 480, height: 720)
         #endif

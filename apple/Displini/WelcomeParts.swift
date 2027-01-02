@@ -557,7 +557,7 @@ struct LegalLine: View {
                 page = url.absoluteString.hasSuffix("terms") ? .terms : .privacy
                 return .handled
             })
-            .sheet(item: $page) { LegalSheet(showsTerms: $0 == .terms) }
+            .sheet(item: $page) { LegalSheet(showsTerms: $0 == .terms).leavesCard() }
     }
 }
 
