@@ -114,10 +114,13 @@ struct RootView: View {
             .environment(\.bottomBarHeight, isTyping ? keyboardHeight : barHeight)
             .background(Color("Page"))
             .overlay(alignment: .bottom) {
-                // Makes room for the keyboard.
-                if !isTyping {
-                    BottomBar(section: animatedSection, onAdd: add, onReselect: reselect)
-                        .onGeometryChange(for: Double.self) { $0.size.height } action: { barHeight = $0 }
+                VStack(spacing: 0) {
+                    UndoBar()
+                    // Makes room for the keyboard.
+                    if !isTyping {
+                        BottomBar(section: animatedSection, onAdd: add, onReselect: reselect)
+                            .onGeometryChange(for: Double.self) { $0.size.height } action: { barHeight = $0 }
+                    }
                 }
             }
             .onChange(of: section) {

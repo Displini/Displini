@@ -19,10 +19,11 @@ extension ModelContext {
         WidgetUpdates.write(from: self)
     }
 
+    /// Deletes a task, and offers to undo that.
     @MainActor
     func remove(_ task: PlannerTask) {
         Haptics.play(.warning)
-        deleteWithPhotos(task)
+        deleteWithUndo(task, title: task.title)
         saveNow()
     }
 

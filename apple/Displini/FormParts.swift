@@ -488,18 +488,16 @@ struct GoalBar: View {
 extension View {
     /// Shows Edit and Delete when a row in a list is swiped. A Mac has them in a menu.
     func swipesToEdit(
-        _ record: some PersistentModel, onEdit: @escaping () -> Void, onDelete: @escaping () -> Void = {}
+        _ record: some StoredModel, onEdit: @escaping () -> Void
     ) -> some View {
-        modifier(RecordSwipe(record: record, onEdit: onEdit, onDelete: onDelete))
+        modifier(RecordSwipe(record: record, onEdit: onEdit))
     }
 }
 
-private struct RecordSwipe<Record: PersistentModel>: ViewModifier {
+private struct RecordSwipe<Record: StoredModel>: ViewModifier {
     @Environment(\.modelContext) private var context
     let record: Record
     let onEdit: () -> Void
-    /// For what belongs to it and has to go too.
-    let onDelete: () -> Void
     @State private var confirmsDelete = false
 
     func body(content: Content) -> some View {
@@ -516,15 +514,14 @@ private struct RecordSwipe<Record: PersistentModel>: ViewModifier {
             .confirmationDialog("Delete this?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
                     Haptics.play(.warning)
-                    onDelete()
-                    withAnimation(.move) { context.delete(record) }
+                    withAnimation(.move) { context.deleteWithUndo(record) }
                     context.saveNow()
                 }
             }
     }
 }
 
-struct RecordEditor<Record: PersistentModel, Fields: View>: View {
+struct RecordEditor<Record: StoredModel, Fields: View>: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var isNew: Bool
@@ -536,7 +533,6 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
     private let canSave: Bool
     private let wantsAlerts: Bool
     private let onSave: () -> Void
-    private let onDelete: () -> Void
     private let fields: Fields
 
     /// `wantsAlerts` asks for permission when the person saves something that has alerts from the start.
@@ -546,7 +542,6 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
         canSave: Bool = true,
         wantsAlerts: Bool = false,
         onSave: @escaping () -> Void = {},
-        onDelete: @escaping () -> Void = {},
         @ViewBuilder fields: () -> Fields
     ) {
         self.title = title
@@ -554,7 +549,6 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
         self.canSave = canSave
         self.wantsAlerts = wantsAlerts
         self.onSave = onSave
-        self.onDelete = onDelete
         self.fields = fields()
         _isNew = State(initialValue: record.modelContext == nil)
     }
@@ -606,10 +600,7 @@ struct RecordEditor<Record: PersistentModel, Fields: View>: View {
         .interactiveDismissDisabled(!isNew && !canSave)
         .onDisappear {
             guard !isNew else { return }
-            if isDeleted {
-                onDelete()
-                context.delete(record)
-            }
+            if isDeleted { context.deleteWithUndo(record) }
             context.saveNow()
         }
         #if os(macOS)

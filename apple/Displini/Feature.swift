@@ -106,6 +106,7 @@ struct FeaturesView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .offersUndo()
         #if os(macOS)
         .frame(width: 480, height: 560)
         #endif
@@ -164,6 +165,7 @@ struct FeatureSheet: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
         }
+        .offersUndo()
         #if os(macOS)
         .frame(width: 480, height: 560)
         #endif

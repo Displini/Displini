@@ -250,6 +250,7 @@ struct SettingsView: View {
     private func deleteAll() {
         do {
             try context.deleteEverything()
+            Deletions.shared.clear()
             Haptics.play(.warning)
             Setting.resetAll()
             HealthStore.shared.forget()

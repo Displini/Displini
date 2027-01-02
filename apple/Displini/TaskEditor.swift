@@ -174,6 +174,7 @@ struct TaskEditor: View {
                 }
             }
         }
+        .offersUndo()
         // A swipe down would throw away what was filled in. Cancel asks first.
         .interactiveDismissDisabled(draft != original)
         .onAppear {
@@ -348,7 +349,7 @@ struct TaskEditor: View {
                                 .contextMenu {
                                     Button("Remove from Saved Tasks", systemImage: "trash", role: .destructive) {
                                         Haptics.play(.warning)
-                                        withAnimation(.feedback) { context.delete(saved) }
+                                        withAnimation(.feedback) { context.deleteWithUndo(saved, title: saved.title) }
                                         context.saveNow()
                                     }
                                 }

@@ -104,10 +104,40 @@ struct TaskPhotoTests {
 
         let copy = task.detachedCopy(on: day, start: 600)
         context.insert(copy, withPhotosOf: task)
-        context.deleteWithPhotos(task)
+        _ = context.deleteKeepingCopy(task)
         try context.save()
         #expect(context.photos(of: task.id).isEmpty)
         #expect(context.photos(of: copy.id).map(\.data) == [Data([0]), Data([1])])
         #expect(context.photos(of: other.id).count == 1)
+    }
+
+    @MainActor
+    @Test func aDeletedTaskComesBackWithItsPhotos() throws {
+        let container = try ModelContainer(
+            for: Schema(DispliniSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        let day = DayKey("2026-12-27")!
+        let task = PlannerTask(title: "Stretch", day: day)
+        let id = task.id
+        task.checklist = [ChecklistItem(text: "Neck")]
+        task.repeatRule = .daily
+        task.setCompleted(true, on: day)
+        context.insert(task)
+        context.insert(TaskPhoto(taskID: id, position: 0, data: Data([7])))
+        try context.save()
+
+        let deleted = context.deleteKeepingCopy(task)
+        try context.save()
+        // Until Undo, nothing of it may be left in the database.
+        #expect(try context.fetchCount(FetchDescriptor<PlannerTask>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<TaskPhoto>()) == 0)
+
+        deleted.restore(in: context)
+        try context.save()
+        let back = try #require(try context.fetch(FetchDescriptor<PlannerTask>()).first)
+        #expect(back.id == id && back.title == "Stretch" && back.checklist.map(\.text) == ["Neck"])
+        #expect(back.isCompleted(on: day) && back.repeatRule == .daily)
+        #expect(context.photos(of: id).map(\.data) == [Data([7])])
     }
 }

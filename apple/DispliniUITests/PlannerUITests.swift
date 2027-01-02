@@ -718,6 +718,44 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(card.waitForNonExistence(timeout: 5))
     }
 
+    #if os(iOS)
+    func testUndoBringsBackWhatWasDeleted() {
+        // Long enough for a slow simulator.
+        let app = launchEmpty(arguments: ["-undoSeconds", "600"])
+        addTask("Write plan", in: app)
+        let card = app.buttons["Mark Write plan as done"].firstMatch
+        scroll(to: card, in: app)
+        card.swipeLeft()
+        tapWhenStill(app.buttons["Delete Write plan"].firstMatch)
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5))
+        capture("19-undo")
+        tapUndo(in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "The task did not come back")
+        XCTAssertTrue(app.buttons["undoDelete"].waitForNonExistence(timeout: 5))
+
+        // Also in a sheet, which covers the bar of the page below it.
+        openFeature("water", in: app)
+        tapWhenStill(app.buttons["Add 250 ml"].firstMatch)
+        let remove = app.buttons["Remove"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        scroll(to: remove, in: app)
+        tapWhenStill(remove)
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        capture("19-undo-in-sheet")
+        tapUndo(in: app)
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "The drink did not come back")
+    }
+
+    /// On iPad, the bar of the page below a sheet is still there as well.
+    private func tapUndo(in app: XCUIApplication) {
+        let all = app.buttons.matching(identifier: "undoDelete")
+        XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 5), "There is no Undo")
+        let front = all.allElementsBoundByIndex.last { $0.isHittable }
+        XCTAssertNotNil(front, "Undo can't be tapped")
+        if let front { tapWhenStill(front) }
+    }
+    #endif
+
     func testRepeatingTaskAsksWhichDaysToMove() {
         let app = launchEmpty()
         addTask("Stretch", in: app) {
