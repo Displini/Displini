@@ -55,6 +55,7 @@ extension PlannerTask: StoredModel {
         copy.repeatEndString = repeatEndString
         copy.repeatWeekdays = repeatWeekdays
         copy.repeatInterval = repeatInterval
+        copy.afterDoneUnitRaw = afterDoneUnitRaw
         copy.completedDays = completedDays
         copy.skippedDays = skippedDays
         copy.checklist = checklist

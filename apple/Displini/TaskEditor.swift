@@ -53,11 +53,7 @@ struct TaskEditor: View {
         /// The last day of an event of whole days.
         var endDate = Date()
         var extraAlerts: [Int] = []
-        var repeatRule: RepeatRule?
-        /// Empty for the weekday of the date.
-        var repeatWeekdays: [Int] = []
-        /// The number of days for `RepeatRule.picksInterval`.
-        var repeatInterval = 3
+        var repeats = RepeatChoice()
         /// The last day it repeats.
         var repeatEnd: Date?
         var checklist: [ChecklistItem] = []
@@ -106,9 +102,7 @@ struct TaskEditor: View {
             draft.alert = task.alertMinutesBefore
             draft.calendarID = task.calendarID
             draft.extraAlerts = task.extraAlerts
-            draft.repeatRule = task.repeatRule
-            draft.repeatWeekdays = task.repeatWeekdays
-            if task.repeatRule?.picksInterval ?? false { draft.repeatInterval = task.repeatInterval }
+            draft.repeats = task.repeats
             draft.repeatEnd = DayKey(task.repeatEndString)?.date()
             draft.place = task.place
             draft.checklist = task.checklist
@@ -327,7 +321,7 @@ struct TaskEditor: View {
                     draft.calendarID = nil
                     draft.hasDay = true
                     // A calendar doesn't know when something is done.
-                    if draft.repeatRule == .afterDone { draft.repeatRule = .everyDays }
+                    if draft.repeats.kind == .afterDone { draft.repeats.kind = .regular }
                 case .displini(let id):
                     draft.deviceCalendarID = nil
                     draft.calendarID = id
@@ -391,7 +385,7 @@ struct TaskEditor: View {
             }
             if draft.hasDay {
                 DatePicker(selection: $draft.date, displayedComponents: .date) {
-                    FieldLabel(draft.repeatRule == nil ? "Date" : original.repeatRule == .afterDone ? "Next" : "Starts", symbol: "calendar.day.timeline.left")
+                    FieldLabel(draft.repeats.kind == .never ? "Date" : original.repeats.kind == .afterDone ? "Next" : "Starts", symbol: "calendar.day.timeline.left")
                 }
                 Toggle(isOn: $draft.isAllDay.animation(.move)) { FieldLabel("All day", symbol: "sun.max") }
                 if isForDevice, draft.isAllDay {
@@ -426,25 +420,8 @@ struct TaskEditor: View {
                     AlertPicker(selection: $draft.alert, symbol: "bell")
                     if draft.alert != nil { extraAlerts }
                 }
-                Picker(selection: $draft.repeatRule) {
-                    Text("Never").tag(RepeatRule?.none)
-                    ForEach(RepeatRule.allCases.filter { $0 != .afterDone || !isForDevice }, id: \.self) { rule in
-                        Text(repeatLabel(rule)).tag(RepeatRule?.some(rule))
-                    }
-                } label: {
-                    FieldLabel("Repeat", symbol: "repeat")
-                }
-                if draft.repeatRule?.picksWeekdays ?? false {
-                    WeekdayPicker(selection: Binding(
-                        get: { draft.repeatWeekdays.isEmpty ? [DayKey(draft.date).weekdayIndex] : draft.repeatWeekdays },
-                        set: { draft.repeatWeekdays = $0 }
-                    ))
-                }
-                if draft.repeatRule?.picksInterval ?? false {
-                    Stepper(value: interval, in: shortestInterval...365) { Text(intervalText) }
-                        .accessibilityIdentifier("repeatInterval")
-                }
-                if draft.repeatRule != nil {
+                RepeatPicker(selection: $draft.repeats, firstDay: DayKey(draft.date), allowsAfterDone: !isForDevice)
+                if draft.repeats.kind != .never {
                     Toggle(isOn: hasRepeatEnd.animation(.move)) { FieldLabel("End date", symbol: "flag.checkered") }
                     if draft.repeatEnd != nil {
                         DatePicker(selection: repeatEnd, in: firstDay.date()..., displayedComponents: .date) {
@@ -458,7 +435,7 @@ struct TaskEditor: View {
                 Text("This stays in Reminders until you schedule it.")
             } else if alertsAreOff && !isForDevice && !draft.isAllDay && draft.alert != nil {
                 Text("Notifications are off for Displini, so this alert won't appear. You can turn them on in Settings.")
-            } else if draft.repeatRule == .afterDone {
+            } else if draft.repeats.kind == .afterDone {
                 Text("It waits on today until you've done it. The next one is counted from that day.")
             } else if existing?.repeatRule != nil, draft != original, !canChangeOneDay {
                 Text("Changes apply to every day this task repeats.")
@@ -533,36 +510,10 @@ struct TaskEditor: View {
 
     private var trimmedTitle: String { draft.title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private func repeatLabel(_ rule: RepeatRule) -> LocalizedStringKey {
-        switch rule {
-        case .daily: "Every day"
-        case .weekdays: "Every weekday"
-        case .weekly: "Every week"
-        case .biweekly: "Every 2 weeks"
-        case .monthly: "Every month"
-        case .yearly: "Every year"
-        case .everyDays: "Every few days"
-        case .afterDone: "After it's done"
-        }
-    }
-
-    /// Every 1 day is the same as every day.
-    private var shortestInterval: Int { draft.repeatRule == .everyDays ? 2 : 1 }
-
-    private var interval: Binding<Int> {
-        Binding(get: { max(draft.repeatInterval, shortestInterval) }, set: { draft.repeatInterval = $0 })
-    }
-
-    private var intervalText: LocalizedStringKey {
-        let days = interval.wrappedValue
-        if draft.repeatRule == .everyDays { return "Every \(days) days" }
-        return days == 1 ? "1 day after it's done" : "\(days) days after it's done"
-    }
-
     private var hasRepeatEnd: Binding<Bool> {
         Binding(
             get: { draft.repeatEnd != nil },
-            set: { draft.repeatEnd = $0 ? firstDay.adding(months: 1).date() : nil }
+            set: { draft.repeatEnd = $0 ? max(firstDay.adding(months: 1), firstDay.adding(draft.repeats.count * 4, draft.repeats.unit)).date() : nil }
         )
     }
 
@@ -572,7 +523,7 @@ struct TaskEditor: View {
     }
 
     private var lastRepeatDay: DayKey? {
-        draft.repeatRule == nil || draft.repeatEnd == nil ? nil : DayKey(repeatEnd.wrappedValue)
+        draft.repeats.kind == .never || draft.repeatEnd == nil ? nil : DayKey(repeatEnd.wrappedValue)
     }
 
     /// Whether another date was picked. The date picker can give the same day with another time.
@@ -585,8 +536,7 @@ struct TaskEditor: View {
         // Ticks on the checklist are for one day anyway.
         var unticked = draft
         unticked.checked = original.checked
-        return unticked != original && !movesDay && draft.repeatRule == original.repeatRule
-            && draft.repeatWeekdays == original.repeatWeekdays && draft.repeatInterval == original.repeatInterval
+        return unticked != original && !movesDay && draft.repeats == original.repeats
             && draft.repeatEnd == original.repeatEnd
     }
 
@@ -635,14 +585,7 @@ struct TaskEditor: View {
         Binding(get: { max(draft.endDate, draft.date) }, set: { draft.endDate = $0 })
     }
 
-    /// The first day from the date on that fits the repeat, or the task would not show on its own first day.
-    private var firstDay: DayKey {
-        var day = DayKey(draft.date)
-        while draft.repeatRule == .weekdays, day.weekdayIndex > 4 { day = day.adding(days: 1) }
-        guard draft.repeatRule?.picksWeekdays ?? false, !draft.repeatWeekdays.isEmpty else { return day }
-        while !draft.repeatWeekdays.contains(day.weekdayIndex) { day = day.adding(days: 1) }
-        return day
-    }
+    private var firstDay: DayKey { draft.repeats.firstDay(from: DayKey(draft.date)) }
 
     private func saveEvent(in calendarID: String) {
         let first = firstDay
@@ -659,8 +602,7 @@ struct TaskEditor: View {
                     title: trimmedTitle, notes: draft.notes, place: draft.place, start: start, end: end,
                     isAllDay: draft.isAllDay,
                     alerts: draft.isAllDay ? [] : (draft.alert.map { [$0] + draft.extraAlerts } ?? []),
-                    repeatRule: draft.repeatRule, interval: interval.wrappedValue, repeatEnd: lastRepeatDay,
-                    weekdays: draft.repeatWeekdays
+                    repeats: draft.repeats, repeatEnd: lastRepeatDay
                 ),
                 to: calendarID
             )
@@ -691,16 +633,13 @@ struct TaskEditor: View {
 
         // The rule changes while the old day is still set when repeating stops, and after
         // the new day is set when it starts, so progress moves to the right day.
-        let rule = draft.hasDay && single == nil ? draft.repeatRule : nil
-        if rule == nil { task.repeatRule = nil }
-        let weekdays = rule?.picksWeekdays ?? false ? draft.repeatWeekdays.sorted() : []
+        let repeats = draft.hasDay && single == nil ? draft.repeats : RepeatChoice()
+        if repeats.kind == .never { task.repeatRule = nil }
         // The next day of a task that repeats after it is done is worked out, unless someone picks another one.
-        let keepsDay = rule == .afterDone && existing?.repeatRule == .afterDone && !movesDay
+        let keepsDay = repeats.kind == .afterDone && existing?.repeatRule == .afterDone && !movesDay
         if single == nil, !keepsDay { task.day = draft.hasDay ? firstDay : nil }
-        task.repeatRule = rule
-        task.repeatWeekdays = weekdays
-        if rule?.picksInterval ?? false { task.repeatInterval = interval.wrappedValue }
-        task.repeatEndString = rule == nil ? "" : lastRepeatDay?.string ?? ""
+        task.repeats = repeats
+        task.repeatEndString = repeats.kind == .never ? "" : lastRepeatDay?.string ?? ""
 
         let checkedOn = occurrence ?? task.day
         let wasDone = task.isChecklistDone(on: checkedOn)

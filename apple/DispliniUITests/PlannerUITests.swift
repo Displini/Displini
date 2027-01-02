@@ -649,7 +649,7 @@ final class PlannerUITests: XCTestCase {
             let repeats = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat'")).firstMatch
             self.scroll(to: repeats, in: app)
             repeats.tap()
-            app.buttons["Every day"].firstMatch.tap()
+            app.buttons["Regularly"].firstMatch.tap()
         }
         app.buttons["Mark Stretch as done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Mark Stretch as not done"].waitForExistence(timeout: 5))
@@ -674,10 +674,21 @@ final class PlannerUITests: XCTestCase {
             app.buttons[name].firstMatch.tap()
         }
         addTask("Plants", in: app) {
-            pickRepeat("Every few days")
-            XCTAssertTrue(app.staticTexts["Every 3 days"].waitForExistence(timeout: 5))
+            pickRepeat("Regularly")
+            XCTAssertTrue(app.staticTexts["Every day"].waitForExistence(timeout: 5))
+            #if os(iOS)
+            let count = app.pickerWheels.element(boundBy: 0), unit = app.pickerWheels.element(boundBy: 1)
+            self.scroll(to: unit, in: app)
+            count.adjust(toPickerWheelValue: "3")
+            unit.adjust(toPickerWheelValue: "months")
+            XCTAssertTrue(app.staticTexts["Every 3 months"].waitForExistence(timeout: 5))
+            self.capture("20-repeat-3-months")
+            unit.adjust(toPickerWheelValue: "days")
+            #endif
             pickRepeat("After it's done")
+            #if os(iOS)
             XCTAssertTrue(app.staticTexts["3 days after it's done"].waitForExistence(timeout: 5))
+            #endif
             let end = app.switches["End date"].firstMatch
             self.scroll(to: end, in: app)
             self.capture("20-repeat-after-done")
@@ -779,7 +790,7 @@ final class PlannerUITests: XCTestCase {
             let repeats = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat'")).firstMatch
             self.scroll(to: repeats, in: app)
             repeats.tap()
-            app.buttons["Every day"].firstMatch.tap()
+            app.buttons["Regularly"].firstMatch.tap()
         }
         let card = app.buttons["Mark Stretch as done"].firstMatch
         let before = card.value as? String

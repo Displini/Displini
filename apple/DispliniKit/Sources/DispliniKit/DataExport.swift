@@ -60,7 +60,7 @@ extension PlannerTask: Exportable {
             "durationMinutes": durationMinutes, "alertMinutesBefore": alertMinutesBefore, "calendarID": calendarID,
             "extraAlerts": extraAlerts, "createdAt": createdAt, "completedAt": completedAt, "repeatRaw": repeatRaw,
             "repeatWeekdays": repeatWeekdays, "repeatInterval": repeatInterval, "repeatEndString": repeatEndString,
-            "completedDays": completedDays, "skippedDays": skippedDays, "checklist": checklist,
+            "afterDoneUnitRaw": afterDoneUnitRaw, "completedDays": completedDays, "skippedDays": skippedDays, "checklist": checklist,
             "checkedItems": checkedItems, "placeName": placeName, "placeAddress": placeAddress,
             "placeLatitude": placeLatitude, "placeLongitude": placeLongitude,
         ]

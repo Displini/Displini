@@ -50,8 +50,10 @@ public final class PlannerTask {
     public internal(set) var repeatRaw: String?
     /// The days of the week for `RepeatRule.picksWeekdays`, or empty for the weekday of the first day.
     public var repeatWeekdays: [Int] = []
-    /// The number of days for `RepeatRule.picksInterval`.
+    /// Every so many days, weeks, months or years, see `repeats`.
     public var repeatInterval: Int = 1
+    /// The `RepeatUnit` for `RepeatRule.afterDone`. The other rules have their own.
+    public var afterDoneUnitRaw: String = "day"
     /// The last day of a repeating task, or empty for no end.
     public var repeatEndString: String = ""
     public var completedDays: [String] = []
@@ -102,6 +104,22 @@ public final class PlannerTask {
         }
     }
 
+    /// The whole choice at once. Set the first day before it, see `RepeatChoice.firstDay`.
+    public var repeats: RepeatChoice {
+        get {
+            RepeatChoice(
+                rule: repeatRule, interval: repeatInterval, afterDoneUnit: RepeatUnit(rawValue: afterDoneUnitRaw) ?? .day,
+                weekdays: repeatWeekdays
+            )
+        }
+        set {
+            repeatRule = newValue.rule(instead: repeatRule)
+            repeatInterval = newValue.count
+            afterDoneUnitRaw = (newValue.kind == .afterDone ? newValue.unit : .day).rawValue
+            repeatWeekdays = repeatRule?.picksWeekdays ?? false ? newValue.weekdays.sorted() : []
+        }
+    }
+
     /// Keeps the progress of every day, because `RepeatRule.afterDone` stores the checklist in its own way.
     private func changeToOrFromAfterDone(_ rule: RepeatRule?) {
         let open = schedule?.openDay
@@ -128,7 +146,8 @@ public final class PlannerTask {
         return Schedule(
             start: day, rule: repeatRule, end: DayKey(repeatEndString), skipped: Set(skippedDays),
             weekdays: picksWeekdays && !repeatWeekdays.isEmpty ? Set(repeatWeekdays) : nil,
-            interval: repeatInterval, done: repeatRule == .afterDone ? Set(completedDays) : []
+            interval: repeatInterval, afterDoneUnit: RepeatUnit(rawValue: afterDoneUnitRaw) ?? .day,
+            done: repeatRule == .afterDone ? Set(completedDays) : []
         )
     }
 
