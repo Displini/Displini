@@ -157,6 +157,7 @@ struct CalendarsSheet: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
         }
+        .offersUndo()
         #if os(macOS)
         .frame(width: 460, height: 600)
         #endif

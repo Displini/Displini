@@ -299,14 +299,14 @@ private struct DeleteDialog: ViewModifier {
             if repeats, let day {
                 Button("This Day Only", role: .destructive) {
                     Haptics.play(.warning)
-                    task.skippedDays.append(day.string)
+                    context.skip(task, on: day)
                     context.saveNow()
                     onDelete()
                 }
                 if day != task.day {
                     Button("This and Future Days", role: .destructive) {
                         Haptics.play(.warning)
-                        task.repeatEndString = day.adding(days: -1).string
+                        context.end(task, before: day)
                         context.saveNow()
                         onDelete()
                     }

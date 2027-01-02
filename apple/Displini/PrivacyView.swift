@@ -63,7 +63,7 @@ struct PrivacyView: View {
             }
             #endif
             Section("Your choices and rights") {
-                Text("See and correct everything in the app. Take a copy with Export My Data in Settings. Delete it with Delete All Data. We keep nothing, so what you delete is gone, except from your own backups and exported files.")
+                Text("See and correct everything in the app. Take a copy with Export My Data in Settings. Delete it with Delete All Data. You can undo deleting one thing for a few seconds, except after Delete All Data. We keep nothing, so after that it is gone, except from your own backups and exported files.")
                 Text("Deleting the app also deletes its data on that device.")
                 Text("If you think we handle your data wrongly, you can complain to the data protection authority of your country. In the Netherlands that is the Autoriteit Persoonsgegevens.")
                 Link("Data protection authorities", destination: URL(string: "https://www.edpb.europa.eu/contact/file-a-complaint_en")!)
@@ -74,7 +74,7 @@ struct PrivacyView: View {
             } header: {
                 Text("Who is responsible")
             } footer: {
-                Text("Last changed on 1 January 2027.")
+                Text("Last changed on 2 January 2027.")
             }
         }
         .formStyle(.grouped)

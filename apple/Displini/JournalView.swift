@@ -62,9 +62,7 @@ struct JournalView: View {
                     Section(DayKey("\(month)-01")?.date().formatted(.dateTime.month(.wide).year()) ?? "") {
                         ForEach(months[month] ?? []) { entry in
                             Button { editing = Request(entry: entry) } label: { row(entry) }.buttonStyle(.plain)
-                                .swipesToEdit(entry, onEdit: { editing = Request(entry: entry) }) {
-                                    context.deletePhotos(of: entry.id)
-                                }
+                                .swipesToEdit(entry, onEdit: { editing = Request(entry: entry) })
                         }
                     }
                 }
@@ -240,8 +238,7 @@ struct JournalEditor: View {
     var body: some View {
         RecordEditor(
             "Journal Entry", record: entry, canSave: !isEmpty && !loadsPhotos,
-            onSave: { context.savePhotos(photos, of: entry.id) },
-            onDelete: { context.deletePhotos(of: entry.id) }
+            onSave: { context.savePhotos(photos, of: entry.id) }
         ) {
             Section("How do you feel?") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 4)], spacing: 4) {

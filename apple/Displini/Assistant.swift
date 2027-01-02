@@ -466,12 +466,18 @@ final class Assistant {
             task.setCompleted(true, on: proposal.day)
         case .delete:
             if task.repeatRule != nil, let day = proposal.day {
-                task.skippedDays.append(day.string)
+                context.skip(task, on: day) { self.takeBack(proposal) }
             } else {
-                context.deleteWithPhotos(task)
+                context.deleteWithUndo(task, title: task.title) { self.takeBack(proposal) }
             }
         case .add, .water: break
         }
+    }
+
+    /// After Undo, so the chat no longer says that it is done.
+    private func takeBack(_ proposal: AssistantProposal) {
+        guard let index = messages.firstIndex(where: { $0.accepted.contains(proposal.id) }) else { return }
+        messages[index].accepted.remove(proposal.id)
     }
 
     /// The task was deleted after the assistant proposed the change.
