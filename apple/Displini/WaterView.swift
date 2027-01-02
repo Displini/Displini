@@ -5,6 +5,7 @@ import SwiftUI
 struct WaterView: View {
     @Environment(\.modelContext) private var context
     @Environment(DaySelection.self) private var selection
+    @Environment(\.dynamicTypeSize) private var size
     @Query(sort: \WaterDrink.createdAt, order: .reverse) private var drinks: [WaterDrink]
     @AppStorage(Setting.showsWater) private var showsWater = false
     @AppStorage(Setting.waterGoalMl) private var goalMl = 2000
@@ -17,46 +18,56 @@ struct WaterView: View {
 
     var body: some View {
         let today = drinks.filter { $0.dayString == selection.today.string }
-        Form {
+        CardForm {
             Section {
                 GoalBar(
-                    title: "Today",
+                    title: "Today", symbol: Feature.water.symbol,
                     value: unit.amount(fromMl: today.reduce(0) { $0 + $1.ml }),
-                    goal: unit.amount(fromMl: goalMl), unit: unit.rawValue, color: Feature.water.color
+                    goal: unit.amount(fromMl: goalMl), unit: unit.rawValue
                 )
-                HStack {
+                HStack(spacing: 4) {
                     ForEach(unit.quickAmounts, id: \.self) { amount in
-                        Button("+\(amount)") { log(amount) }
-                            .frame(maxWidth: .infinity)
-                            .accessibilityLabel("Add \(amount) \(unit.rawValue)")
+                        Button { log(amount) } label: {
+                            Text("+\(amount)").frame(maxWidth: .infinity)
+                        }
+                        .accessibilityLabel("Add \(amount) \(unit.rawValue)")
                     }
                 }
-                .buttonStyle(.bordered)
-                .tint(.primary)
+                .buttonStyle(.quiet)
+                // Four next to each other have no room for large text.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 HStack(spacing: 8) {
                     AmountField("Other amount", value: $customAmount, unit: unit.rawValue)
                     Button("Add") {
                         log(customAmount)
                         customAmount = 0
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.quiet)
                     .disabled(customAmount == 0)
-                    .tint(.primary)
                 }
             }
             if !today.isEmpty {
                 Section("Today") {
                     ForEach(today) { drink in
+                        // In large text, the amount goes below the time.
+                        let line = size.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
                         HStack {
-                            Text(drink.createdAt.formatted(date: .omitted, time: .shortened))
-                            Spacer()
-                            Text("\(unit.amount(fromMl: drink.ml)) \(unit.rawValue)").foregroundStyle(.secondary)
+                            line {
+                                Text(drink.createdAt.formatted(date: .omitted, time: .shortened))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text("\(unit.amount(fromMl: drink.ml)) \(unit.rawValue)").foregroundStyle(Color.muted)
+                            }
                             RemoveButton {
                                 Haptics.play(.warning)
-                                context.delete(drink)
+                                context.deleteWithUndo(drink)
                                 context.saveNow()
                             }
                         }
+                        // A time that breaks in two can't be read.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     }
                 }
             }

@@ -7,14 +7,19 @@ struct PlannerView: View {
     @Environment(DaySelection.self) private var selection
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
+    #else
+    @Environment(\.calendar) private var weekCalendar
+    @State private var width = 960.0
     #endif
     @Binding var editor: EditorRequest?
+    @State private var showsFeatures = false
 
     private var isWide: Bool {
         #if os(iOS)
         sizeClass == .regular
         #else
-        true
+        // In a small window the month would leave no room for the day.
+        width >= 760
         #endif
     }
 
@@ -24,36 +29,84 @@ struct PlannerView: View {
             Group {
                 if isWide {
                     HStack(spacing: 0) {
-                        sidebar
+                        sidebar.clearsBottomBar()
                         Divider()
-                        DayView(day: selection.day, editor: $editor)
+                        VStack(spacing: 0) {
+                            DayTitle(day: selection.day).padding(.vertical, 8)
+                            dayPage
+                        }
                     }
                 } else {
                     VStack(spacing: 0) {
+                        topRow
                         WeekStrip(selection: $selection.day, today: selection.today)
-                        Divider()
-                        DayView(day: selection.day, editor: $editor)
+                        dayPage
                     }
                 }
             }
-            .clearsBottomBar()
-            .background(Color("Page"))
-            .navigationTitle(title)
+            #if os(macOS)
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+            #endif
+            .pageLook()
+            .navigationTitle("To Do")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            // The top row has the bar's buttons, which leaves more room for the day.
+            .toolbar(isWide ? .automatic : .hidden, for: .navigationBar)
             #endif
             .featuresMenu()
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    if selection.day != selection.today {
-                        Button("Today") { withAnimation { selection.day = selection.today } }
-                    }
-                }
-            }
         }
     }
 
+    /// On iPhone and iPad a swipe goes to the next day. On a Mac a new day fades in from its top.
+    @ViewBuilder
+    private var dayPage: some View {
+        #if os(iOS)
+        DayPager(selection: Bindable(selection).day) { DayView(day: $0, editor: $editor).clearsBottomBar() }
+            .overlay(alignment: .bottom) { todayButton }
+        #else
+        // The stack keeps the old one from pushing it aside.
+        ZStack {
+            DayView(day: selection.day, editor: $editor)
+                .clearsBottomBar()
+                .id(selection.day)
+                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+        }
+        .animation(.move, value: selection.day)
+        .overlay(alignment: .bottom) { todayButton }
+        #endif
+    }
+
+    private var todayButton: some View {
+        BackToToday(isAway: selection.day != selection.today, isPast: selection.day < selection.today) {
+            selection.day = selection.today
+        }
+    }
+
+    @ViewBuilder
     private var sidebar: some View {
+        #if os(macOS)
+        // The system's month is tiny on a Mac.
+        VStack(spacing: 12) {
+            HStack {
+                Text(selection.day.date().formatted(.dateTime.month(.wide).year())).font(.headline)
+                Spacer()
+                Button("Previous month", systemImage: "chevron.left") { selection.day = selection.day.adding(months: -1) }
+                Button("Next month", systemImage: "chevron.right") { selection.day = selection.day.adding(months: 1) }
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(RoomyButtonStyle())
+            .padding(.leading, 8)
+            MonthGrid(
+                days: selection.day.monthGrid(calendar: weekCalendar), selected: selection.day, today: selection.today,
+                onSelect: { selection.day = $0 }
+            )
+            Spacer()
+        }
+        .padding()
+        .frame(width: 320)
+        #else
         VStack {
             DatePicker(
                 "Day",
@@ -62,15 +115,40 @@ struct PlannerView: View {
             )
             .datePickerStyle(.graphical)
             .labelsHidden()
-            // The selected day has white text, which the brand blue is too light for.
-            .tint(Color(hex: "0077B6"))
+            // The selected day has white text, which the accent colors are too light for.
+            .tint(Color.brandCalendar)
             Spacer()
         }
         .padding()
         .frame(width: 320)
+        #endif
     }
 
-    private var title: String {
-        selection.day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.wide))
+    /// The menu and the day in one row. The day opens a calendar, which has the way back to today.
+    @ViewBuilder
+    private var topRow: some View {
+        let title = DayPickerButton(day: Bindable(selection).day, today: selection.today) { DayTitle(day: selection.day) }
+            .accessibilityIdentifier("dayTitle")
+            .frame(maxWidth: .infinity)
+        #if os(macOS)
+        // Its buttons are in the title bar.
+        title.padding(.top, 8)
+        #else
+        title
+            // Clear of the button, and still in the middle.
+            .padding(.horizontal, 60)
+            .overlay(alignment: .topLeading) {
+                FeaturesButton(isPresented: $showsFeatures)
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .navigationBarLook()
+                    .padding(.leading, 12)
+            }
+            .buttonStyle(.plain)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .sheet(isPresented: $showsFeatures) { FeaturesView() }
+        #endif
     }
 }

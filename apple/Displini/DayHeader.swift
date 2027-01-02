@@ -1,100 +1,102 @@
 import DispliniKit
-import SwiftData
 import SwiftUI
 
-/// What stands above the timeline: today's water and food, and a text for the day.
+/// Today's inspiration and quote, between the all-day tasks and the timeline. Both can be removed, each on its own.
 struct DayHeader: View {
-    @Environment(\.modelContext) private var context
-    @Query private var drinks: [WaterDrink]
-    @Query private var meals: [Meal]
-    @AppStorage(Setting.showsWater) private var showsWater = false
-    @AppStorage(Setting.waterGoalMl) private var waterGoalMl = 2000
-    @AppStorage(Setting.waterUnit) private var waterUnit = WaterUnit.ml
-    @AppStorage(Setting.showsFood) private var showsFood = false
-    @AppStorage(Setting.calorieGoal) private var calorieGoal = 2000
-    @AppStorage(Setting.showsQuote) private var showsQuote = false
-    @AppStorage(Setting.showsAffirmation) private var showsAffirmation = false
-    @State private var opened: Feature?
-    private let day: DayKey
+    @Environment(DaySelection.self) private var selection
+    @AppStorage(Setting.showsQuote) private var showsQuote = true
+    @AppStorage(Setting.showsAffirmation) private var showsAffirmation = true
+    @AppStorage(Setting.quoteRemovedOn) private var quoteRemovedOn = 0
+    @AppStorage(Setting.affirmationRemovedOn) private var affirmationRemovedOn = 0
+    let day: DayKey
 
-    init(day: DayKey) {
-        self.day = day
-        let key = day.string
-        _drinks = Query(filter: #Predicate<WaterDrink> { $0.dayString == key })
-        _meals = Query(filter: #Predicate<Meal> { $0.dayString == key })
-    }
+    private var hasAffirmation: Bool { showsAffirmation && affirmationRemovedOn != day.ordinal }
+    private var hasQuote: Bool { showsQuote && quoteRemovedOn != day.ordinal }
 
     var body: some View {
-        VStack(spacing: 10) {
-            if showsAffirmation {
-                text(Text(DailyText.affirmation(on: day)).font(.subheadline.weight(.medium)))
-            }
-            if showsQuote {
-                let quote = DailyText.quote(on: day)
-                text(Text("“\(quote.text)”").font(.subheadline.italic())
-                    + Text("\n\(quote.author)").font(.caption).foregroundStyle(.secondary))
-            }
-            if showsWater || showsFood {
-                HStack(spacing: 10) {
-                    if showsWater { water }
-                    if showsFood { food }
+        if day == selection.today, hasAffirmation || hasQuote {
+            VStack(spacing: 0) {
+                if hasAffirmation {
+                    DailyTextRow(
+                        name: "daily inspiration", id: "affirmation", isOn: $showsAffirmation,
+                        removedOn: $affirmationRemovedOn, day: day
+                    ) { isShort in
+                        Text(DailyText.affirmation(on: day))
+                            .font(.subheadline.weight(.medium))
+                            .lineLimit(isShort ? 1 : nil)
+                    }
+                }
+                if hasAffirmation, hasQuote { Divider().padding(.leading, 12) }
+                if hasQuote {
+                    DailyTextRow(
+                        name: "quote of the day", id: "quote", isOn: $showsQuote,
+                        removedOn: $quoteRemovedOn, day: day
+                    ) { isShort in
+                        let quote = DailyText.quote(on: day)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("“\(quote.text)”").font(.subheadline.italic()).lineLimit(isShort ? 1 : nil)
+                            if !isShort { Text(quote.author).font(.caption).foregroundStyle(Color.muted) }
+                        }
+                    }
                 }
             }
-        }
-        .sheet(item: $opened) { FeatureSheet(feature: $0) }
-    }
-
-    private func text(_ text: Text) -> some View {
-        text
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .cardBackground()
+            .padding(.bottom, 16)
+            .transition(.opacity)
+        }
     }
+}
 
-    private var water: some View {
-        HStack(spacing: 4) {
-            goal(.water, value: waterUnit.amount(fromMl: drinks.reduce(0) { $0 + $1.ml }),
-                 of: waterUnit.amount(fromMl: waterGoalMl), unit: waterUnit.rawValue)
+/// A tap on the text makes both texts short or whole again. The cross removes this one.
+private struct DailyTextRow<Content: View>: View {
+    @AppStorage(Setting.shortensDailyText) private var isShort = false
+    /// As it stands in "Remove quote of the day".
+    let name: LocalizedStringResource
+    let id: String
+    @Binding var isOn: Bool
+    @Binding var removedOn: Int
+    let day: DayKey
+    @ViewBuilder let text: (Bool) -> Content
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
             Button {
-                withAnimation(.snappy) { context.logWater(ml: waterUnit.ml(from: waterUnit.quickAmounts[0]), on: day) }
+                Haptics.play(.selection)
+                withAnimation(.feedback) { isShort.toggle() }
             } label: {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(Feature.water.color)
-                    .frame(width: 40, height: 44)
-                    .contentShape(Rectangle())
+                text(isShort)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding([.leading, .vertical], 12)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Add \(waterUnit.quickAmounts[0]) \(waterUnit.rawValue) of water")
-        }
-        .padding(.leading, 12)
-        .cardBackground()
-    }
-
-    private var food: some View {
-        goal(.food, value: meals.reduce(0) { $0 + $1.calories }, of: calorieGoal, unit: "kcal")
-            .padding(.horizontal, 12)
-            .cardBackground()
-    }
-
-    private func goal(_ feature: Feature, value: Int, of goal: Int, unit: String) -> some View {
-        Button { opened = feature } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                Label {
-                    Text("\(value) / \(goal) \(unit)").monospacedDigit().contentTransition(.numericText())
-                } icon: {
-                    Image(systemName: feature.symbol).foregroundStyle(feature.color)
+            .buttonStyle(.pressCard)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(isShort ? "Shows the whole text" : "Makes the text shorter")
+            .accessibilityIdentifier(id)
+            Menu {
+                Section("You can turn it back on in Settings.") {
+                    Button("Remove for Today") { remove { removedOn = day.ordinal } }
+                    Button("Remove Every Day") { remove { isOn = false } }
                 }
-                .font(.caption.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                ProgressView(value: goal > 0 ? min(1, Double(value) / Double(goal)) : 0).tint(feature.color)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.muted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .contentShape(Rectangle())
+            .menuStyle(.button)
+            .buttonStyle(.press)
+            .menuIndicator(.hidden)
+            .accessibilityLabel(Text("Remove \(name)"))
+            .accessibilityIdentifier("remove-\(id)")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(feature.title))
-        .accessibilityValue("\(value) of \(goal) \(unit)")
+    }
+
+    private func remove(_ change: () -> Void) {
+        Haptics.play(.selection)
+        withAnimation(.move, change)
     }
 }
