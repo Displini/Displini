@@ -118,7 +118,7 @@ final class PlannerUITests: XCTestCase {
         // Return goes on to the next item. The test types faster than that field is there, which no one does by hand.
         app.typeText("Bread\n")
         let next = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true AND value != 'Bread'")).firstMatch
-        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertTrue(next.waitForExistence(timeout: 20), "No next item, keyboard: \(app.keyboards.count), fields: \(app.textFields.debugDescription)")
         app.typeText("Eggs")
         app.buttons["Save"].firstMatch.tap()
 
@@ -954,7 +954,10 @@ final class PlannerUITests: XCTestCase {
     func testASavedMealIsLoggedWithOneTap() {
         let app = launchEmpty()
         openFeature("food", in: app)
-        tapWhenStill(app.buttons["Add Breakfast"].firstMatch)
+        // On iPad the meals are below the edge of the window.
+        let breakfast = app.buttons["Add Breakfast"].firstMatch
+        scroll(to: breakfast, in: app)
+        tapWhenStill(breakfast)
         for food in ["Banana", "Apple"] {
             let search = app.descendants(matching: .any)["foodSearch"].firstMatch
             for _ in 0..<6 where !(search.exists && search.isHittable) { app.swipeDown() }
@@ -1739,10 +1742,10 @@ final class PlannerUITests: XCTestCase {
         let fill = app.buttons["cycleFromHealth"].firstMatch
         scroll(to: fill, in: app)
         tapWhenStill(fill)
-        // In the smaller sheet of an iPad, the line under the button can still be below the edge.
+        // The days that are added make the page longer, which can push this out of sight.
         let added = app.staticTexts["12 days added."].firstMatch
-        scroll(to: added, in: app)
-        XCTAssertTrue(added.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !added.waitForExistence(timeout: 5) { app.swipeUp() }
+        XCTAssertTrue(added.exists)
         capture("cycle-settings")
         let next = app.descendants(matching: .any)["nextPeriod"].firstMatch
         for _ in 0..<6 where !(next.exists && next.isHittable) { app.swipeDown() }
