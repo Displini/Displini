@@ -6,6 +6,15 @@ extension View {
     func canLeaveToDo(_ event: CalendarEntry) -> some View { modifier(ToDoEventMenu(event: event)) }
 }
 
+extension CalendarStore {
+    /// For a tap on an event on To Do.
+    func toggle(_ event: CalendarEntry) {
+        let isDone = isDone(event)
+        Haptics.play(isDone ? .selection : .success)
+        withAnimation(.feedback) { setDone(!isDone, event) }
+    }
+}
+
 private struct ToDoEventMenu: ViewModifier {
     @Environment(CalendarStore.self) private var store
     let event: CalendarEntry

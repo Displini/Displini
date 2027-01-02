@@ -113,6 +113,16 @@ final class CalendarsUITests: XCTestCase {
         capture("46-event-for-a-connected-calendar")
         tapWhenStill(app.buttons["Save"].firstMatch)
 
+        // On To Do it can be ticked off, like a task.
+        tapWhenStill(app.buttons["To Do"].firstMatch)
+        let mark = app.buttons["Mark \(name) as done"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !mark.isHittable { app.swipeUp() }
+        tapWhenStill(mark)
+        XCTAssertTrue(app.buttons["Mark \(name) as not done"].firstMatch.waitForExistence(timeout: 5))
+        capture("46-event-done-on-to-do")
+        tapWhenStill(app.buttons["Calendar"].firstMatch)
+
         for (index, mode) in ["Month", "Week", "3 Days", "List", "Day"].enumerated() {
             tapWhenStill(app.buttons[mode].firstMatch)
             capture("47-\(index)-connected-event")

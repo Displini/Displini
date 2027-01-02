@@ -236,8 +236,10 @@ struct CardTime: View {
     }
 }
 
-/// A calendar event on the timeline.
+/// A calendar event on the timeline. Tapping it ticks it off in Displini only.
 struct EventCard: View {
+    @Environment(CalendarStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.isCompactCard) private var isCompact
     @Environment(\.isSideBySide) private var isSideBySide
     let event: CalendarEntry
@@ -245,11 +247,28 @@ struct EventCard: View {
     let minutesLeft: Int?
 
     /// Next to something else, that is what has the flowing colour.
-    private var isNow: Bool { minutesLeft != nil && !isSideBySide }
+    private var isNow: Bool { minutesLeft != nil && !isSideBySide && !isDone }
+
+    private var isDone: Bool { store.isDone(event) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            EventRow(event: event, alignment: .top)
+            if event.isCheckable {
+                Button { store.toggle(event) } label: {
+                    CardLine(isDone: isDone) {
+                        if !size.isAccessibilitySize { EventBadge(event: event, isDone: isDone) }
+                    } details: {
+                        EventDetails(event: event, isDone: isDone)
+                    }
+                    .padding(.vertical, 4)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.pressCard)
+                .accessibilityLabel(isDone ? "Mark \(event.title) as not done" : "Mark \(event.title) as done")
+                .accessibilityValue("\(TimeText.clock(event.start)) – \(TimeText.clock(event.end)), \(event.calendarName)")
+            } else {
+                EventRow(event: event, alignment: .top)
+            }
             if isNow, let minutesLeft {
                 Spacer(minLength: 0)
                 ElapsedLine(minutesLeft: minutesLeft, from: event.start, to: event.end).padding(.bottom, 8)

@@ -172,6 +172,8 @@ struct DayView: View {
         let line = moment.line(through: rows)
         let isItemDone = { (id: String) -> Bool? in
             if let item = itemsByID[id] { return item.isCheckable ? item.isDone(on: day) : nil }
+            // Nobody has to tick off an event, so one that isn't ticked off is neither open nor missed.
+            if let event = eventsByID[id] { return calendar.isDone(event) ? true : nil }
             return tasksByID[id]?.isCompleted(on: day)
         }
         // A row with more than one thing is done when all of them are.
