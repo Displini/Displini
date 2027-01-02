@@ -84,20 +84,18 @@ struct AllDayGrid: View {
                 if weather != nil || !announcements.isEmpty {
                     AnnouncementLine(weather: weather, announcements: announcements)
                 }
-                if showsWater || showsSteps || !habits.isEmpty {
+                if showsWater || showsFood || showsSteps || !habits.isEmpty {
                     LazyVGrid(
                         columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 68), spacing: 8, alignment: .top)],
                         alignment: .leading, spacing: 12
                     ) {
-                        // Food has a line of its own below the icons.
-                        GoalTiles(day: day, showsWater: showsWater, showsFood: false, showsSteps: showsSteps)
+                        GoalTiles(day: day, showsWater: showsWater, showsFood: showsFood, showsSteps: showsSteps)
                         ForEach(habits) { HabitTile(habit: $0, day: day) }
                     }
                     // The rings speak for themselves on screen, but VoiceOver still says what they are.
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("Habits")
                 }
-                if showsFood { FoodLine(day: day) }
                 if !rows.isEmpty { AnytimeCard(rows: rows, day: day, editor: $editor) }
             }
             .padding(.bottom, 20)
@@ -473,6 +471,7 @@ private struct GoalTiles: View {
     @AppStorage(Setting.calorieGoal) private var calorieGoal = 2000
     @AppStorage(Setting.stepGoal) private var stepGoal = 10_000
     private let day: DayKey
+    @State private var logsFood = false
     private let showsWater: Bool, showsFood: Bool, showsSteps: Bool
 
     init(day: DayKey, showsWater: Bool, showsFood: Bool, showsSteps: Bool) {
@@ -499,6 +498,10 @@ private struct GoalTiles: View {
         }
         if showsFood {
             GoalTile(feature: .food, value: meals.reduce(0) { $0 + $1.calories }, goal: calorieGoal, unit: "kcal")
+                .contextMenu { Button("Log Food", systemImage: "plus") { logsFood = true } }
+                .sheet(isPresented: $logsFood) {
+                    FoodLogView(kind: .usual(at: TimeText.minute(of: Date())), day: day).leavesCard()
+                }
         }
         if showsSteps {
             GoalTile(
@@ -549,7 +552,10 @@ private struct GoalTile: View {
         .animation(.filling, value: value)
         .onAppear { isShown = true }
         .accessibilityLabel(Text(feature.title))
-        .accessibilityValue("\(value) of \(goal) \(unit)")
-        .sheet(isPresented: $isOpen) { FeatureSheet(feature: feature).leavesCard().presentationDetents([.medium, .large]) }
+        .accessibilityValue(goal > 0 ? Text("\(value) of \(goal) \(unit)") : Text("\(value) \(unit)"))
+        .sheet(isPresented: $isOpen) {
+            // The meals of a day need the whole screen.
+            FeatureSheet(feature: feature).leavesCard().presentationDetents(feature == .food ? [.large] : [.medium, .large])
+        }
     }
 }
