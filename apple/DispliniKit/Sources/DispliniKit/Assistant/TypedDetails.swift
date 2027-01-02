@@ -21,6 +21,8 @@ public struct TypedDetails: Equatable, Sendable {
     public private(set) var repeats: Repeat?
     /// The words of each kind, in the order of the text. "2-4pm" is both a time and a length.
     private var words: [Kind: [Word]] = [:]
+    /// Words that were moved out of the text, see `takeOut`. What they said still counts.
+    private var taken: [Kind: [TakenWord]] = [:]
     /// The text without the words that were found.
     public private(set) var title = ""
 
@@ -29,18 +31,32 @@ public struct TypedDetails: Equatable, Sendable {
         let text: String
     }
 
+    private struct TakenWord: Hashable {
+        let phrase: String
+        /// As it was typed.
+        let text: String
+        /// Where it goes back in the title, in UTF-16.
+        let position: Int
+    }
+
     public init() {}
 
     /// - Parameters:
     ///   - ignoring: Phrases that belong to the title, as `phrases(of:)` gave them.
     ///   - minute: The time it is now, so "every Monday" doesn't start earlier today.
     ///   - needsDay: Whether a time without a day is for the first day that still has it.
-    public init(_ text: String, today: DayKey, minute now: Int = 0, ignoring: Set<String> = [], needsDay: Bool = false) {
+    ///   - older: What was read before, for the words that were taken out since.
+    public init(
+        _ text: String, today: DayKey, minute now: Int = 0, ignoring: Set<String> = [], needsDay: Bool = false,
+        after older: TypedDetails? = nil
+    ) {
         var reader = Reader(text, ignoring: ignoring)
         readRepeat(&reader)
         let part = readDay(&reader, today: today) ?? reader.partOfRepeat
         readLength(&reader)
         readTime(&reader, part: part, in: text)
+        // Someone who clears the title starts over.
+        if let older, text.contains(where: { !$0.isWhitespace }) { inherit(from: older) }
 
         if day == nil, let repeats, !repeats.weekdays.isEmpty {
             day = (0...7).map { today.adding(days: $0) }.first {
@@ -58,13 +74,62 @@ public struct TypedDetails: Equatable, Sendable {
         Set(words.values.joined().map(\.range)).sorted { $0.location < $1.location }
     }
 
-    public var isEmpty: Bool { words.isEmpty }
+    public var isEmpty: Bool { words.isEmpty && taken.isEmpty }
+
+    private mutating func inherit(from older: TypedDetails) {
+        for (kind, left) in older.taken where words[kind] == nil {
+            taken[kind] = left
+            switch kind {
+            case .day: day = older.day
+            case .time: time = older.time
+            case .length: length = older.length
+            case .repeats: repeats = older.repeats
+            }
+        }
+    }
+
+    /// Moves the found words out of the text, and gives the text without them.
+    ///
+    /// Nil when there is nothing to move, or when no title would be left.
+    public mutating func takeOut(of text: String) -> String? {
+        guard !words.isEmpty, !title.isEmpty else { return nil }
+        let whole = text as NSString
+        let all = ranges
+        for (kind, found) in words {
+            taken[kind] = found.map { word in
+                // Only the words before it that go too move it forward.
+                let before = Self.without(all.filter { $0.location < word.range.location }, in: whole.substring(to: word.range.location))
+                return TakenWord(phrase: word.text, text: whole.substring(with: word.range), position: (before as NSString).length)
+            }
+        }
+        words = [:]
+        return title
+    }
+
+    /// Whether the text ends in a number that can still go on, such as "at 1" on its way to "at 15:00".
+    public static func isUnfinished(_ text: String) -> Bool {
+        text.range(of: #"(?<![\d:.])\d{1,2}$"#, options: .regularExpression) != nil
+    }
+
+    /// Gives the text with the words of one kind back in it, when they were taken out.
+    public mutating func putBack(_ kind: Kind, in text: String) -> String {
+        guard let back = taken[kind] else { return text }
+        // "2-4pm" is a time and a length, and goes back as a whole.
+        taken = taken.filter { $0.value.allSatisfy { !back.contains($0) } }
+        let result = NSMutableString(string: text)
+        for word in back.sorted(by: { $0.position > $1.position }) {
+            result.insert(" \(word.text) ", at: min(word.position, result.length))
+        }
+        return (result as String).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
 
     /// Whether the text names this, so not for a day that only follows from something else.
-    public func names(_ kind: Kind) -> Bool { words[kind] != nil }
+    public func names(_ kind: Kind) -> Bool { words[kind] != nil || taken[kind] != nil }
 
     /// What to ignore to keep these words in the title.
-    public func phrases(of kind: Kind) -> Set<String> { Set((words[kind] ?? []).map(\.text)) }
+    public func phrases(of kind: Kind) -> Set<String> {
+        Set((words[kind] ?? []).map(\.text) + (taken[kind] ?? []).map(\.phrase))
+    }
 
     /// Everything to ignore to keep a whole title as it is.
     public static func allPhrases(in text: String, today: DayKey) -> Set<String> {
@@ -178,7 +243,7 @@ public struct TypedDetails: Equatable, Sendable {
         }
 
         let clock = #"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?"#
-        if let hit = reader.take(#"(?<![\d$€£.,:/-])(?:from\s+)?"# + clock + #"\s*(?:-|–|to|until|till)\s*"# + clock + #"(?![:/.,-]?\d)"#, read: { match -> TimeSpan? in
+        if let hit = reader.take(#"(?<![\d$€£.,:/-])(?:(?:at|from)\s+)?"# + clock + #"\s*(?:-|–|to|until|till)\s*"# + clock + #"(?![:/.,-]?\d)"#, read: { match -> TimeSpan? in
             // "2-3" alone can be anything, so it needs a sign that it is about time.
             guard [2, 3, 5, 6].contains(where: { !match[$0].isEmpty }) else { return nil }
             guard var end = minute(match[4], match[5], match[6]) else { return nil }
@@ -204,6 +269,8 @@ public struct TypedDetails: Equatable, Sendable {
         let patterns: [(String, (Groups) -> Int?)] = [
             (at + #"(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)"#, { minute($0[1], $0[2], $0[3]) }),
             (at + #"(\d{1,2}):(\d{2})(?![:/.,-]?\d)"#, { minute($0[1], $0[2], "") }),
+            // "At 15.00", as it is written in much of Europe.
+            (#"(?:at|from|around|@)\s*(\d{1,2})\.([0-5]\d)"# + next, { minute($0[1], $0[2], "") }),
             (#"(?:at\s+)?(half|quarter)\s+(past|to)\s+(\d{1,2})"#, { match in
                 guard match[1] == "quarter" || match[2] == "past", let hour = minute(match[3], "", "") else { return nil }
                 return hour + (match[2] == "to" ? -15 : match[1] == "half" ? 30 : 15)

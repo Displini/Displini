@@ -216,6 +216,14 @@ struct TaskEditor: View {
         }
         .task { alertsAreOff = await Notifications.areRefused() }
         .onChange(of: draft.title) { readTitle() }
+        .onChange(of: titleFocused) { if !titleFocused { takeWordsOut() } }
+        .task(id: draft.title) {
+            // While someone still types, the words stay, because the text would jump.
+            guard !typed.ranges.isEmpty, !TypedDetails.isUnfinished(draft.title) else { return }
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
+            takeWordsOut()
+        }
         .onChange(of: pickedTime, initial: true) { overlaps = findOverlaps() }
         .onChange(of: firstDay, initial: true) { wake = TrackerData(context: context).sleepPlan(on: firstDay).wake }
         .onChange(of: draft.date) { old, new in
@@ -290,12 +298,13 @@ struct TaskEditor: View {
         }
     }
 
-    private func readTitle() {
+    /// Reads the title again. What was taken out of it still counts, unless `older` leaves it out.
+    private func readTitle(after older: TypedDetails? = nil) {
         guard existing == nil else { return }
         let now = Date()
         let new = TypedDetails(
             draft.title, today: DayKey(now), minute: TimeText.minute(of: now), ignoring: titleWords,
-            needsDay: !(beforeTyping[.day] ?? draft).hasDay
+            needsDay: !(beforeTyping[.day] ?? draft).hasDay, after: older ?? typed
         )
         let old = typed
         guard new != old else { return }
@@ -332,7 +341,20 @@ struct TaskEditor: View {
 
     private func keepInTitle(_ kind: TypedDetails.Kind) {
         titleWords.formUnion(typed.phrases(of: kind))
-        readTitle()
+        var left = typed
+        draft.title = left.putBack(kind, in: draft.title)
+        readTitle(after: left)
+    }
+
+    /// Leaves only the title in its field. The day and time are in the buttons below it and in their own fields.
+    private func takeWordsOut() {
+        var left = typed
+        guard existing == nil, let title = left.takeOut(of: draft.title) else { return }
+        withAnimation(.move) {
+            typed = left
+            // With a space, so that someone can go on typing.
+            draft.title = titleFocused ? title + " " : title
+        }
     }
 
     private var titleField: some View {
@@ -645,7 +667,7 @@ struct TaskEditor: View {
             // A saved title stays as it is. What was typed before it goes first, or it would take its length along.
             titleWords = TypedDetails.allPhrases(in: saved.title, today: DayKey(Date()))
             draft.title = saved.title
-            readTitle()
+            readTitle(after: TypedDetails())
             draft.emoji = saved.emoji
             draft.colorHex = saved.colorHex
             draft.notes = saved.notes

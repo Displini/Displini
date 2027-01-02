@@ -116,17 +116,20 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["typed-repeats"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["typed-time"].firstMatch.exists)
         XCTAssertTrue(app.buttons["typed-length"].firstMatch.exists)
+        XCTAssertTrue(hasTitle("Gym", field), "The words stay in the title: \(field.value ?? "")")
         capture("typed-repeat")
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 27))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30))
         XCTAssertTrue(app.buttons["typed-repeats"].firstMatch.waitForNonExistence(timeout: 5))
         field.typeText("Dentist tomorrow 3pm")
         let day = app.buttons["typed-day"].firstMatch
         XCTAssertTrue(day.waitForExistence(timeout: 5))
+        XCTAssertTrue(hasTitle("Dentist", field), "The words stay in the title: \(field.value ?? "")")
         capture("typed-date")
         // The word goes back to the title, and the task back to today.
         tapWhenStill(day)
         XCTAssertTrue(day.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["typed-time"].firstMatch.exists)
+        XCTAssertTrue(hasTitle("Dentist tomorrow", field))
         capture("typed-date-kept")
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Mark Dentist tomorrow as done"].firstMatch.waitForExistence(timeout: 10))
@@ -2263,6 +2266,14 @@ final class PlannerUITests: XCTestCase {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 100)))
         }
+    }
+
+    /// Waits for the words with the day and time to leave the title.
+    private func hasTitle(_ title: String, _ field: XCUIElement) -> Bool {
+        let isShort = NSPredicate { element, _ in
+            ((element as? XCUIElement)?.value as? String)?.trimmingCharacters(in: .whitespaces) == title
+        }
+        return XCTWaiter().wait(for: [expectation(for: isShort, evaluatedWith: field)], timeout: 10) == .completed
     }
 
     private func addTask(_ title: String, in app: XCUIApplication, fillIn: () -> Void = {}) {
