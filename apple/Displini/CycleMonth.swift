@@ -18,13 +18,11 @@ struct CycleMonth: View {
         let month = DayKey(year: today.year, month: today.month, day: 1).adding(months: offset)
         let days = month.monthGrid(calendar: calendar)
         VStack(spacing: 8) {
-            HStack {
-                Text(month.date().formatted(.dateTime.month(.wide).year())).font(.headline)
-                Spacer()
-                turn("Previous month", "chevron.left", by: -1)
-                // The estimate looks three periods ahead.
-                turn("Next month", "chevron.right", by: 1).disabled(offset >= 3)
-            }
+            // The estimate looks three periods ahead.
+            PageStepper(
+                title: month.date().formatted(.dateTime.month(.wide).year()), previous: "Previous month",
+                next: "Next month", hasNext: offset < 3
+            ) { offset += $0 }
             // Not lazy: that guesses its height, and what is below it would jump.
             Grid(horizontalSpacing: 4, verticalSpacing: 4) {
                 GridRow {
@@ -56,16 +54,6 @@ struct CycleMonth: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
-    private func turn(_ title: LocalizedStringKey, _ symbol: String, by months: Int) -> some View {
-        Button(title, systemImage: symbol) {
-            Haptics.play(.selection)
-            offset += months
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(RoomyButtonStyle())
-        .padding(.horizontal, 8)
-    }
-
     private func isExpected(_ day: DayKey) -> Bool {
         day >= today && !(logs[day]?.isPeriod ?? false) && forecast?.predictsPeriod(on: day, today: today) == true
     }
@@ -75,8 +63,11 @@ struct CycleMonth: View {
         let isPeriod = log?.isPeriod ?? false
         return VStack(spacing: 2) {
             Text(day.day, format: .number)
-                .font(.body.weight(day == today ? .bold : .regular))
-                .foregroundStyle(isPeriod ? .white : day > today ? Color.muted : .primary)
+                .font(.body.weight(day == today ? .semibold : .regular))
+                .foregroundStyle(
+                    isPeriod ? Color.readable(on: Feature.cycle.colorHex)
+                        : day == today ? Color.brandText : day > today ? Color.muted : .primary
+                )
                 .frame(width: 32, height: 32)
                 .background {
                     if isPeriod {

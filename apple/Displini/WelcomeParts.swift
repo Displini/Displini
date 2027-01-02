@@ -235,7 +235,6 @@ struct DayLine: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .environment(\.hasQuietIcons, true)
     }
 
     private func marker(_ item: DayLineItem, isReached: Bool) -> some View {
@@ -244,7 +243,7 @@ struct DayLine: View {
 
     private func card(_ item: DayLineItem, isDone: Bool) -> some View {
         CardLine(isDone: isDone) {
-            if !size.isAccessibilitySize { EmojiBadge(emoji: item.emoji, color: Color("Tile"), isDone: isDone) }
+            if !size.isAccessibilitySize { EmojiBadge(emoji: item.emoji, isDone: isDone) }
         } details: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title)

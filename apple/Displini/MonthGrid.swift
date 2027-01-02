@@ -43,10 +43,10 @@ struct MonthGrid: View {
         let isSelected = day == selected
         return Text(day.day, format: .number)
             .font(.body.weight(day == today ? .semibold : .regular))
-            .foregroundStyle(isSelected ? Color("Page") : day.month == selected.month ? .primary : .muted)
+            .foregroundStyle(isSelected ? Color.onBrand : day.month == selected.month ? .primary : .muted)
             .frame(width: 32, height: 32)
             .background {
-                Circle().fill(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear))
+                Circle().fill(isSelected ? Color.brand : .clear)
                 Circle().strokeBorder(day == today && !isSelected ? Color.brand : .clear, lineWidth: 2)
             }
     }

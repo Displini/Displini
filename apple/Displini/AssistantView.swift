@@ -48,7 +48,6 @@ struct AssistantView: View {
                 conversation
             }
             .pageLook()
-            .environment(\.hasQuietIcons, true)
             .navigationTitle("AI Assistant")
             // What was accepted no longer needs an idea.
             .onChange(of: assistant.messages.map(\.accepted.count)) { assistant.refresh(calendar: calendar, context: context) }
@@ -346,7 +345,7 @@ struct AssistantView: View {
 
     private func proposalRow(_ proposal: AssistantProposal, isAccepted: Bool, hasButton: Bool) -> some View {
         HStack(spacing: 12) {
-            EmojiBadge(emoji: proposal.emoji, color: .brand)
+            EmojiBadge(emoji: proposal.emoji)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title(proposal)).font(.headline)
                 Text(when(proposal)).font(.footnote).foregroundStyle(Color.muted)

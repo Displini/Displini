@@ -19,26 +19,7 @@ struct RepeatPicker: View {
             FieldLabel("Repeat", symbol: "repeat")
         }
         if selection.kind != .never {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(Self.text(selection)).accessibilityIdentifier("repeatText")
-                HStack(spacing: 0) {
-                    Picker("Number", selection: $selection.count) {
-                        ForEach(1...selection.unit.most, id: \.self) { Text($0.formatted()).tag($0) }
-                    }
-                    .accessibilityIdentifier("repeatCount")
-                    Picker("Period", selection: $selection.unit.animation(.move)) {
-                        ForEach(RepeatUnit.allCases, id: \.self) { Text(Self.name($0, count: selection.count)).tag($0) }
-                    }
-                    .accessibilityIdentifier("repeatUnit")
-                }
-                .labelsHidden()
-                #if os(iOS)
-                .pickerStyle(.wheel)
-                .frame(height: 120)
-                .clipped()
-                #endif
-            }
-            .padding(.vertical, 4)
+            RepeatWheels(text: Self.text(selection), count: $selection.count, unit: $selection.unit)
         }
         if selection.picksWeekdays {
             WeekdayPicker(selection: Binding(
@@ -58,12 +39,43 @@ struct RepeatPicker: View {
         }
     }
 
-    private static func name(_ unit: RepeatUnit, count: Int) -> String {
+    static func name(_ unit: RepeatUnit, count: Int) -> String {
         switch unit {
         case .day: count == 1 ? String(localized: "day") : String(localized: "days")
         case .week: count == 1 ? String(localized: "week") : String(localized: "weeks")
         case .month: count == 1 ? String(localized: "month") : String(localized: "months")
         case .year: count == 1 ? String(localized: "year") : String(localized: "years")
         }
+    }
+}
+
+/// Two wheels for how many days, weeks, months or years, below what they say together.
+struct RepeatWheels: View {
+    let text: String
+    @Binding var count: Int
+    @Binding var unit: RepeatUnit
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(text).accessibilityIdentifier("repeatText")
+            HStack(spacing: 0) {
+                Picker("Number", selection: $count) {
+                    // Also one that was picked before there was a limit.
+                    ForEach(1...max(unit.most, count), id: \.self) { Text($0.formatted()).tag($0) }
+                }
+                .accessibilityIdentifier("repeatCount")
+                Picker("Period", selection: $unit.animation(.move)) {
+                    ForEach(RepeatUnit.allCases, id: \.self) { Text(RepeatPicker.name($0, count: count)).tag($0) }
+                }
+                .accessibilityIdentifier("repeatUnit")
+            }
+            .labelsHidden()
+            #if os(iOS)
+            .pickerStyle(.wheel)
+            .frame(height: 120)
+            .clipped()
+            #endif
+        }
+        .padding(.vertical, 4)
     }
 }

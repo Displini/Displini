@@ -28,7 +28,7 @@ struct TaskWindow: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(spacing: 12) {
-                        EmojiBadge(emoji: task.emoji, color: Color(hex: task.colorHex), isFlagged: task.isImportant)
+                        EmojiBadge(emoji: task.emoji, isFlagged: task.isImportant)
                         Text(task.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                     }
                     if !task.notes.isEmpty {

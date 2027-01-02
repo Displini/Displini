@@ -349,15 +349,11 @@ struct JournalEditor: View {
             tags = (isOn ? entry.tags.filter { $0 != tag } : entry.tags + [tag]).joined(separator: ", ")
         } label: {
             Text(tag)
-                .font(.subheadline)
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(isOn ? Color.onBrand : Color.primary)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: 36)
-                .background {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(isOn ? Color.brand : .clear)
-                        .strokeBorder(isOn ? .clear : Color("Track"))
-                }
+                .background { ButtonSurface(isOn: isOn) }
                 .padding(.vertical, 4)
                 .contentShape(.rect)
         }

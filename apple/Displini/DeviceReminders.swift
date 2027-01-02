@@ -73,15 +73,7 @@ struct DeviceReminders: View {
                 .padding(.trailing, -12)
                 .accessibilityLabel("Schedule \(reminder.title)")
             }
-            Button { toggle(reminder) } label: {
-                CheckMark(isDone: reminder.isDone)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.press)
-            .accessibilityLabel(
-                reminder.isDone ? "Mark \(reminder.title) as not done" : "Mark \(reminder.title) as done"
-            )
+            CheckButton(title: reminder.title, isDone: reminder.isDone) { toggle(reminder) }
         }
         .padding(.vertical, 4)
         .contextMenu {

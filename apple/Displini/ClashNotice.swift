@@ -155,7 +155,7 @@ private struct ClashSheet: View {
     private func row(_ item: AgendaItem) -> some View {
         HStack(spacing: 12) {
             Circle().fill(item.color).frame(width: 12, height: 12).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(.headline)
                 if let time = item.timelineItem {
                     Text("\(TimeText.clock(time.start)) – \(TimeText.clock(time.end % Timeline.minutesPerDay))")

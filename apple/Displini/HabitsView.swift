@@ -52,7 +52,7 @@ private struct HabitRow: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(habit.name)
                         Text(habit.isPaused ? String(localized: "Taking a break") : habit.plan.text)
-                            .font(.footnote).foregroundStyle(Color.muted)
+                            .font(.caption).foregroundStyle(Color.muted)
                     }
                     Spacer(minLength: 8)
                     if habit.showsStreak {
@@ -167,7 +167,7 @@ struct HabitPage: View {
             HabitButton(habit: habit, day: day, size: 64)
             VStack(alignment: .leading, spacing: 4) {
                 Text(status).font(.headline).rolls(habit.count(on: day))
-                Text(habit.plan.text).font(.footnote).foregroundStyle(Color.muted)
+                Text(habit.plan.text).font(.caption).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
             if habit.hasAmount, day <= selection.today {
@@ -238,20 +238,16 @@ private struct HabitMonth: View {
         let calendar = Calendar.planner
         let days = month.monthGrid(calendar: calendar)
         VStack(spacing: 12) {
-            HStack {
-                Button("Previous month", systemImage: "chevron.left") { turn(-1) }
-                Spacer()
-                Text(month.date().formatted(.dateTime.month(.wide).year())).font(.headline)
-                Spacer()
-                Button("Next month", systemImage: "chevron.right") { turn(1) }
-                    .disabled((month.year, month.month) >= (today.year, today.month))
+            PageStepper(
+                title: month.date().formatted(.dateTime.month(.wide).year()), previous: "Previous month",
+                next: "Next month", hasNext: (month.year, month.month) < (today.year, today.month)
+            ) { change in
+                withAnimation(.move) { month = month.adding(months: change) }
             }
-            .labelStyle(.iconOnly)
-            .buttonStyle(RoomyButtonStyle())
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
                 ForEach(days.prefix(7), id: \.weekdayIndex) { day in
-                    Text(day.date().formatted(.dateTime.weekday(.narrow)))
-                        .font(.caption).foregroundStyle(Color.muted)
+                    Text(day.date().formatted(.dateTime.weekday(.short)))
+                        .font(.caption2).foregroundStyle(Color.muted)
                         .accessibilityHidden(true)
                 }
                 ForEach(days, id: \.self) { day in
@@ -271,10 +267,13 @@ private struct HabitMonth: View {
             withAnimation(.feedback) { selected = day }
         } label: {
             Text(day.day.formatted())
-                .font(.subheadline.weight(state == .done ? .semibold : .regular))
+                .font(.body.weight(day == today ? .semibold : .regular))
                 .monospacedDigit()
-                .foregroundStyle(state == .done ? Color.readable(on: colorHex) : day > today ? Color.muted : .primary)
-                .frame(width: 34, height: 34)
+                .foregroundStyle(
+                    state == .done ? Color.readable(on: colorHex)
+                        : day == today ? Color.brandText : day > today ? Color.muted : .primary
+                )
+                .frame(width: 32, height: 32)
                 .background {
                     switch state {
                     case .done: Circle().fill(color)
@@ -302,11 +301,6 @@ private struct HabitMonth: View {
         case .paused: Text("Taking a break")
         case .free: Text(verbatim: "")
         }
-    }
-
-    private func turn(_ months: Int) {
-        Haptics.play(.selection)
-        withAnimation(.move) { month = month.adding(months: months) }
     }
 }
 

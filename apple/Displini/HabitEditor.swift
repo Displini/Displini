@@ -76,7 +76,6 @@ struct HabitEditor: View {
     private let existing: Habit?
     @State private var draft: Draft
     @State private var original: Draft
-    @State private var picksLook = false
     @State private var confirmsDiscard = false
     @State private var alertsAreOff = false
 
@@ -200,26 +199,10 @@ struct HabitEditor: View {
 
     private var lookSection: some View {
         Section {
-            HStack(spacing: 12) {
-                LookButton(emoji: draft.emoji, colorHex: draft.colorHex, isOpen: $picksLook) { nameFocused = false }
-                TextField(
-                    "Name", text: $draft.name, prompt: Text("What do you want to keep doing?").foregroundStyle(Color.muted)
-                )
-                .labelsHidden()
-                .textFieldStyle(.plain)
-                .font(.title3.weight(.semibold))
-                .minimumScaleFactor(0.5)
-                .focused($nameFocused)
-                .submitLabel(.done)
-                .accessibilityLabel("Name")
-                .accessibilityIdentifier("habitName")
-            }
-            .padding(.vertical, 4)
-            if picksLook {
-                EmojiGrid(choices: Self.emojis, selection: $draft.emoji)
-                NavigationLink("All emojis") { EmojiLibrary(suggestions: Self.emojis, selection: $draft.emoji) }
-                PalettePicker("Color", selection: $draft.colorHex)
-            }
+            LookRows(
+                prompt: "What do you want to keep doing?", emojis: Self.emojis, name: $draft.name, emoji: $draft.emoji,
+                colorHex: $draft.colorHex, id: "habitName", focus: $nameFocused
+            )
         } footer: {
             if draft.name.isBlank { Text("Fill in a name to save this.") }
         }
@@ -263,15 +246,7 @@ struct HabitEditor: View {
             case .perWeek:
                 Stepper(value: $draft.plan.times, in: 1...7) { Text(draft.plan.text) }
             case .every:
-                Stepper(value: $draft.plan.interval, in: 1...365) { Text(draft.plan.text) }
-                Picker("Counted in", selection: $draft.plan.unit) {
-                    Text("Days").tag(HabitPlan.Unit.day)
-                    Text("Weeks").tag(HabitPlan.Unit.week)
-                    Text("Months").tag(HabitPlan.Unit.month)
-                    Text("Years").tag(HabitPlan.Unit.year)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                RepeatWheels(text: draft.plan.text, count: $draft.plan.interval, unit: repeatUnit)
             }
             DatePicker(selection: $draft.start, displayedComponents: .date) {
                 FieldLabel("Starts", symbol: "calendar.day.timeline.left")
@@ -287,6 +262,17 @@ struct HabitEditor: View {
                 Text("It stays on To Do until it's done, and comes back at the next turn.")
             }
         }
+    }
+
+    /// The same wheels as for a task.
+    private var repeatUnit: Binding<RepeatUnit> {
+        Binding(
+            get: { RepeatUnit(rawValue: draft.plan.unit.rawValue) ?? .day },
+            set: {
+                draft.plan.unit = HabitPlan.Unit(rawValue: $0.rawValue) ?? .day
+                draft.plan.interval = min(draft.plan.interval, $0.most)
+            }
+        )
     }
 
     private var canSave: Bool {

@@ -148,7 +148,7 @@ private struct TypedChip: View {
             .foregroundStyle(.primary)
             .padding(.horizontal, 12)
             .frame(minHeight: 34)
-            .background(Color("Tile"), in: .capsule)
+            .background { ButtonSurface() }
             .padding(.vertical, 5)
             .contentShape(.rect)
         }

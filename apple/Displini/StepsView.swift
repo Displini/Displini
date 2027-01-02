@@ -30,6 +30,7 @@ struct StepsView: View {
                             if counter.access == .granted { showsSteps = true }
                         }
                     }
+                    .tint(.primary)
                 }
                 if counter.access == .refused, let settings {
                     Link("Allow Motion & Fitness in Settings", destination: settings)

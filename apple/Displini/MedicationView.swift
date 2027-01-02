@@ -25,9 +25,10 @@ struct MedicationView: View {
                 Section("When needed") {
                     ForEach(asNeeded) { medication in
                         let count = medication.takenCount(on: today)
-                        HStack {
-                            Text("\(medication.emoji) \(medication.name)")
-                            Spacer()
+                        HStack(spacing: 12) {
+                            EmojiBadge(emoji: medication.emoji)
+                            Text(medication.name)
+                            Spacer(minLength: 0)
                             if count > 0 {
                                 Text("\(count) today").foregroundStyle(Color.muted)
                                 RemoveButton {
@@ -71,24 +72,31 @@ struct MedicationView: View {
     }
 
     private func dose(_ medication: Medication, _ minute: Int?, on day: DayKey) -> some View {
-        Toggle(isOn: Binding(
-            get: { medication.isTaken(minute, on: day) },
-            set: {
-                Haptics.play($0 ? .success : .selection)
-                medication.setTaken($0, minute, on: day)
+        let isTaken = medication.isTaken(minute, on: day)
+        return HStack(spacing: 12) {
+            EmojiBadge(emoji: medication.emoji, isDone: isTaken)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(medication.name).foregroundStyle(isTaken ? Color.muted : .primary)
+                Text([minute.map(TimeText.clock) ?? String(localized: "Any time"), medication.dosage]
+                    .filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(Color.muted)
+            }
+            Spacer(minLength: 0)
+            CheckButton(title: medication.name, isDone: isTaken) {
+                Haptics.play(isTaken ? .selection : .success)
+                withAnimation(.feedback) { medication.setTaken(!isTaken, minute, on: day) }
                 context.saveNow()
             }
-        )) {
-            Text("\(medication.emoji) \(medication.name)")
-            Text([minute.map(TimeText.clock) ?? String(localized: "Any time"), medication.dosage]
-                .filter { !$0.isEmpty }.joined(separator: " · "))
+            // In line with the edge of the other rows.
+            .padding(.trailing, -10)
         }
     }
 
     private func row(_ medication: Medication) -> some View {
         HStack(spacing: 12) {
-            EmojiBadge(emoji: medication.emoji, color: Color(hex: medication.colorHex), isDone: !medication.isActive)
-            VStack(alignment: .leading) {
+            EmojiBadge(emoji: medication.emoji, isDone: !medication.isActive)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(medication.name)
                 Text(medication.summary).font(.caption).foregroundStyle(Color.muted)
             }
@@ -106,6 +114,7 @@ struct MedicationEditor: View {
     @Bindable var medication: Medication
     @Environment(DaySelection.self) private var selection
     @State private var alertsAreOff = false
+    @FocusState private var isNaming: Bool
     /// Someone who adds their medication has mostly taken it already that day.
     @State private var isTakenToday = true
 
@@ -124,11 +133,12 @@ struct MedicationEditor: View {
             for dose in due { medication.setTaken(true, dose, on: selection.today) }
         } fields: {
             Section {
-                PromptField("Name, such as Vitamin D", text: $medication.name)
-                    .accessibilityIdentifier("medicationName")
+                LookRows(
+                    prompt: "Name, such as Vitamin D", emojis: ["💊", "💉", "🧴", "🫁", "🩹", "🍵"],
+                    name: $medication.name, emoji: $medication.emoji, colorHex: $medication.colorHex,
+                    id: "medicationName", focus: $isNaming
+                )
                 PromptField("Dosage, such as 1000 IU", text: $medication.dosage)
-                EmojiPicker(choices: ["💊", "💉", "🧴", "🫁", "🩹", "🍵"], selection: $medication.emoji)
-                PalettePicker("Color", selection: $medication.colorHex)
             } footer: {
                 if medication.name.isBlank { Text("Fill in a name to save this.") }
             }

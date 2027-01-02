@@ -37,7 +37,6 @@ private struct LeavesCard: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.isOnFlow, false)
-            .environment(\.hasQuietIcons, false)
             .environment(\.colorScheme, pageColorScheme ?? colorScheme)
     }
 }

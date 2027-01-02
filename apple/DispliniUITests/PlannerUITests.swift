@@ -1049,8 +1049,7 @@ final class PlannerUITests: XCTestCase {
             XCTAssertEqual(taken.value as? String, "0")
         }
         app.buttons["Save"].firstMatch.tap()
-        XCTAssertTrue(app.switches.matching(NSPredicate(format: "label CONTAINS 'Vitamin D'")).firstMatch
-            .waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Vitamin D as done"].firstMatch.waitForExistence(timeout: 5))
         capture("10-medication")
         closeFeature(in: app)
 

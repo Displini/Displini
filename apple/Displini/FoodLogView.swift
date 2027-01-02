@@ -188,7 +188,7 @@ struct FoodLogView: View {
     private func row(_ food: FoodItem) -> some View {
         Button { editing = Meal(food, kind: kind, day: day) } label: {
             HStack {
-                VStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(food.name)
                     Text(portion(of: food))
                         .font(.caption)

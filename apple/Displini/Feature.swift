@@ -147,9 +147,9 @@ struct FeatureIcon: View {
         Image(systemName: symbol)
             .font(.subheadline)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .foregroundStyle(.primary)
-            .frame(width: 32, height: 32)
-            .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color("Track")) }
+            .foregroundStyle(Color.brandText)
+            .frame(width: 36, height: 36)
+            .iconCircle()
     }
 }
 

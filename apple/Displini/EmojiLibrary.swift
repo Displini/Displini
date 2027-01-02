@@ -36,12 +36,13 @@ struct EmojiLibrary: View {
     let suggestions: [String]
     @Binding var selection: String
     @State private var search = ""
+    @FocusState private var isSearching: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             // Not the system's search field, which stays hidden in a sheet on some iPads. It stands next to the list,
             // not in it: the list is replaced at the first letter, and would take the keyboard away with it.
-            searchField
+            SearchField(prompt: "Search or type an emoji", text: $search, id: "emojiSearch", focus: $isSearching)
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
                     if search.isBlank {
@@ -74,29 +75,6 @@ struct EmojiLibrary: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-    }
-
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.muted).accessibilityHidden(true)
-            TextField("Search", text: $search, prompt: Text("Search or type an emoji").foregroundStyle(Color.muted))
-                .textFieldStyle(.plain)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("emojiSearch")
-            if !search.isEmpty {
-                Button("Clear", systemImage: "xmark.circle.fill") { search = "" }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(RoomyButtonStyle())
-                    .foregroundStyle(Color.muted)
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 40)
-        .background(Color("Card"), in: .rect(cornerRadius: 8))
-        .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color("Track")) }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(Color("Page"))
     }
 
     private var typed: [String] {

@@ -58,11 +58,11 @@ struct ShareView: View {
         Form {
             Group {
                 Section {
-                    TextField("Title", text: text.title, axis: .vertical)
+                    TextField("Title", text: text.title, prompt: Text("Title").foregroundStyle(Color("Muted")), axis: .vertical)
                         .font(.headline)
                         .lineLimit(1...4)
                         .accessibilityIdentifier("sharedTitle")
-                    TextField("Notes", text: text.notes, axis: .vertical)
+                    TextField("Notes", text: text.notes, prompt: Text("Add notes").foregroundStyle(Color("Muted")), axis: .vertical)
                         .font(.subheadline)
                         .foregroundStyle(Color("Muted"))
                         .lineLimit(1...6)

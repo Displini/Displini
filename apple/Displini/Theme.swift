@@ -181,7 +181,7 @@ struct BrandButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(minHeight: 36)
-            .background(Color.brand, in: .rect(cornerRadius: 8, style: .continuous))
+            .background(Color.brand, in: .capsule)
             .opacity(isEnabled ? 1 : 0.4)
             .pressed(configuration.isPressed)
             // Easy to hit, although it looks lower.
@@ -191,7 +191,7 @@ struct BrandButtonStyle: ButtonStyle {
     }
 }
 
-/// Any other button on a card: a thin line instead of a grey block.
+/// Any other button on a card: quiet, in the same round shape.
 struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { QuietButton(configuration: configuration) }
 }
@@ -206,15 +206,11 @@ private struct QuietButton: View {
             .font(.subheadline.weight(.medium))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .foregroundStyle(isEnabled ? .primary : Color.muted)
-            .padding(.horizontal, 12)
+            .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.lessImportant))
+            .padding(.horizontal, 14)
             .padding(.vertical, 4)
             .frame(minHeight: 36)
-            .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isEnabled && (configuration.isPressed || isHovered) ? Color("Track") : Color("Card"))
-                    .strokeBorder(Color("Track"))
-            }
+            .background { ButtonSurface(isActive: isEnabled && (configuration.isPressed || isHovered)) }
             .pressed(configuration.isPressed, opacity: 1)
             // Easy to hit, although it looks lower.
             .padding(.vertical, 4)

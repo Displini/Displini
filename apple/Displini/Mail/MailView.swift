@@ -63,7 +63,7 @@ struct MailView: View {
         Section {
             ForEach(accounts) { account in
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(account.address)
                         if let date = account.lastChecked {
                             Text("Checked \(date.formatted(.relative(presentation: .named)))")
@@ -77,7 +77,7 @@ struct MailView: View {
                 }
             }
             if !showsProviders {
-                Button("Connect Another", systemImage: "plus") { withAnimation { showsProviders = true } }
+                Button("Connect Another", systemImage: "plus") { withAnimation(.move) { showsProviders = true } }
                     .tint(.primary)
                     .fullSeparator()
             }
@@ -246,8 +246,8 @@ private struct SuggestionRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                EmojiBadge(emoji: suggestion.emoji, color: .accentColor)
-                VStack(alignment: .leading, spacing: 2) {
+                EmojiBadge(emoji: suggestion.emoji)
+                VStack(alignment: .leading, spacing: 4) {
                     Text(suggestion.title).font(.headline)
                     Text(when).font(.subheadline)
                     if let call = suggestion.call {
@@ -267,10 +267,10 @@ private struct SuggestionRow: View {
                 }
             }
             HStack {
-                Button("Add") { withAnimation { mail.add(suggestion, context: context) } }
+                Button("Add") { withAnimation(.move) { mail.add(suggestion, context: context) } }
                     .buttonStyle(.brand)
                     .accessibilityLabel("Add \(suggestion.title)")
-                Button("Dismiss") { withAnimation { mail.dismiss(suggestion, context: context) } }
+                Button("Dismiss") { withAnimation(.move) { mail.dismiss(suggestion, context: context) } }
                     .buttonStyle(.quiet)
                     .accessibilityLabel("Dismiss \(suggestion.title)")
             }
@@ -427,7 +427,7 @@ private struct ConnectMailView: View {
                                     Task { @MainActor in password = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                                 }
                                 .labelStyle(.titleOnly)
-                                .buttonBorderShape(.roundedRectangle(radius: 8))
+                                .buttonBorderShape(.capsule)
                                 .tint(.brand)
                             }
                         }

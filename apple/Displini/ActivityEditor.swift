@@ -18,6 +18,7 @@ struct ActivityEditor: View {
     @State private var isNew: Bool
     @State private var draft: RoutineActivity
     @State private var confirmsDiscard = false
+    @FocusState private var isNaming: Bool
     @State private var confirmsDelete = false
 
     init(request: ActivityRequest) {
@@ -41,12 +42,13 @@ struct ActivityEditor: View {
         NavigationStack {
             CardForm {
                 Section {
-                    PromptField("Name", text: $draft.name).accessibilityIdentifier("activityName")
+                    LookRows(
+                        prompt: "Name", emojis: suggestions, name: $draft.name, emoji: $draft.emoji,
+                        colorHex: $draft.colorHex, id: "activityName", focus: $isNaming
+                    )
                     Picker("Length", selection: $draft.minutes) {
                         ForEach([5, 10, 15, 20, 30, 45, 60, 90], id: \.self) { Text(TimeText.duration($0)).tag($0) }
                     }
-                    EmojiPicker(choices: suggestions, selection: $draft.emoji)
-                    PalettePicker("Color", selection: $draft.colorHex)
                 }
                 Section {
                     PromptField("Note", text: $draft.note, axis: .vertical).lineLimit(2...6)

@@ -94,10 +94,10 @@ struct CalendarsView: View {
             Image(systemName: symbol)
                 .foregroundStyle(Color.brandText)
                 .frame(width: 40, height: 40)
-                .background(Color("Tile"), in: .circle)
+                .iconCircle()
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
                 Text(detail).font(.caption).foregroundStyle(Color.muted)
             }
