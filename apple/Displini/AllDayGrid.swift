@@ -3,11 +3,39 @@ import SwiftData
 import SwiftUI
 
 extension EnvironmentValues {
-    /// Whether all-day things are only small icons, which stay in view when the day is scrolled.
+    /// Whether habits are only small icons, which stay in view when the day is scrolled.
     @Entry var isSmallTile = false
 }
 
-/// Everything without a time: today's goals, trackers, calendar events and tasks, as round icons with a name below.
+/// Something without a time that only tells something, so there is nothing to tick off.
+enum Announcement: Identifiable {
+    /// A birthday or holiday.
+    case event(CalendarEntry)
+    /// From a tracker, such as a payday.
+    case notice(TrackerItem)
+
+    static func all(events: [CalendarEntry], items: [TrackerItem]) -> [Announcement] {
+        events.filter { $0.isAllDay && !$0.isCheckable }.map(Announcement.event)
+            + items.filter { $0.start == nil && !$0.isCheckable }.map(Announcement.notice)
+    }
+
+    var id: String {
+        switch self {
+        case .event(let event): event.id
+        case .notice(let item): item.id
+        }
+    }
+
+    var emoji: String {
+        switch self {
+        case .event(let event): event.emoji ?? ""
+        case .notice(let item): item.emoji
+        }
+    }
+}
+
+/// Everything without a time. Each kind has a place and a look of its own: announcements are plain text, habits have a
+/// ring that fills up, and tasks have a check circle, like those on the timeline.
 struct AllDayGrid: View {
     @Environment(\.dynamicTypeSize) private var size
     @AppStorage(Setting.showsWater) private var showsWater = false
@@ -22,156 +50,219 @@ struct AllDayGrid: View {
     @Binding var editor: EditorRequest?
     /// One row of small icons, for the top of a day that is scrolled down.
     var isSmall = false
+    /// Scrolls back to the tasks, from the count in the small row.
+    var onShowTasks: () -> Void = {}
 
-    private var isEmpty: Bool {
-        !showsFood && hasNoTiles
+    private var announcements: [Announcement] { Announcement.all(events: events, items: items) }
+
+    private var rows: [AnytimeRow] {
+        items.filter(\.isCheckable).map(AnytimeRow.tracker) + tasks.map(AnytimeRow.task)
+            + events.filter(\.isCheckable).map(AnytimeRow.event)
     }
 
-    /// Food has a line of its own below the icons.
-    private var hasNoTiles: Bool {
-        !showsWater && !showsSteps && tasks.isEmpty && events.isEmpty && items.isEmpty
+    /// Nobody has to tick off a calendar event, so those don't count.
+    private var states: [Bool] {
+        items.filter(\.isCheckable).map { $0.isDone(on: day) } + tasks.map { $0.isCompleted(on: day) }
     }
 
     /// Only today has a "now".
     private var weather: WeatherReport? { showsWeather && day == selection.today ? WeatherStore.shared.report : nil }
 
     var body: some View {
-        if isEmpty && weather == nil {
-            EmptyView()
-        } else if isSmall {
-            VStack(spacing: 0) {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 0) {
-                        if let weather { WeatherIcon(report: weather).frame(minWidth: 44, minHeight: 44) }
-                        tiles
-                    }
-                    .padding(.horizontal, 12)
+        if isSmall { smallRow } else { page }
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        let announcements = announcements, rows = rows
+        if weather != nil || !announcements.isEmpty || showsWater || showsSteps || showsFood || !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 16) {
+                if weather != nil || !announcements.isEmpty {
+                    AnnouncementLine(weather: weather, announcements: announcements)
                 }
-                .scrollIndicators(.hidden)
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                .environment(\.isSmallTile, true)
-                Divider()
-            }
-            .background(Color("Page"))
-            // VoiceOver already has the large ones.
-            .accessibilityHidden(true)
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                if let weather {
-                    WeatherIcon(report: weather).font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
-                }
-                if !hasNoTiles {
+                if showsWater || showsSteps {
                     LazyVGrid(
                         columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 68), spacing: 8, alignment: .top)],
                         alignment: .leading, spacing: 12
-                    ) { tiles }
-                    // The icons speak for themselves on screen, but VoiceOver still says what they are.
+                    ) {
+                        // Food has a line of its own below the icons.
+                        GoalTiles(day: day, showsWater: showsWater, showsFood: false, showsSteps: showsSteps)
+                    }
+                    // The rings speak for themselves on screen, but VoiceOver still says what they are.
                     .accessibilityElement(children: .contain)
-                    .accessibilityLabel("All day")
+                    .accessibilityLabel("Habits")
                 }
-                if showsFood { FoodLine(day: day).padding(.top, 4) }
+                if showsFood { FoodLine(day: day) }
+                if !rows.isEmpty { AnytimeCard(rows: rows, day: day, editor: $editor) }
             }
             .padding(.bottom, 20)
         }
     }
 
-    @ViewBuilder
-    private var tiles: some View {
-        GoalTiles(day: day, showsWater: showsWater, showsFood: showsFood && isSmall, showsSteps: showsSteps)
-        ForEach(sortedEvents) { EventTile(event: $0) }
-        ForEach(items) { TrackerTile(item: $0, day: day) }
-        ForEach(tasks) { TaskTile(task: $0, day: day, editor: $editor) }
-    }
-
-    /// Birthdays and holidays come first.
-    private var sortedEvents: [CalendarEntry] {
-        events.filter { $0.special != nil } + events.filter { $0.special == nil }
+    /// The announcements are next to the weekday then, see `DayTitle`.
+    private var smallRow: some View {
+        VStack(spacing: 0) {
+            let hasHabits = showsWater || showsFood || showsSteps
+            let states = states
+            if hasHabits || !states.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 0) {
+                        GoalTiles(day: day, showsWater: showsWater, showsFood: showsFood, showsSteps: showsSteps)
+                        if hasHabits, !states.isEmpty {
+                            Divider().frame(height: 24).padding(.horizontal, 8)
+                        }
+                        if !states.isEmpty {
+                            OpenCount(open: states.filter { !$0 }.count, action: onShowTasks)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    // Room for the shadows.
+                    .padding(.vertical, 2)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .environment(\.isSmallTile, true)
+            }
+            Divider()
+        }
+        .background(Color("Page"))
+        // VoiceOver already has the large ones.
+        .accessibilityHidden(true)
     }
 }
 
-/// The measures that all tiles share.
-private enum Tile {
-    static let icon = 52.0
-    static let smallIcon = 32.0
-
-    static func size(isSmall: Bool) -> Double { isSmall ? smallIcon : icon }
-}
-
-private extension View {
-    /// Leaves room for a finger around a small icon.
-    func tileTapArea(isSmall: Bool) -> some View {
-        frame(minWidth: isSmall ? 44 : nil, minHeight: isSmall ? 44 : nil).contentShape(.rect)
-    }
-}
-
-private struct TileName: View {
-    @Environment(\.dynamicTypeSize) private var size
-    @Environment(\.isSmallTile) private var isSmall
-    let title: Text
-    var detail: Text?
-    var isDone = false
+/// How many tasks without a time are left.
+private struct OpenCount: View {
+    let open: Int
+    let action: () -> Void
 
     var body: some View {
-        if !isSmall { name }
+        Button(action: action) {
+            HStack(spacing: 8) {
+                CheckMark(isDone: open == 0).imageScale(.small)
+                Text(open == 0 ? "All done" : "\(open) to do")
+                    .font(.footnote.weight(.semibold))
+                    .rolls(open)
+            }
+            .dynamicTypeSize(.large)
+            .padding(.leading, 8)
+            .padding(.trailing, 12)
+            .frame(height: 32)
+            .background { SoftSurface(shape: .rect(cornerRadius: 12, style: .continuous)) }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.press)
+        .animation(.feedback, value: open)
     }
+}
 
-    private var name: some View {
-        VStack(spacing: 0) {
-            title
-                .font(.caption.weight(.medium))
-                .foregroundStyle(isDone ? Color.muted : .primary)
-                .lineLimit(2)
-            if let detail {
-                detail
-                    .font(.caption2).foregroundStyle(Color.muted)
-                    .lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.85)
+// MARK: Announcements
+
+/// The weather, birthdays and holidays as plain text, because there is nothing to do about them.
+private struct AnnouncementLine: View {
+    let weather: WeatherReport?
+    let announcements: [Announcement]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if let weather { WeatherIcon(report: weather).frame(minHeight: 28) }
+            if weather != nil, !announcements.isEmpty { Divider().frame(height: 16).padding(.vertical, 6) }
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(announcements) { AnnouncementText(announcement: $0) }
             }
         }
-        .multilineTextAlignment(.center)
-        // A name of one line is still high enough to tap.
-        .frame(maxWidth: .infinity, minHeight: 32, alignment: .top)
+        .padding(.horizontal, 4)
     }
 }
 
-/// The round icon of something that can be ticked off. The icon itself is the button.
-private struct TileIcon: View {
-    @Environment(\.isSmallTile) private var isSmall
-    let emoji: String
-    let isDone: Bool
+private struct AnnouncementText: View {
+    let announcement: Announcement
+    @State private var opensFeature = false
 
     var body: some View {
-        Text(emoji)
-            .font(isSmall ? .body : .title)
-            .dynamicTypeSize(.large)
-            .modifier(TileSurface(isDone: isDone))
+        switch announcement {
+        case .event(let event):
+            line(event.title)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(event.title)
+                .accessibilityValue(event.calendarName)
+                .canLeaveToDo(event)
+        case .notice(let item):
+            Button { opensFeature = true } label: {
+                line(item.title, detail: item.detail).padding(.vertical, 8).contentShape(.rect)
+            }
+            .buttonStyle(.press)
+            // Easy to hit, without making the line higher.
+            .padding(.vertical, -8)
+            .accessibilityLabel(item.title)
+            .accessibilityValue(item.detail)
+            .accessibilityHint(Text("Opens \(Text(item.feature.title))"))
+            .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature).leavesCard() }
+        }
+    }
+
+    private func line(_ title: String, detail: String = "") -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(announcement.emoji).accessibilityHidden(true)
+            Text(title).fontWeight(.medium)
+            if !detail.isEmpty { Text(detail).foregroundStyle(Color.muted) }
+        }
+        .font(.subheadline)
+        .multilineTextAlignment(.leading)
+        .frame(minHeight: 28)
+        .contentShape(.rect)
     }
 }
 
-/// The white circle of an icon, with a check mark when it is done.
-private struct TileSurface: ViewModifier {
-    @Environment(\.isSmallTile) private var isSmall
-    let isDone: Bool
+// MARK: Tasks without a time
 
-    func body(content: Content) -> some View {
-        content
-            .frame(width: Tile.size(isSmall: isSmall), height: Tile.size(isSmall: isSmall))
-            .opacity(isDone ? 0.45 : 1)
-            .background { SoftSurface(shape: .circle) }
-            .overlay(alignment: .bottomTrailing) {
-                if isDone {
-                    CheckMark(isDone: true)
-                        .dynamicTypeSize(.large)
-                        .scaleEffect(isSmall ? 0.7 : 1, anchor: .bottomTrailing)
-                        .background(Color("Page"), in: Circle().scale(isSmall ? 0.7 : 1, anchor: .bottomTrailing))
-                        .offset(x: 4, y: 4)
+private enum AnytimeRow: Identifiable {
+    case tracker(TrackerItem)
+    case task(PlannerTask)
+    case event(CalendarEntry)
+
+    var id: String {
+        switch self {
+        case .tracker(let item): item.id
+        case .task(let task): task.id.uuidString
+        case .event(let event): event.id
+        }
+    }
+}
+
+/// What has to be done today at any time, in one card.
+private struct AnytimeCard: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let rows: [AnytimeRow]
+    let day: DayKey
+    @Binding var editor: EditorRequest?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(rows) { row in
+                if row.id != rows.first?.id {
+                    Divider().padding(.leading, size.isAccessibilitySize ? 12 : 12 + CardLayout.titleLeading)
+                }
+                switch row {
+                case .tracker(let item):
+                    TrackerRow(item: item, day: day).padding(.horizontal, 12)
+                case .task(let task):
+                    AnytimeTask(task: task, day: day, editor: $editor)
+                case .event(let event):
+                    AnytimeEvent(event: event)
                 }
             }
-            .tileTapArea(isSmall: isSmall)
+        }
+        .cardBackground()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("All day")
     }
 }
 
-private struct TaskTile: View {
+private struct AnytimeTask: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.dynamicTypeSize) private var size
     let task: PlannerTask
     let day: DayKey
     @Binding var editor: EditorRequest?
@@ -190,44 +281,50 @@ private struct TaskTile: View {
 
     private var isDone: Bool { task.isCompleted(on: day) }
 
-    /// Whether there is more to it than its name. Then a tap opens it instead of ticking it off.
+    /// Whether there is more to it than its name. Then a tap opens it, and only the circle ticks it off.
     private var hasDetails: Bool { !task.checklist.isEmpty || !photos.isEmpty || task.place != nil }
 
     var body: some View {
-        Group {
-            if hasDetails {
-                Button {
-                    Haptics.play(.tap)
-                    isOpen = true
-                } label: {
-                    VStack(spacing: 4) {
-                        icon
-                        TileName(title: Text(task.title), detail: detail, isDone: isDone)
+        HStack(alignment: .top, spacing: 0) {
+            Button(action: open) {
+                CardLine(isDone: hasDetails ? nil : isDone) {
+                    // Without it, a title in large text has room for its words.
+                    if !size.isAccessibilitySize {
+                        EmojiBadge(
+                            emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone, isFlagged: task.isImportant
+                        )
                     }
-                    .contentShape(.rect)
+                } details: {
+                    details
+                }
+                .padding(.vertical, 4)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pressCard)
+            .accessibilityLabel(hasDetails ? "Open \(task.title)" : isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
+            .accessibilityValue(spokenDetail)
+            .accessibilityAction(named: "Edit", edit)
+            .accessibilityAction(named: "Delete", delete)
+            if hasDetails {
+                Button(action: toggle) {
+                    CheckMark(isDone: isDone).frame(width: 44, height: CardLayout.badge).contentShape(.rect)
                 }
                 .buttonStyle(.press)
-                .accessibilityElement(children: .ignore)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityLabel("Open \(task.title)")
-                .accessibilityValue(spokenDetail)
-                .accessibilityAction { isOpen = true }
-                .accessibilityAction(named: isDone ? "Mark as Not Done" : "Mark as Done", toggle)
-            } else {
-                VStack(spacing: 4) {
-                    Button(action: toggle) { icon }
-                        .buttonStyle(.press)
-                        .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
-                        .accessibilityValue(task.isImportant ? Text("Important") : Text(verbatim: ""))
-
-                    Button(action: edit) {
-                        TileName(title: Text(task.title), isDone: isDone).contentShape(.rect)
-                    }
-                    .buttonStyle(.press)
-                    .accessibilityLabel("Edit \(task.title)")
-                }
+                .padding(.vertical, 4)
+                // In line with the circles of the other rows.
+                .padding(.trailing, -10)
+                .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
             }
         }
+        .padding(.horizontal, 12)
+        .contentShape(.rect)
+        .contextMenu {
+            Button("Edit", systemImage: "pencil", action: edit)
+            Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+        }
+        .swipesToEdit(task, isOn: true, onEdit: edit, onDelete: delete)
+        // A row that is swiped stays inside the card that it shares.
+        .environment(\.isSideBySide, true)
         .sheet(isPresented: $isOpen, onDismiss: {
             guard editsNext else { return }
             editsNext = false
@@ -235,18 +332,22 @@ private struct TaskTile: View {
         }) {
             TaskWindow(task: task, day: day) { editsNext = true }.leavesCard()
         }
-        .contextMenu {
-            Button("Edit", systemImage: "pencil", action: edit)
-            Button("Delete", systemImage: "trash", role: .destructive) {
-                if task.repeatRule == nil { withAnimation(.feedback) { context.remove(task) } } else { confirmsDelete = true }
-            }
-        }
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
     }
 
-    private var icon: some View {
-        TileIcon(emoji: task.emoji, isDone: isDone)
-            .overlay(alignment: .topLeading) { if task.isImportant { PriorityFlag().offset(x: -4, y: -4) } }
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(task.title)
+                .font(.headline)
+                .foregroundStyle(isDone ? Color.muted : .primary)
+                .fixedSize(horizontal: false, vertical: true)
+            if hasDetails || task.isImportant && size.isAccessibilitySize {
+                detail.font(.footnote).foregroundStyle(Color.muted)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        // A title alone stands in the middle of its icon.
+        .frame(minHeight: CardLayout.badge)
     }
 
     private var checked: Int { task.checklist.filter { task.isChecked($0, on: day) }.count }
@@ -254,17 +355,21 @@ private struct TaskTile: View {
     /// A small symbol for each thing that the window shows.
     private var detail: Text {
         var parts: [Text] = []
+        // On its icon, unless large text has no room for that.
+        if task.isImportant, size.isAccessibilitySize {
+            parts.append(Text("\(Image(systemName: "flag.fill"))").foregroundStyle(.red))
+        }
         if !task.checklist.isEmpty {
             parts.append(Text("\(Image(systemName: "checklist")) \(checked)/\(task.checklist.count)"))
         }
-        if !photos.isEmpty { parts.append(Text("\(Image(systemName: "photo"))")) }
-        if task.place != nil { parts.append(Text("\(Image(systemName: "mappin.and.ellipse"))")) }
+        if !photos.isEmpty { parts.append(Text("\(Image(systemName: "photo")) \(photos.count)")) }
+        if let place = task.place { parts.append(Text("\(Image(systemName: "mappin.and.ellipse")) \(place.name)")) }
         return parts.dropFirst().reduce(parts.first ?? Text(verbatim: "")) { Text("\($0)  \($1)") }
     }
 
     private var spokenDetail: String {
         var parts: [String] = []
-        if isDone { parts.append(String(localized: "Done")) }
+        if isDone, hasDetails { parts.append(String(localized: "Done")) }
         if task.isImportant { parts.append(String(localized: "Important")) }
         if !task.checklist.isEmpty { parts.append(String(localized: "\(checked) of \(task.checklist.count)")) }
         if !photos.isEmpty {
@@ -274,7 +379,17 @@ private struct TaskTile: View {
         return parts.joined(separator: ", ")
     }
 
+    private func open() {
+        guard hasDetails else { return toggle() }
+        Haptics.play(.tap)
+        isOpen = true
+    }
+
     private func edit() { editor = .edit(task, day: day) }
+
+    private func delete() {
+        if task.repeatRule == nil { withAnimation(.feedback) { context.remove(task) } } else { confirmsDelete = true }
+    }
 
     private func toggle() {
         Haptics.play(isDone ? .selection : .success)
@@ -283,78 +398,57 @@ private struct TaskTile: View {
     }
 }
 
-private struct TrackerTile: View {
-    @Environment(\.modelContext) private var context
-    let item: TrackerItem
-    let day: DayKey
-    @State private var opensFeature = false
-
-    private var isDone: Bool { item.isDone(on: day) }
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Button {
-                if item.isCheckable { toggle() } else { opensFeature = true }
-            } label: {
-                TileIcon(emoji: item.emoji, isDone: isDone)
-            }
-            .buttonStyle(.press)
-            .accessibilityLabel(label)
-
-            Button { opensFeature = true } label: {
-                TileName(
-                    title: Text(item.title), detail: item.detail.isEmpty ? nil : Text(item.detail), isDone: isDone
-                )
-                .contentShape(.rect)
-            }
-            .buttonStyle(.press)
-            .accessibilityLabel(Text("Open \(Text(item.feature.title))"))
-        }
-        .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature).leavesCard() }
-    }
-
-    private var label: Text {
-        guard item.isCheckable else { return Text(item.title) }
-        return isDone ? Text("Mark \(item.title) as not done") : Text("Mark \(item.title) as done")
-    }
-
-    private func toggle() {
-        Haptics.play(isDone ? .selection : .success)
-        withAnimation(.feedback) { item.setDone(!isDone, on: day) }
-        context.saveNow()
-    }
-}
-
-private struct EventTile: View {
-    @Environment(\.isSmallTile) private var isSmall
+/// An event for the whole day. Tapping it ticks it off in Displini only.
+private struct AnytimeEvent: View {
     @Environment(CalendarStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var size
     let event: CalendarEntry
 
     private var isDone: Bool { store.isDone(event) }
 
     var body: some View {
-        if event.isCheckable {
-            Button { store.toggle(event) } label: { tile.contentShape(.rect) }
-                .buttonStyle(.press)
-                .accessibilityLabel(isDone ? "Mark \(event.title) as not done" : "Mark \(event.title) as done")
-                .accessibilityValue(event.calendarName)
-                .canLeaveToDo(event)
-        } else {
-            tile
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(event.title)
-                .accessibilityValue(event.calendarName)
-                .canLeaveToDo(event)
+        Button { store.toggle(event) } label: {
+            CardLine(isDone: isDone) {
+                if !size.isAccessibilitySize { EventBadge(event: event, isDone: isDone) }
+            } details: {
+                EventText(event: event, isDone: isDone).frame(minHeight: CardLayout.badge)
+            }
+            .padding(.vertical, 4)
+            .contentShape(.rect)
         }
+        .buttonStyle(.pressCard)
+        .padding(.horizontal, 12)
+        .accessibilityLabel(isDone ? "Mark \(event.title) as not done" : "Mark \(event.title) as done")
+        .accessibilityValue(event.calendarName)
+        .canLeaveToDo(event)
     }
+}
 
-    private var tile: some View {
-        VStack(spacing: 4) {
-            EventIcon(event: event, emojiFont: isSmall ? .body : .title, symbolFont: isSmall ? .footnote : .title3)
-                .dynamicTypeSize(.large)
-                .modifier(TileSurface(isDone: isDone))
-            TileName(title: Text(event.title), detail: Text(event.calendarName), isDone: isDone)
+// MARK: Habits
+
+/// The measures that all rings share.
+private enum Tile {
+    static let icon = 52.0
+    static let smallIcon = 32.0
+
+    static func size(isSmall: Bool) -> Double { isSmall ? smallIcon : icon }
+}
+
+private struct TileName: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let title: Text
+    let detail: Text
+
+    var body: some View {
+        VStack(spacing: 0) {
+            title.font(.caption.weight(.medium)).lineLimit(2)
+            detail
+                .font(.caption2).foregroundStyle(Color.muted)
+                .lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.85)
         }
+        .multilineTextAlignment(.center)
+        // A name of one line is still high enough to tap.
+        .frame(maxWidth: .infinity, minHeight: 32, alignment: .top)
     }
 }
 
@@ -416,23 +510,27 @@ private struct GoalTile: View {
 
     private var fraction: Double { goal > 0 ? min(1, max(0, Double(value) / Double(goal))) : 0 }
 
+    /// The whole circle has the colour once the goal is reached. Food has a limit, which is nothing to celebrate.
+    private var isFull: Bool { isShown && fraction >= 1 && feature != .food }
+
     var body: some View {
         Button { isOpen = true } label: {
             VStack(spacing: 4) {
                 Image(systemName: feature.symbol)
                     .font(isSmall ? .footnote : .title3)
                     .dynamicTypeSize(.large)
-                    .foregroundStyle(Color.brandText)
+                    .foregroundStyle(isFull ? Color.onBrand : Color.brandText)
                     .symbolEffect(.bounce, value: reduceMotion ? 0 : value)
                     .frame(width: Tile.size(isSmall: isSmall), height: Tile.size(isSmall: isSmall))
+                    .background { if isFull { Circle().fill(Color.brand).transition(.opacity) } }
                     .background { ProgressRing(fraction: isShown ? fraction : 0, width: isSmall ? 3 : 4) }
                     .background { SoftSurface(shape: .circle) }
-                    .tileTapArea(isSmall: isSmall)
-                TileName(
-                    title: Text(feature.title),
-                    detail: Text("\(value) \(unit)")
-                )
-                .rolls(value)
+                    // Leaves room for a finger around a small icon.
+                    .frame(minWidth: isSmall ? 44 : nil, minHeight: isSmall ? 44 : nil)
+                    .contentShape(.rect)
+                if !isSmall {
+                    TileName(title: Text(feature.title), detail: Text("\(value) \(unit)")).rolls(value)
+                }
             }
             .contentShape(.rect)
         }

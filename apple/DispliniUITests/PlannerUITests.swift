@@ -69,7 +69,7 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
     }
 
-    func testAllDayTaskIsTickedOffByItsIcon() {
+    func testAllDayTaskIsTickedOffInItsRow() {
         let app = launchEmpty()
         app.buttons["addButton"].firstMatch.tap()
         let field = app.descendants(matching: .any)["taskTitle"].firstMatch
@@ -91,14 +91,44 @@ final class PlannerUITests: XCTestCase {
         turnOn(allDay)
         app.buttons["Save"].firstMatch.tap()
 
-        let icon = app.buttons["Mark Call mom as done"].firstMatch
-        XCTAssertTrue(icon.waitForExistence(timeout: 5))
+        let row = app.buttons["Mark Call mom as done"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
         capture("29-all-day")
-        icon.tap()
-        XCTAssertTrue(app.buttons["Mark Call mom as not done"].firstMatch.waitForExistence(timeout: 5))
-        // The name below the icon opens it.
-        app.buttons["Edit Call mom"].firstMatch.tap()
+        row.tap()
+        let done = app.buttons["Mark Call mom as not done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        // A swipe shows the same buttons as on the timeline.
+        openEditor(of: "Call mom", in: app)
         XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 5))
+    }
+
+    /// Announcements, habits and tasks each have their own place, also in the small row of a scrolled day.
+    func testWhatHasNoTimeIsShownByItsKind() {
+        let app = launchEmpty()
+        app.terminate()
+        app.launchArguments = [
+            "-sampleEvents", "-sampleWeather", "-showsWeather", "YES", "-showsWater", "YES", "-showsSteps", "YES",
+        ]
+        app.launch()
+        let birthday = app.descendants(matching: .any)["Emma's birthday"].firstMatch
+        XCTAssertTrue(birthday.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Mark Emma's birthday as done"].exists, "A birthday can be ticked off")
+        XCTAssertLessThan(birthday.frame.maxY, app.buttons["Water"].firstMatch.frame.minY)
+        let dayOff = app.buttons["Mark Day off as done"].firstMatch
+        XCTAssertGreaterThan(dayOff.frame.minY, app.buttons["Water"].firstMatch.frame.maxY)
+        addTask("Buy a present", in: app) {
+            let allDay = app.switches["All day"].firstMatch
+            scroll(to: allDay, in: app)
+            turnOn(allDay)
+        }
+        capture("kinds")
+        dayOff.tap()
+        XCTAssertTrue(app.buttons["Mark Day off as not done"].firstMatch.waitForExistence(timeout: 5))
+        app.swipeUp()
+        app.swipeUp()
+        capture("kinds-scrolled")
     }
 
     func testAllDayTaskWithAChecklistOpensAWindow() {
@@ -123,6 +153,7 @@ final class PlannerUITests: XCTestCase {
         app.buttons["Save"].firstMatch.tap()
 
         let tile = app.buttons["Open Groceries"].firstMatch
+        XCTAssertTrue(app.buttons["Mark Groceries as done"].firstMatch.exists)
         XCTAssertTrue(tile.waitForExistence(timeout: 5))
         capture("all-day-checklist")
         tile.tap()
