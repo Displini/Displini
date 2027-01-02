@@ -18,6 +18,8 @@ struct TaskEditor: View {
     /// What the form opened with.
     @State private var original: Draft
     @State private var alertsAreOff = false
+    /// When the picked day starts.
+    @State private var wake = SleepTimes.defaultWake
     /// What is already planned at the time that is picked.
     @State private var overlaps: [String] = []
     @Environment(CalendarStore.self) private var calendar: CalendarStore?
@@ -206,6 +208,7 @@ struct TaskEditor: View {
         }
         .task { alertsAreOff = await Notifications.areRefused() }
         .onChange(of: pickedTime, initial: true) { overlaps = findOverlaps() }
+        .onChange(of: firstDay, initial: true) { wake = TrackerData(context: context).sleepPlan(on: firstDay).wake }
         .onChange(of: draft.date) { old, new in
             // An event of more days keeps its length when it moves.
             draft.endDate = draft.endDate.addingTimeInterval(new.timeIntervalSince(old))
@@ -434,6 +437,8 @@ struct TaskEditor: View {
         } footer: {
             if !draft.hasDay {
                 Text("This stays in Reminders until you schedule it.")
+            } else if let allDayNote {
+                Text(allDayNote)
             } else if alertsAreOff && !isForDevice && !draft.isAllDay && draft.alert != nil {
                 Text("Notifications are off for Displini, so this alert won't appear. You can turn them on in Settings.")
             } else if draft.repeats.kind == .afterDone {
@@ -442,6 +447,21 @@ struct TaskEditor: View {
                 Text("Changes apply to every day this task repeats.")
             }
         }
+    }
+
+    /// When the alert for an all-day task comes.
+    private var allDayNote: LocalizedStringKey? {
+        guard draft.isAllDay, !isForDevice, UserDefaults.standard.bool(forKey: Setting.remindsAllDay) else { return nil }
+        // Today's alert has already been when the day started a while ago.
+        if existing?.repeatRule == nil, draft.repeatRule == nil,
+           WallTime(day: DayKey(draft.date), minute: wake) <= WallTime(day: DayKey(Date()), minute: TimeText.minute(of: Date())) {
+            return nil
+        }
+        guard !alertsAreOff else {
+            return "Notifications are off for Displini, so it can't remind you of this. You can turn them on in Settings."
+        }
+        let time = TimeText.clock(wake)
+        return "You get a notification when your day starts, at \(time)."
     }
 
     @ViewBuilder
@@ -662,6 +682,10 @@ struct TaskEditor: View {
         context.savePhotos(single == nil ? draft.photos : draft.photos.map(PhotoDraft.init(copyOf:)), of: task.id)
         Haptics.play(.success)
         context.saveNow()
+        if task.startMinute == nil, task.day != nil, UserDefaults.standard.bool(forKey: Setting.remindsAllDay) {
+            // Asks only the first time. Without an answer the alert can't be planned.
+            Task { if await Notifications.requestPermission() { Notifications.reschedule(from: context) } }
+        }
         dismiss()
     }
 }

@@ -32,6 +32,7 @@ struct SettingsView: View {
     @AppStorage(Setting.newTaskMinutes) private var newTaskMinutes = PlannerTask.defaultDuration
     @AppStorage(Setting.newTaskAlert) private var newTaskAlert = -1
     @AppStorage(Setting.newTaskColor) private var newTaskColor = Color.taskPalette[0]
+    @AppStorage(Setting.remindsAllDay) private var remindsAllDay = true
     @State private var alertsAreOff = false
     @State private var confirmsReset = false
     @State private var confirmsDelete = false
@@ -77,6 +78,19 @@ struct SettingsView: View {
                     Task { alertsAreOff = !(await Notifications.requestPermission()) }
                 }
                 PalettePicker("Color", selection: $newTaskColor)
+            }
+            Section {
+                Toggle("Remind me when my day starts", isOn: $remindsAllDay)
+                    .onChange(of: remindsAllDay) { _, isOn in
+                        Task {
+                            if isOn { alertsAreOff = !(await Notifications.requestPermission()) }
+                            Notifications.reschedule(from: context)
+                        }
+                    }
+            } header: {
+                Text("All-day tasks")
+            } footer: {
+                Text("One notification with the all-day tasks of that day, at the time you wake up.")
             }
             Section {
                 Toggle("Open today at the current time", isOn: $scrollsToNow)
@@ -245,6 +259,7 @@ struct SettingsView: View {
     private func resetSettings() {
         Haptics.play(.success)
         Setting.resetLook()
+        Notifications.reschedule(from: context)
     }
 
     private func deleteAll() {

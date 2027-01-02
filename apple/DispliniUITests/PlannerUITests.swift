@@ -29,6 +29,43 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Write plan as done"].exists)
     }
 
+    /// The buttons on an alert do their work while the app is in the background.
+    func testAnAlertCanBeSnoozedAndDone() {
+        let app = launchEmpty(arguments: ["-alertsSoon"])
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        addTask("Water the plants", in: app) {
+            let alert = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Alert'")).firstMatch
+            scroll(to: alert, in: app)
+            tapWhenStill(alert)
+            tapWhenStill(app.buttons["At start"].firstMatch)
+            // Only the first time on a simulator.
+            let allow = springboard.buttons["Allow"].firstMatch
+            if allow.waitForExistence(timeout: 10) { allow.tap() }
+        }
+        XCUIDevice.shared.press(.home)
+
+        let banner = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Water the plants' AND label CONTAINS 'Starts'")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 30))
+        banner.press(forDuration: 1.5)
+        let snooze = springboard.buttons["Snooze for 10 minutes"].firstMatch
+        XCTAssertTrue(snooze.waitForExistence(timeout: 10))
+        capture("alert-buttons")
+        snooze.tap()
+        XCTAssertTrue(snooze.waitForNonExistence(timeout: 10))
+
+        // With this launch argument it is back after seconds.
+        XCTAssertTrue(banner.waitForExistence(timeout: 30))
+        banner.press(forDuration: 1.5)
+        let done = springboard.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 10))
+
+        app.activate()
+        XCTAssertTrue(app.buttons["Mark Water the plants as not done"].waitForExistence(timeout: 20))
+    }
+
     func testWeatherIsNextToAllDay() {
         let app = launchEmpty(arguments: ["-sampleWeather", "-showsWeather", "YES"])
         let weather = app.descendants(matching: .any)

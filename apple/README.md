@@ -21,6 +21,7 @@ To run it on your own iPhone, first choose your team under **Displini target > S
 - A task belongs to a calendar day and a wall-clock time, never to an instant (`DayKey`). This keeps tasks in place across time zones.
 - Every stored property needs a default value and none may be unique, because iCloud sync requires it.
 - Alerts: iOS holds 64 waiting alerts for each app, so `Notifications.reschedule` replaces them all after every change and when the app opens. 40 places are for tasks, medication and other appointments, and 20 for frequent ones such as water.
+- Done and Snooze on an alert are carried out by `NotificationDelegate`, also when they start the app in the background. A snooze is a `Snooze` in the settings of this device, and `Reminder.nextAlerts` puts it back in the plan for as long as its task is there and not done. All-day tasks share one alert a day, at the wake-up time of that day.
 - A tracker puts things on a day through `TrackerItem`. The timeline, calendar, day progress and assistant all read those, so a new tracker only has to add its items in `TrackerData.items(on:)`.
 - The assistant never sees medication, cycle entries or journal texts. `AssistantSnapshot` decides what it reads.
 - The assistant only proposes. `ProposalMaker` checks what the language model asked for against the planner: it corrects days and times the person typed, keeps invented times out of busy hours, and finds the task that is meant. Put such rules there and not in the prompt, because a small model follows them only sometimes.
