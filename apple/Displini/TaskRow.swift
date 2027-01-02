@@ -179,7 +179,7 @@ struct EventRow: View {
             if !size.isAccessibilitySize {
                 EventBadge(event: event)
             }
-            EventDetails(event: event)
+            EventText(event: event)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 4)
@@ -202,7 +202,7 @@ struct EventBadge: View {
 }
 
 /// The name of an event, its time and its calendar.
-struct EventDetails: View {
+struct EventText: View {
     @Environment(\.dynamicTypeSize) private var size
     let event: CalendarEntry
     var isDone = false

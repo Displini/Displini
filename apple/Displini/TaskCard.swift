@@ -258,7 +258,7 @@ struct EventCard: View {
                     CardLine(isDone: isDone) {
                         if !size.isAccessibilitySize { EventBadge(event: event, isDone: isDone) }
                     } details: {
-                        EventDetails(event: event, isDone: isDone)
+                        EventText(event: event, isDone: isDone)
                     }
                     .padding(.vertical, 4)
                     .contentShape(.rect)
