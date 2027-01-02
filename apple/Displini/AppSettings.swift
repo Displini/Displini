@@ -55,6 +55,8 @@ enum Setting {
     static let calendarsOffToDo = "calendarsOffToDo"
     /// Single events that stay off To Do: `CalendarEntry.eventKey`, with when each one starts.
     static let eventsOffToDo = "eventsOffToDo"
+    /// Events that were ticked off on To Do: `CalendarEntry.id`, with when each one starts.
+    static let eventsDone = "eventsDone"
     /// Identifiers of lists in the Reminders app that are turned off. Read them through `ReminderStore`.
     static let hiddenReminderLists = "hiddenReminderLists"
     /// Which tasks stand in for which reminders. Read them through `ReminderStore`.
@@ -172,6 +174,7 @@ enum Setting {
             hiddenCalendars: [String](),
             calendarsOffToDo: [String](),
             eventsOffToDo: [String: Double](),
+            eventsDone: [String: Double](),
             hiddenReminderLists: [String](),
             reminderLinks: Data(),
             showsWater: false,

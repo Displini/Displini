@@ -177,26 +177,51 @@ struct EventRow: View {
             : AnyLayout(HStackLayout(alignment: alignment, spacing: 12))
         line {
             if !size.isAccessibilitySize {
-                EventIcon(event: event, emojiFont: .title2, symbolFont: .body)
-                    .frame(width: CardLayout.badge, height: CardLayout.badge)
-                    .iconCircle(event.color.opacity(0.18))
-                    .accessibilityHidden(true)
+                EventBadge(event: event)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(event.title).font(.headline)
-                if !event.isAllDay {
-                    Text("\(TimeText.clock(event.start)) – \(TimeText.clock(event.end))")
-                        .font(.caption)
-                        .lineLimit(size.isAccessibilitySize ? nil : 1)
-                        .minimumScaleFactor(0.7)
-                        .foregroundStyle(.lessImportant)
-                }
-                Text(event.calendarName).font(.caption).foregroundStyle(.lessImportant)
-            }
+            EventDetails(event: event)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The icon of an event, as large as the one of a task.
+struct EventBadge: View {
+    let event: CalendarEntry
+    var isDone = false
+
+    var body: some View {
+        EventIcon(event: event, emojiFont: .title2, symbolFont: .body)
+            .frame(width: CardLayout.badge, height: CardLayout.badge)
+            .iconCircle(event.color.opacity(0.18))
+            .opacity(isDone ? 0.45 : 1)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The name of an event, its time and its calendar.
+struct EventDetails: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let event: CalendarEntry
+    var isDone = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(event.title)
+                .font(.headline)
+                .foregroundStyle(isDone ? AnyShapeStyle(.lessImportant) : AnyShapeStyle(.primary))
+            if !event.isAllDay {
+                Text("\(TimeText.clock(event.start)) – \(TimeText.clock(event.end))")
+                    .font(.caption)
+                    .lineLimit(size.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(.lessImportant)
+            }
+            Text(event.calendarName).font(.caption).foregroundStyle(.lessImportant)
+        }
+        .multilineTextAlignment(.leading)
     }
 }
 

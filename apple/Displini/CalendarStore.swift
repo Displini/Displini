@@ -26,6 +26,9 @@ struct CalendarEntry: Identifiable {
 
     var emoji: String? { special?.emoji(title: title) }
 
+    /// A birthday or holiday only tells something.
+    var isCheckable: Bool { special == nil }
+
     var timelineItem: TimelineItem? {
         isAllDay ? nil : TimelineItem(id: id, start: start, duration: end - start)
     }
@@ -73,6 +76,8 @@ final class CalendarStore {
     private var calendarsOffToDo: Set<String> = []
     /// Single events that are not on To Do, with when each one starts, in seconds since 1970.
     private var eventsOffToDo: [String: Double] = [:]
+    /// Ticked off on To Do, kept in the same way. The event itself can't be done, so its calendar never knows.
+    private var eventsDone: [String: Double] = [:]
     /// Changes when events do, so views that read events are redrawn.
     private var revision = 0
     @ObservationIgnored private var store = EKEventStore()
@@ -93,6 +98,7 @@ final class CalendarStore {
         hidden = Set(UserDefaults.standard.stringArray(forKey: Setting.hiddenCalendars) ?? [])
         calendarsOffToDo = Set(UserDefaults.standard.stringArray(forKey: Setting.calendarsOffToDo) ?? [])
         eventsOffToDo = UserDefaults.standard.dictionary(forKey: Setting.eventsOffToDo) as? [String: Double] ?? [:]
+        eventsDone = UserDefaults.standard.dictionary(forKey: Setting.eventsDone) as? [String: Double] ?? [:]
         revision += 1
     }
 
@@ -149,10 +155,23 @@ final class CalendarStore {
     /// Only this event. A calendar that is off keeps all of its events off.
     func setOnToDo(_ shown: Bool, _ entry: CalendarEntry) {
         eventsOffToDo[entry.eventKey] = shown ? nil : entry.startDate.timeIntervalSince1970
-        // Otherwise the list grows for as long as the app is used.
-        let oldest = Date.now.addingTimeInterval(-365 * 24 * 60 * 60).timeIntervalSince1970
-        eventsOffToDo = eventsOffToDo.filter { $0.value > oldest }
+        eventsOffToDo = lastYear(of: eventsOffToDo)
         UserDefaults.standard.set(eventsOffToDo, forKey: Setting.eventsOffToDo)
+    }
+
+    /// Otherwise the lists grow for as long as the app is used.
+    private func lastYear(of events: [String: Double]) -> [String: Double] {
+        let oldest = Date.now.addingTimeInterval(-365 * 24 * 60 * 60).timeIntervalSince1970
+        return events.filter { $0.value > oldest }
+    }
+
+    /// An event that takes several days is ticked off one day at a time.
+    func isDone(_ entry: CalendarEntry) -> Bool { entry.isCheckable && eventsDone[entry.id] != nil }
+
+    func setDone(_ done: Bool, _ entry: CalendarEntry) {
+        eventsDone[entry.id] = done ? entry.startDate.timeIntervalSince1970 : nil
+        eventsDone = lastYear(of: eventsDone)
+        UserDefaults.standard.set(eventsDone, forKey: Setting.eventsDone)
     }
 
     func connect() {

@@ -143,6 +143,17 @@ private struct TileIcon: View {
         Text(emoji)
             .font(isSmall ? .body : .title)
             .dynamicTypeSize(.large)
+            .modifier(TileSurface(isDone: isDone))
+    }
+}
+
+/// The white circle of an icon, with a check mark when it is done.
+private struct TileSurface: ViewModifier {
+    @Environment(\.isSmallTile) private var isSmall
+    let isDone: Bool
+
+    func body(content: Content) -> some View {
+        content
             .frame(width: Tile.size(isSmall: isSmall), height: Tile.size(isSmall: isSmall))
             .opacity(isDone ? 0.45 : 1)
             .background { SoftSurface(shape: .circle) }
@@ -316,21 +327,34 @@ private struct TrackerTile: View {
 
 private struct EventTile: View {
     @Environment(\.isSmallTile) private var isSmall
+    @Environment(CalendarStore.self) private var store
     let event: CalendarEntry
 
+    private var isDone: Bool { store.isDone(event) }
+
     var body: some View {
+        if event.isCheckable {
+            Button { store.toggle(event) } label: { tile.contentShape(.rect) }
+                .buttonStyle(.press)
+                .accessibilityLabel(isDone ? "Mark \(event.title) as not done" : "Mark \(event.title) as done")
+                .accessibilityValue(event.calendarName)
+                .canLeaveToDo(event)
+        } else {
+            tile
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(event.title)
+                .accessibilityValue(event.calendarName)
+                .canLeaveToDo(event)
+        }
+    }
+
+    private var tile: some View {
         VStack(spacing: 4) {
             EventIcon(event: event, emojiFont: isSmall ? .body : .title, symbolFont: isSmall ? .footnote : .title3)
                 .dynamicTypeSize(.large)
-                .frame(width: Tile.size(isSmall: isSmall), height: Tile.size(isSmall: isSmall))
-                .background { SoftSurface(shape: .circle) }
-                .tileTapArea(isSmall: isSmall)
-            TileName(title: Text(event.title), detail: Text(event.calendarName))
+                .modifier(TileSurface(isDone: isDone))
+            TileName(title: Text(event.title), detail: Text(event.calendarName), isDone: isDone)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(event.title)
-        .accessibilityValue(event.calendarName)
-        .canLeaveToDo(event)
     }
 }
 
