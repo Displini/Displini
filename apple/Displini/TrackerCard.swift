@@ -186,6 +186,8 @@ struct TrackerRow: View {
             }
         }
         .multilineTextAlignment(.leading)
+        // Without a time, a title alone stands in the middle of its icon, like a task for the whole day.
+        .frame(minHeight: time.isEmpty ? CardLayout.badge : nil)
     }
 
     private func toggle() {
