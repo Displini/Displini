@@ -1157,7 +1157,7 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Lunch, logged"].firstMatch.waitForExistence(timeout: 5))
         capture("food-lunch-done")
 
-        // The line at the top opens the day's food.
+        // The ring at the top opens the day's food.
         tapWhenStill(app.buttons["Food"].firstMatch)
         let summary = app.descendants(matching: .any)["calorieSummary"].firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: 5))
@@ -1228,8 +1228,14 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Lunch break, logged"].firstMatch.waitForExistence(timeout: 5))
         capture("food-lunch-break-logged")
         for _ in 0..<4 { app.swipeDown() }
-        XCTAssertTrue(app.buttons["Log food"].firstMatch.waitForExistence(timeout: 5))
-        capture("food-line")
+        // Food is a ring like water and steps. Holding it goes straight to the log.
+        let food = app.buttons["Food"].firstMatch
+        XCTAssertTrue(food.waitForExistence(timeout: 5))
+        capture("food-ring")
+        waitUntilStill(food)
+        food.press(forDuration: 1.2)
+        tapWhenStill(app.buttons["Log Food"].firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any)["foodSearch"].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testASavedMealIsLoggedWithOneTap() {
