@@ -23,9 +23,9 @@ struct TrackerItem: Identifiable {
 
     private(set) var id: String
     let feature: Feature
-    let title: String
+    private(set) var title: String
     var detail = ""
-    let emoji: String
+    private(set) var emoji: String
     let colorHex: String
     /// Minutes after midnight, or nil for the whole day.
     var start: Int?
@@ -33,6 +33,20 @@ struct TrackerItem: Identifiable {
     var source = Source.notice
     /// Whether there is a place to write something down, at the end of the wind down.
     var hasNote = false
+    /// What someone eats in this break. Logging it finishes the break too.
+    private(set) var eaten: (kind: Meal.Kind, isLogged: Bool)?
+
+    /// A break and a meal at about the same time are one thing to do.
+    func with(meal item: TrackerItem) -> TrackerItem {
+        guard case .meal(let kind, let isLogged) = item.source else { return self }
+        var copy = self
+        copy.eaten = (kind, isLogged)
+        copy.title = String(localized: "\(item.title) break")
+        copy.emoji = item.emoji
+        // That a break is there to log something is clear from its button.
+        if isLogged { copy.detail = item.detail }
+        return copy
+    }
 
     var timelineItem: TimelineItem? {
         start.map {
@@ -99,7 +113,7 @@ struct TrackerItem: Identifiable {
         case .dose(let medication, let minute): medication.isTaken(minute, on: day)
         case .block(let block): block.isDone(on: day)
         case .part(let block, let part): block.isPartDone(part, on: day)
-        case .pause(let block, let pause): block.isBreakDone(pause, on: day)
+        case .pause(let block, let pause): eaten?.isLogged == true || block.isBreakDone(pause, on: day)
         case .routine(let schedule, let routine): schedule.isDone(routine, on: day)
         case .activity(let schedule, let activity): schedule.isDone(activity, on: day)
         case .meal(_, let isLogged): isLogged
@@ -122,7 +136,12 @@ struct TrackerItem: Identifiable {
 
     /// The meal to log something for.
     var meal: Meal.Kind? {
-        if case .meal(let kind, _) = source { kind } else { nil }
+        if case .meal(let kind, _) = source { kind } else { eaten?.kind }
+    }
+
+    /// Something was logged, or can only be logged, so there is nothing to tick off by hand.
+    var opensLog: Bool {
+        if case .meal = source { true } else { eaten?.isLogged == true }
     }
 
     var checklist: [ChecklistItem] {
@@ -226,7 +245,24 @@ struct TrackerData {
     // MARK: Days
 
     func items(on day: DayKey) -> [TrackerItem] {
-        doses(on: day) + weekly(on: day) + mealItems(on: day) + routines(on: day) + notices(on: day)
+        doses(on: day) + withMeals(weekly(on: day), on: day) + routines(on: day) + notices(on: day)
+    }
+
+    /// Puts each meal in the break it belongs to, or else next to the others.
+    private func withMeals(_ items: [TrackerItem], on day: DayKey) -> [TrackerItem] {
+        var items = items
+        for meal in mealItems(on: day) {
+            let free = items.indices.compactMap { index -> (index: Int, span: TimeSpan)? in
+                guard case .pause(_, let span) = items[index].source, items[index].meal == nil else { return nil }
+                return (index, span)
+            }
+            if let start = meal.start, let match = MealBreak.index(for: start, in: free.map(\.span)) {
+                items[free[match].index] = items[free[match].index].with(meal: meal)
+            } else {
+                items.append(meal)
+            }
+        }
+        return items
     }
 
     private func doses(on day: DayKey) -> [TrackerItem] {

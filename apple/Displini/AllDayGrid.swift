@@ -24,7 +24,12 @@ struct AllDayGrid: View {
     var isSmall = false
 
     private var isEmpty: Bool {
-        !showsWater && !showsFood && !showsSteps && tasks.isEmpty && events.isEmpty && items.isEmpty
+        !showsFood && hasNoTiles
+    }
+
+    /// Food has a line of its own below the icons.
+    private var hasNoTiles: Bool {
+        !showsWater && !showsSteps && tasks.isEmpty && events.isEmpty && items.isEmpty
     }
 
     /// Only today has a "now".
@@ -55,7 +60,7 @@ struct AllDayGrid: View {
                 if let weather {
                     WeatherIcon(report: weather).font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
                 }
-                if !isEmpty {
+                if !hasNoTiles {
                     LazyVGrid(
                         columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 68), spacing: 8, alignment: .top)],
                         alignment: .leading, spacing: 12
@@ -64,6 +69,7 @@ struct AllDayGrid: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("All day")
                 }
+                if showsFood { FoodLine(day: day).padding(.top, 4) }
             }
             .padding(.bottom, 20)
         }
@@ -71,7 +77,7 @@ struct AllDayGrid: View {
 
     @ViewBuilder
     private var tiles: some View {
-        GoalTiles(day: day, showsWater: showsWater, showsFood: showsFood, showsSteps: showsSteps)
+        GoalTiles(day: day, showsWater: showsWater, showsFood: showsFood && isSmall, showsSteps: showsSteps)
         ForEach(sortedEvents) { EventTile(event: $0) }
         ForEach(items) { TrackerTile(item: $0, day: day) }
         ForEach(tasks) { TaskTile(task: $0, day: day, editor: $editor) }

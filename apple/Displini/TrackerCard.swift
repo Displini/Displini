@@ -47,7 +47,7 @@ struct TrackerRow: View {
                 ? AnyLayout(ZStackLayout(alignment: .topTrailing)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
             line {
                 Button {
-                    if item.meal != nil {
+                    if item.opensLog {
                         logsMeal = true
                     } else if isTakenDose {
                         asksToTakeBack = true
@@ -73,16 +73,24 @@ struct TrackerRow: View {
                 }
                 .accessibilityValue([time, item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
 
-                Button { opensFeature = true } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote)
-                        .foregroundStyle(.lessImportant)
-                        .frame(width: isCompact ? Self.compactButton : 36, height: 44)
-                        .contentShape(Rectangle())
+                if let kind = item.meal, !isDone {
+                    LogButton(isSmall: isCompact) { logsMeal = true }
+                        .accessibilityLabel(Text("Log \(kind.name)"))
+                        // The whole card of a meal does the same.
+                        .accessibilityHidden(item.opensLog)
+                        .frame(height: CardLayout.badge)
+                } else {
+                    Button { opensFeature = true } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.footnote)
+                            .foregroundStyle(.lessImportant)
+                            .frame(width: isCompact ? Self.compactButton : 36, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(height: CardLayout.badge)
+                    .accessibilityLabel(Text("Open \(Text(item.feature.title))"))
                 }
-                .buttonStyle(.plain)
-                .frame(height: CardLayout.badge)
-                .accessibilityLabel(Text("Open \(Text(item.feature.title))"))
             }
             if piece?.isFirst != false, let owner = item.checklistOwner, !item.checklist.isEmpty {
                 ChecklistView(
@@ -120,7 +128,7 @@ struct TrackerRow: View {
     private var isTakenDose: Bool { isDone && item.isMoment }
 
     private var label: Text {
-        if item.meal != nil { return isDone ? Text("\(item.title), logged") : Text("Log \(item.title)") }
+        if item.opensLog { return isDone ? Text("\(item.title), logged") : Text("Log \(item.title)") }
         guard item.isCheckable else { return Text(item.title) }
         if isTakenDose { return Text("\(item.title), done") }
         return isDone ? Text("Mark \(item.title) as not done") : Text("Mark \(item.title) as done")
@@ -161,6 +169,44 @@ struct TrackerRow: View {
         Haptics.play(isDone ? .selection : .success)
         withAnimation(.feedback) { item.setDone(!isDone, on: day) }
         context.saveNow()
+    }
+}
+
+/// Opens the food log from a card.
+struct LogButton: View {
+    /// Only the plus, where there is no room for the word.
+    var isSmall = false
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.play(.tap)
+            action()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "plus").imageScale(.small)
+                if !isSmall { Text("Log") }
+            }
+            .font(.subheadline.weight(.semibold))
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .fixedSize()
+            .padding(.horizontal, isSmall ? 0 : 12)
+            .frame(minWidth: 32, minHeight: 32)
+            .modifier(LogSurface())
+            // Easy to hit, although it looks lower.
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.press)
+    }
+}
+
+private struct LogSurface: ViewModifier {
+    @Environment(\.isOnFlow) private var isOnFlow
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content.background(isOnFlow ? .white.opacity(colorScheme == .dark ? 0.18 : 0.5) : Color("Tile"), in: .capsule)
     }
 }
 

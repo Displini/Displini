@@ -841,7 +841,7 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Lunch, logged"].firstMatch.waitForExistence(timeout: 5))
         capture("food-lunch-done")
 
-        // The round icon at the top opens the day's food.
+        // The line at the top opens the day's food.
         tapWhenStill(app.buttons["Food"].firstMatch)
         let summary = app.descendants(matching: .any)["calorieSummary"].firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: 5))
@@ -874,6 +874,46 @@ final class PlannerUITests: XCTestCase {
         let total = app.staticTexts.matching(NSPredicate(format: "label ==[c] '200 ml · 92 kcal'")).firstMatch
         XCTAssertTrue(total.waitForExistence(timeout: 5))
         capture("drinks-in-the-diary")
+    }
+
+    func testABreakAndLunchAreOneThing() {
+        let app = launchEmpty()
+        openFeature("food", in: app)
+        let lunch = app.switches["shows-lunch"].firstMatch
+        for _ in 0..<8 where !(lunch.exists && lunch.isHittable) { app.swipeUp() }
+        turnOn(lunch)
+        closeFeature(in: app)
+        openFeature("work", in: app)
+        app.buttons["Add Work Hours"].firstMatch.tap()
+        let addBreak = app.buttons["Add Break"].firstMatch
+        for _ in 0..<8 where !(addBreak.exists && addBreak.isHittable) { app.swipeUp() }
+        tapWhenStill(addBreak)
+        app.buttons["Save"].firstMatch.tap()
+        closeFeature(in: app)
+        // Work is on weekdays only.
+        select(nextWeekday(), in: app)
+        openTab("To Do", in: app)
+
+        let pause = app.buttons["Mark Lunch break as done"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 5), "Lunch is not in the break")
+        scroll(to: pause, in: app)
+        XCTAssertFalse(app.buttons["Mark Break as done"].exists)
+        let log = app.buttons.matching(NSPredicate(format: "label == 'Log Lunch'"))
+        XCTAssertEqual(log.count, 1, "Lunch is there twice")
+        capture("food-lunch-break")
+        tapWhenStill(log.firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any)["foodSearch"].firstMatch.waitForExistence(timeout: 5))
+        let banana = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banana'")).firstMatch
+        scroll(to: banana, in: app)
+        banana.tap()
+        tapWhenStill(app.buttons["Save"].firstMatch)
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Lunch break, logged"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-lunch-break-logged")
+        for _ in 0..<4 { app.swipeDown() }
+        XCTAssertTrue(app.buttons["Log food"].firstMatch.waitForExistence(timeout: 5))
+        capture("food-line")
     }
 
     func testASavedMealIsLoggedWithOneTap() {
