@@ -122,6 +122,7 @@ struct TaskCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(task.title)
                 .font(.headline)
+                .strikethrough(isDone)
                 .foregroundStyle(isDone ? AnyShapeStyle(.lessImportant) : AnyShapeStyle(.primary))
                 .fixedSize(horizontal: false, vertical: true)
             if let place = task.place {

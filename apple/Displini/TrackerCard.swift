@@ -53,6 +53,8 @@ struct TrackerRow: View {
         #endif
     }
 
+    private var writesHere: Bool { item.hasNote && piece?.isFirst != false }
+
     private var logsHere: Bool { item.meal != nil && !isDone }
 
     var body: some View {
@@ -71,7 +73,10 @@ struct TrackerRow: View {
                         opensFeature = true
                     }
                 } label: {
-                    CardLine(isDone: item.isCheckable ? isDone : nil, buttonWidth: logsHere || showsPencil ? Self.compactButton : 0) {
+                    CardLine(
+                        isDone: item.isCheckable ? isDone : nil,
+                        buttonWidth: logsHere || writesHere || showsPencil ? Self.compactButton : 0
+                    ) {
                         if !size.isAccessibilitySize {
                             EmojiBadge(emoji: item.emoji, color: Color(hex: item.colorHex), isDone: isDone)
                         }
@@ -94,7 +99,11 @@ struct TrackerRow: View {
                         // The whole card of a meal does the same.
                         .accessibilityHidden(item.opensLog)
                         .frame(height: CardLayout.badge)
-                } else if showsPencil {
+                } else if writesHere {
+                    WindDownButton(day: day, minute: item.start ?? 0, isSmall: isCompact)
+                        .frame(height: CardLayout.badge)
+                }
+                if showsPencil, !logsHere, !(writesHere && isCompact) {
                     Button { opensFeature = true } label: {
                         Image(systemName: "pencil")
                             .foregroundStyle(.lessImportant)
@@ -126,8 +135,8 @@ struct TrackerRow: View {
                 )
                 .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
-            if piece?.isFirst != false, item.hasNote {
-                WindDownNote(day: day, minute: item.start ?? 0)
+            if writesHere {
+                WindDownNote(day: day)
                     .padding(.leading, size.isAccessibilitySize || isCompact ? 0 : CardLayout.titleLeading)
             }
             // Ticked off, it keeps the room, so what is below doesn't jump up.
@@ -138,7 +147,7 @@ struct TrackerRow: View {
                     .padding(.bottom, 4)
             }
         }
-        .untickedByMark(isDone: isTakenDose, title: item.title, action: toggle)
+        .tickedByIcon(isOn: isTakenDose, isDone: true, title: item.title, action: toggle)
         .confirmationDialog(
             "Mark \(item.title) as not taken?", isPresented: $asksToTakeBack, titleVisibility: .visible
         ) {
@@ -168,6 +177,7 @@ struct TrackerRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.title)
                 .font(.headline)
+                .strikethrough(isDone)
                 .foregroundStyle(isDone ? AnyShapeStyle(.lessImportant) : AnyShapeStyle(.primary))
                 .fixedSize(horizontal: false, vertical: true)
             if !item.detail.isEmpty {
@@ -197,8 +207,10 @@ struct TrackerRow: View {
     }
 }
 
-/// Opens the food log from a card.
+/// A small button at the right of a card. At first it opens the food log.
 struct LogButton: View {
+    var title: LocalizedStringKey = "Log"
+    var symbol = "plus"
     /// Only the plus, where there is no room for the word.
     var isSmall = false
     let action: () -> Void
@@ -209,8 +221,8 @@ struct LogButton: View {
             action()
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "plus").imageScale(.small)
-                if !isSmall { Text("Log") }
+                Image(systemName: symbol).imageScale(.small)
+                if !isSmall { Text(title) }
             }
             .font(.subheadline.weight(.semibold))
             .dynamicTypeSize(...DynamicTypeSize.xLarge)

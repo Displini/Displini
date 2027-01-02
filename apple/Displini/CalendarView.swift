@@ -459,6 +459,8 @@ private struct TrackerListRow: View {
 
     var body: some View {
         TrackerRow(item: item, day: day)
+            // Like the tasks in the same list.
+            .environment(\.hasCheckCircle, true)
             .contextMenu { Button("Edit", systemImage: "pencil") { opensFeature = true } }
             .sheet(isPresented: $opensFeature) { FeatureSheet(feature: item.feature) }
     }

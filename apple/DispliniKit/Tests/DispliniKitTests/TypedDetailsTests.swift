@@ -44,7 +44,7 @@ struct TypedDetailsTests {
     }
 
     @Test(arguments: [
-        ("Run 7am", 420, "Run"), ("Call at 2", 840, "Call"), ("Call 14:30", 870, "Call"), ("Dinner at 7 with Sam", 1140, "Dinner with Sam"),
+        ("Run 7am", 420, "Run"), ("Call at 2", 840, "Call"), ("Call 14:30", 870, "Call"), ("Dentist at 15:00", 900, "Dentist"), ("Dentist at 15.00", 900, "Dentist"), ("Dinner at 7 with Sam", 1140, "Dinner with Sam"),
         ("Breakfast at 8", 480, "Breakfast"), ("Lunch at noon", 720, "Lunch"), ("Train at half past 10", 630, "Train"),
         ("Call at quarter to 9", 525, "Call"), ("Call tonight at 8", 1200, "Call"), ("Call tonight", 1080, "Call"),
         ("Walk tomorrow morning", 480, "Walk"), ("Walk at 7 in the evening", 1140, "Walk"), ("Bed 03:00", 180, "Bed"), ("Show 12am", 0, "Show"),
@@ -58,6 +58,7 @@ struct TypedDetailsTests {
     @Test(arguments: [
         ("Meeting 2-4pm", 840, 120), ("Meeting from 14:00 to 16:00", 840, 120), ("Meeting 11-1pm", 660, 120),
         ("Meeting 9:30am - 10am", 570, 30), ("Shift 9:00-5:00", 540, 480),
+        ("Gym at 15:00 - 16:00", 900, 60),
     ])
     func readsARange(text: String, start: Int, length: Int) {
         let typed = read(text)
@@ -105,6 +106,35 @@ struct TypedDetailsTests {
         let saved = "Friday gym tomorrow at 7 in the evening for 2 hours"
         #expect(read(saved, ignoring: TypedDetails.allPhrases(in: saved, today: today)).title == saved)
         #expect(plain.isEmpty && plain.title == "Every Monday blues")
+    }
+
+    @Test func takesWordsOutOfTheTitle() {
+        let text = "Dentist tomorrow at 15:00 with Sam"
+        var typed = read(text)
+        #expect(typed.takeOut(of: text) == "Dentist with Sam")
+        #expect(typed.ranges.isEmpty && typed.names(.day) && typed.names(.time))
+        // Typing goes on, and what was taken out still counts.
+        var next = TypedDetails("Dentist with Sam for 20 min", today: today, after: typed)
+        #expect(next.day == today.adding(days: 1) && next.time == 900 && next.length == 20)
+        // A new time replaces the old one.
+        #expect(TypedDetails("Dentist with Sam 4pm", today: today, after: next).time == 960)
+        // Back where it was, and the other one stays out.
+        let ignored = next.phrases(of: .day)
+        #expect(next.putBack(.day, in: "Dentist with Sam") == "Dentist tomorrow with Sam")
+        let kept = TypedDetails("Dentist tomorrow with Sam", today: today, ignoring: ignored, after: next)
+        #expect(kept.day == nil && kept.time == 900 && kept.title == "Dentist tomorrow with Sam")
+        #expect(TypedDetails("", today: today, after: typed).isEmpty)
+    }
+
+    @Test func takesOutOnlyWhatIsReady() {
+        var only = read("tomorrow 3pm")
+        #expect(only.takeOut(of: "tomorrow 3pm") == nil)
+        var range = read("Gym 2-4pm")
+        #expect(range.takeOut(of: "Gym 2-4pm") == "Gym")
+        #expect(range.putBack(.length, in: "Gym") == "Gym 2-4pm")
+        #expect(range.isEmpty)
+        #expect(TypedDetails.isUnfinished("Gym at 1") && TypedDetails.isUnfinished("Party Jan 1"))
+        #expect(!TypedDetails.isUnfinished("Gym at 15:00") && !TypedDetails.isUnfinished("Gym 3pm"))
     }
 
     @Test func givesAReminderADayWhenItHasATime() {
