@@ -15,6 +15,7 @@ struct DataExportTests {
             SavedFood(name: "Bread"), SavedMeal(name: "My breakfast", kind: .breakfast, parts: []),
             WaterDrink(ml: 250, day: day), StepDay(day: day), SavedTask(title: "Shopping"),
             TaskPhoto(taskID: UUID(), position: 0, data: Data([1])), MailAccount(address: "a@example.com", host: "example.com"),
+            Habit(name: "Read", start: day),
             EventSuggestion(
                 MailEvent(title: "Dentist", emoji: "🦷", day: day, startMinute: 600), accountID: UUID(), sender: "a", subject: "b"
             ),

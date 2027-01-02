@@ -218,6 +218,11 @@ struct PlannerStoreTests {
         entry.title = "Title"; entry.text = "Text"; entry.moodRaw = "good"; entry.tags = ["home"]
         entry.place = TaskPlace(name: "Park", address: "Street 1", latitude: 51.4, longitude: 5.5)
 
+        let habit = Habit(name: "Read", start: day)
+        habit.emoji = "📖"; habit.colorHex = "111111"; habit.notes = "Notes"; habit.goal = 20; habit.unit = "pages"
+        habit.step = 5; habit.plans = [HabitPlan(kind: .perWeek)]; habit.pauses = ["2026-12-28/"]
+        habit.entries = ["2026-12-27@5/20"]; habit.alertMinute = 600; habit.showsStreak = false; habit.createdAt = date
+
         let medication = Medication(firstDay: day)
         medication.name = "Ibuprofen"; medication.dosage = "200 mg"; medication.emoji = "🩹"; medication.colorHex = "111111"
         medication.times = [480]; medication.isAsNeeded = true; medication.isActive = false; medication.hasAlerts = false
@@ -261,7 +266,7 @@ struct PlannerStoreTests {
             (task, PlannerTask(title: "")), (photo, TaskPhoto(taskID: UUID(), position: 0, data: Data())), (saved, SavedTask(title: "")), (calendar, TaskCalendar(colorHex: "")),
             (block, WeeklyBlock(kind: .work, firstDay: other)), (sleep, SleepSchedule()),
             (entry, JournalEntry(day: other, minute: 0)), (medication, Medication(firstDay: other)),
-            (cycle, CycleDay(day: other)), (meal, Meal(name: "", kind: .snack, day: other)), (food, SavedFood(name: "")),
+            (habit, Habit(name: "", start: other)), (cycle, CycleDay(day: other)), (meal, Meal(name: "", kind: .snack, day: other)), (food, SavedFood(name: "")),
             (usual, SavedMeal(name: "", kind: .snack, parts: [])),
             (water, WaterDrink(ml: 0, day: other)), (steps, StepDay(day: other)),
             (account, MailAccount(address: "", host: "")),

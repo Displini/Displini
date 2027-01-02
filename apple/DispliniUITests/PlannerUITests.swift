@@ -867,6 +867,55 @@ final class PlannerUITests: XCTestCase {
         capture("15-day-done")
     }
 
+    func testAHabitIsMadeCountedAndKeepsAStreak() {
+        let app = launchEmpty()
+        app.buttons["featuresButton"].firstMatch.tap()
+        let new = app.descendants(matching: .any)["newHabit"].firstMatch
+        tapWhenStill(new)
+        let name = app.descendants(matching: .any)["habitName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        capture("habit-1-new")
+        tapWhenStill(app.buttons["📖 Read"].firstMatch)
+        XCTAssertEqual(name.value as? String, "Read")
+        capture("habit-2-idea")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+
+        // A second one, only to tick off, with its own name.
+        tapWhenStill(new)
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Stretch more\n")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+
+        let read = app.buttons["Add 5 pages to Read"].firstMatch
+        tapWhenStill(read)
+        XCTAssertEqual(read.value as? String, "5 of 20 pages")
+        tapWhenStill(app.buttons["Mark Stretch more as done"].firstMatch)
+        XCTAssertTrue(app.buttons["Mark Stretch more as not done"].waitForExistence(timeout: 5))
+        capture("habit-3-to-do")
+
+        app.buttons["Open Stretch more"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["1 day"].firstMatch.waitForExistence(timeout: 5)
+            || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1 day'")).firstMatch.exists)
+        capture("habit-4-page")
+        app.buttons["Done"].firstMatch.tap()
+
+        for _ in 0..<3 { tapWhenStill(read) }
+        XCTAssertTrue(app.buttons["Read, done"].waitForExistence(timeout: 5))
+        openFeature("habits", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["habit-Read"].firstMatch.waitForExistence(timeout: 5))
+        capture("habit-5-list")
+        closeFeature(in: app)
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.buttons["Read, done"].waitForExistence(timeout: 20), "The habit is not kept")
+    }
+
     func testLunchIsLoggedFromToDo() {
         let app = launchEmpty()
         openFeature("food", in: app)

@@ -31,7 +31,8 @@ enum Notifications {
         center.removeAllPendingNotificationRequests()
 
         let trackers = TrackerData(context: context)
-        add(taskAlerts(from: context) + trackers.alerts() + journalAlerts(from: context), limit: Reminder.alertLimit)
+        add(taskAlerts(from: context) + trackers.alerts() + journalAlerts(from: context)
+            + habitAlerts(from: context), limit: Reminder.alertLimit)
         add(trackers.nudges() + waterNudges(from: context, trackers: trackers), limit: Reminder.nudgeLimit)
         addFocusEnd()
     }
@@ -82,6 +83,26 @@ enum Notifications {
                 title: String(localized: "📖 Time for your journal"),
                 body: DailyText.prompt(on: today)
             )
+        }
+    }
+
+    /// One for each day, because a habit that is done often enough this week needs no more.
+    private static func habitAlerts(from context: ModelContext) -> [AlertMessage] {
+        let descriptor = FetchDescriptor<Habit>(predicate: #Predicate { $0.alertMinute != nil })
+        let today = DayKey(Date())
+        return ((try? context.fetch(descriptor)) ?? []).flatMap { habit -> [AlertMessage] in
+            guard let minute = habit.alertMinute else { return [] }
+            return habit.plannerLog(today: today).alertDays(limit: 14).map { day in
+                AlertMessage(
+                    source: AlertSource(
+                        id: "habit-\(habit.id)-\(day.string)", schedule: Schedule(start: day),
+                        startMinute: minute, minutesBefore: 0, doneDays: []
+                    ),
+                    title: "\(habit.emoji) \(habit.name)",
+                    body: habit.hasAmount
+                        ? String(localized: "Today's goal: \(habit.amount(habit.goal))") : String(localized: "Time for your habit")
+                )
+            }
         }
     }
 

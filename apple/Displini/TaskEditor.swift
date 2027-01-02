@@ -216,39 +216,13 @@ struct TaskEditor: View {
 
     private var titleRow: some View {
         HStack(spacing: 12) {
-            if !isForDevice { lookButton }
+            if !isForDevice {
+                LookButton(emoji: draft.emoji, colorHex: draft.colorHex, isOpen: $picksLook) { titleFocused = false }
+            }
             titleField
             if !isForDevice { flagButton }
         }
         .padding(.vertical, 4)
-    }
-
-    private var lookButton: some View {
-        Button {
-            Haptics.play(.selection)
-            // The icons need the room that the keyboard takes.
-            if !picksLook { titleFocused = false }
-            withAnimation(.feedback) { picksLook.toggle() }
-        } label: {
-            EmojiBadge(emoji: draft.emoji, color: Color(hex: draft.colorHex))
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: picksLook ? "chevron.up" : "chevron.down")
-                        .font(.caption2.weight(.semibold))
-                        .imageScale(.small)
-                        .dynamicTypeSize(.large)
-                        .foregroundStyle(.primary)
-                        .frame(width: 20, height: 20)
-                        .background(Color("Card"), in: .circle)
-                        .overlay { Circle().strokeBorder(Color("Track")) }
-                        .offset(x: 4, y: 4)
-                }
-                .contentShape(.circle)
-        }
-        .buttonStyle(.press)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityLabel("Icon and color")
-        .accessibilityValue(draft.emoji)
-        .accessibilityIdentifier("iconAndColor")
     }
 
     private var titleField: some View {

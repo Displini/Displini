@@ -43,6 +43,7 @@ struct AllDayGrid: View {
     @AppStorage(Setting.showsSteps) private var showsSteps = false
     @AppStorage(Setting.showsWeather) private var showsWeather = false
     @Environment(DaySelection.self) private var selection
+    @Query(sort: \Habit.createdAt) private var habits: [Habit]
     let day: DayKey
     let tasks: [PlannerTask]
     let events: [CalendarEntry]
@@ -54,6 +55,8 @@ struct AllDayGrid: View {
     var onShowTasks: () -> Void = {}
 
     private var announcements: [Announcement] { Announcement.all(events: events, items: items) }
+
+    private var shownHabits: [Habit] { habits.filter { $0.plannerLog(today: selection.today).isShown(on: day) } }
 
     private var rows: [AnytimeRow] {
         items.filter(\.isCheckable).map(AnytimeRow.tracker) + tasks.map(AnytimeRow.task)
@@ -74,19 +77,21 @@ struct AllDayGrid: View {
 
     @ViewBuilder
     private var page: some View {
-        let announcements = announcements, rows = rows
-        if weather != nil || !announcements.isEmpty || showsWater || showsSteps || showsFood || !rows.isEmpty {
+        let announcements = announcements, rows = rows, habits = shownHabits
+        if weather != nil || !announcements.isEmpty || showsWater || showsSteps || showsFood || !rows.isEmpty
+            || !habits.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 if weather != nil || !announcements.isEmpty {
                     AnnouncementLine(weather: weather, announcements: announcements)
                 }
-                if showsWater || showsSteps {
+                if showsWater || showsSteps || !habits.isEmpty {
                     LazyVGrid(
                         columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 68), spacing: 8, alignment: .top)],
                         alignment: .leading, spacing: 12
                     ) {
                         // Food has a line of its own below the icons.
                         GoalTiles(day: day, showsWater: showsWater, showsFood: false, showsSteps: showsSteps)
+                        ForEach(habits) { HabitTile(habit: $0, day: day) }
                     }
                     // The rings speak for themselves on screen, but VoiceOver still says what they are.
                     .accessibilityElement(children: .contain)
@@ -102,12 +107,14 @@ struct AllDayGrid: View {
     /// The announcements are next to the weekday then, see `DayTitle`.
     private var smallRow: some View {
         VStack(spacing: 0) {
-            let hasHabits = showsWater || showsFood || showsSteps
+            let habits = shownHabits
+            let hasHabits = showsWater || showsFood || showsSteps || !habits.isEmpty
             let states = states
             if hasHabits || !states.isEmpty {
                 ScrollView(.horizontal) {
                     HStack(spacing: 0) {
                         GoalTiles(day: day, showsWater: showsWater, showsFood: showsFood, showsSteps: showsSteps)
+                        ForEach(habits) { HabitTile(habit: $0, day: day) }
                         if hasHabits, !states.isEmpty {
                             Divider().frame(height: 24).padding(.horizontal, 8)
                         }
@@ -427,14 +434,14 @@ private struct AnytimeEvent: View {
 // MARK: Habits
 
 /// The measures that all rings share.
-private enum Tile {
+enum Tile {
     static let icon = 52.0
     static let smallIcon = 32.0
 
     static func size(isSmall: Bool) -> Double { isSmall ? smallIcon : icon }
 }
 
-private struct TileName: View {
+struct TileName: View {
     @Environment(\.dynamicTypeSize) private var size
     let title: Text
     let detail: Text
