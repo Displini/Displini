@@ -655,6 +655,55 @@ struct ReminderTests {
         let alerts = Reminder.nextAlerts(for: [daily, once, past], after: WallTime(day: day, minute: 550), limit: 4)
         #expect(alerts.map(\.id) == ["daily@2027-01-01", "once@2027-01-03", "daily@2027-01-03", "daily@2027-01-04"])
     }
+
+    @Test func aSnoozedAlertComesBackOnce() {
+        let now = WallTime(day: day, minute: 1435)
+        let until = now.adding(minutes: 10)
+        #expect(until == WallTime(day: DayKey("2027-01-02")!, minute: 5))
+        let snooze = Snooze(sourceID: "late", day: day.string, startMinute: 1434, until: until)
+        func alerts(start: Int = 1434, done: Set<String> = [], after: WallTime? = nil) -> [PlannedAlert] {
+            let late = AlertSource(id: "late", schedule: Schedule(start: day, rule: .daily), startMinute: start,
+                                   minutesBefore: 0, doneDays: done)
+            return Reminder.nextAlerts(for: [late], after: after ?? now, snoozed: [snooze], limit: 2)
+        }
+        let later = WallTime(day: DayKey("2027-01-02")!, minute: 1434)
+        #expect(alerts().map(\.time) == [until, later])
+        #expect(alerts().map(\.id) == ["late@2027-01-01", "late@2027-01-02"])
+        // Also planned again after midnight, when its day is yesterday.
+        #expect(alerts(after: WallTime(day: DayKey("2027-01-02")!, minute: 1)).first?.time == until)
+        #expect(alerts(after: until).first?.time == later)
+        // Done, or moved to another time, in the meantime.
+        #expect(alerts(done: [day.string]).first?.time == later)
+        #expect(alerts(start: 600).first?.time == WallTime(day: DayKey("2027-01-02")!, minute: 600))
+    }
+
+    @Test func keepsOnlySnoozesThatStillCount() {
+        let now = WallTime(day: day, minute: 600)
+        func snooze(_ id: String, _ minute: Int) -> Snooze {
+            Snooze(sourceID: id, day: day.string, startMinute: 500, until: WallTime(day: day, minute: minute))
+        }
+        let all = Snooze.adding(
+            snooze("a", 660), to: [snooze("a", 610), snooze("b", 620), snooze("gone", 590)], now: now
+        )
+        #expect(all == [snooze("b", 620), snooze("a", 660)])
+    }
+
+    @Test func gathersTheAllDayTasksOfEachDay() {
+        let once = PlannerTask(title: "Call the bank", day: day)
+        let done = PlannerTask(title: "Done", day: day)
+        done.setCompleted(true, on: day)
+        let timed = PlannerTask(title: "Dentist", day: day)
+        timed.startMinute = 600
+        let weekly = PlannerTask(title: "Water the plants", day: day)
+        weekly.repeatRule = .weekly
+        weekly.isImportant = true
+        weekly.setCompleted(true, on: day.adding(days: 7))
+        let undated = PlannerTask(title: "Someday")
+
+        let days = Reminder.allDayTasks([once, done, timed, weekly, undated], from: day, limit: 2)
+        #expect(days.map(\.day) == [day, day.adding(days: 14)])
+        #expect(days.map { $0.tasks.map(\.title) } == [["Water the plants", "Call the bank"], ["Water the plants"]])
+    }
 }
 
 struct RGBTests {

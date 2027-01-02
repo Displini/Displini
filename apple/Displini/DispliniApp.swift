@@ -21,7 +21,7 @@ struct DispliniApp: App {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-resetData") { WidgetUpdates.clear() }
         #endif
-        notifications.register()
+        notifications.register(context: container.mainContext)
         #if os(iOS)
         privacyCover.register()
         watchLink = WatchLink(context: container.mainContext)
