@@ -16,6 +16,12 @@ struct RemindersView: View {
     @State private var editedGroup: TaskCalendar?
     @State private var newTitle = ""
     @State private var newIsImportant = false
+    /// The day, time, length and repeat in the new title, as in New Task.
+    @State private var typed = TypedDetails()
+    /// Words that look like one of those, but belong to the title.
+    @State private var titleWords: Set<String> = []
+    /// Where the last one went, because something with a day isn't on this page.
+    @State private var addedNote: String?
     /// Set right after flagging, to offer a reminder.
     @State private var flagged: PlannerTask?
     @State private var page = Page.toSchedule
@@ -253,6 +259,17 @@ struct RemindersView: View {
                     .focused($addFocused)
                     .onSubmit(add)
                     .accessibilityIdentifier("newReminder")
+                    .background(alignment: .leading) {
+                        // A longer title scrolls in its field, and the marks would not.
+                        if !typed.ranges.isEmpty {
+                            ViewThatFits(in: .horizontal) {
+                                TypedMarks(text: newTitle, ranges: typed.ranges)
+                                Color.clear
+                            }
+                        }
+                    }
+                    .onChange(of: newTitle) { readTitle() }
+                    .onTypedWordsReady(typed, in: newTitle, isTyping: addFocused) { takeWordsOut() }
                 Button {
                     Haptics.play(.selection)
                     newIsImportant.toggle()
@@ -277,6 +294,11 @@ struct RemindersView: View {
                 .disabled(trimmedTitle.isEmpty)
                 .accessibilityLabel("Add reminder")
             }
+            if !typed.isEmpty {
+                TypedChips(typed: typed) { typed.label($0) } onRemove: { keepInTitle($0) }
+            }
+        } footer: {
+            if let addedNote { Text(addedNote).accessibilityIdentifier("addedNote") }
         }
         let byGroup = Dictionary(grouping: open) { group(of: $0)?.id }
         let loose = byGroup[nil] ?? []
@@ -358,7 +380,60 @@ struct RemindersView: View {
         return String(localized: "Added \(task.createdAt.formatted(.dateTime.day().month(.wide)))")
     }
 
-    private var trimmedTitle: String { newTitle.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmedTitle: String {
+        (typed.isEmpty ? newTitle : typed.title).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// See `TaskEditor.readTitle`.
+    private func readTitle(after older: TypedDetails? = nil) {
+        let now = Date()
+        let new = TypedDetails(
+            newTitle, today: DayKey(now), minute: TimeText.minute(of: now), ignoring: titleWords, needsDay: true,
+            after: older ?? typed
+        )
+        guard new != typed else { return }
+        withAnimation(.move) {
+            typed = new
+            if !newTitle.isEmpty { addedNote = nil }
+        }
+    }
+
+    private func keepInTitle(_ kind: TypedDetails.Kind) {
+        titleWords.formUnion(typed.phrases(of: kind))
+        var left = typed
+        newTitle = left.putBack(kind, in: newTitle)
+        readTitle(after: left)
+    }
+
+    private func takeWordsOut() {
+        var left = typed
+        guard let title = left.takeOut(of: newTitle) else { return }
+        withAnimation(.move) {
+            typed = left
+            newTitle = addFocused ? title + " " : title
+        }
+    }
+
+    /// Plans the new one as its title says, with the same settings as New Task.
+    private func plan(_ task: PlannerTask) {
+        if let length = typed.length { task.durationMinutes = length }
+        guard let day = typed.day else { return }
+        if typed.length == nil { task.durationMinutes = Setting.newTaskDuration }
+        task.day = typed.repeatChoice.firstDay(from: day)
+        task.repeats = typed.repeatChoice
+        task.startMinute = typed.time
+        let alert = UserDefaults.standard.integer(forKey: Setting.newTaskAlert)
+        task.alertMinutesBefore = typed.time == nil || alert < 0 ? nil : alert
+        let isAlerted = typed.time == nil
+            ? UserDefaults.standard.bool(forKey: Setting.remindsAllDay) : task.alertMinutesBefore != nil
+        if isAlerted {
+            // Asks only the first time. Without an answer the alert can't be planned.
+            Task { if await Notifications.requestPermission() { Notifications.reschedule(from: context) } }
+        }
+        var when = [typed.repeats == nil ? TypedChips.text(day) : TypedChips.text(typed.repeatChoice)]
+        if let time = typed.time { when.append(TimeText.clock(time)) }
+        addedNote = String(localized: "Planned \(task.title): \(when.joined(separator: ", "))")
+    }
 
     private func add() {
         guard !trimmedTitle.isEmpty else { return }
@@ -366,13 +441,18 @@ struct RemindersView: View {
         task.colorHex = Setting.newItemColor
         task.isImportant = newIsImportant || filter == .important
         if case .group(let id) = filter { task.join(groups.first { $0.id == id }) }
+        addedNote = nil
+        plan(task)
         // Otherwise it would not show up.
         if task.isImportant, filter == .other { picked = .all }
         Haptics.play(.success)
         withAnimation(.move) { context.insert(task) }
         context.saveNow()
         newTitle = ""
-        if newIsImportant { flagged = task }
+        typed = TypedDetails()
+        titleWords = []
+        // One with an alert already has what this offers.
+        if newIsImportant, task.alertMinutesBefore == nil { flagged = task }
         newIsImportant = false
         // Focusing again would make the keyboard drop and return, and the bottom bar flash.
         addFocused = false
