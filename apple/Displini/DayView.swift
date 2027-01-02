@@ -168,6 +168,7 @@ struct DayView: View {
             }
         }
         let allDayItems = items.filter { $0.start == nil }
+        let announced = Announcement.all(events: allDayEvents, items: allDayItems).map(\.emoji)
         let moment = moment(at: now)
         let line = moment.line(through: rows)
         let isItemDone = { (id: String) -> Bool? in
@@ -245,7 +246,7 @@ struct DayView: View {
                 if phase == .idle { selection.isScrolling = false } else if selection.day == day { selection.isScrolling = true }
             }
             .onDisappear { if selection.day == day { selection.isScrolling = false } }
-            // The all-day things shrink to small icons that stay in view. Zero means that there are none.
+            // The habits shrink to small icons that stay in view, with a count of the tasks. Zero means that there are none.
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 allDayHeight > 0 && geometry.contentOffset.y + geometry.contentInsets.top > allDayHeight
             } action: { _, isPast in
@@ -262,11 +263,16 @@ struct DayView: View {
                     AllDayGrid(
                         day: day, tasks: allDayTasks, events: allDayEvents, items: allDayItems, editor: $editor,
                         isSmall: true
-                    )
+                    ) {
+                        withAnimation(reduceMotion ? nil : .move) { scroll.scrollTo(Self.top, anchor: .top) }
+                    }
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
             .clipped()
+            .onChange(of: hidesAllDay ? announced : nil, initial: true) { _, emojis in
+                if selection.announced[day] != emojis { selection.announced[day] = emojis }
+            }
             .environment(\.hasQuietIcons, true)
             .onAppear {
                 if day == selection.today, !selection.willFill { scrollToNow(scroll, rows: rows) }
@@ -531,18 +537,32 @@ extension TimelineRow {
 
 /// The day on screen, for above the day strip. How far that day is shows as the ring around it in the strip.
 struct DayTitle: View {
+    @Environment(DaySelection.self) private var selection
+    @AppStorage(Setting.showsWeather) private var showsWeather = false
     let day: DayKey
+
+    /// What only tells something moves here when the day is scrolled down: the weather, birthdays and holidays.
+    private func emojis(at date: Date) -> String {
+        guard let announced = selection.announced[day] else { return "" }
+        let weather = showsWeather && day == selection.today ? WeatherStore.shared.report?.emoji(at: date) : nil
+        // More than a few would push the weekday aside.
+        return ([weather].compactMap(\.self) + announced).prefix(4).joined(separator: " ")
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             Text(date)
                 .font(.title.weight(.semibold))
                 .rolls(day.ordinal)
-            Text(day.date().formatted(.dateTime.weekday(.wide)))
-                .font(.footnote)
-                .foregroundStyle(Color.muted)
-                // Two names that fade into each other can't be read.
-                .contentTransition(.identity)
+            HStack(spacing: 8) {
+                Text(day.date().formatted(.dateTime.weekday(.wide)))
+                    .foregroundStyle(Color.muted)
+                    // Two names that fade into each other can't be read.
+                    .contentTransition(.identity)
+                let emojis = emojis(at: Date())
+                if !emojis.isEmpty { Text(emojis).transition(.opacity) }
+            }
+            .font(.footnote)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)

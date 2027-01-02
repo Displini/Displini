@@ -1,3 +1,5 @@
+import DispliniKit
+import SwiftData
 import SwiftUI
 
 /// Everything Displini tracks besides tasks.
@@ -68,6 +70,8 @@ enum Feature: String, CaseIterable, Identifiable {
 /// The menu with every tracker, statistics and settings.
 struct FeaturesView: View {
     @Environment(\.dismiss) private var dismiss
+    @Query private var habits: [Habit]
+    @State private var newHabit: HabitRequest?
 
     var body: some View {
         NavigationStack {
@@ -77,6 +81,21 @@ struct FeaturesView: View {
                         Label { Text("Search") } icon: { FeatureIcon(symbol: "magnifyingglass") }
                     }
                     .accessibilityIdentifier("searchLink")
+                }
+                .tint(.primary)
+                Section("Habits") {
+                    NavigationLink { HabitsView().closesOnMac(dismiss) } label: {
+                        HStack {
+                            Label { Text("Your Habits") } icon: { FeatureIcon(symbol: "flame.fill") }
+                            Spacer()
+                            if !habits.isEmpty { Text(habits.count.formatted()).foregroundStyle(Color.muted) }
+                        }
+                    }
+                    .accessibilityIdentifier("feature-habits")
+                    Button { newHabit = .new(nil) } label: {
+                        Label { Text("New Habit") } icon: { FeatureIcon(symbol: "plus") }
+                    }
+                    .accessibilityIdentifier("newHabit")
                 }
                 .tint(.primary)
                 ForEach(Feature.groups, id: \.features) { group in
@@ -107,6 +126,7 @@ struct FeaturesView: View {
                 .tint(.primary)
             }
             .pageLook()
+            .sheet(item: $newHabit) { HabitEditor(request: $0) }
             .navigationTitle("Features")
             .navigationDestination(for: Feature.self) { FeatureScreen(feature: $0).closesOnMac(dismiss) }
             .toolbar {

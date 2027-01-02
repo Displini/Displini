@@ -239,7 +239,9 @@ struct TaskEditor: View {
     private var titleRow: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
-                if !isForDevice { lookButton }
+                if !isForDevice {
+                    LookButton(emoji: draft.emoji, colorHex: draft.colorHex, isOpen: $picksLook) { titleFocused = false }
+                }
                 titleField
                 if !isForDevice { flagButton }
             }
@@ -276,9 +278,11 @@ struct TaskEditor: View {
         case .time: return draft.isAllDay ? Text("All day") : Text(TimeText.clock(TimeText.minute(of: draft.start)))
         case .length: return Text(TimeText.duration(draft.duration))
         case .repeats:
-            guard let rule = draft.repeatRule else { return Text("Never") }
-            guard rule == .weekly, let first = draft.repeatWeekdays.first else { return Text(repeatLabel(rule)) }
-            guard draft.repeatWeekdays.count == 1 else { return Text(WeekdayPicker.text(draft.repeatWeekdays)) }
+            let repeats = draft.repeats
+            guard repeats.picksWeekdays, repeats.count == 1, let first = repeats.weekdays.first else {
+                return Text(RepeatPicker.text(repeats))
+            }
+            guard repeats.weekdays.count == 1 else { return Text(WeekdayPicker.text(repeats.weekdays)) }
             let today = DayKey(Date())
             let day = today.adding(days: (first - today.weekdayIndex + 7) % 7).date()
             return Text("Every \(day.formatted(.dateTime.weekday(.wide)))")
@@ -307,8 +311,8 @@ struct TaskEditor: View {
                 fill(.length, with: new.length) { $0.duration = $1 } restore: { $0.duration = $1.duration }
             }
             if new.repeats != old.repeats {
-                fill(.repeats, with: new.repeats) { $0.repeatRule = $1.rule; $0.repeatWeekdays = $1.weekdays }
-                    restore: { $0.repeatRule = $1.repeatRule; $0.repeatWeekdays = $1.repeatWeekdays }
+                fill(.repeats, with: new.repeats) { $0.repeats = RepeatChoice(rule: $1.rule, weekdays: $1.weekdays) }
+                    restore: { $0.repeats = $1.repeats }
             }
         }
     }
@@ -328,34 +332,6 @@ struct TaskEditor: View {
     private func keepInTitle(_ kind: TypedDetails.Kind) {
         titleWords.formUnion(typed.phrases(of: kind))
         readTitle()
-    }
-
-    private var lookButton: some View {
-        Button {
-            Haptics.play(.selection)
-            // The icons need the room that the keyboard takes.
-            if !picksLook { titleFocused = false }
-            withAnimation(.feedback) { picksLook.toggle() }
-        } label: {
-            EmojiBadge(emoji: draft.emoji, color: Color(hex: draft.colorHex))
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: picksLook ? "chevron.up" : "chevron.down")
-                        .font(.caption2.weight(.semibold))
-                        .imageScale(.small)
-                        .dynamicTypeSize(.large)
-                        .foregroundStyle(.primary)
-                        .frame(width: 20, height: 20)
-                        .background(Color("Card"), in: .circle)
-                        .overlay { Circle().strokeBorder(Color("Track")) }
-                        .offset(x: 4, y: 4)
-                }
-                .contentShape(.circle)
-        }
-        .buttonStyle(.press)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityLabel("Icon and color")
-        .accessibilityValue(draft.emoji)
-        .accessibilityIdentifier("iconAndColor")
     }
 
     private var titleField: some View {
@@ -549,7 +525,7 @@ struct TaskEditor: View {
     private var allDayNote: LocalizedStringKey? {
         guard draft.isAllDay, !isForDevice, UserDefaults.standard.bool(forKey: Setting.remindsAllDay) else { return nil }
         // Today's alert has already been when the day started a while ago.
-        if existing?.repeatRule == nil, draft.repeatRule == nil,
+        if existing?.repeatRule == nil, draft.repeats.kind == .never,
            WallTime(day: DayKey(draft.date), minute: wake) <= WallTime(day: DayKey(Date()), minute: TimeText.minute(of: Date())) {
             return nil
         }

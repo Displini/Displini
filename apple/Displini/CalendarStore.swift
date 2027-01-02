@@ -232,6 +232,9 @@ final class CalendarStore {
     /// `days` must be in order, without gaps.
     func entries(on days: [DayKey]) -> [DayKey: [CalendarEntry]] {
         _ = revision
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-sampleEvents") { return Self.samples(on: days) }
+        #endif
         guard access == .granted, let first = days.first, let last = days.last else { return [:] }
         let source = ["\(revision)", TimeZone.current.identifier] + hidden.sorted()
         if known.source != source || known.entries.count > 100 { known = (source, [:]) }
@@ -278,6 +281,22 @@ final class CalendarStore {
         known.entries[first...last] = result
         return result
     }
+
+    #if DEBUG
+    /// A birthday and a day off, for a screen test. A simulator has no calendars with those.
+    private static func samples(on days: [DayKey]) -> [DayKey: [CalendarEntry]] {
+        let today = DayKey(Date())
+        guard days.contains(today) else { return [:] }
+        return [today: [("Emma's birthday", "Birthdays"), ("Day off", "Home")].map { title, calendar in
+            CalendarEntry(
+                id: "sample-\(title)", eventKey: "sample-\(title)", eventID: nil, startDate: today.date(), title: title,
+                calendarID: calendar, calendarName: calendar, color: .blue, isAllDay: true, isOnline: false,
+                special: SpecialDay(title: title, calendar: calendar, isAllDay: true), start: 0,
+                end: Timeline.minutesPerDay
+            )
+        }]
+    }
+    #endif
 }
 
 private extension Calendar {

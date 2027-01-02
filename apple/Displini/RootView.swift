@@ -49,6 +49,9 @@ final class DaySelection {
     /// Whether the timeline moves. Building another page then would make it stutter.
     @ObservationIgnored var isScrolling = false
 
+    /// The emojis of what a day announces, such as a birthday, for the days that are scrolled past them.
+    var announced: [DayKey: [String]] = [:]
+
     /// Waits until the timeline is still, also a moment after it stopped.
     func waitUntilStill() async throws {
         repeat {

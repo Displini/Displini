@@ -16,7 +16,7 @@ struct PrivacyView: View {
             Section("What Displini stores") {
                 Text("Your tasks, reminders, calendars, schedules and settings, and the photos and places you add to tasks and journal entries. We take out of a photo where it was taken.")
                 Text("If you connect an email account: its address, and from each email with an event the sender, the subject and the event. The password is in the keychain of your device.")
-                Text("Only if you use those features: medication, cycle, food, water, steps, sleep, journal and mood, and your sex, date of birth, height and weight for the goal calculator, the calories you burn, suggestions and a wish on your birthday. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
+                Text("Only if you use those features: habits, medication, cycle, food, water, steps, sleep, journal and mood, and your sex, date of birth, height and weight for the goal calculator, the calories you burn, suggestions and a wish on your birthday. Some of this is about your health. We don't receive it, and nobody uses it for ads.")
                 #if os(iOS)
                 Text("If you turn on Apple Health: your steps, and the food that other apps put there. Workouts and calories burned are only shown, not stored. Turning it off removes that food. Your periods are only read when you tap the button for it on the cycle page, and then belong to your own entries.")
                 #endif

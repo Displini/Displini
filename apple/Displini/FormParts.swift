@@ -48,6 +48,42 @@ struct EmojiGrid: View {
     }
 }
 
+/// The icon in front of a name, which opens the icons and colors.
+struct LookButton: View {
+    let emoji: String
+    let colorHex: String
+    @Binding var isOpen: Bool
+    /// The icons need the room that the keyboard takes.
+    let closeKeyboard: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.play(.selection)
+            if !isOpen { closeKeyboard() }
+            withAnimation(.feedback) { isOpen.toggle() }
+        } label: {
+            EmojiBadge(emoji: emoji, color: Color(hex: colorHex))
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .imageScale(.small)
+                        .dynamicTypeSize(.large)
+                        .foregroundStyle(.primary)
+                        .frame(width: 20, height: 20)
+                        .background(Color("Card"), in: .circle)
+                        .overlay { Circle().strokeBorder(Color("Track")) }
+                        .offset(x: 4, y: 4)
+                }
+                .contentShape(.circle)
+        }
+        .buttonStyle(.press)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityLabel("Icon and color")
+        .accessibilityValue(emoji)
+        .accessibilityIdentifier("iconAndColor")
+    }
+}
+
 /// The name of a field, with its symbol in a column of its own so that all names line up.
 struct FieldLabel: View {
     private let title: LocalizedStringKey

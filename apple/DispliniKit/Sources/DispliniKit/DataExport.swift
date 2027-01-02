@@ -119,6 +119,16 @@ extension JournalEntry: Exportable {
     }
 }
 
+extension Habit: Exportable {
+    public var exported: [String: (any Encodable)?] {
+        [
+            "id": id, "name": name, "emoji": emoji, "colorHex": colorHex, "notes": notes, "goal": goal, "unit": unit,
+            "step": step, "startString": startString, "plans": plans, "pauses": pauses, "entries": entries,
+            "alertMinute": alertMinute, "showsStreak": showsStreak, "createdAt": createdAt,
+        ]
+    }
+}
+
 extension CycleDay: Exportable {
     public var exported: [String: (any Encodable)?] {
         [

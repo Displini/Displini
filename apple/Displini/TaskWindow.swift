@@ -2,7 +2,7 @@ import DispliniKit
 import SwiftData
 import SwiftUI
 
-/// An all-day task with a checklist, photos or a place. On the timeline a card shows these, but an icon has no room.
+/// An all-day task with a checklist, photos or a place. On the timeline a card shows these, but at the top of the day they would push it down.
 struct TaskWindow: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
