@@ -86,8 +86,24 @@ struct TypedDetailsTests {
         #expect(read(text).repeats == .init(rule: rule, weekdays: weekdays))
     }
 
+    /// The app is in English, but people also type in Dutch.
     @Test(arguments: [
-        "Buy 3 eggs", "Pay $12.50", "Read chapter 14", "Run 5 km", "Call 06-12345678", "Version 2.10.3", "Morning run", "Weekly report",
+        ("Naar huis 15:00", "Naar huis", nil, 900), ("Naar huis om 15:00", "Naar huis", nil, 900), ("Naar huis 15:00 uur", "Naar huis", nil, 900),
+        ("Naar huis om 3 uur", "Naar huis", nil, 900), ("Tandarts morgen om 15.00", "Tandarts", "2027-01-05", 900),
+        ("Kapper overmorgen", "Kapper", "2027-01-06", nil), ("Sporten vrijdag 19:00", "Sporten", "2027-01-08", 1140),
+        ("Bellen vanavond om 8 uur", "Bellen", "2027-01-04", 1200), ("Lopen morgenochtend", "Lopen", "2027-01-05", 480),
+        ("Feest op 5 maart", "Feest", "2027-03-05", nil), ("Overleg dinsdag volgende week", "Overleg", "2027-01-12", nil),
+        ("Overleg van 14:00 tot 16:00", "Overleg", nil, 840), ("Zwemmen elke dinsdag en donderdag", "Zwemmen", "2027-01-05", nil),
+    ] as [(String, String, String?, Int?)])
+    func readsDutch(text: String, title: String, day: String?, minute: Int?) {
+        let typed = read(text)
+        #expect(typed.title == title)
+        #expect(typed.day?.string == day)
+        #expect(typed.time == minute)
+    }
+
+    @Test(arguments: [
+        "Goede morgen", "Verslag voor vrijdag", "Buy 3 eggs", "Pay $12.50", "Read chapter 14", "Run 5 km", "Call 06-12345678", "Version 2.10.3", "Morning run", "Weekly report",
         "I sat down", "Enjoy the sun", "Maybe later", "May I help", "Visit 5 Main Street", "Meet at 5 Main Street", "Finish before Friday",
         "Report by 5pm", "Holiday Tuesday to Thursday", "Friday's list", "Call in 30 minutes", "Play 2-3 songs", "Half a task", "Write plan",
         "Every door", "Order 24 pm batteries", "Water the plants", "",

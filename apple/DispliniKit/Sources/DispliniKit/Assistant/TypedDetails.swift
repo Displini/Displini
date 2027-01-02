@@ -3,7 +3,7 @@ import Foundation
 /// Finds the day, time, length and repeat in the title of a new task, and where in the title they are.
 ///
 /// `SpokenTime` reads a whole request for the assistant, which shows what it understood before anything happens. This
-/// one runs while someone types a title, so it only takes what is clear and leaves the rest alone. English only.
+/// one runs while someone types a title, so it only takes what is clear and leaves the rest alone. In English, and the usual words in Dutch.
 public struct TypedDetails: Equatable, Sendable {
     public enum Kind: CaseIterable, Sendable { case day, time, length, repeats }
 
@@ -145,21 +145,22 @@ public struct TypedDetails: Equatable, Sendable {
     // MARK: Reading
 
     private mutating func readRepeat(_ reader: inout Reader) {
-        let list = Self.weekday + #"s?(?:\s*(?:,\s*and\b|,|&|\band\b)\s*"# + Self.weekday + "s?)*"
+        let list = Self.weekday + #"s?(?:\s*(?:,\s*and\b|,|&|\band\b|\ben\b)\s*"# + Self.weekday + "s?)*"
         let units: [String: RepeatRule] = [
             "day": .daily, "morning": .daily, "afternoon": .daily, "evening": .daily, "night": .daily,
             "weekday": .weekdays, "workday": .weekdays, "week": .weekly, "month": .monthly, "year": .yearly,
+            "dag": .daily, "ochtend": .daily, "middag": .daily, "avond": .daily, "werkdag": .weekdays, "maand": .monthly, "jaar": .yearly,
         ]
         let adverbs: [String: RepeatRule] = [
             "daily": .daily, "weekly": .weekly, "biweekly": .biweekly, "monthly": .monthly, "yearly": .yearly,
         ]
         let plural = "(?:mon|tues|wednes|thurs|fri|satur|sun)days"
         let patterns: [(String, (Groups) -> Repeat?)] = [
-            (#"(?:every|each)\s+(?:other|second|2|two)\s+(?:weeks?(?:\s+(?:on\s+)?("# + list + "))?|(" + list + "))", { match in
+            (#"(?:every|each|elke|iedere)\s+(?:other|second|2|two|twee)\s+(?:(?:weeks?|weken)(?:\s+(?:(?:on|op)\s+)?("# + list + "))?|(" + list + "))", { match in
                 Repeat(rule: .biweekly, weekdays: Self.weekdays(in: match[1] + " " + match[2]))
             }),
-            (#"(?:every|each)\s+(?:week\s+(?:on\s+)?)?("# + list + ")", { Repeat(rule: .weekly, weekdays: Self.weekdays(in: $0[1])) }),
-            (#"(?:every|each)\s+("# + units.keys.sorted().joined(separator: "|") + ")", { match in
+            (#"(?:every|each|elke|iedere)\s+(?:week\s+(?:(?:on|op)\s+)?)?("# + list + ")", { Repeat(rule: .weekly, weekdays: Self.weekdays(in: $0[1])) }),
+            (#"(?:every|each|elke|iedere)\s+("# + units.keys.sorted().joined(separator: "|") + ")", { match in
                 units[match[1]].map { Repeat(rule: $0, weekdays: []) }
             }),
             (#"(?:on\s+)?("# + plural + #"(?:\s*(?:,\s*and\b|,|&|\band\b)\s*"# + plural + ")*)", { match in
@@ -181,20 +182,22 @@ public struct TypedDetails: Equatable, Sendable {
 
     /// Also gives the part of the day that came along, such as in "tomorrow morning".
     private mutating func readDay(_ reader: inout Reader, today: DayKey) -> Part? {
-        let month = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+        let month = "(jan(?:uary|uari)?|feb(?:ruary|ruari)?|mar(?:ch)?|maart|mrt|apr(?:il)?|may|mei|june?|juni|july?|juli|aug(?:ust|ustus)?|sept?(?:ember)?|o[ck]t(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
         // "Sat" and "sun" are words too, so those need something before or after them.
-        let weekday = "(?:(?:on|next|this)\\s+" + Self.weekday + "|" + Self.longWeekday
+        let weekday = "(?:(?:on|op|next|this|aanstaande|komende)\\s+" + Self.weekday + "|" + Self.longWeekday
             + #"|(?:sat|sun)(?=\s+(?:at\s+\d|\d{1,2}(?::\d|\s*[ap]m))))"#
         let clock = #"(?=\s*(?:$|[,.!?;]|at\s|from\s|\d{1,2}(?::\d{2}|\s*[ap]m)))"#
         let patterns = [
             #"(?:the\s+)?day\s+after\s+tomorrow"#, #"tomorrow|tomorow|tommorow|tommorrow|tmrw|tmr"#, "today|tonight",
+            "overmorgen", #"(?<!goede )(?<!goeden )morgen(?:ochtend|middag|avond)?"#, "vandaag|vanochtend|vanmiddag|vanavond",
+            #"over\s+\d{1,2}\s+(?:dagen|weken)"#,
             #"this\s+(?:morning|afternoon|evening)"#,
             #"in\s+(?:\d{1,2}|a|one|two|three)\s+(?:days?|weeks?)"#, #"\d{4}-\d{2}-\d{2}"#,
-            #"(?:on\s+)?(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?"# + month + #"(?:,?\s+20\d{2})?"#,
+            #"(?:(?:on|op)\s+)?(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?"# + month + #"(?:,?\s+20\d{2})?"#,
             #"(?:on\s+)?"# + month + #"\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?(?![:.]\d|\s*[ap]m)(?:,?\s+20\d{2}(?!:))?"#,
             #"(?:on\s+)?the\s+\d{1,2}(?:st|nd|rd|th)"# + clock,
-            weekday + #"\s+next\s+week"#, #"next\s+week\s+(?:on\s+)?"# + Self.longWeekday, weekday,
-            #"(?:this|next)\s+weekend"#, #"next\s+week"#,
+            weekday + #"\s+(?:next|volgende)\s+week"#, #"next\s+week\s+(?:on\s+)?"# + Self.longWeekday, weekday,
+            #"(?:this|next)\s+weekend"#, #"next\s+week|volgende\s+week"#,
         ]
         var found: [(value: DayKey, word: Word)] = []
         for pattern in patterns {
@@ -204,6 +207,10 @@ public struct TypedDetails: Equatable, Sendable {
         guard found.count == 1, let hit = found.first, hit.value >= today, !reader.isLimited(hit.word) else { return nil }
         day = hit.value
         words[.day] = [hit.word]
+        // "Morgenochtend" has the part of the day in the same word.
+        for (ending, part) in ["ochtend": "morning", "middag": "afternoon", "avond": "evening"] where hit.word.text.hasSuffix(ending) {
+            return Part(name: part, word: hit.word)
+        }
         if hit.word.text == "tonight" { return Part(name: "night", word: hit.word) }
         if hit.word.text.hasPrefix("this "), let name = hit.word.text.split(separator: " ").last.map(String.init), Self.parts[name] != nil {
             return Part(name: name, word: hit.word)
@@ -212,7 +219,7 @@ public struct TypedDetails: Equatable, Sendable {
     }
 
     private mutating func readLength(_ reader: inout Reader) {
-        let start = #"(?<!in )(?<!every )(?<!after )(?<!within )(?:for\s+)?"#
+        let start = #"(?<!in )(?<!every )(?<!after )(?<!within )(?<!over )(?:for\s+)?"#
         let hour = #"(?:hours?|hrs?|h)"#, minute = #"(?:minutes?|mins?|m)"#
         let patterns: [(String, (Groups) -> Int?)] = [
             (start + #"(\d{1,2})\s*"# + hour + #"\s*(?:and\s+)?(\d{1,2})\s*"# + minute + "?", { match in
@@ -220,7 +227,9 @@ public struct TypedDetails: Equatable, Sendable {
                 return hours * 60 + minutes
             }),
             (start + #"(\d{1,2}(?:\.\d{1,2})?)\s*"# + hour, { match in Double(match[1]).map { Int(($0 * 60).rounded()) } }),
-            (start + #"(\d{1,3})\s*(?:minutes?|mins?)"#, { Int($0[1]) }),
+            (start + #"(\d{1,3})\s*(?:minutes?|mins?|minuten|minuut)"#, { Int($0[1]) }),
+            (#"(\d{1,2})\s*uur\s+lang"#, { match in Int(match[1]).map { $0 * 60 } }),
+            (#"een\s+half\s+uur"#, { _ in 30 }),
             (#"for\s+(\d{1,3})\s*m"#, { Int($0[1]) }),
             (#"for\s+(?:half\s+an\s+hour|a\s+half\s+hour)"#, { _ in 30 }),
             (#"for\s+an\s+hour\s+and\s+a\s+half"#, { _ in 90 }),
@@ -242,8 +251,8 @@ public struct TypedDetails: Equatable, Sendable {
             Self.minute(hour, minute, half, part: part?.name, in: text)
         }
 
-        let clock = #"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?"#
-        if let hit = reader.take(#"(?<![\d$€£.,:/-])(?:(?:at|from)\s+)?"# + clock + #"\s*(?:-|–|to|until|till)\s*"# + clock + #"(?![:/.,-]?\d)"#, read: { match -> TimeSpan? in
+        let clock = #"(\d{1,2})(?::(\d{2}))?\s*(am|pm|uur|u)?"#
+        if let hit = reader.take(#"(?<![\d$€£.,:/-])(?:(?:at|from|om|van)\s+)?"# + clock + #"\s*(?:-|–|to|until|till|tot)\s*"# + clock + #"(?![:/.,-]?\d)"#, read: { match -> TimeSpan? in
             // "2-3" alone can be anything, so it needs a sign that it is about time.
             guard [2, 3, 5, 6].contains(where: { !match[$0].isEmpty }) else { return nil }
             guard var end = minute(match[4], match[5], match[6]) else { return nil }
@@ -263,20 +272,20 @@ public struct TypedDetails: Equatable, Sendable {
             return
         }
 
-        let at = #"(?<![\d$€£.,:/-])(?:(?:at|from|around|@)\s*)?"#
-        let next = #"(?=\s*(?:$|[,.!?;\x{FFFC}](?!\d)|(?:with|for|on|and|in)\b))"#
+        let at = #"(?<![\d$€£.,:/-])(?:(?:at|from|around|om|vanaf|rond|@)\s*)?"#
+        let next = #"(?=\s*(?:$|[,.!?;\x{FFFC}](?!\d)|(?:with|for|on|and|in|met|voor|op|en)\b))"#
         var found: [(value: Int, word: Word)] = []
         let patterns: [(String, (Groups) -> Int?)] = [
-            (at + #"(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)"#, { minute($0[1], $0[2], $0[3]) }),
+            (at + #"(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|uur|u)"#, { minute($0[1], $0[2], $0[3]) }),
             (at + #"(\d{1,2}):(\d{2})(?![:/.,-]?\d)"#, { minute($0[1], $0[2], "") }),
             // "At 15.00", as it is written in much of Europe.
-            (#"(?:at|from|around|@)\s*(\d{1,2})\.([0-5]\d)"# + next, { minute($0[1], $0[2], "") }),
+            (#"(?:at|from|around|om|vanaf|rond|@)\s*(\d{1,2})\.([0-5]\d)"# + next, { minute($0[1], $0[2], "") }),
             (#"(?:at\s+)?(half|quarter)\s+(past|to)\s+(\d{1,2})"#, { match in
                 guard match[1] == "quarter" || match[2] == "past", let hour = minute(match[3], "", "") else { return nil }
                 return hour + (match[2] == "to" ? -15 : match[1] == "half" ? 30 : 15)
             }),
             // "At 5 Main Street" is no time, so what comes next has to fit.
-            (#"(?:at|around|@)\s*(\d{1,2})"# + next, { minute($0[1], "", "") }),
+            (#"(?:at|around|om|rond|@)\s*(\d{1,2})"# + next, { minute($0[1], "", "") }),
             (#"(?:at\s+)?(?:noon|midday)"#, { _ in 12 * 60 }),
         ]
         for (pattern, read) in patterns {
@@ -298,12 +307,12 @@ public struct TypedDetails: Equatable, Sendable {
     /// When something starts if only the part of the day was named, the same as in `SpokenTime`.
     private static let parts = ["morning": 8 * 60, "afternoon": 13 * 60, "evening": 18 * 60, "night": 18 * 60]
 
-    private static let longWeekday = "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|saturday|sunday)"
-    private static let weekday = "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)"
+    private static let longWeekday = "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|saturday|sunday|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)"
+    private static let weekday = "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)"
 
     private static func weekdays(in text: String) -> [Int] {
-        let names = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-        let found = text.split { !$0.isLetter }.compactMap { word in names.firstIndex { word.hasPrefix($0) } }
+        let names = [["mon", "maan"], ["tue", "din"], ["wed", "woe"], ["thu", "don"], ["fri", "vri"], ["sat", "zat"], ["sun", "zon"]]
+        let found = text.split { !$0.isLetter }.compactMap { word in names.firstIndex { $0.contains { word.hasPrefix($0) } } }
         return Set(found).sorted()
     }
 
@@ -313,7 +322,7 @@ public struct TypedDetails: Equatable, Sendable {
         if numbers.first == 0 { return nil }
         let long = weekdays(in: phrase).first.map { index in
             let names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-            return (phrase.contains("next week") ? "next week " : "") + names[index]
+            return (phrase.contains("next week") || phrase.contains("volgende week") ? "next week " : "") + names[index]
         }
         let counts = ["in a ": "in 1 ", "in one ": "in 1 ", "in two ": "in 2 ", "in three ": "in 3 "]
         var words = long ?? phrase
@@ -396,7 +405,7 @@ public struct TypedDetails: Equatable, Sendable {
 
         /// Whether it is an end or a limit, as in "before Friday" or "until 5pm".
         func isLimited(_ word: Word) -> Bool {
-            let limit = #"(?:\b(?:before|by|until|till|to|after|since|last|past|due)|[-–])\s*$"#
+            let limit = #"(?:\b(?:before|by|until|till|to|after|since|last|past|due|voor|tot|na|sinds|vorige|afgelopen)|[-–])\s*$"#
             return left.substring(to: word.range.location).range(of: limit, options: [.regularExpression, .caseInsensitive]) != nil
         }
     }
