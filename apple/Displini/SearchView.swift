@@ -65,6 +65,7 @@ struct SearchView: View {
         case task(PlannerTask, day: DayKey?)
         case journal(JournalEntry)
         case medication(Medication)
+        case habit(Habit)
         case block(WeeklyBlock)
         case page(SearchPage)
 
@@ -73,6 +74,7 @@ struct SearchView: View {
             case .task(let task, _): task.id.uuidString
             case .journal(let entry): entry.id.uuidString
             case .medication(let medication): medication.id.uuidString
+            case .habit(let habit): habit.id.uuidString
             case .block(let block): block.id.uuidString
             case .page(let page): "\(page)"
             }
@@ -99,7 +101,7 @@ struct SearchView: View {
                 }
                 if query.isEmpty {
                     Section {} footer: {
-                        Text("Finds your tasks, reminders, events, journal, medication, work, school, sport and food, and the pages of the app.")
+                        Text("Finds your tasks, reminders, events, habits, journal, medication, work, school, sport and food, and the pages of the app.")
                     }
                 } else if sections.isEmpty, searched == query {
                     Section { Text("Nothing found.").foregroundStyle(Color.muted) }
@@ -224,6 +226,8 @@ struct SearchView: View {
             opened = first(#Predicate<JournalEntry> { $0.id == id }).map { .journal($0) }
         case .medication(let id):
             opened = first(#Predicate<Medication> { $0.id == id }).map { .medication($0) }
+        case .habit(let id):
+            opened = first(#Predicate<Habit> { $0.id == id }).map { .habit($0) }
         case .block(let id):
             opened = first(#Predicate<WeeklyBlock> { $0.id == id }).map { .block($0) }
         case .event(let event):
@@ -249,8 +253,10 @@ struct SearchView: View {
         case .task(let task, let day): TaskEditor(request: .edit(task, day: day))
         case .journal(let entry): JournalEditor(entry: entry)
         case .medication(let medication): MedicationEditor(medication: medication)
+        case .habit(let habit): HabitSheet(habit: habit, day: selection.today)
         case .block(let block): BlockEditor(block: block)
         case .page(.feature(let feature)): FeatureSheet(feature: feature)
+        case .page(.habits): PageSheet { HabitsView() }
         case .page(.mail): PageSheet { MailView() }
         case .page(.statistics): PageSheet { StatisticsView() }
         case .page(.settings): PageSheet { SettingsView() }

@@ -16,6 +16,7 @@ struct SearchResult: Identifiable {
         case deviceReminder
         case journal(UUID)
         case medication(UUID)
+        case habit(UUID)
         case block(UUID)
         /// The food of that day.
         case food(DayKey)
@@ -46,9 +47,9 @@ struct SearchResult: Identifiable {
 
 /// A page of the app that can be found by its name.
 enum SearchPage: Hashable {
-    case feature(Feature), mail, statistics, settings
+    case feature(Feature), habits, mail, statistics, settings
 
-    static let all = Feature.allCases.map(Self.feature) + [.mail, .statistics, .settings]
+    static let all = Feature.allCases.map(Self.feature) + [.habits, .mail, .statistics, .settings]
 
     var name: String {
         switch self {
@@ -62,6 +63,7 @@ enum SearchPage: Hashable {
         case .feature(.steps): String(localized: "Steps")
         case .feature(.sleep): String(localized: "Sleep")
         case .feature(.journal): String(localized: "Journal")
+        case .habits: String(localized: "Your Habits")
         case .mail: String(localized: "Events from Email")
         case .statistics: String(localized: "Statistics")
         case .settings: String(localized: "Settings")
@@ -81,6 +83,7 @@ enum SearchPage: Hashable {
         case .feature(.steps): String(localized: "walking")
         case .feature(.sleep): String(localized: "wake bedtime routine wind down start up")
         case .feature(.journal): String(localized: "diary mood notes")
+        case .habits: String(localized: "streak goal")
         case .mail: String(localized: "mail inbox")
         case .statistics: String(localized: "progress")
         case .settings: String(localized: "preferences color icon dark privacy export")
@@ -90,6 +93,7 @@ enum SearchPage: Hashable {
     var symbol: String {
         switch self {
         case .feature(let feature): feature.symbol
+        case .habits: "flame.fill"
         case .mail: "envelope"
         case .statistics: "chart.bar"
         case .settings: "gearshape"
@@ -114,7 +118,7 @@ struct SearchSection: Identifiable {
         case .noDay: "Without a day"
         case .earlier: "Earlier"
         case .journal: "Journal"
-        case .routines: "Medication, work, school and sport"
+        case .routines: "Habits, medication, work, school and sport"
         case .food: "Food"
         }
     }
@@ -143,7 +147,7 @@ struct AppSearch {
             SearchSection(kind: .noDay, results: noDay.filter { !$0.isDone } + noDay.filter(\.isDone)),
             SearchSection(kind: .earlier, results: earlier),
             SearchSection(kind: .journal, results: journal(query)),
-            SearchSection(kind: .routines, results: medication(query) + blocks(query)),
+            SearchSection(kind: .routines, results: habits(query) + medication(query) + blocks(query)),
             SearchSection(kind: .food, results: food(query)),
         ].filter { !$0.results.isEmpty }
     }
@@ -264,6 +268,19 @@ struct AppSearch {
                     excerpt(query, title: title, others: [entry.text, entry.placeName, entry.placeAddress] + entry.tags),
                 ].filter { !$0.isEmpty },
                 target: .journal(entry.id)
+            )
+        }
+    }
+
+    private func habits(_ query: SearchQuery) -> [SearchResult] {
+        all(SortDescriptor(\Habit.createdAt)).filter { query.matches([$0.name, $0.notes]) }.map { habit in
+            SearchResult(
+                id: "habit-\(habit.id)", icon: .emoji(habit.emoji), color: Color(hex: habit.colorHex), title: habit.name,
+                details: [
+                    habit.isPaused ? String(localized: "Taking a break") : habit.plan.text,
+                    excerpt(query, title: habit.name, others: [habit.notes]),
+                ].filter { !$0.isEmpty },
+                target: .habit(habit.id)
             )
         }
     }

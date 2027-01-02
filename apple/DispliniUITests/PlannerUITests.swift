@@ -1110,6 +1110,18 @@ final class PlannerUITests: XCTestCase {
         capture("habit-5-list")
         closeFeature(in: app)
 
+        openTab("Reminders", in: app)
+        tapWhenStill(app.buttons["searchButton"].firstMatch)
+        let search = app.textFields["searchField"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("stretch")
+        let found = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stretch more'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 5), "Search did not find the habit")
+        capture("habit-6-search")
+        tapWhenStill(found)
+        XCTAssertTrue(app.navigationBars["Stretch more"].waitForExistence(timeout: 5))
+
         app.terminate()
         app.launchArguments = []
         app.launch()
