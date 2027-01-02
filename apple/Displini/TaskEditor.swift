@@ -216,14 +216,7 @@ struct TaskEditor: View {
         }
         .task { alertsAreOff = await Notifications.areRefused() }
         .onChange(of: draft.title) { readTitle() }
-        .onChange(of: titleFocused) { if !titleFocused { takeWordsOut() } }
-        .task(id: draft.title) {
-            // While someone still types, the words stay, because the text would jump.
-            guard !typed.ranges.isEmpty, !TypedDetails.isUnfinished(draft.title) else { return }
-            try? await Task.sleep(for: .seconds(1.2))
-            guard !Task.isCancelled else { return }
-            takeWordsOut()
-        }
+        .onTypedWordsReady(typed, in: draft.title, isTyping: titleFocused) { takeWordsOut() }
         .onChange(of: pickedTime, initial: true) { overlaps = findOverlaps() }
         .onChange(of: firstDay, initial: true) { wake = TrackerData(context: context).sleepPlan(on: firstDay).wake }
         .onChange(of: draft.date) { old, new in
@@ -255,12 +248,7 @@ struct TaskEditor: View {
                 if !isForDevice { flagButton }
             }
             if !typed.isEmpty {
-                FlowRow {
-                    ForEach(TypedDetails.Kind.allCases.filter(typed.names), id: \.self) { kind in
-                        TypedChip(label: typedLabel(kind), symbol: typedSymbol(kind)) { keepInTitle(kind) }
-                            .accessibilityIdentifier("typed-\(kind)")
-                    }
-                }
+                TypedChips(typed: typed) { typedLabel($0) } onRemove: { keepInTitle($0) }
                 // Below the title, which starts after the icon.
                 .padding(.leading, isForDevice || size.isAccessibilitySize ? 0 : 56)
             }
@@ -271,30 +259,13 @@ struct TaskEditor: View {
     /// While someone types, the day and time they fill in that way have to stay in sight above the keyboard.
     private var hidesSaved: Bool { titleFocused && !draft.title.isEmpty }
 
-    private func typedSymbol(_ kind: TypedDetails.Kind) -> String {
-        switch kind {
-        case .day: "calendar"
-        case .time: "clock"
-        case .length: "hourglass"
-        case .repeats: "repeat"
-        }
-    }
-
     /// Shows what the form has, because a field can still be changed by hand.
-    private func typedLabel(_ kind: TypedDetails.Kind) -> Text {
+    private func typedLabel(_ kind: TypedDetails.Kind) -> String {
         switch kind {
-        case .day: return Text(draft.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
-        case .time: return draft.isAllDay ? Text("All day") : Text(TimeText.clock(TimeText.minute(of: draft.start)))
-        case .length: return Text(TimeText.duration(draft.duration))
-        case .repeats:
-            let repeats = draft.repeats
-            guard repeats.picksWeekdays, repeats.count == 1, let first = repeats.weekdays.first else {
-                return Text(RepeatPicker.text(repeats))
-            }
-            guard repeats.weekdays.count == 1 else { return Text(WeekdayPicker.text(repeats.weekdays)) }
-            let today = DayKey(Date())
-            let day = today.adding(days: (first - today.weekdayIndex + 7) % 7).date()
-            return Text("Every \(day.formatted(.dateTime.weekday(.wide)))")
+        case .day: TypedChips.text(DayKey(draft.date))
+        case .time: draft.isAllDay ? String(localized: "All day") : TimeText.clock(TimeText.minute(of: draft.start))
+        case .length: TimeText.duration(draft.duration)
+        case .repeats: TypedChips.text(draft.repeats)
         }
     }
 

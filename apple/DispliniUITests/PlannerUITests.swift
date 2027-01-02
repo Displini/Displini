@@ -106,6 +106,26 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Buy milk as done"].waitForExistence(timeout: 5))
     }
 
+    func testReminderWithATypedTimeIsPlanned() {
+        let app = launchEmpty()
+        openTab("Reminders", in: app)
+        let field = app.textFields["newReminder"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Call mom tomorrow at 15:00")
+        XCTAssertTrue(app.buttons["typed-day"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(hasTitle("Call mom", field), "The words stay in the title: \(field.value ?? "")")
+        XCTAssertTrue(app.buttons["typed-time"].firstMatch.exists)
+        capture("typed-reminder")
+        field.typeText("\n")
+        XCTAssertTrue(app.staticTexts["addedNote"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["typed-day"].firstMatch.exists)
+        capture("typed-reminder-added")
+        tapWhenStill(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Scheduled'")).firstMatch)
+        XCTAssertTrue(app.buttons["Mark Call mom as done"].firstMatch.waitForExistence(timeout: 5))
+        capture("typed-reminder-scheduled")
+    }
+
     func testTypedDayAndTimeFillInTheTask() {
         let app = launchEmpty()
         app.buttons["addButton"].firstMatch.tap()
