@@ -200,6 +200,7 @@ public struct SpokenTime: Hashable, Sendable {
         let moments: [(String, TimeSpan)] = [
             (#"(?<!\w)(?:early|vroeg)(?!\s+(?:evening|afternoon|in the|in de))(?!\w)"#, TimeSpan(start: 7 * 60, end: 9 * 60)),
             (#"(?<!\w)(?:after|na) (?:work|het werk|school)(?!\w)"#, TimeSpan(start: 17 * 60 + 30, end: 23 * 60)),
+            (#"(?<!\w)(?:after|na) (?:my |the |de )?lunch(?!\w)"#, TimeSpan(start: 13 * 60, end: 18 * 60)),
             (#"(?<!\w)(?:after|na) (?:dinner|het eten|het avondeten)(?!\w)"#, TimeSpan(start: 19 * 60, end: 23 * 60)),
             (#"(?<!\w)(?:before|voor) (?:work|het werk)(?!\w)"#, TimeSpan(start: 6 * 60, end: 9 * 60)),
             (#"(?<!\w)(?:(?:during|in|tijdens) (?:my |the |mijn |de )?(?:lunch break|lunchpauze|lunch)|at lunchtime)(?!\w)"#, TimeSpan(start: 12 * 60, end: 14 * 60)),
@@ -236,6 +237,7 @@ public struct SpokenTime: Hashable, Sendable {
             return
         }
         let amounts: [(String, (Match) -> Int?)] = [
+            (#"(?<!\w)(?:a bit|a little bit|a little|slightly|somewhat|iets|een beetje)()"#, { _ in 30 }),
             (#"(?<!\w)(?:half an hour|een half uur|halfuur|half uur)()"#, { _ in 30 }),
             (#"(?<!\w)(?:an hour|one hour|een uur|een uurtje)()"#, { _ in 60 }),
             (#"(?<!\w)(\d{1,2})\s*(?:hours?|uur)"#, { Int($0[1]).map { $0 * 60 } }),

@@ -382,6 +382,10 @@ struct AssistantMemoryTests {
         #expect(memory.followUp("Make it an hour later", pending: [], isAnswering: false) == .change(.moveTask, ["Haircut"]))
         #expect(memory.followUp("Verwijder die maar", pending: [], isAnswering: false) == .change(.deleteTask, ["Haircut"]))
         #expect(memory.followUp("Done!", pending: [], isAnswering: false) == .change(.finishTask, ["Haircut"]))
+        #expect(memory.followUp("Never mind, take it off", pending: [], isAnswering: false) == .change(.deleteTask, ["Haircut"]))
+        #expect(memory.followUp("Make it a bit later", pending: [], isAnswering: false) == .change(.moveTask, ["Haircut"]))
+        #expect(memory.followUp("Is that in the morning or the afternoon?", pending: [], isAnswering: false) == .time("Haircut"))
+        #expect(memory.followUp("Is it possible on Friday?", pending: [], isAnswering: false) != .time("Haircut"))
         #expect(memory.followUp("Laat die maar vervallen", pending: [], isAnswering: false) == .change(.deleteTask, ["Haircut"]))
         #expect(memory.followUp("Push that one back a week", pending: [], isAnswering: false) == .change(.moveTask, ["Haircut"]))
         #expect(SpokenTime("Push that one back a week", today: today).dayShift == 7)
@@ -590,6 +594,20 @@ struct ProposalTests {
         let dentist = make(AssistantRequest(kind: .addTask, title: "Dentist", minutes: 120), question: "Add dentist tomorrow at 10").proposals
         #expect(dentist.first?.duration == 30)
         #expect(work.first?.start == 480)
+    }
+
+    @Test func readsEverydayEnglish() {
+        func isGoal(_ text: String, _ goal: SpokenGoal) -> Bool { SpokenGoal(text) == goal }
+        #expect(isGoal("I won't have the energy for groceries tonight, can we do that tomorrow?", .move))
+        #expect(isGoal("The invoice has been paid", .finish))
+        #expect(!isGoal("The meeting has been moved", .finish))
+        #expect(isGoal("The party has been cancelled", .delete))
+        #expect(isGoal("Turns out I can't go to the gym tomorrow", .delete))
+        #expect(isGoal("Have I walked enough today?", .tracker))
+        #expect(SpokenGoal.isAboutPlanner("What should I cook tonight with chicken and rice?", titles: ["Gym"]) == false)
+        #expect(SpokenGoal.isAboutPlanner("What should I do tonight?", titles: ["Gym"]) == true)
+        let walk = make(AssistantRequest(kind: .addTask, title: "Quick walk", time: "11:30"), question: "Squeeze in a quick walk after lunch").proposals
+        #expect(walk.first?.start == 780)
     }
 
     @Test func aBirthdayLastsAllDayAndComesBack() {

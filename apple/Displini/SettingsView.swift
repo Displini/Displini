@@ -102,7 +102,7 @@ struct SettingsView: View {
                 } else if showsWeather, WeatherStore.shared.hasFailed {
                     Text("The weather could not be loaded. Displini keeps trying while it is open.")
                 } else {
-                    Text("The weather is an icon next to All day. It comes from the nearest airport, so it needs your approximate location.")
+                    Text("The weather is an icon at the top of today. It comes from the nearest airport, so it needs your approximate location.")
                 }
             }
             Section("Calendar page") {

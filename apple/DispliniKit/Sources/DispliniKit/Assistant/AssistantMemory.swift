@@ -77,6 +77,7 @@ public struct AssistantMemory: Sendable {
         }
         let titles = subjects(of: text)
         guard !titles.isEmpty else { return nil }
+        if SpokenGoal.asksAboutIt(text) { return titles.count == 1 ? .time(titles[0]) : nil }
         switch SpokenGoal(text) {
         case .move: return .change(.moveTask, titles)
         case .finish: return .change(.finishTask, titles)
