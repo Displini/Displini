@@ -312,7 +312,7 @@ private struct HabitMonth: View {
 
 extension HabitPlan {
     /// Such as "3 times a week" or "Every 2 months".
-    var text: String {
+    @MainActor var text: String {
         switch kind {
         case .weekdays: return WeekdayPicker.text(weekdays)
         case .perWeek: return times == 1 ? String(localized: "Once a week") : String(localized: "\(times) times a week")

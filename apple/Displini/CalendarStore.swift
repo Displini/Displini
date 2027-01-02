@@ -289,7 +289,7 @@ final class CalendarStore {
         guard days.contains(today) else { return [:] }
         return [today: [("Emma's birthday", "Birthdays"), ("Day off", "Home")].map { title, calendar in
             CalendarEntry(
-                id: "sample-\(title)", eventKey: "sample-\(title)", eventID: nil, startDate: today.date(), title: title,
+                id: "sample-\(title)", eventKey: "sample-\(title)", eventID: nil, startDate: today.date(), title: title, location: "",
                 calendarID: calendar, calendarName: calendar, color: .blue, isAllDay: true, isOnline: false,
                 special: SpecialDay(title: title, calendar: calendar, isAllDay: true), start: 0,
                 end: Timeline.minutesPerDay
