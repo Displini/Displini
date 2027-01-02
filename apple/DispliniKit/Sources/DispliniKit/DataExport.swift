@@ -59,10 +59,10 @@ extension PlannerTask: Exportable {
             "isImportant": isImportant, "dayString": dayString, "startMinute": startMinute,
             "durationMinutes": durationMinutes, "alertMinutesBefore": alertMinutesBefore, "calendarID": calendarID,
             "extraAlerts": extraAlerts, "createdAt": createdAt, "completedAt": completedAt, "repeatRaw": repeatRaw,
-            "repeatWeekdays": repeatWeekdays, "repeatEndString": repeatEndString, "completedDays": completedDays,
-            "skippedDays": skippedDays, "checklist": checklist, "checkedItems": checkedItems,
-            "placeName": placeName, "placeAddress": placeAddress, "placeLatitude": placeLatitude,
-            "placeLongitude": placeLongitude,
+            "repeatWeekdays": repeatWeekdays, "repeatInterval": repeatInterval, "repeatEndString": repeatEndString,
+            "completedDays": completedDays, "skippedDays": skippedDays, "checklist": checklist,
+            "checkedItems": checkedItems, "placeName": placeName, "placeAddress": placeAddress,
+            "placeLatitude": placeLatitude, "placeLongitude": placeLongitude,
         ]
     }
 }

@@ -665,6 +665,53 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Stretch as done"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    func testRepeatsAfterItIsDoneAndEditsOneDay() {
+        let app = launchEmpty()
+        func pickRepeat(_ name: String) {
+            let repeats = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat'")).firstMatch
+            scroll(to: repeats, in: app)
+            repeats.tap()
+            app.buttons[name].firstMatch.tap()
+        }
+        addTask("Plants", in: app) {
+            pickRepeat("Every few days")
+            XCTAssertTrue(app.staticTexts["Every 3 days"].waitForExistence(timeout: 5))
+            pickRepeat("After it's done")
+            XCTAssertTrue(app.staticTexts["3 days after it's done"].waitForExistence(timeout: 5))
+            let end = app.switches["End date"].firstMatch
+            self.scroll(to: end, in: app)
+            self.capture("20-repeat-after-done")
+        }
+        let card = app.buttons["Mark Plants as done"].firstMatch
+        card.tap()
+        XCTAssertTrue(app.buttons["Mark Plants as not done"].waitForExistence(timeout: 5))
+        func day(_ count: Int) -> Date { Calendar.current.date(byAdding: .day, value: count, to: Date())! }
+        select(day(3), in: app)
+        openTab("To Do", in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "The next time is not three days later")
+
+        // One day gets another title, and the days after it keep the old one.
+        #if os(iOS)
+        waitUntilStill(card)
+        card.swipeLeft()
+        tapWhenStill(app.buttons["Edit Plants"].firstMatch)
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("X")
+        app.buttons["Save"].firstMatch.tap()
+        let onlyThisDay = app.buttons["This Day Only"].firstMatch
+        XCTAssertTrue(onlyThisDay.waitForExistence(timeout: 5))
+        capture("21-edit-one-day")
+        onlyThisDay.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5))
+        select(day(6), in: app)
+        openTab("To Do", in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "The other days changed too")
+        #endif
+    }
+
     #if os(iOS)
     func testTaskCanBeDraggedToAnotherTime() {
         let app = launchEmpty()

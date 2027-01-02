@@ -380,6 +380,55 @@ struct TimelineTests {
         #expect(daily.isCompleted(on: second) && !daily.isCompleted(on: first))
     }
 
+    @Test func repeatsAfterItIsDone() {
+        // Long ago, so that the day it waits on is today.
+        let today = DayKey(Date()), start = DayKey("2026-01-01")!
+        let task = PlannerTask(title: "Water the plants", day: start)
+        task.checklist = [ChecklistItem(text: "Fern"), ChecklistItem(text: "Cactus")]
+        task.setChecked(true, task.checklist[0], on: start)
+        task.repeatRule = .afterDone
+        task.repeatInterval = 3
+        #expect(task.occurs(on: today) && !task.occurs(on: start) && !task.occurs(on: today.adding(days: 1)))
+        // What was ticked off comes along to the next day.
+        #expect(task.checklist.map { task.isChecked($0, on: today) } == [true, false])
+        #expect(task.tick(task.checklist[1], true, on: today) && task.isCompleted(on: today))
+
+        let next = today.adding(days: 3)
+        #expect(task.occurs(on: today) && task.occurs(on: next) && !task.occurs(on: today.adding(days: 1)))
+        #expect(task.checklist.allSatisfy { task.isChecked($0, on: today) && !task.isChecked($0, on: next) })
+
+        // Moving one day takes it out. The next one counts from there.
+        let copy = task.detachedCopy(on: next, start: 600)
+        #expect(copy.occurs(on: next) && copy.repeatRule == nil && !task.occurs(on: next))
+        #expect(task.occurs(on: next.adding(days: 3)))
+
+        // Picking another day for the next time.
+        task.day = today.adding(days: 1)
+        #expect(task.schedule?.openDay == next.adding(days: 3))
+        task.day = today.adding(days: 10)
+        #expect(task.schedule?.openDay == today.adding(days: 10))
+
+        // Without repeating, the open day is what is left.
+        task.repeatRule = nil
+        #expect(task.day == today.adding(days: 10) && task.completedAt == nil && task.completedDays.isEmpty)
+        #expect(!task.checklist.contains { task.isChecked($0, on: nil) })
+    }
+
+    @Test func keepsProgressWhenTheRepeatChanges() {
+        let today = DayKey(Date()), before = today.adding(days: -1)
+        let task = PlannerTask(title: "Stretch", day: before)
+        task.checklist = [ChecklistItem(text: "Mat")]
+        task.repeatRule = .daily
+        task.tick(task.checklist[0], true, on: before)
+        task.repeatRule = .afterDone
+        task.repeatInterval = 1
+        #expect(task.isCompleted(on: before) && task.isChecked(task.checklist[0], on: before))
+        #expect(task.occurs(on: today) && !task.isCompleted(on: today) && !task.isChecked(task.checklist[0], on: today))
+        task.repeatRule = .daily
+        #expect(task.isCompleted(on: before) && task.isChecked(task.checklist[0], on: before))
+        #expect(!task.isChecked(task.checklist[0], on: today))
+    }
+
     @Test func stopsAtMidnight() {
         #expect(item(1410, 120).end == 1440)
     }
@@ -615,6 +664,33 @@ struct ScheduleTests {
         #expect(self.days(.biweekly, from: "2026-12-26", count: 3) == ["2026-12-26", "2027-01-09", "2027-01-23"])
     }
 
+    @Test func repeatsEverySoManyDays() {
+        let start = DayKey("2026-12-26")!
+        let schedule = Schedule(start: start, rule: .everyDays, end: DayKey("2027-01-15"), interval: 10)
+        let found = (-20..<60).map { start.adding(days: $0) }.filter(schedule.occurs).map(\.string)
+        #expect(found == ["2026-12-26", "2027-01-05", "2027-01-15"])
+    }
+
+    @Test func waitsUntilItIsDone() {
+        let start = DayKey("2027-01-01")!
+        func days(done: Set<String> = [], skipped: Set<String> = [], end: String = "", today: String) -> [String] {
+            let schedule = Schedule(
+                start: start, rule: .afterDone, end: DayKey(end), skipped: skipped, interval: 3, done: done,
+                today: DayKey(today)!
+            )
+            return (-5..<40).map { start.adding(days: $0) }.filter(schedule.occurs).map(\.string)
+        }
+        #expect(days(today: "2026-12-30") == ["2027-01-01"])
+        #expect(days(today: "2027-01-04") == ["2027-01-04"])
+        #expect(days(done: ["2027-01-04"], today: "2027-01-04") == ["2027-01-04", "2027-01-07"])
+        #expect(days(done: ["2027-01-04"], today: "2027-01-09") == ["2027-01-04", "2027-01-09"])
+        #expect(days(skipped: ["2027-01-04"], today: "2027-01-04") == ["2027-01-07"])
+        // After the last day nothing is left to do, and what was done stays.
+        #expect(days(done: ["2027-01-04"], end: "2027-01-06", today: "2027-01-05") == ["2027-01-04"])
+        #expect(days(end: "2027-01-06", today: "2027-01-06") == ["2027-01-06"])
+        #expect(days(end: "2027-01-06", today: "2027-01-07") == [])
+    }
+
     @Test func shortMonthsUseTheirLastDay() {
         #expect(days(.monthly, from: "2027-01-31", count: 4) == ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"])
         #expect(days(.yearly, from: "2028-02-29", count: 2) == ["2028-02-29", "2029-02-28"])
@@ -654,6 +730,20 @@ struct ReminderTests {
                                minutesBefore: 0, doneDays: [])
         let alerts = Reminder.nextAlerts(for: [daily, once, past], after: WallTime(day: day, minute: 550), limit: 4)
         #expect(alerts.map(\.id) == ["daily@2027-01-01", "once@2027-01-03", "daily@2027-01-03", "daily@2027-01-04"])
+    }
+}
+
+extension ReminderTests {
+    @Test func remindsEveryDayUntilItIsDone() {
+        func alerts(done: Set<String>) -> [String] {
+            let schedule = Schedule(start: DayKey("2027-01-01")!, rule: .afterDone, interval: 3, done: done,
+                                    today: DayKey("2027-01-02")!)
+            let source = AlertSource(id: "plants", schedule: schedule, startMinute: 600, minutesBefore: 0, doneDays: done)
+            let now = WallTime(day: DayKey("2027-01-02")!, minute: 660)
+            return Reminder.nextAlerts(for: [source], after: now, limit: 2).map(\.id)
+        }
+        #expect(alerts(done: []) == ["plants@2027-01-03", "plants@2027-01-04"])
+        #expect(alerts(done: ["2027-01-02"]) == ["plants@2027-01-05", "plants@2027-01-06"])
     }
 }
 

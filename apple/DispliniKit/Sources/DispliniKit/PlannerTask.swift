@@ -50,6 +50,8 @@ public final class PlannerTask {
     public internal(set) var repeatRaw: String?
     /// The days of the week for `RepeatRule.picksWeekdays`, or empty for the weekday of the first day.
     public var repeatWeekdays: [Int] = []
+    /// The number of days for `RepeatRule.picksInterval`.
+    public var repeatInterval: Int = 1
     /// The last day of a repeating task, or empty for no end.
     public var repeatEndString: String = ""
     public var completedDays: [String] = []
@@ -81,6 +83,7 @@ public final class PlannerTask {
         get { repeatRaw.flatMap(RepeatRule.init) }
         set {
             guard newValue != repeatRule else { return }
+            if newValue == .afterDone || repeatRule == .afterDone { return changeToOrFromAfterDone(newValue) }
             let wasRepeating = repeatRaw != nil
             repeatRaw = newValue?.rawValue
             repeatEndString = ""
@@ -99,12 +102,33 @@ public final class PlannerTask {
         }
     }
 
+    /// Keeps the progress of every day, because `RepeatRule.afterDone` stores the checklist in its own way.
+    private func changeToOrFromAfterDone(_ rule: RepeatRule?) {
+        let open = schedule?.openDay
+        // A task that happens once keeps one day: the one that is still open.
+        if rule == nil, let open { dayString = open.string }
+        let days = repeatRaw == nil ? [dayString] : Set(completedDays).union([dayString, open?.string ?? dayString]).sorted()
+        let done = days.filter { isCompleted(on: DayKey($0)) }
+        let checked = days.map { day in (day, checklist.filter { isChecked($0, on: DayKey(day)) }) }
+
+        repeatRaw = rule?.rawValue
+        repeatEndString = ""
+        skippedDays = []
+        completedDays = rule == nil ? [] : done
+        completedAt = rule == nil && done.contains(dayString) ? (completedAt ?? Date()) : nil
+        checkedItems = []
+        for (day, items) in checked where rule != nil || day == dayString {
+            for item in items { setChecked(true, item, on: DayKey(day)) }
+        }
+    }
+
     public var schedule: Schedule? {
         guard let day else { return nil }
         let picksWeekdays = repeatRule?.picksWeekdays ?? false
         return Schedule(
             start: day, rule: repeatRule, end: DayKey(repeatEndString), skipped: Set(skippedDays),
-            weekdays: picksWeekdays && !repeatWeekdays.isEmpty ? Set(repeatWeekdays) : nil
+            weekdays: picksWeekdays && !repeatWeekdays.isEmpty ? Set(repeatWeekdays) : nil,
+            interval: repeatInterval, done: repeatRule == .afterDone ? Set(completedDays) : []
         )
     }
 
@@ -166,6 +190,11 @@ public final class PlannerTask {
     /// Names a checklist item, with the day added for repeating tasks.
     private func checkKey(_ item: ChecklistItem, on day: DayKey?) -> String {
         guard repeatRaw != nil, let day else { return item.id.uuidString }
+        if repeatRule == .afterDone {
+            // Named after the time before, because the day itself moves along until it is done.
+            let last = completedDays.filter { $0 < day.string }.max()
+            return "\(item.id.uuidString)@" + (last.map { "after-\($0)" } ?? "first")
+        }
         return "\(item.id.uuidString)@\(day.string)"
     }
 

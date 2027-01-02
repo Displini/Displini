@@ -11,7 +11,8 @@ extension ModelContext {
     func setDone(_ done: Bool, itemID: String, on day: DayKey) {
         if let id = UUID(uuidString: itemID) {
             let descriptor = FetchDescriptor<PlannerTask>(predicate: #Predicate { $0.id == id })
-            guard let task = try? fetch(descriptor).first, task.repeatRule == nil || task.occurs(on: day),
+            guard let task = try? fetch(descriptor).first,
+                  task.repeatRule == nil || task.occurs(on: day) || task.schedule?.isDue(on: day) == true,
                   task.isCompleted(on: day) != done else { return }
             task.setCompleted(done, on: day)
         } else {
