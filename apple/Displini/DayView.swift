@@ -273,7 +273,6 @@ struct DayView: View {
             .onChange(of: hidesAllDay ? announced : nil, initial: true) { _, emojis in
                 if selection.announced[day] != emojis { selection.announced[day] = emojis }
             }
-            .environment(\.hasQuietIcons, true)
             .onAppear {
                 if day == selection.today, !selection.willFill { scrollToNow(scroll, rows: rows) }
             }

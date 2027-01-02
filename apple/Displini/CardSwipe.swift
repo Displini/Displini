@@ -72,14 +72,14 @@ private struct CardSwipe: ViewModifier {
     private var buttons: some View {
         HStack(spacing: 8) {
             button("Edit \(task.title)", symbol: "pencil", color: .onBrand, fill: .brand, action: onEdit)
-            button("Delete \(task.title)", symbol: "trash", color: .red, fill: Color("Card"), action: onDelete)
+            button("Delete \(task.title)", symbol: "trash", color: .red, action: onDelete)
         }
         .frame(maxHeight: 48)
         .padding(.horizontal, 8)
     }
 
     private func button(
-        _ label: LocalizedStringKey, symbol: String, color: Color, fill: Color, action: @escaping () -> Void
+        _ label: LocalizedStringKey, symbol: String, color: Color, fill: Color? = nil, action: @escaping () -> Void
     ) -> some View {
         Button {
             drag.openCard = nil
@@ -90,9 +90,7 @@ private struct CardSwipe: ViewModifier {
                 .foregroundStyle(color)
                 .frame(width: 48)
                 .frame(maxHeight: .infinity)
-                .background {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fill).strokeBorder(Color("Track"))
-                }
+                .background { if let fill { Capsule().fill(fill) } else { SoftSurface(shape: .capsule) } }
                 .contentShape(.rect)
         }
         .buttonStyle(.press)

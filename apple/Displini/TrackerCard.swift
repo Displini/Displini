@@ -59,7 +59,7 @@ struct TrackerRow: View {
                 } label: {
                     CardLine(isDone: item.isCheckable ? isDone : nil, buttonWidth: Self.compactButton) {
                         if !size.isAccessibilitySize {
-                            EmojiBadge(emoji: item.emoji, color: Color(hex: item.colorHex), isDone: isDone)
+                            EmojiBadge(emoji: item.emoji, isDone: isDone)
                         }
                     } details: {
                         details
@@ -200,21 +200,12 @@ struct LogButton: View {
             .fixedSize()
             .padding(.horizontal, isSmall ? 0 : 12)
             .frame(minWidth: 32, minHeight: 32)
-            .modifier(LogSurface())
+            .background { ButtonSurface() }
             // Easy to hit, although it looks lower.
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
         .buttonStyle(.press)
-    }
-}
-
-private struct LogSurface: ViewModifier {
-    @Environment(\.isOnFlow) private var isOnFlow
-    @Environment(\.colorScheme) private var colorScheme
-
-    func body(content: Content) -> some View {
-        content.background(isOnFlow ? .white.opacity(colorScheme == .dark ? 0.18 : 0.5) : Color("Tile"), in: .capsule)
     }
 }
 
@@ -234,8 +225,12 @@ struct ChecklistView: View {
                     withAnimation(.feedback) { setChecked(item, !isOn) }
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: isOn ? "checkmark.circle" : "circle")
-                            .foregroundStyle(isOn && !isOnFlow ? AnyShapeStyle(Color.brandText) : AnyShapeStyle(.lessImportant))
+                        if isOnFlow {
+                            // The accent color can't be seen on itself.
+                            Image(systemName: isOn ? "checkmark.circle" : "circle").foregroundStyle(.lessImportant)
+                        } else {
+                            CheckMark(isDone: isOn, font: .body)
+                        }
                         Text(item.text)
                             .font(.subheadline)
                             .strikethrough(isOn)

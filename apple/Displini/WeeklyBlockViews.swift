@@ -106,8 +106,8 @@ private struct BlockList: View {
 
     private func row(_ block: WeeklyBlock) -> some View {
         HStack(spacing: 12) {
-            EmojiBadge(emoji: block.emoji, color: Color(hex: block.colorHex), isDone: !block.isActive)
-            VStack(alignment: .leading) {
+            EmojiBadge(emoji: block.emoji, isDone: !block.isActive)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(block.name)
                 Group {
                     Text("\(TimeText.clock(block.start)) – \(TimeText.clock(block.end))")
@@ -125,6 +125,7 @@ private struct BlockList: View {
 struct BlockEditor: View {
     @Bindable var block: WeeklyBlock
     @State private var alertsAreOff = false
+    @FocusState private var isNaming: Bool
 
     private var wantsAlerts: Bool {
         block.alertMinutesBefore != nil || block.remindsToStand || block.remindsToRestEyes
@@ -134,14 +135,15 @@ struct BlockEditor: View {
     var body: some View {
         RecordEditor(block.kind.title, record: block, canSave: !block.name.isBlank && !block.weekdays.isEmpty) {
             Section {
-                PromptField(block.kind.namePrompt, text: $block.name).accessibilityIdentifier("blockName")
+                LookRows(
+                    prompt: block.kind.namePrompt, emojis: block.kind.emojis, name: $block.name, emoji: $block.emoji,
+                    colorHex: $block.colorHex, id: "blockName", focus: $isNaming
+                )
                 if block.kind == .school {
                     PromptField("Semester, such as Spring 2027", text: $block.detail)
                 } else {
                     PromptField("Notes", text: $block.detail)
                 }
-                EmojiPicker(choices: block.kind.emojis, selection: $block.emoji)
-                PalettePicker("Color", selection: $block.colorHex)
             } footer: {
                 if block.name.isBlank { Text("Fill in a name to save this.") }
             }

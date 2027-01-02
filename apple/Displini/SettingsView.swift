@@ -45,12 +45,11 @@ struct SettingsView: View {
     var body: some View {
         CardForm {
             Section {
-                Picker("Appearance", selection: $appearance) {
-                    Text("Automatic").tag(Appearance.system)
-                    Text("Light").tag(Appearance.light)
-                    Text("Dark").tag(Appearance.dark)
-                }
-                .pickerStyle(.segmented)
+                ViewSwitch(selection: $appearance, options: [
+                    .init(choice: .system, title: "Automatic"), .init(choice: .light, title: "Light"),
+                    .init(choice: .dark, title: "Dark"),
+                ])
+                .accessibilityLabel("Appearance")
                 AccentPicker()
             } header: {
                 Text("Colors")

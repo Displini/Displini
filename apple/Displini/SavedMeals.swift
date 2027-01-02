@@ -22,7 +22,7 @@ struct SavedMealButton: View {
             HStack {
                 // Without it, the meal looks as if it was logged already.
                 Image(systemName: "plus.circle.fill").foregroundStyle(Color.brandText).accessibilityHidden(true)
-                VStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(meal.name)
                     Text(meal.parts.map(\.name).formatted(.list(type: .and)))
                         .font(.caption)
@@ -55,7 +55,7 @@ struct SavedMealEditor: View {
             Section {
                 ForEach($meal.parts) { $part in
                     HStack {
-                        VStack(alignment: .leading) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(part.name)
                             Text("\(part.calories) kcal").font(.caption).foregroundStyle(Color.muted)
                         }

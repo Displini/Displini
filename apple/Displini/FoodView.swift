@@ -167,7 +167,7 @@ struct MealRow: View {
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(meal.name)
                 Text(detail).font(.caption).foregroundStyle(Color.muted)
                 if meal.isFromHealth {
@@ -193,19 +193,12 @@ struct DayStepper: View {
     @Environment(DaySelection.self) private var selection
 
     var body: some View {
-        HStack {
-            Button("Previous day", systemImage: "chevron.left") { selection.day = selection.day.adding(days: -1) }
-            Spacer()
-            Text(selection.day == selection.today
-                 ? String(localized: "Today")
-                 : selection.day.date().formatted(.dateTime.weekday(.wide).day().month()))
-                .font(.headline)
-            Spacer()
-            Button("Next day", systemImage: "chevron.right") { selection.day = selection.day.adding(days: 1) }
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(RoomyButtonStyle())
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        PageStepper(
+            title: selection.day == selection.today
+                ? String(localized: "Today")
+                : selection.day.date().formatted(.dateTime.weekday(.wide).day().month()),
+            previous: "Previous day", next: "Next day"
+        ) { selection.day = selection.day.adding(days: $0) }
     }
 }
 

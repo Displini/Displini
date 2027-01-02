@@ -8,6 +8,10 @@ extension View {
     /// The page behind a screen, also behind its list or form.
     func pageLook() -> some View {
         scrollContentBackground(.hidden).background(Color("Page")).calmsMotion()
+            #if os(iOS)
+            // The same small title everywhere, also on a page that forgets to ask for it.
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
     }
 
     func cardBackground() -> some View {
@@ -39,28 +43,36 @@ struct SoftSurface<Surface: InsettableShape>: View {
     }
 }
 
-extension EnvironmentValues {
-    /// Whether icons stand on a quiet grey instead of the color of their task, as on To Do.
-    @Entry var hasQuietIcons = false
+/// A quiet grey, for what lies on a card: the circle behind an icon, and every button that isn't the main one.
+struct QuietFill: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        guard environment.isOnFlow else { return Color("Tile") }
+        return .white.opacity(environment.colorScheme == .dark ? 0.18 : 0.5)
+    }
 }
 
 extension View {
-    /// The circle behind the icon of something planned.
-    func iconCircle(_ color: Color) -> some View { modifier(IconCircle(color: color)) }
+    /// The circle behind an icon. It has a color only where someone picks that color.
+    func iconCircle(_ color: Color? = nil) -> some View {
+        background(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(QuietFill()), in: .circle)
+    }
 }
 
-private struct IconCircle: ViewModifier {
-    @Environment(\.hasQuietIcons) private var isQuiet
-    @Environment(\.isOnFlow) private var isOnFlow
-    @Environment(\.colorScheme) private var colorScheme
-    let color: Color
+/// Behind a small button on a card, or behind one of a few choices.
+struct ButtonSurface: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+    /// Whether it is the picked one.
+    var isOn = false
+    /// Under a finger or a pointer.
+    var isActive = false
 
-    private var fill: Color {
-        if isOnFlow { return .white.opacity(colorScheme == .dark ? 0.18 : 0.5) }
-        return isQuiet ? Color("Tile") : color
+    var body: some View {
+        Capsule()
+            .fill(isOn ? AnyShapeStyle(Color.brand) : AnyShapeStyle(QuietFill()))
+            // Someone who asks for more contrast still gets an outline.
+            .strokeBorder(contrast == .increased && !isOn ? Color("Track") : .clear)
+            .overlay { Capsule().fill(.primary.opacity(isActive ? 0.06 : 0)) }
     }
-
-    func body(content: Content) -> some View { content.background(fill, in: .circle) }
 }
 
 /// A form whose rows are the same surface as the cards. The system's own rows are a lighter grey at night.
@@ -111,6 +123,8 @@ private extension View {
 /// The round mark that something is done, or still has to be.
 struct CheckMark: View {
     let isDone: Bool
+    /// Smaller for the steps of something.
+    var font = Font.title2
 
     var body: some View {
         Group {
@@ -123,9 +137,24 @@ struct CheckMark: View {
                 Image(systemName: "circle").fontWeight(.light).foregroundStyle(.lessImportant)
             }
         }
-        .font(.title2)
+        .font(font)
         // It has to stay inside the 44 points of its button, clear of what is next to it.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+/// The same mark as a button by itself, next to something in a list.
+struct CheckButton: View {
+    let title: String
+    let isDone: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            CheckMark(isDone: isDone).frame(width: 44, height: 44).contentShape(.rect)
+        }
+        .buttonStyle(.press)
+        .accessibilityLabel(isDone ? "Mark \(title) as not done" : "Mark \(title) as done")
     }
 }
 

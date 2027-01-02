@@ -296,7 +296,7 @@ private struct AnytimeTask: View {
                     // Without it, a title in large text has room for its words.
                     if !size.isAccessibilitySize {
                         EmojiBadge(
-                            emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone, isFlagged: task.isImportant
+                            emoji: task.emoji, isDone: isDone, isFlagged: task.isImportant
                         )
                     }
                 } details: {

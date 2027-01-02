@@ -21,15 +21,10 @@ struct StatisticsView: View {
         let prefix = String(month.string.prefix(7))
         CardList {
             Section {
-                HStack {
-                    Button("Previous month", systemImage: "chevron.left") { monthsBack += 1 }
-                    Spacer()
-                    Text(month.date().formatted(.dateTime.month(.wide).year())).font(.headline)
-                    Spacer()
-                    Button("Next month", systemImage: "chevron.right") { monthsBack -= 1 }.disabled(monthsBack == 0)
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(RoomyButtonStyle())
+                PageStepper(
+                    title: month.date().formatted(.dateTime.month(.wide).year()), previous: "Previous month",
+                    next: "Next month", hasNext: monthsBack > 0
+                ) { monthsBack -= $0 }
             }
             taskSection(month: month)
             if !habits.isEmpty {

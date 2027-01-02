@@ -31,7 +31,7 @@ struct TaskRow: View {
                     // Without it, a title in large text has room for its words.
                     if !size.isAccessibilitySize {
                         EmojiBadge(
-                            emoji: task.emoji, color: Color(hex: task.colorHex), isDone: isDone,
+                            emoji: task.emoji, isDone: isDone,
                             isFlagged: task.isImportant
                         )
                     }
@@ -195,7 +195,7 @@ struct EventBadge: View {
     var body: some View {
         EventIcon(event: event, emojiFont: .title2, symbolFont: .body)
             .frame(width: CardLayout.badge, height: CardLayout.badge)
-            .iconCircle(event.color.opacity(0.18))
+            .iconCircle()
             .opacity(isDone ? 0.45 : 1)
             .accessibilityHidden(true)
     }
@@ -243,7 +243,8 @@ struct EventIcon: View {
 
 struct EmojiBadge: View {
     let emoji: String
-    let color: Color
+    /// Only where someone picks it. In a list the circles are quiet.
+    var color: Color?
     var isDone = false
     var isFlagged = false
 

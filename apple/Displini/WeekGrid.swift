@@ -434,7 +434,7 @@ private struct HourBlock: View {
             let line = isWide || !hasBadge
                 ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             line {
-                if hasBadge { EmojiBadge(emoji: item.emoji, color: item.color, isDone: isDone) }
+                if hasBadge { EmojiBadge(emoji: item.emoji, isDone: isDone) }
                 words
             }
             Spacer(minLength: 0)

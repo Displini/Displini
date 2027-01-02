@@ -150,9 +150,7 @@ struct FoodScanView: View {
                     withAnimation(.feedback) { row.wrappedValue.isOn.toggle() }
                 } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: value.isOn ? "checkmark.circle.fill" : "circle")
-                            .font(.title3)
-                            .foregroundStyle(value.isOn ? Color.brandText : Color.muted)
+                        CheckMark(isDone: value.isOn, font: .title3)
                             .frame(width: tickWidth)
                             .accessibilityHidden(true)
                         names(food.name, seen: value.seen)
@@ -165,7 +163,7 @@ struct FoodScanView: View {
                 .accessibilityAddTraits(value.isOn ? .isSelected : [])
             } else {
                 Color.clear.frame(width: tickWidth, height: 1).accessibilityHidden(true)
-                VStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(value.seen)
                     Text("Not in the list").font(.caption).foregroundStyle(Color.muted)
                 }
@@ -187,7 +185,7 @@ struct FoodScanView: View {
     }
 
     private func names(_ name: String, seen: String) -> some View {
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(name)
             if !seen.isEmpty, !isSame(name, seen) {
                 Text("Seen as \(seen)").font(.caption).foregroundStyle(Color.muted)

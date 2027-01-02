@@ -126,7 +126,6 @@ struct RemindersView: View {
                 .animation(.move, value: filter)
             }
             .pageLook()
-            .environment(\.hasQuietIcons, true)
             // Otherwise the keyboard returns when the editor closes, and hides the bottom bar.
             .onChange(of: editor?.id) { _, id in
                 if id != nil { addFocused = false }

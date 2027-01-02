@@ -82,7 +82,7 @@ struct SearchView: View {
     var body: some View {
         let query = SearchQuery(text)
         VStack(spacing: 0) {
-            field
+            SearchField(prompt: "Search everything", text: $text, id: "searchField", focus: $isTyping)
             CardList {
                 ForEach(sections) { section in
                     Section(section.title) {
@@ -128,33 +128,6 @@ struct SearchView: View {
         .eventSheet($openedEvent)
     }
 
-    private var field: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.muted).accessibilityHidden(true)
-            PromptField("Search everything", text: $text)
-                .focused($isTyping)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textFieldStyle(.plain)
-                .accessibilityIdentifier("searchField")
-            if !text.isEmpty {
-                Button("Clear", systemImage: "xmark.circle.fill") {
-                    text = ""
-                    isTyping = true
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(RoomyButtonStyle())
-                .foregroundStyle(Color.muted)
-            }
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 48)
-        .background { SoftSurface(shape: .capsule) }
-        .padding(.horizontal)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
-    }
-
     private func row(_ result: SearchResult) -> some View {
         HStack(spacing: 0) {
             Button { open(result) } label: {
@@ -197,13 +170,13 @@ struct SearchView: View {
     private func icon(of result: SearchResult) -> some View {
         switch result.icon {
         case .emoji(let emoji):
-            EmojiBadge(emoji: emoji, color: result.color, isDone: result.isDone)
+            EmojiBadge(emoji: emoji, isDone: result.isDone)
         case .symbol(let symbol):
             Image(systemName: symbol)
                 .font(.body)
                 .foregroundStyle(result.color.readable)
                 .frame(width: CardLayout.badge, height: CardLayout.badge)
-                .background(SoftTint(color: result.color), in: .circle)
+                .iconCircle()
                 .opacity(result.isDone ? 0.45 : 1)
                 .accessibilityHidden(true)
         }

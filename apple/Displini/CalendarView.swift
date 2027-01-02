@@ -58,7 +58,6 @@ struct CalendarView: View {
                     }
             }
             .pageLook()
-            .environment(\.hasQuietIcons, true)
             .navigationTitle("Calendar")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

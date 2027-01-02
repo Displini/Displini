@@ -513,12 +513,10 @@ struct FeatureQuestion: View {
                 less: { answers.waterGoalMl = unit.ml(from: max(step, amount - step)) },
                 more: { answers.waterGoalMl = unit.ml(from: amount + step) }
             )
-            Picker("Unit", selection: $answers.waterUnit) {
-                Text("Liters").tag(WaterUnit.ml)
-                Text("Ounces").tag(WaterUnit.oz)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            ViewSwitch(selection: $answers.waterUnit, options: [
+                .init(choice: .ml, title: "Liters"), .init(choice: .oz, title: "Ounces"),
+            ])
+            .accessibilityLabel("Unit")
             .frame(maxWidth: 220)
             .frame(maxWidth: .infinity)
             .padding(.top, 24)

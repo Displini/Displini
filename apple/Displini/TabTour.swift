@@ -198,11 +198,10 @@ private struct ToDoExample: View {
         _ emoji: String, _ title: LocalizedStringKey, from start: Int, to end: Int, color: String, isDone: Bool
     ) -> some View {
         HStack(spacing: 12) {
-            EmojiBadge(emoji: emoji, color: Color(hex: color), isDone: isDone)
+            EmojiBadge(emoji: emoji, isDone: isDone)
             ExampleTitle(title: title, detail: "\(TimeText.clock(start)) – \(TimeText.clock(end))", isDone: isDone)
             CheckMark(isDone: isDone)
         }
-        .environment(\.hasQuietIcons, true)
     }
 }
 
@@ -265,7 +264,7 @@ private struct CalendarExample: View {
                 }
                 ForEach(Array((Self.events[picked] ?? []).enumerated()), id: \.element.emoji) { _, event in
                     HStack(spacing: 12) {
-                        EmojiBadge(emoji: event.emoji, color: Color(hex: event.color))
+                        EmojiBadge(emoji: event.emoji)
                         ExampleTitle(
                             title: event.title,
                             detail: "\(TimeText.clock(event.start)) – \(TimeText.clock(event.end))", isDone: false
@@ -283,7 +282,7 @@ private struct CalendarExample: View {
             Text(day.day, format: .number)
                 .foregroundStyle(isPicked ? Color("Page") : Color.primary)
                 .frame(width: 32, height: 32)
-                .background(isPicked ? Color.primary : Color.clear, in: .circle)
+                .background(isPicked ? Color.brand : Color.clear, in: .circle)
             HStack(spacing: 4) {
                 ForEach(events, id: \.emoji) { Circle().fill(Color(hex: $0.color)).frame(width: 4, height: 4) }
             }
@@ -300,15 +299,19 @@ private struct AssistantExample: View {
                 Text("Plan a workout tomorrow")
                     .font(.subheadline)
                     .foregroundStyle(Color.onBrand)
-                    .padding(12)
-                    .background(Color.brand, in: .rect(cornerRadius: 12, style: .continuous))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Color.brand, in: .rect(
+                        topLeadingRadius: 20, bottomLeadingRadius: 20, bottomTrailingRadius: 6, topTrailingRadius: 20,
+                        style: .continuous
+                    ))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 if step > 0 {
                     Text("You are free in the evening. How about this?").font(.subheadline).transition(.opacity)
                 }
                 if step > 1 {
                     HStack(spacing: 12) {
-                        EmojiBadge(emoji: "🏋️", color: .brand)
+                        EmojiBadge(emoji: "🏋️")
                         ExampleTitle(
                             title: "Workout", detail: String(localized: "Tomorrow") + ", " + TimeText.clock(1080),
                             isDone: false

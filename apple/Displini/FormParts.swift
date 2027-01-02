@@ -84,6 +84,108 @@ struct LookButton: View {
     }
 }
 
+/// The icon and the name of something, at the top of its form. The icon opens more icons and the colors.
+struct LookRows: View {
+    let prompt: LocalizedStringKey
+    /// The icons that fit best.
+    let emojis: [String]
+    @Binding var name: String
+    @Binding var emoji: String
+    @Binding var colorHex: String
+    /// For the tests.
+    let id: String
+    let focus: FocusState<Bool>.Binding
+    @State private var isOpen = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            LookButton(emoji: emoji, colorHex: colorHex, isOpen: $isOpen) { focus.wrappedValue = false }
+            TextField("Name", text: $name, prompt: Text(prompt).foregroundStyle(Color.muted))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .font(.title3.weight(.semibold))
+                .minimumScaleFactor(0.5)
+                .focused(focus)
+                .submitLabel(.done)
+                .accessibilityLabel("Name")
+                .accessibilityIdentifier(id)
+        }
+        .padding(.vertical, 4)
+        if isOpen {
+            EmojiGrid(choices: emojis, selection: $emoji)
+            NavigationLink("All emojis") { EmojiLibrary(suggestions: emojis, selection: $emoji) }
+            PalettePicker("Color", selection: $colorHex)
+        }
+    }
+}
+
+/// A field that searches, above what it searches in.
+struct SearchField: View {
+    let prompt: LocalizedStringKey
+    @Binding var text: String
+    /// For the tests.
+    let id: String
+    let focus: FocusState<Bool>.Binding
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.muted).accessibilityHidden(true)
+            PromptField(prompt, text: $text)
+                .focused(focus)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textFieldStyle(.plain)
+                .accessibilityIdentifier(id)
+            if !text.isEmpty {
+                Button("Clear", systemImage: "xmark.circle.fill") {
+                    text = ""
+                    focus.wrappedValue = true
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(RoomyButtonStyle())
+                .foregroundStyle(Color.muted)
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
+        .background { SoftSurface(shape: .capsule) }
+        .padding(.horizontal)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+    }
+}
+
+/// The name of a day or month, with an arrow to the one before and the one after it.
+struct PageStepper: View {
+    let title: String
+    let previous: LocalizedStringKey
+    let next: LocalizedStringKey
+    /// Whether there is anything after this one.
+    var hasNext = true
+    /// Gets -1 or 1.
+    let onTurn: (Int) -> Void
+
+    var body: some View {
+        HStack {
+            button(previous, symbol: "chevron.left", by: -1)
+            Spacer()
+            Text(title).font(.headline)
+            Spacer()
+            button(next, symbol: "chevron.right", by: 1).disabled(!hasNext)
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(RoomyButtonStyle())
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+
+    private func button(_ title: LocalizedStringKey, symbol: String, by change: Int) -> some View {
+        Button(title, systemImage: symbol) {
+            Haptics.play(.selection)
+            onTurn(change)
+        }
+    }
+}
+
 /// The name of a field, with its symbol in a column of its own so that all names line up.
 struct FieldLabel: View {
     private let title: LocalizedStringKey
@@ -106,7 +208,7 @@ struct FieldLabel: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
+                if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(Color.muted) }
             }
         }
     }
@@ -156,11 +258,7 @@ struct DurationPicker: View {
             .foregroundStyle(isOn ? Color.onBrand : Color.primary)
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, minHeight: 36)
-            .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isOn ? Color.brand : .clear)
-                    .strokeBorder(isOn ? .clear : Color("Track"))
-            }
+            .background { ButtonSurface(isOn: isOn) }
             .padding(.vertical, 4)
             .contentShape(.rect)
     }
@@ -272,7 +370,7 @@ struct WeekdayPicker: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(isOn ? Color.onBrand : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 36)
-                        .background(isOn ? Color.brand : Color("Track"), in: .circle)
+                        .background(isOn ? Color.brand : Color("Tile"), in: .circle)
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
                 }
@@ -361,8 +459,7 @@ struct StepsEditor: View {
             Haptics.play(.selection)
             if isChecked { checked.wrappedValue.remove(step.id) } else { checked.wrappedValue.insert(step.id) }
         } label: {
-            Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(isChecked ? .primary : Color.muted)
+            CheckMark(isDone: isChecked, font: .title3)
         }
         .buttonStyle(RoomyButtonStyle())
         .accessibilityLabel(isChecked ? "Uncheck \(step.text)" : "Check \(step.text)")

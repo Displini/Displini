@@ -69,7 +69,7 @@ struct IdeaCard: View {
                     .font(.title3)
                     .foregroundStyle(isClash ? .orange : Color.brandText)
                     .frame(width: CardLayout.badge, height: CardLayout.badge)
-                    .background(Color("Tile"), in: .circle)
+                    .iconCircle()
                     .accessibilityHidden(true)
                 Text(idea.title).font(.headline)
             }
@@ -101,7 +101,7 @@ struct WideButtonStyle: ButtonStyle {
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity, minHeight: 46)
-            .background(isMain ? Color.brand : Color("Tile"), in: .capsule)
+            .background { ButtonSurface(isOn: isMain) }
             .contentShape(.capsule)
             .opacity(isEnabled ? 1 : 0.4)
             .pressed(configuration.isPressed)
