@@ -7,8 +7,8 @@ struct WelcomePlan: View {
     /// What someone already had, which is part of the plan too.
     let blocks: [WeeklyBlock]
     let medications: [Medication]
-    /// Whether the answers are thrown away at the end.
-    let isTrial: Bool
+    /// What someone has already, so that the answers about it are not stored.
+    let kept: [Feature]
     @State private var reached = 0
 
     var body: some View {
@@ -33,9 +33,14 @@ struct WelcomePlan: View {
             }
             if !allDay.isEmpty { AllDayRow(items: allDay) }
             DayLine(items: line, reached: reached)
-            if isTrial {
-                Label("You are trying this out. Your answers are not saved, and what you already had stays the same.", systemImage: "info.circle")
-                    .font(.subheadline)
+            if let first = kept.first {
+                let names = kept.dropFirst().reduce(Text(first.title)) { Text("\($0), \(Text($1.title))") }
+                Label {
+                    Text("You already have these, so they stay as they are: \(names)")
+                } icon: {
+                    Image(systemName: "info.circle")
+                }
+                .font(.subheadline)
                     .foregroundStyle(Color.muted)
             }
         }
@@ -67,14 +72,23 @@ struct WelcomePlan: View {
     private func lineItems(on day: WeekPlan.Days?) -> [DayLineItem] {
         var items: [DayLineItem] = []
         for block in allBlocks where day?.blocks.contains(where: { $0.id == block.id }) == true {
-            items.append(DayLineItem(
-                id: block.id.uuidString, emoji: block.emoji, title: block.name, start: block.start, end: block.end
-            ))
+            // In parts around the breaks, as on To Do.
+            let parts = block.parts
+            for part in parts {
+                items.append(DayLineItem(
+                    id: "\(block.id)@\(part.start)", emoji: block.emoji, title: block.name, start: part.start,
+                    end: part.end
+                ))
+            }
+            for pause in zip(parts, parts.dropFirst()).map({ TimeSpan(start: $0.end, end: $1.start) }) {
+                items.append(DayLineItem(
+                    id: "break-\(block.id)@\(pause.start)", emoji: "☕️", title: String(localized: "Break"),
+                    start: pause.start, end: pause.end
+                ))
+            }
         }
         var taken = medications.filter { $0.isActive && !$0.isAsNeeded }
-        if medications.isEmpty, answers.used.contains(.medication), answers.isComplete(.medication) {
-            taken = [answers.medication]
-        }
+        if medications.isEmpty, answers.used.contains(.medication) { taken = answers.namedMedications }
         for medication in taken {
             for time in medication.times {
                 items.append(DayLineItem(

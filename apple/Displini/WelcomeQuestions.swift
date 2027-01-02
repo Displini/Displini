@@ -20,9 +20,10 @@ final class WelcomeAnswers {
     let work: WeeklyBlock
     let school: WeeklyBlock
     let sport: WeeklyBlock
-    let medication: Medication
-    /// Someone who adds their medication has mostly taken it already that day.
-    var isTakenToday = true
+    /// At least one, which can still be without a name.
+    var medications: [Medication]
+    /// The medication that was not taken yet today. Someone who adds theirs has mostly taken it already that day.
+    var openToday: Set<UUID> = []
 
     var showsBreakfast: Bool
     var showsLunch: Bool
@@ -52,9 +53,7 @@ final class WelcomeAnswers {
         sport.name = String(localized: "Workout")
         // Today would be a guess, and easy to accept by accident.
         sport.weekdays = []
-        medication = Medication(firstDay: today)
-        medication.colorHex = Setting.newItemColor
-        medication.times = [480]
+        medications = [Self.newMedication(on: today)]
 
         let settings = UserDefaults.standard
         let starts = settings.volatileDomain(forName: UserDefaults.registrationDomain)
@@ -85,6 +84,16 @@ final class WelcomeAnswers {
         birth = DayKey(text(Setting.birthDate))?.date()
     }
 
+    static func newMedication(on today: DayKey) -> Medication {
+        let medication = Medication(firstDay: today)
+        medication.colorHex = Setting.newItemColor
+        medication.times = [480]
+        return medication
+    }
+
+    /// The ones with a name, which are stored.
+    var namedMedications: [Medication] { medications.filter { !$0.name.isBlank } }
+
     /// What someone can pick besides work and school. Someone who says they are a woman sees the cycle first.
     var choices: [Feature] {
         let others: [Feature] = [.sport, .food, .water, .steps, .medication, .journal]
@@ -93,13 +102,21 @@ final class WelcomeAnswers {
 
     var hasSchedule: Bool { used.contains(.work) || used.contains(.school) }
 
+    /// Next to work, school starts out in the evening. Otherwise the two overlap before anyone changed a thing.
+    func placeSchool() {
+        let day = (510, 900), evening = (1140, 1260)
+        let isBoth = used.contains(.work) && used.contains(.school)
+        if isBoth, (school.start, school.end) == day { (school.start, school.end) = evening }
+        if !isBoth, (school.start, school.end) == evening { (school.start, school.end) = day }
+    }
+
     func startTimes(from schedule: SleepSchedule) {
         wake = schedule.wake
         bedtime = schedule.bedtime
     }
 
     private var wantsAlerts: Bool {
-        (used.contains(.medication) && medication.hasAlerts && !medication.times.isEmpty)
+        (used.contains(.medication) && namedMedications.contains { $0.hasAlerts && !$0.times.isEmpty })
             || (used.contains(.water) && waterReminders != .off)
             || (used.contains(.journal) && journalReminds)
     }
@@ -115,13 +132,13 @@ final class WelcomeAnswers {
 
     /// Whether there is enough to store.
     func isComplete(_ feature: Feature) -> Bool {
-        if feature == .medication { return !medication.name.isBlank }
+        if feature == .medication { return !namedMedications.isEmpty }
         guard let block = block(for: feature) else { return true }
         return !block.name.isBlank && !block.weekdays.isEmpty
     }
 
     /// The doses that were due before now.
-    func dueDoses(on today: DayKey) -> [Int?] {
+    func dueDoses(of medication: Medication, on today: DayKey) -> [Int?] {
         let now = TimeText.minute(of: Date())
         return medication.doses(on: today).filter { ($0 ?? 0) <= now }
     }
@@ -135,19 +152,25 @@ final class WelcomeAnswers {
             settings.set(day.string, forKey: Setting.birthDate)
             settings.set(day.year, forKey: Setting.birthYear)
         }
-        if hasSetTimes { saveTimes(in: context) }
+        if hasSetTimes, !existing.contains(.sleep) { saveTimes(in: context) }
+        // Someone who picks it wants to see it. The goals and times they have stay.
+        for (feature, key) in [
+            (Feature.food, Setting.showsFood), (.water, Setting.showsWater), (.steps, Setting.showsSteps),
+        ] where used.contains(feature) {
+            settings.set(true, forKey: key)
+        }
         for feature in Feature.allCases where used.contains(feature) && !existing.contains(feature) {
             switch feature {
             case .work, .school, .sport:
                 if let block = block(for: feature), isComplete(feature) { context.insert(block) }
             case .medication:
-                guard isComplete(feature) else { continue }
-                if isTakenToday {
-                    for dose in dueDoses(on: today) { medication.setTaken(true, dose, on: today) }
+                for medication in namedMedications {
+                    if !openToday.contains(medication.id) {
+                        for dose in dueDoses(of: medication, on: today) { medication.setTaken(true, dose, on: today) }
+                    }
+                    context.insert(medication)
                 }
-                context.insert(medication)
             case .food:
-                settings.set(true, forKey: Setting.showsFood)
                 settings.set(showsBreakfast, forKey: Setting.showsBreakfast)
                 settings.set(showsLunch, forKey: Setting.showsLunch)
                 settings.set(showsDinner, forKey: Setting.showsDinner)
@@ -155,13 +178,11 @@ final class WelcomeAnswers {
                 settings.set(lunch, forKey: Setting.lunchMinute)
                 settings.set(dinner, forKey: Setting.dinnerMinute)
             case .water:
-                settings.set(true, forKey: Setting.showsWater)
                 settings.set(waterGoalMl, forKey: Setting.waterGoalMl)
                 settings.set(waterUnit.rawValue, forKey: Setting.waterUnit)
                 settings.set(waterReminders.rawValue, forKey: Setting.waterReminders)
                 settings.set(waterInterval, forKey: Setting.waterInterval)
             case .steps:
-                settings.set(true, forKey: Setting.showsSteps)
                 settings.set(stepGoal, forKey: Setting.stepGoal)
             case .cycle:
                 if knowsLastPeriod { logPeriod(in: context, today: today) }
@@ -373,6 +394,7 @@ struct ScheduleQuestion: View {
         return ChoiceCard(emoji: emoji, title: title, isOn: isOn) {
             answers.used.subtract(schedules)
             if !isOn { answers.used.formUnion(features) }
+            answers.placeSchool()
         }
     }
 }
@@ -468,7 +490,7 @@ struct FeatureQuestion: View {
         case .work: BlockQuestion(block: answers.work, asksForBreak: true)
         case .school: BlockQuestion(block: answers.school, asksForBreak: true)
         case .sport: BlockQuestion(block: answers.sport, asksForBreak: false)
-        case .medication: MedicationQuestion(medication: answers.medication, answers: answers, today: selection.today)
+        case .medication: MedicationQuestion(answers: answers, today: selection.today)
         case .food: FoodQuestion(answers: answers)
         case .cycle: cycle
         case .journal:
@@ -535,7 +557,6 @@ struct FeatureQuestion: View {
     private var explanation: Text? {
         switch feature {
         case .food: Text("Tap a meal on your day to log what you had.")
-        case .medication: Text("Start with one. You can add more later.")
         default: nil
         }
     }
@@ -557,14 +578,28 @@ private struct BlockQuestion: View {
             Section {
                 Toggle("I have a break", isOn: Binding(
                     get: { !block.breaks.isEmpty },
-                    set: { block.breaks = $0 ? [TimeSpan(start: 720, end: 750)] : [] }
+                    set: { block.breaks = $0 ? [middle] : [] }
                 ))
                 if !block.breaks.isEmpty {
                     MinutePicker("From", minute: time(\.start))
                     MinutePicker("Until", minute: time(\.end))
                 }
+            } footer: {
+                // It would be left out of the day without a word.
+                if !block.breaks.isEmpty, block.parts.count < 2 {
+                    Text("This break won't show up. It has to fall within the times above, before midnight.")
+                }
             }
         }
+    }
+
+    /// Half an hour halfway, or at noon when that falls within the hours.
+    private var middle: TimeSpan {
+        let end = block.start + block.duration
+        if block.start < 720, end > 750 { return TimeSpan(start: 720, end: 750) }
+        // A break after midnight can't be shown yet.
+        let start = min((block.start + block.duration / 2) / 15 * 15, Timeline.minutesPerDay - 45)
+        return TimeSpan(start: start, end: start + 30)
     }
 
     private func time(_ part: WritableKeyPath<TimeSpan, Int>) -> Binding<Int> {
@@ -576,28 +611,105 @@ private struct BlockQuestion: View {
     }
 }
 
+/// One is open to fill in. The others are a row each, which opens them again.
 private struct MedicationQuestion: View {
+    @Bindable var answers: WelcomeAnswers
+    let today: DayKey
+    /// Nil opens the last one.
+    @State private var openID: UUID?
+
+    private var open: Medication? {
+        answers.medications.first { $0.id == openID } ?? answers.medications.last
+    }
+
+    var body: some View {
+        let others = answers.medications.filter { $0.id != open?.id }
+        if !others.isEmpty {
+            Section {
+                ForEach(others) { medication in row(medication) }
+            }
+        }
+        if let open {
+            MedicationFields(medication: open, answers: answers, today: today, isAdded: open.id == openID)
+                .id(open.id)
+            Section {
+                Button("Add Another Medication", systemImage: "plus") {
+                    let new = WelcomeAnswers.newMedication(on: today)
+                    withAnimation(.move) {
+                        answers.medications.append(new)
+                        openID = new.id
+                    }
+                }
+                .tint(.primary)
+                .disabled(answers.medications.contains { $0.name.isBlank })
+            }
+        }
+    }
+
+    private func row(_ medication: Medication) -> some View {
+        HStack {
+            Button {
+                withAnimation(.move) {
+                    // One that was left empty would stay behind as a row without a name.
+                    answers.medications.removeAll { $0.name.isBlank }
+                    openID = medication.id
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(medication.name)
+                    let details = [medication.dosage] + medication.times.sorted().map(TimeText.clock)
+                    Text(details.filter { !$0.isBlank }.joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens it to change it")
+            RemoveButton {
+                withAnimation(.move) { answers.medications.removeAll { $0.id == medication.id } }
+            }
+        }
+    }
+}
+
+private struct MedicationFields: View {
     @Bindable var medication: Medication
     @Bindable var answers: WelcomeAnswers
     let today: DayKey
+    /// One that was just added starts with its name, which can be above the screen.
+    let isAdded: Bool
+    @FocusState private var isNaming: Bool
 
     var body: some View {
         Section {
-            PromptField("Name, such as Vitamin D", text: $medication.name).accessibilityIdentifier("welcomeName")
+            PromptField("Name, such as Vitamin D", text: $medication.name)
+                .focused($isNaming)
+                .onAppear { if isAdded, medication.name.isEmpty { isNaming = true } }
+                .accessibilityIdentifier("welcomeName")
             PromptField("Dosage, such as 1000 IU", text: $medication.dosage)
         } footer: {
-            if medication.name.isBlank { Text("Fill in a name, or skip this.") }
+            if answers.namedMedications.isEmpty { Text("Fill in a name, or skip this.") }
         }
-        let hasDueDoses = !answers.dueDoses(on: today).isEmpty
+        let hasDueDoses = !answers.dueDoses(of: medication, on: today).isEmpty
+        let isTaken = !answers.openToday.contains(medication.id)
         Section {
             TimesEditor(times: $medication.times)
             if !medication.times.isEmpty { Toggle("Alerts", isOn: $medication.hasAlerts) }
-            if hasDueDoses { Toggle("Already taken today", isOn: $answers.isTakenToday) }
+            if hasDueDoses {
+                Toggle("Already taken today", isOn: Binding(
+                    get: { isTaken },
+                    set: { isOn in
+                        if isOn { answers.openToday.remove(medication.id) } else { answers.openToday.insert(medication.id) }
+                    }
+                ))
+            }
         } header: {
             Text("Every day at")
         } footer: {
             if hasDueDoses {
-                Text(answers.isTakenToday
+                Text(isTaken
                      ? "Today's doses up to now are ticked off for you. Turn this off if you still have to take them."
                      : "Today's doses up to now stay open on your day.")
             }

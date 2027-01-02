@@ -75,9 +75,11 @@ struct WelcomeView: View {
     @State private var step = WelcomeStep.hello
     @State private var answers: WelcomeAnswers
     @State private var isFinished = false
-    /// Starts like it does for a new person, and stores nothing.
+    /// Keeps the page from naming what was just stored while it slides away.
+    @State private var keptAtEnd: [Feature]?
+    /// Starts like it does for a new person, and stores only what someone doesn't have yet.
     private let isTrial: Bool
-    /// Light or dark like the page that opened it. Its own would stay dark after the first screen.
+    /// Light or dark like the page that opened it.
     private let pageScheme: ColorScheme
     private let onFinish: () -> Void
 
@@ -120,9 +122,10 @@ struct WelcomeView: View {
         .pageLook()
         // Black like the logo, and then the look someone's device has.
         .environment(\.colorScheme, step == .hello ? .dark : pageScheme)
+        .environment(\.pageColorScheme, pageScheme)
         #if os(iOS)
-        // Also for the clock and the battery.
-        .preferredColorScheme(step == .hello ? .dark : pageScheme)
+        // The clock would be black on black. A preferred color scheme also reaches Settings, which then stays dark.
+        .statusBarHidden(step == .hello)
         #else
         .frame(width: 480, height: 720)
         #endif
@@ -177,7 +180,7 @@ struct WelcomeView: View {
         case .schedule: ScheduleQuestion(answers: answers)
         case .more: MoreQuestion(answers: answers)
         case .feature(let feature): FeatureQuestion(feature: feature, answers: answers, existing: existing(feature))
-        case .plan: WelcomePlan(answers: answers, blocks: blocks, medications: medications, isTrial: isTrial)
+        case .plan: WelcomePlan(answers: answers, blocks: blocks, medications: medications, kept: keptAnswers)
         case .signIn: SignInPreview()
         }
     }
@@ -240,6 +243,52 @@ struct WelcomeView: View {
         return blocks.filter { $0.kind == kind }.map(\.name)
     }
 
+    /// What someone has stays as it is, also when a trial doesn't show it.
+    private func isKept(_ feature: Feature) -> Bool {
+        switch feature {
+        case .work, .school, .sport:
+            let kind = answers.block(for: feature)?.kind
+            return storedBlocks.contains { $0.kind == kind }
+        case .medication: return !storedMedications.isEmpty
+        // Otherwise the answers start with what someone has, so there is nothing to lose.
+        case _ where !isTrial: return false
+        // Also when it is turned off: a goal can be set already.
+        case .food:
+            return isChanged(
+                Setting.showsFood, Setting.showsBreakfast, Setting.showsLunch, Setting.showsDinner,
+                Setting.breakfastMinute, Setting.lunchMinute, Setting.dinnerMinute
+            )
+        case .water:
+            return isChanged(
+                Setting.showsWater, Setting.waterGoalMl, Setting.waterUnit, Setting.waterReminders, Setting.waterInterval
+            )
+        case .steps: return isChanged(Setting.showsSteps, Setting.stepGoal)
+        case .journal: return isChanged(Setting.journalReminds, Setting.journalTimes)
+        case .cycle: return ((try? context.fetchCount(FetchDescriptor<CycleDay>())) ?? 0) > 0
+        case .sleep:
+            let settings = UserDefaults.standard
+            return !sleepSchedules.isEmpty
+                || settings.integer(forKey: SleepTimes.wakeKey) != SleepTimes.defaultWake
+                || settings.integer(forKey: SleepTimes.sleepKey) != SleepTimes.defaultSleep
+        }
+    }
+
+    /// Whether someone has other values than a new person starts with.
+    private func isChanged(_ keys: String...) -> Bool {
+        let settings = UserDefaults.standard
+        let starts = settings.volatileDomain(forName: UserDefaults.registrationDomain)
+        return keys.contains { key in
+            (settings.object(forKey: key) as? NSObject) != (starts[key] as? NSObject)
+        }
+    }
+
+    /// The answers of a trial that are not stored.
+    private var keptAnswers: [Feature] {
+        if let keptAtEnd { return keptAtEnd }
+        guard isTrial else { return [] }
+        return Feature.allCases.filter { ($0 == .sleep || answers.used.contains($0)) && isKept($0) }
+    }
+
     private func next(after current: WelcomeStep) {
         guard current == step, let index = steps.firstIndex(of: current) else { return }
         Haptics.play(.tap)
@@ -265,13 +314,14 @@ struct WelcomeView: View {
     /// Also for someone who skips the rest: what they already answered counts.
     private func finish() {
         guard !isFinished else { return }
+        keptAtEnd = keptAnswers
         isFinished = true
-        if !isTrial {
-            answers.save(
-                in: context, today: selection.today,
-                keeping: Set(Feature.allCases.filter { !existing($0).isEmpty })
-            )
+        if isTrial {
+            let settings = UserDefaults.standard
+            if isChanged(Setting.bodySex) { answers.sex = nil }
+            if isChanged(Setting.birthYear, Setting.birthDate) { answers.birth = nil }
         }
+        answers.save(in: context, today: selection.today, keeping: Set(Feature.allCases.filter(isKept)))
         onFinish()
     }
 }
