@@ -1068,6 +1068,15 @@ final class PlannerUITests: XCTestCase {
         dose.tap()
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
         capture("15-day-done")
+
+        // Like a task, it opens after a swipe to the left.
+        XCTAssertFalse(app.buttons["Edit Vitamin D"].exists)
+        app.buttons["Vitamin D, done"].firstMatch.swipeLeft()
+        let edit = app.buttons["Edit Vitamin D"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        capture("15-tracker-swiped")
+        tapWhenStill(edit)
+        XCTAssertTrue(app.navigationBars["Medication"].waitForExistence(timeout: 5))
     }
 
     func testAHabitIsMadeCountedAndKeepsAStreak() {

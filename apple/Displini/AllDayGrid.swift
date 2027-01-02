@@ -251,7 +251,12 @@ private struct AnytimeCard: View {
                 }
                 switch row {
                 case .tracker(let item):
-                    TrackerRow(item: item, day: day).padding(.horizontal, 12)
+                    TrackerRow(item: item, day: day)
+                        .padding(.horizontal, 12)
+                        .contentShape(.rect)
+                        .swipesToOpen(item)
+                        // A row that is swiped stays inside the card that it shares.
+                        .environment(\.isSideBySide, true)
                 case .task(let task):
                     AnytimeTask(task: task, day: day, editor: $editor)
                 case .event(let event):

@@ -26,7 +26,7 @@ final class TaskDrag {
     var move: Move?
     private(set) var task: PlannerTask?
     /// The card that is swiped open. Only one is at a time.
-    var openCard: UUID?
+    var openCard: AnyHashable?
     @ObservationIgnored private var anchor: Double?
     @ObservationIgnored private var firstY = 0.0
     @ObservationIgnored private var y = 0.0
