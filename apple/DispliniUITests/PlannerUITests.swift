@@ -566,17 +566,9 @@ final class PlannerUITests: XCTestCase {
         tapWhenStill(cell)
     }
 
-    /// To the next or previous page of the calendar. A Mac has arrows for it.
+    /// To the next or previous page of the calendar.
     private func turnCalendar(forward: Bool, in app: XCUIApplication) {
-        #if os(macOS)
-        app.buttons[forward ? "Next" : "Previous"].firstMatch.tap()
-        #else
-        // Not on the edge, where a swipe can belong to the system.
-        let height = 0.6
-        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: height))
-        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: height))
-        (forward ? right : left).press(forDuration: 0.02, thenDragTo: forward ? left : right, withVelocity: .fast, thenHoldForDuration: 0)
-        #endif
+        tapWhenStill(app.buttons[forward ? "Next" : "Previous"].firstMatch)
     }
 
     /// Two or three weeks on or back in the month. A Mac has arrows for a whole month.
@@ -1379,7 +1371,7 @@ final class PlannerUITests: XCTestCase {
         capture("19-week")
         turnCalendar(forward: true, in: app)
         XCTAssertTrue(app.buttons["Dentist"].firstMatch.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Calendar"].firstMatch.isSelected, "The swipe opened another tab")
+        XCTAssertTrue(app.buttons["Calendar"].firstMatch.isSelected, "The arrow opened another tab")
         tapWhenStill(app.buttons["backToToday"].firstMatch)
         tapWhenStill(app.buttons["List"].firstMatch)
         XCTAssertTrue(app.buttons["Mark Dentist as done"].firstMatch.waitForExistence(timeout: 5))
@@ -1424,6 +1416,37 @@ final class PlannerUITests: XCTestCase {
     }
 
     #if os(iOS)
+    func testSwipeGoesToTheNextCalendarView() {
+        let app = launchEmpty()
+        openTab("Calendar", in: app)
+        let names = ["List", "Day", "3 Days", "Week", "Month"]
+        tapWhenStill(app.buttons["List"].firstMatch)
+        // One more at both ends, where there is nothing further.
+        for (index, name) in (names.dropFirst() + ["Month"]).enumerated() {
+            swipeCalendar(forward: true, in: app)
+            XCTAssertTrue(app.buttons[name].firstMatch.wait(for: \.isSelected, toEqual: true, timeout: 5), "Not at \(name)")
+            XCTAssertTrue(app.buttons["Calendar"].firstMatch.isSelected, "The swipe opened another tab")
+            waitUntilStill(app.buttons[name].firstMatch)
+            capture("83-\(index)-swiped-to-\(name)")
+        }
+        for name in names.dropLast().reversed() + ["List"] {
+            swipeCalendar(forward: false, in: app)
+            XCTAssertTrue(app.buttons[name].firstMatch.wait(for: \.isSelected, toEqual: true, timeout: 5), "Not at \(name)")
+            XCTAssertTrue(app.buttons["Calendar"].firstMatch.isSelected, "The swipe opened another tab")
+        }
+    }
+
+    private func swipeCalendar(forward: Bool, in app: XCUIApplication) {
+        // Not on the edge, where a swipe can belong to the system.
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.6))
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.6))
+        (forward ? right : left).press(
+            forDuration: 0.02, thenDragTo: forward ? left : right, withVelocity: .fast, thenHoldForDuration: 0
+        )
+        // Until the view stands still, a swipe only stops it.
+        Thread.sleep(forTimeInterval: 1)
+    }
+
     func testCalendarAndRemindersAtNight() {
         let app = launchEmpty(arguments: ["-appearance", "dark"])
         for title in ["Dentist", "Groceries", "Water all the plants"] { addTask(title, in: app) }
