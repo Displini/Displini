@@ -9,6 +9,12 @@ public struct ChecklistItem: Codable, Hashable, Identifiable, Sendable {
         self.id = id
         self.text = text
     }
+
+    /// What ticking off items means for what they belong to: done, not done, or nil when nothing changes.
+    /// Someone can still complete it by hand with items left.
+    public static func completion(wasDone: Bool, isDone: Bool, isCompleted: Bool) -> Bool? {
+        isDone != wasDone && isDone != isCompleted ? isDone : nil
+    }
 }
 
 /// Something to do, on one day, on repeating days, or without a day yet.
@@ -131,6 +137,30 @@ public final class PlannerTask {
         let key = checkKey(item, on: day)
         checkedItems.removeAll { $0 == key }
         if checked { checkedItems.append(key) }
+    }
+
+    /// Whether there is a checklist, and everything on it is checked.
+    public func isChecklistDone(on day: DayKey?) -> Bool {
+        !checklist.isEmpty && checklist.allSatisfy { isChecked($0, on: day) }
+    }
+
+    /// Checks or unchecks an item for someone. The last one also completes the task, and taking it back opens it again.
+    /// Returns whether that happened.
+    @discardableResult
+    public func tick(_ item: ChecklistItem, _ checked: Bool, on day: DayKey?) -> Bool {
+        let wasDone = isChecklistDone(on: day)
+        setChecked(checked, item, on: day)
+        return followChecklist(wasDone: wasDone, on: day)
+    }
+
+    /// The same after more changes at once. `wasDone` is `isChecklistDone` from before them.
+    @discardableResult
+    public func followChecklist(wasDone: Bool, on day: DayKey?) -> Bool {
+        guard !checklist.isEmpty, let done = ChecklistItem.completion(
+            wasDone: wasDone, isDone: isChecklistDone(on: day), isCompleted: isCompleted(on: day)
+        ) else { return false }
+        setCompleted(done, on: day)
+        return true
     }
 
     /// Names a checklist item, with the day added for repeating tasks.

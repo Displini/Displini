@@ -89,7 +89,15 @@ struct TrackerRow: View {
                     items: item.checklist,
                     isChecked: { owner.isChecked($0, on: day) },
                     setChecked: { step, checked in
+                        let areStepsDone = { item.checklist.allSatisfy { owner.isChecked($0, on: day) } }
+                        let wasDone = areStepsDone()
                         owner.setChecked(checked, step, on: day)
+                        if item.endsWithItsSteps, let done = ChecklistItem.completion(
+                            wasDone: wasDone, isDone: areStepsDone(), isCompleted: item.isDone(on: day)
+                        ) {
+                            if done { Haptics.play(.success) }
+                            item.setDone(done, on: day)
+                        }
                         context.saveNow()
                     }
                 )

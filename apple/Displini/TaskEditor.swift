@@ -658,12 +658,15 @@ struct TaskEditor: View {
         task.repeatRule = rule
         task.repeatWeekdays = weekdays
 
+        let checkedOn = occurrence ?? task.day
+        let wasDone = task.isChecklistDone(on: checkedOn)
         let items = draft.checklist.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
         for item in Set(task.checklist).union(items) {
             let isKept = items.contains { $0.id == item.id }
-            task.setChecked(isKept && draft.checked.contains(item.id), item, on: occurrence ?? task.day)
+            task.setChecked(isKept && draft.checked.contains(item.id), item, on: checkedOn)
         }
         task.checklist = items
+        task.followChecklist(wasDone: wasDone, on: checkedOn)
 
         if keepsForLater { keepForLater(items) }
         if existing == nil { context.insert(task) }

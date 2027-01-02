@@ -346,6 +346,28 @@ struct TimelineTests {
         #expect(copy.checklist.map { copy.isChecked($0, on: second) } == [true, false])
     }
 
+    @Test func lastChecklistItemCompletesTheTask() {
+        let first = DayKey("2026-12-26")!, second = DayKey("2026-12-27")!
+        let task = PlannerTask(title: "Groceries", day: first)
+        task.checklist = [ChecklistItem(text: "Bread"), ChecklistItem(text: "Eggs")]
+        #expect(!task.tick(task.checklist[0], true, on: first) && !task.isCompleted(on: first))
+        #expect(task.tick(task.checklist[1], true, on: first) && task.isCompleted(on: first))
+        #expect(task.tick(task.checklist[1], false, on: first) && !task.isCompleted(on: first))
+        // Completed by hand, it stays that way while items are left.
+        task.setCompleted(true, on: first)
+        task.tick(task.checklist[0], false, on: first)
+        #expect(task.isCompleted(on: first))
+        // Taking the checklist away changes nothing.
+        task.checklist = []
+        #expect(!task.followChecklist(wasDone: true, on: first) && task.isCompleted(on: first))
+
+        let daily = PlannerTask(title: "Stretch", day: first)
+        daily.repeatRule = .daily
+        daily.checklist = [ChecklistItem(text: "Mat")]
+        daily.tick(daily.checklist[0], true, on: second)
+        #expect(daily.isCompleted(on: second) && !daily.isCompleted(on: first))
+    }
+
     @Test func stopsAtMidnight() {
         #expect(item(1410, 120).end == 1440)
     }

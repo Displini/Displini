@@ -158,25 +158,65 @@ private struct TaskTile: View {
     let task: PlannerTask
     let day: DayKey
     @Binding var editor: EditorRequest?
+    @Query private var photos: [TaskPhoto]
     @State private var confirmsDelete = false
+    @State private var isOpen = false
+    /// Set when the window closes to make place for the editor.
+    @State private var editsNext = false
+
+    init(task: PlannerTask, day: DayKey, editor: Binding<EditorRequest?>) {
+        self.task = task
+        self.day = day
+        _editor = editor
+        _photos = Query(TaskPhoto.of(task.id))
+    }
 
     private var isDone: Bool { task.isCompleted(on: day) }
 
-    var body: some View {
-        VStack(spacing: 4) {
-            Button(action: toggle) {
-                TileIcon(emoji: task.emoji, isDone: isDone)
-                    .overlay(alignment: .topLeading) { if task.isImportant { PriorityFlag().offset(x: -4, y: -4) } }
-            }
-            .buttonStyle(.press)
-            .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
-            .accessibilityValue(task.isImportant ? Text("Important") : Text(verbatim: ""))
+    /// Whether there is more to it than its name. Then a tap opens it instead of ticking it off.
+    private var hasDetails: Bool { !task.checklist.isEmpty || !photos.isEmpty || task.place != nil }
 
-            Button(action: edit) {
-                TileName(title: Text(task.title), detail: progress, isDone: isDone).contentShape(.rect)
+    var body: some View {
+        Group {
+            if hasDetails {
+                Button {
+                    Haptics.play(.tap)
+                    isOpen = true
+                } label: {
+                    VStack(spacing: 4) {
+                        icon
+                        TileName(title: Text(task.title), detail: detail, isDone: isDone)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.press)
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("Open \(task.title)")
+                .accessibilityValue(spokenDetail)
+                .accessibilityAction { isOpen = true }
+                .accessibilityAction(named: isDone ? "Mark as Not Done" : "Mark as Done", toggle)
+            } else {
+                VStack(spacing: 4) {
+                    Button(action: toggle) { icon }
+                        .buttonStyle(.press)
+                        .accessibilityLabel(isDone ? "Mark \(task.title) as not done" : "Mark \(task.title) as done")
+                        .accessibilityValue(task.isImportant ? Text("Important") : Text(verbatim: ""))
+
+                    Button(action: edit) {
+                        TileName(title: Text(task.title), isDone: isDone).contentShape(.rect)
+                    }
+                    .buttonStyle(.press)
+                    .accessibilityLabel("Edit \(task.title)")
+                }
             }
-            .buttonStyle(.press)
-            .accessibilityLabel("Edit \(task.title)")
+        }
+        .sheet(isPresented: $isOpen, onDismiss: {
+            guard editsNext else { return }
+            editsNext = false
+            edit()
+        }) {
+            TaskWindow(task: task, day: day) { editsNext = true }.leavesCard()
         }
         .contextMenu {
             Button("Edit", systemImage: "pencil", action: edit)
@@ -187,10 +227,34 @@ private struct TaskTile: View {
         .deleteDialog(for: task, on: day, isPresented: $confirmsDelete)
     }
 
-    private var progress: Text? {
-        guard !task.checklist.isEmpty else { return nil }
-        let checked = task.checklist.filter { task.isChecked($0, on: day) }.count
-        return Text("\(checked) of \(task.checklist.count)")
+    private var icon: some View {
+        TileIcon(emoji: task.emoji, isDone: isDone)
+            .overlay(alignment: .topLeading) { if task.isImportant { PriorityFlag().offset(x: -4, y: -4) } }
+    }
+
+    private var checked: Int { task.checklist.filter { task.isChecked($0, on: day) }.count }
+
+    /// A small symbol for each thing that the window shows.
+    private var detail: Text {
+        var parts: [Text] = []
+        if !task.checklist.isEmpty {
+            parts.append(Text("\(Image(systemName: "checklist")) \(checked)/\(task.checklist.count)"))
+        }
+        if !photos.isEmpty { parts.append(Text("\(Image(systemName: "photo"))")) }
+        if task.place != nil { parts.append(Text("\(Image(systemName: "mappin.and.ellipse"))")) }
+        return parts.dropFirst().reduce(parts.first ?? Text(verbatim: "")) { Text("\($0)  \($1)") }
+    }
+
+    private var spokenDetail: String {
+        var parts: [String] = []
+        if isDone { parts.append(String(localized: "Done")) }
+        if task.isImportant { parts.append(String(localized: "Important")) }
+        if !task.checklist.isEmpty { parts.append(String(localized: "\(checked) of \(task.checklist.count)")) }
+        if !photos.isEmpty {
+            parts.append(photos.count == 1 ? String(localized: "1 photo") : String(localized: "\(photos.count) photos"))
+        }
+        if let place = task.place { parts.append(place.name) }
+        return parts.joined(separator: ", ")
     }
 
     private func edit() { editor = .edit(task, day: day) }

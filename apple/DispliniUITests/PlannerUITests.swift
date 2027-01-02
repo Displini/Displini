@@ -98,6 +98,38 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 5))
     }
 
+    func testAllDayTaskWithAChecklistOpensAWindow() {
+        let app = launchEmpty()
+        app.buttons["addButton"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Groceries\n")
+        let allDay = app.switches["All day"].firstMatch
+        scroll(to: allDay, in: app)
+        turnOn(allDay)
+        let addItem = app.buttons["Add Item"].firstMatch
+        scroll(to: addItem, in: app)
+        tapWhenStill(addItem)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        // Return goes on to the next item.
+        app.typeText("Bread\nEggs")
+        app.buttons["Save"].firstMatch.tap()
+
+        let tile = app.buttons["Open Groceries"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        capture("all-day-checklist")
+        tile.tap()
+        tapWhenStill(app.buttons["Bread"].firstMatch)
+        XCTAssertEqual(app.buttons["completeTask"].firstMatch.label, "Mark as Done")
+        capture("all-day-window")
+        // The last item completes the task too.
+        app.buttons["Eggs"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark as Not Done"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Edit"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Edit Task"].waitForExistence(timeout: 5))
+    }
+
     func testReminderIsScheduledFromItsButton() {
         let app = launchEmpty()
         openTab("Reminders", in: app)
