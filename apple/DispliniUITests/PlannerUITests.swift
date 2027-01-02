@@ -2167,6 +2167,45 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["accent-purple"].firstMatch.isSelected)
     }
 
+    func testTheLookOfTheCurrentTaskCanBeChosen() {
+        let app = launchEmpty(arguments: ["-opensAtNow"])
+        // Going on now, unless the day has just begun.
+        let now = Calendar.current.dateComponents([.hour, .minute], from: .now)
+        let start = max(0, (now.hour ?? 0) * 60 + (now.minute ?? 0) - 40)
+        app.buttons["addButton"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["taskTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Sketch \(String(format: "%02d:%02d", start / 60, start % 60)) 90 min")
+        XCTAssertTrue(app.buttons["typed-length"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Save"].firstMatch.tap()
+        let card = app.buttons["Mark Sketch as done"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        capture("look-flow")
+
+        openSettings(in: app)
+        let ink = app.buttons["look-ink"].firstMatch
+        scroll(to: ink, in: app)
+        XCTAssertTrue(app.buttons["look-flow"].firstMatch.isSelected)
+        tapWhenStill(ink)
+        XCTAssertTrue(ink.isSelected)
+        capture("look-settings")
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        capture("look-ink")
+        // As if each of them was chosen.
+        for look in ["lines", "dots", "fill", "plain"] {
+            app.terminate()
+            app.launchArguments = ["-currentTaskLook", look]
+            app.launch()
+            XCTAssertTrue(card.waitForExistence(timeout: 20))
+            capture("look-\(look)")
+        }
+    }
+
     private func openSettings(in app: XCUIApplication) {
         app.buttons["featuresButton"].firstMatch.tap()
         let link = app.buttons["Settings"].firstMatch

@@ -62,6 +62,16 @@ public struct RGB: Hashable, Sendable {
         return shades.map { $0.adjusted(towards: isLight ? .white : .black, contrast: 7, on: text) }
     }
 
+    /// For a card of the current task that fills up as time passes: the part that has passed and the part that is
+    /// left. The page's own text can be read on both.
+    public func fillShades(isNight: Bool) -> (passed: RGB, left: RGB) {
+        let card = isNight ? RGB(red: 0.086, green: 0.09, blue: 0.098) : .white
+        func shade(_ amount: Double) -> RGB {
+            mixed(with: card, amount: amount).adjusted(towards: card, contrast: 7, on: isNight ? .white : .black)
+        }
+        return (shade(0.55), shade(0.85))
+    }
+
     /// The same hue at its brightest, so that a dark colour also has light in it.
     private var vivid: RGB {
         let most = max(red, green, blue)

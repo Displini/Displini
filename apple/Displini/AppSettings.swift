@@ -13,6 +13,8 @@ enum Setting {
     static let appearance = "appearance"
     /// The name of an `Accent`, or six hexadecimal digits. Read it through `Theme`.
     static let accent = "accent"
+    /// A `CurrentTaskLook`.
+    static let currentTaskLook = "currentTaskLook"
     static let newTaskMinutes = "newTaskMinutes"
     /// Minutes before the start, or -1 for no alert.
     static let newTaskAlert = "newTaskAlert"
@@ -152,6 +154,7 @@ enum Setting {
             acceptedClashes: "",
             appearance: Appearance.system.rawValue,
             accent: Accent.blue.rawValue,
+            currentTaskLook: CurrentTaskLook.flow.rawValue,
             newTaskMinutes: PlannerTask.defaultDuration,
             newTaskAlert: -1,
             newTaskColor: Color.taskPalette[0],
@@ -262,7 +265,7 @@ enum Setting {
     @MainActor
     static func resetLook() {
         reset([
-            appearance, accent, newTaskMinutes, newTaskAlert, newTaskColor, remindsAllDay, firstWeekday, confetti, haptics,
+            appearance, accent, currentTaskLook, newTaskMinutes, newTaskAlert, newTaskColor, remindsAllDay, firstWeekday, confetti, haptics,
             scrollsToNow, encourages, remindersShowMissed, showsQuote, showsAffirmation, showsWater, showsFood, showsSteps,
             showsWeather,
             showsBreakfast, showsLunch, showsDinner, showsTasksInCalendar, showsTrackersInCalendar, showsMoonInCalendar,

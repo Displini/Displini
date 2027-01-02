@@ -23,8 +23,11 @@ extension ShapeStyle where Self == LessImportantStyle {
 }
 
 extension View {
-    /// Makes what is going on now stand out, with the accent colour flowing slowly behind it.
-    func flowBackground(isOn: Bool) -> some View { modifier(FlowBackground(isOn: isOn)) }
+    /// Makes what is going on now stand out, in the look picked in Settings. At first
+    /// that is the accent colour flowing slowly behind it.
+    func flowBackground(isOn: Bool, example: CurrentTaskLook? = nil) -> some View {
+        modifier(FlowBackground(isOn: isOn, example: example))
+    }
 
     /// For a sheet that a card opens, which would otherwise look as if it stands on that card.
     func leavesCard() -> some View { modifier(LeavesCard()) }
@@ -43,56 +46,37 @@ private struct LeavesCard: ViewModifier {
 }
 
 private struct FlowBackground: ViewModifier {
+    @AppStorage(Setting.currentTaskLook) private var chosen = CurrentTaskLook.flow
     @Environment(\.colorScheme) private var colorScheme
     let isOn: Bool
+    /// Set only for an example in Settings, which stands still.
+    let example: CurrentTaskLook?
 
     func body(content: Content) -> some View {
-        let color = colorScheme == .dark ? Theme.shared.colors.night : Theme.shared.colors.light
+        let look = example ?? chosen
+        let isNight = colorScheme == .dark
+        let color = isNight ? Theme.shared.colors.night : Theme.shared.colors.light
         content
             .environment(\.isOnFlow, isOn)
+            .environment(\.currentTaskLook, look)
             .environment(\.pageColorScheme, isOn ? colorScheme : nil)
             // Text becomes black or white, whichever can be read on the colour.
-            .environment(\.colorScheme, isOn ? (color.text == .black ? .light : .dark) : colorScheme)
-            .background {
-                if isOn { Flow(shades: color.flowShades).transition(.opacity) }
+            .environment(\.colorScheme, isOn ? look.textScheme(on: color, page: colorScheme) : colorScheme)
+            .backgroundPreferenceValue(ElapsedFraction.self) { fraction in
+                if isOn {
+                    CurrentTaskSurface(
+                        look: look, color: color, isNight: isNight, fraction: fraction, isStill: example != nil
+                    )
+                    .transition(.opacity)
+                }
             }
-    }
-}
-
-/// The accent colour in four shades that flow into each other, with film grain.
-private struct Flow: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isPageShown) private var isPageShown
-    @State private var isVisible = true
-    @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-    let shades: [RGB]
-
-    /// Shared, so the colour goes on where it was when the card is drawn again. It starts where the shapes look good.
-    private static let start = Date.now.addingTimeInterval(-148)
-
-    var body: some View {
-        let colors = shades.map { Color($0) }
-        // It moves so slowly that more frames can't be seen. Out of sight it stands still.
-        TimelineView(.animation(
-            minimumInterval: 1 / 20, paused: reduceMotion || savesPower || !isPageShown || !isVisible
-        )) { clock in
-            let time = reduceMotion ? 148 : clock.date.timeIntervalSince(Self.start)
-            RoundedRectangle(cornerRadius: CardLayout.corner, style: .continuous)
-                .colorEffect(ShaderLibrary.flow(
-                    .boundingRect, .color(colors[0]), .color(colors[1]), .color(colors[2]), .color(colors[3]),
-                    .float(time)
-                ))
-        }
-        .onScrollVisibilityChange(threshold: 0.01) { isVisible = $0 }
-        .onReceive(
-            NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)
-        ) { _ in savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
-        .accessibilityHidden(true)
     }
 }
 
 /// How much of the time of what is going on now has passed.
 struct ElapsedLine: View {
+    @Environment(\.currentTaskLook) private var look
+    @Environment(\.colorScheme) private var colorScheme
     let fraction: Double
 
     init(minutesLeft: Int, from start: Int, to end: Int) {
@@ -104,12 +88,24 @@ struct ElapsedLine: View {
             .fill(.primary.opacity(0.16))
             .overlay(alignment: .leading) {
                 GeometryReader { space in
-                    Capsule().fill(.primary).frame(width: max(6, space.size.width * fraction))
+                    Capsule().fill(fill).frame(width: max(6, space.size.width * fraction))
                 }
             }
             .frame(height: 6)
             .animation(.filling, value: fraction)
+            // The card itself fills up then. The line keeps its room, so every look is as tall.
+            .opacity(look == .fill ? 0 : 1)
+            .preference(key: ElapsedFraction.self, value: fraction)
             // The time that is left is in the text already.
             .accessibilityHidden(true)
+    }
+
+    private var fill: Color {
+        guard look == .ink else { return .primary }
+        let isNight = colorScheme == .dark
+        let color = isNight ? Theme.shared.colors.night : Theme.shared.colors.light
+        return Color(color.adjusted(
+            towards: isNight ? .white : .black, contrast: 3.5, on: CurrentTaskLook.ink(isDark: isNight)
+        ))
     }
 }
